@@ -1,0 +1,1263 @@
+<!--
+This file is part of TrackMaster
+docs/data-model.md
+Author(s): Gabriel Mongefranco.
+Created: 2026-11-05
+Last Modified: 2026-12-04
+Summary: Target SharePoint list structure for TrackMaster, with every list, column, lookup, and the rename map from the current lists.
+Notes: See README file for documentation and full license information.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+Licensed under the GNU Free Documentation License v1.3 or later.
+See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license information.
+-->
+
+# TrackMaster™
+
+## Target data model
+
+[Back to project README](../README.md)
+
+This page defines the new SharePoint lists for TrackMaster: their internal
+names, display names, columns, lookups, and how each maps to the current
+lists. It is the specification for creating the lists and the reference for
+the [migration plan](migration-plan.md). Read the
+[redesign overview](redesign-overview.md) first for the reasons behind the
+structure.
+
+### Naming rules
+
+- List internal names start with `tm` and use camel case with no spaces or
+  symbols, for example `tmProgramApplications`. The internal name is the list
+  URL segment, so it is set when the list is created and never changed.
+- List display names are plain English and can contain spaces.
+- Column internal names are the display name in Pascal case with no spaces or
+  symbols, for example `UmSchool` for "U-M School" and `FollowUpDate` for
+  "Follow Up Date". Built-in columns such as `Title`, `Created`, `Modified`,
+  `Author`, and `Editor` keep their SharePoint names.
+- Lookup columns are named after the thing they point to (`Organization`,
+  `Program`, `Person`), not after the target list.
+- Yes/No columns that answer a question start with `Is` or `Has`
+  (`IsCenterMember`, `HasAttendedEvents`).
+
+### Diagram
+
+The [entity relationship diagrams](erd.md) show every list with its
+columns and the lookups between them. In short: organizations form a tree
+through a parent lookup, and people connect to organizations through one
+primary organization and any number of role rows. Teams run programs. A
+program has a checklist of steps and can have cycles. An application
+belongs to a program and, when the program has cycles, to a cycle. It
+points to a person or an organization and has three child lists: contacts
+by role, steps, and budget lines. A consultation or a publication can
+point to an application. Events, groups, and organizations connect to
+people through bridge lists. Community rules fill community groups, and
+reminder rules create to-dos.
+
+### List rename map
+
+| Current display name | Current internal name | New internal name | New display name | Change |
+|---|---|---|---|---|
+| People | `People` | `tmPeople` | People | Drop-downs become lookups; group membership moves to a bridge list |
+| Organizations | `Organizations` | `tmOrganizations` | Organizations | Rebuilt (current list has 0 rows); hierarchy and types added |
+| (new) | | `tmOrganizationContacts` | Organization Contacts | New bridge list |
+| Appointing Schools | `AppointingSchools` | `tmUmSchools` | U-M Schools and Colleges | Alias column added |
+| Appointing Departments and Schools | `Department` | `tmUmDepartments` | U-M Departments | School becomes a lookup |
+| Teams | `Teams List` | `tmTeams` | Teams | Projected and hidden columns dropped |
+| Groups List | `Groups` | `tmGroups` | Groups | Group type and center membership flag added; auto-add settings move to community rules |
+| (new) | | `tmGroupMemberships` | Group Memberships | New bridge list |
+| (new) | | `tmCommunityRules` | Community Rules | New child list of groups; one row per rule that fills a community |
+| Programs and Offerings | `Programs` | `tmPrograms` | Programs | Program type, tracking mode, and short name added; the milestones template becomes rows in `tmProgramSteps` |
+| (new) | | `tmProgramSteps` | Program Steps | New list; one row per step on a program's checklist, from the milestones templates |
+| Program Cycle Summary | `ProgramSummary` | `tmProgramCycles` | Program Cycles | Hidden columns and stored totals dropped |
+| Program Participant Tracking | `ProgramParticipantTracking` | `tmProgramApplications` | Program Applications | One row per applicant per cycle, or per project, with shared status stages; organization lookup added; the cycle becomes optional; budget lines and steps move to child lists |
+| (new) | | `tmApplicationSteps` | Application Steps | New child list; one row per step on an application, replacing the milestones table on each tracking row |
+| (new) | | `tmProgramApplicationContacts` | Program Application Contacts | New bridge list |
+| (new) | | `tmProgramBudgetEntries` | Program Budget Entries | New child list; one row per budget or expense line, replacing the L1 to L9 columns |
+| Consultation Types | `Services` | `tmConsultationTypes` | Consultation Types | Hidden columns dropped |
+| Consultations | `Engagement History` | `tmConsultations` | Consultations | Program and Team become real lookups; a link to a project or application added |
+| Event Summary | `Event Attendance` | `tmEvents` | Events | Four multi-value lookups move to a bridge list |
+| (new) | | `tmEventParticipants` | Event Participants | New bridge list |
+| Events (calendar) | `Events` | `Events` (unchanged) | Events (unchanged) | Not changed; see [lists kept as they are](#lists-kept-as-they-are) |
+| Publications | `Publications` | `tmPublications` | Publications | Rename, plus a link to projects and applications |
+| Citations | `Citations` | `tmCitations` | Citations | Rename only |
+| Referrals | `Referrals` | `tmReferrals` | Referrals | Rename only |
+| Email Tracker | `EmailTracker` | `tmEmailTracker` | Email Tracker | Projected columns dropped |
+| Forms and Surveys | `FormSubmissions` | `tmFormSubmissions` | Forms and Surveys | Organization lookup and review columns added. Every submission gets a to-do for the program's team, and an unknown outside sender waits for review instead of becoming a person |
+| Do Not Contact List | `DoNotContact` | `tmDoNotContact` | Do Not Contact List | Rename only |
+| Automations List | `AutomationFlows` | `tmAutomations` | Automations | Rename only |
+| Automation Requests | `AutomationRequests` | `tmAutomationRequests` | Automation Requests | Created empty with lookups re-pointed; past rows stay in the archive |
+| Shared Digital Assets Tracker | `Shared Digital Assets Tracker` | `tmDigitalAssets` | Digital Assets | Rename only |
+| (new) | | `tmFieldSettings` | Field Settings | New list; see [app settings, reminders, and to-dos](#app-settings-reminders-and-to-dos) |
+| (new) | | `tmReminderRules` | Reminder Rules | New list; replaces the reminder logic in flows 286, 300, and 301 |
+| (new) | | `tmTodos` | To-dos | New list; one row per follow-up a person or team needs to do |
+| Publicity | `Promotions` | (not migrated) | | Not in use |
+| Team Members | `Team Members` | (not migrated) | | Not in use |
+| TestList | `TestList` | (not migrated) | | Test data |
+
+Document libraries (Automation Files, Shared Documents, the team document
+libraries, Site Assets, Site Pages) are out of scope and keep their names.
+
+### Columns on every list
+
+| Display name | Internal name | Type | Purpose |
+|---|---|---|---|
+| Title | `Title` | Text | Built in. The display name varies by list (Full Name, Name, Event Title). Bridge lists fill it automatically. |
+| Legacy Key | `LegacyKey` | Text, indexed | Source list internal name and item ID, such as `Engagement History:124`. Rows derived from a drop-down value use the field and value, such as `People.Company:Saline Area Schools`. Empty for rows created after the migration. |
+| Tags | `TaxKeyword` | Managed metadata, multi | The Enterprise Keywords site column, renamed to "Tags" at the site column level. Added to every list. |
+| Research Areas | `ResearchAreas` | Managed metadata, multi | Existing site column. Added to every list. |
+| Research Methodologies and Applications | `ResearchMethodologies` | Managed metadata, multi | Existing site column. Added to every list. |
+| Population Focus | `Populations` | Managed metadata, multi | Existing site column. Added to every list. |
+| Notes | `Notes` | Note | Free text. Present on the same lists as today. |
+| Active | `Active` | Yes/No, default Yes | Present where the current list has it, plus the reference lists. |
+| System Version | `SysVersion` | Number | Loop guard for flows. Replaces `_SysVersion` on the same lists. |
+| System Flow | `SysFlow` | Text | Loop guard for flows. Replaces `_SysFlow` on the same lists. |
+
+`LegacyKey` and the four managed metadata columns are on every new list,
+including bridge and child lists. The tables below repeat some of these
+names as reminders, but every list has them either way. The administrator
+adds the four managed metadata columns by hand before the migration runs,
+as described in the [migration plan](migration-plan.md#phase-1-create-the-lists).
+The Events calendar is not changed and keeps only the Tags column it has
+today.
+
+Each managed metadata column counts toward the SharePoint limit of 12
+lookup-type columns per query, the same as a lookup or person column. With
+four on every list, app queries and flows on the larger lists
+(`tmPeople`, `tmProgramApplications`, `tmConsultations`) must select only the
+columns they need.
+
+### Reference lists
+
+#### tmUmSchools (U-M Schools and Colleges)
+
+One row per University of Michigan school, college, or institute with
+appointing power. Source: `AppointingSchools` (30 rows).
+
+| Display name | Internal name | Type | Required | Source | Notes |
+|---|---|---|---|---|---|
+| Name | `Title` | Text, unique | Yes | `Title` | |
+| Campus | `Campus` | Choice: UM Ann Arbor, UM Flint, UM Dearborn | Yes | `Campus` | |
+| Website | `Website` | URL | | `Website` | Currently text; convert |
+| Aliases | `Aliases` | Note | | new | Other spellings, one per line, such as "Literature, Sciences, and the Arts". Used to match old School Affiliation values. |
+| Display Name | `DisplayName` | Calculated | | `DisplayName` | Name and campus, same formula |
+| Active | `Active` | Yes/No | | new | |
+| Notes, Tags, LegacyKey | | | | | |
+
+#### tmUmDepartments (U-M Departments)
+
+One row per standardized appointing department. Source: `Department`
+(254 rows).
+
+| Display name | Internal name | Type | Required | Source | Notes |
+|---|---|---|---|---|---|
+| Department | `Title` | Text | Yes | `Title` | Add the school in parentheses where the same name exists in two schools |
+| School | `UmSchool` | Lookup to tmUmSchools, indexed | Yes | `field_1` (text) | Matched by name or alias during migration |
+| MCommunity Prefixes | `McommunityPrefixes` | Note | | `Prefixes` | |
+| Active | `Active` | Yes/No | | new | |
+| LegacyKey | | | | | |
+
+`field_2` (Campus) and `DisplayTitle` are dropped. Campus comes from the
+school, and display formatting is done by the app.
+
+#### tmOrganizations (Organizations)
+
+One row per external organization: K-12 schools, districts, intermediate
+school districts, universities, health systems, foundations, community
+partners, vendors, and government agencies. The University of Michigan and
+Michigan Medicine are rows too, so every person can have an organization.
+Source: the `Company` and `School Affiliation` values on People, through the
+reviewed crosswalk described in the
+[organizations page](organizations-and-schools.md#seeding-organizations-from-current-values).
+
+| Display name | Internal name | Type | Required | Source | Notes |
+|---|---|---|---|---|---|
+| Name | `Title` | Text, unique, indexed | Yes | crosswalk | Official name |
+| Organization Type | `OrganizationType` | Choice: School, School district, Intermediate school district, University, Health system, Foundation, Community partner, Vendor, Government agency, Other | Yes | crosswalk | |
+| Parent Organization | `ParentOrganization` | Lookup to tmOrganizations, indexed | | crosswalk | A school points to its district; a district to its intermediate school district; Michigan Medicine to University of Michigan |
+| School Level | `SchoolLevel` | Choice: Elementary, Middle, High, K-12, Other | | crosswalk | Schools only |
+| Aliases | `Aliases` | Note | | crosswalk | Other names, one per line |
+| Website | `Website` | URL | | | |
+| Email | `Email` | Text | | | Main contact email, not a person's |
+| Phone | `Phone` | Text | | | |
+| Fax | `Fax` | Text | | | |
+| Mailing Address | `MailingAddress` | Note | | | |
+| City | `City` | Text | | | |
+| State/Province | `StateProvince` | Choice | | | Same options as People |
+| Country/Region | `CountryRegion` | Choice | | | Same options as People |
+| County | `County` | Text | | | Useful for Michigan school reporting |
+| NCES ID | `NcesId` | Text | | | Optional national school ID, for deduplication |
+| Display Name | `DisplayName` | Calculated | | | `=[Name]&IF(ISBLANK([City]),""," ("&[City]&")")`. Distinguishes schools with the same name in different districts. |
+| Active | `Active` | Yes/No | | | |
+| Notes, Tags, LegacyKey | | | | | |
+
+The contact lookups on the current Organizations list (`PrimaryContact`,
+`ProxyContact`, `SalesContact`, `TechnicalContact`, `LeadershipContact`) are
+replaced by rows in `tmOrganizationContacts`.
+
+#### tmTeams (Teams)
+
+Internal teams and cores. Source: `Teams List` (7 rows).
+
+| Display name | Internal name | Type | Required | Source | Notes |
+|---|---|---|---|---|---|
+| Team Name | `Title` | Text, unique | Yes | `Title` | |
+| Description | `Description` | Text | | `Description` | |
+| Shared Drive | `SharedDrive` | URL | | `Team_x0020_Drive` | |
+| Web Page | `WebPage` | URL | | `Team_x0020_WebPage` | |
+| Slack | `Slack` | URL | | `Slack` | |
+| Teams Account | `TeamsAccount` | Person | | `Teams` | |
+| GitHub | `GitHub` | URL | | `GitHub` | |
+| Team Calendar | `TeamCalendar` | URL | | `Team_x0020_Calendar` | |
+| MCommunity Group | `McommunityGroup` | Text | | `MCommunity_x0020_Group` | |
+| Team Leader | `TeamLeader` | Lookup to tmPeople | Yes | `Team_x0020_Leader` | |
+| Faculty Leads | `FacultyLeads` | Lookup to tmPeople, multi | | `FacultyLeads` | |
+| Team Members | `TeamMembers` | Lookup to tmPeople, multi | | `TeamMembers` | Small and stable, so a multi-value lookup is enough |
+| Team Member Accounts | `TeamMemberAccounts` | Person, multi | | `TeamMembersAccounts` | The members' Microsoft 365 accounts. The app writes this column when someone saves the team's members, which flow 285 does today. |
+| Active, Tags, LegacyKey | | | | | |
+
+Dropped: the five projected columns and `_hiddenTeamMemberEmails`.
+
+#### tmGroups (Groups)
+
+Groups of people. There are three types of group: MCommunity groups sync
+their members from MCommunity, community groups get their members from
+[community rules](#tmcommunityrules-community-rules), and manual groups are
+edited by hand. Mass email and reports read the members of every type from
+the same `tmGroupMemberships` list. Source: `Groups` (14 rows: 10 synced
+from MCommunity and 4 communities).
+
+| Display name | Internal name | Type | Required | Source | Notes |
+|---|---|---|---|---|---|
+| Group Name | `Title` | Text, unique | Yes | `Title` | |
+| Group Type | `GroupType` | Choice: MCommunity, Community, Manual | Yes | new; MCommunity when `Sync` is Yes, Community when the group has auto-add settings, Manual otherwise | |
+| Description | `Description` | Note | | `Description` | |
+| Group Leader | `GroupLeader` | Lookup to tmPeople | | `Group_x0020_Leader` | |
+| MCommunity Group | `McommunityGroup` | Text, unique | | `MCommunity_x0020_Group` | Same validation formula |
+| Teams Account | `TeamsAccount` | Person | | `Teams_x0020_Account` | |
+| Group Drive | `GroupDrive` | URL | | `Group_x0020_Drive` | |
+| Group Web Page | `WebPage` | URL | | `Group_x0020_WebPage` | |
+| Slack, GitHub, Calendar | same | URL | | same | |
+| Meeting Schedule | `MeetingSchedule` | Text | | `Meeting_x0020_Schedule` | |
+| Program | `Program` | Lookup to tmPrograms | | `Program` | The program this group belongs to. A community rule can add the members of every group in a program. |
+| Is Center Membership Group | `IsCenterMembershipGroup` | Yes/No | | new | Exactly one row is Yes. Replaces the Power Automate environment variable that holds the group ID. |
+| Display Name | `DisplayName` | Calculated | | `GroupDisplayName` | |
+| Active, Notes, Tags, LegacyKey | | | | | |
+
+Dropped: `GroupMembers` (a calculated link), the projected leader email,
+`Sync` (replaced by `GroupType` = MCommunity), and the auto-add columns
+`Programs` and `Teams`, which become rows in `tmCommunityRules`.
+
+#### tmPrograms (Programs)
+
+Top-level programs and offerings. Source: `Programs` (20 rows).
+
+| Display name | Internal name | Type | Required | Source | Notes |
+|---|---|---|---|---|---|
+| Program | `Title` | Text, unique | Yes | `Title` | |
+| Short Name | `ShortName` | Text | Yes | new; the text in parentheses in the current title, such as P2P | Used in cycle and application titles instead of parsing parentheses |
+| Description | `Description` | Note | | `Description` | |
+| Program Manager | `ProgramManager` | Lookup to tmPeople | | `Program_x0020_Manager` | |
+| Primary Team | `Team` | Lookup to tmTeams | | `Team` | |
+| Program Type | `ProgramType` | Choice: Grant, Research incubator, Peer to Peer, Presentation series, Ongoing program, Project, Other program | Yes | new | See [program types](#program-types) |
+| Tracking Mode | `TrackingMode` | Choice: People, Organizations; default People | Yes | new; Organizations for P2P | Tells the app and flows whether applications are per person or per organization |
+| Documents | `Documents` | URL | | `Documents` | |
+| Webpage | `Webpage` | URL | | `Webpage` | |
+| Active | `Active` | Yes/No | | new | |
+| Tags, LegacyKey | | | | | |
+
+Dropped: `_hiddenTmID`, `_hiddenTmNam`, `DisplayTemplateJSTemplateHidden`,
+and `MilestonesTemplate`. Each step in a program's template becomes a row
+in `tmProgramSteps`, as described under [program steps](#program-steps).
+
+#### Program types
+
+Every program has one type. The type does three things. Field settings can
+show a column for one type only. The app uses the type's word for a row in
+Program Applications. Reports can group programs by type.
+
+| Program type | Programs | The app calls each row |
+|---|---|---|
+| Grant | Impact Grants, Collaborative Minds Mini-Grants, Scholar Awards, Ouida Award, Michael Louis Smith Award, Eisenberg Prize | An application |
+| Research incubator | Research Incubator | An application |
+| Peer to Peer | P2P | A school |
+| Presentation series | DIGIT-MI, MCN, MDEN | An application |
+| Ongoing program | MeTRIC, Research Support, Member Engagement, PAVE, WMHS | An application |
+| Project | Automation Projects, Code Publishing | A project |
+| Other program | Psych Tank, Think Tank, Athletes Connected, Campus Mind Works | An application |
+
+An ongoing program runs all year and has no cycles. Automation Projects
+and Code Publishing are new programs that the migration adds. Each of
+their rows in Program Applications is one project, such as "EMA-CleanR",
+as described under [projects](#projects). The administrator can change a
+program's type at any time.
+
+#### tmConsultationTypes (Consultation Types)
+
+Source: `Services` (21 rows).
+
+| Display name | Internal name | Type | Required | Source | Notes |
+|---|---|---|---|---|---|
+| Consultation Type | `Title` | Text, unique | Yes | `Title` | |
+| Program | `Program` | Lookup to tmPrograms | | `Program` | |
+| Provided By | `Team` | Lookup to tmTeams | Yes | `ProvidedBy` | |
+| Description | `Description` | Note | | `Summary` | |
+| Active | `Active` | Yes/No | | new | |
+| Tags, LegacyKey | | | | | |
+
+Dropped: `hiddenProvidedBy`, `hiddenProgram`, `hiddenTeamMemberEmails`, and
+the projected team member emails. The app filters consultations by team
+and by program through the real lookups on `tmConsultations`.
+
+### People and their links
+
+#### tmPeople (People)
+
+One row per person. Source: `People` (2,303 rows). Columns not listed here
+keep their current internal name and type.
+
+| Display name | Internal name | Type | Required | Source | Notes |
+|---|---|---|---|---|---|
+| Full Name | `Title` | Text | | `Title` | |
+| UniqName | `UniqName` | Text, unique, indexed | Yes | `UniqName` | Same validation formula |
+| Contact Type | `ContactType` | Choice | Yes | `ContactType` | Same options |
+| Organization | `Organization` | Lookup to tmOrganizations, indexed | | `Company`, and `SchoolAffiliation` for K-12 values | Primary employer or school. See the organizations page for the rules. |
+| U-M School | `UmSchool` | Lookup to tmUmSchools, indexed | | `SchoolAffiliation` when the value is a U-M school | U-M contacts only |
+| Appointing Department | `AppointingDepartment` | Lookup to tmUmDepartments | | `Department0` | U-M people only. The correct department for reporting, including faculty whose MCommunity department is wrong because of a split appointment. |
+| Department | `Department` | Text | | `Department` (choice) | Filled from MCommunity for U-M people, and by hand for others when known, such as a school counselor's department. The 71-option choice list is dropped. |
+| Job Rank | `JobRank` | Choice | | `Job_x0020_Rank` | |
+| State/Province | `StateProvince` | Choice | | `State_x002f_Province` | |
+| Country/Region | `CountryRegion` | Choice | | `Country_x002f_Region` | |
+| Assistant | `Assistant` | Lookup to tmPeople | | new | The person to contact when scheduling with this person, such as a PI's administrative assistant |
+| Manager | `Manager` | Lookup to tmPeople | | new | Staff only. The person this staff member reports to, entered by hand on the person screen because the U-M directory does not list managers. When a reminder rule says to tell the manager, this person's overdue to-dos are added to the manager's daily summary. For a person who works on two teams, this is whoever they report to, even when that is the other team's leader. |
+| Locked Fields | `LockedFields` | Choice, multi: Name, Contact Type, Job Title, Job Rank, Department, Organization, U-M School, Phone Numbers, Website and Profiles | | new | Fields the MCommunity and Office 365 sync flows must not change. The app checks the field here when someone edits it by hand, so a corrected job title stays corrected. |
+| Daily Summary | `DailySummary` | Choice: Email, Microsoft Teams, Off; default Email | | new | Staff only. How this person gets the daily message that lists their to-dos. |
+| Center Member | `IsCenterMember` | Yes/No | | `CenterMember` (calculated) | Set by the group sync from the center membership group |
+| Is Primary Investigator | `IsPrimaryInvestigator` | Yes/No | | `PrimaryInvestigator` | |
+| Is Study Team Member | `IsStudyTeamMember` | Yes/No | | `StudyTeamMember` | |
+| Last Event Attendance Date | `LastEventAttendanceDate` | Date | | `LastEventAttndanceDate` | Spelling fixed |
+| Internal Speaker | `InternalSpeaker` | Yes/No | | `Internal_x0020_speaker_x003f_` | |
+| External Speaker | `ExternalSpeaker` | Yes/No | | `External_x0020_Speaker_x003f_` | |
+| Earned Media | `EarnedMedia` | Yes/No | | `Earned_x0020_Media_x003f_` | |
+| Profile Picture | `ProfilePictureURL` | Text | | `ProfilePictureURL` | Display name was an emoji |
+| System Version, System Flow | `SysVersion`, `SysFlow` | | | `_SysVersion`, `_SysFlow` | |
+| LegacyKey | | | | | |
+
+Unchanged columns: `TeamsAccount`, `Honorific`, `FirstName`, `LastName`,
+`Credentials`, `JobTitle`, `BusinessPhone`, `MobilePhone`, `Email`
+(calculated), `PreferredEmail`, `AdditionalEmail1`, `AdditionalEmail2`,
+`City`, `Biography`, `Notes`, `CenterMembershipJoinDate`, `ReferralSource`,
+`HasReceivedServices`, `LastServiceDate`, `HasAttendedEvents`,
+`ResearchAreas`, `ResearchMethodologies`, `Populations`, `TaxKeyword`,
+`MCommunityRole`, `DoNotContact`, `DisplayName`, `ContactName`, `Active`.
+The website, profile, and social media columns are in the next table.
+
+Dropped:
+
+- `Company`, `SchoolAffiliation`, `Department0`, `_hiddenSchool`,
+  `_SysProfile`, and the projected `Appointing_x0020_Department_x003`,
+  which the new lookups replace.
+- `Group_x0020_Membership`, which moves to `tmGroupMemberships`.
+- `PrimaryPI` and `PrimaryLab`, because they are hard to keep current.
+  They hold values for 17 and 4 people today.
+- `PrimaryTeamEngagement`, because people receive services from every core.
+  858 people have a value today. For staff, `TeamMembers` on `tmTeams`
+  records which teams they belong to, including a person on two teams. For
+  everyone else, community groups show which cores work with them, based on
+  their consultations, events, and applications.
+- `HomePhone`, `FaxNumber`, and `Address` (shown as Mailing Address), which
+  TrackMaster does not need. They hold values for 0, 3, and 1,458 people
+  today. Most mailing addresses are office addresses copied from the
+  directory, which MCommunity still has. `MobilePhone` and `BusinessPhone`
+  stay.
+
+Values in dropped columns stay in the archive lists and in the final JSON
+export.
+
+Website, profiles, and social media:
+
+| Display name | Internal name | Type | Source | What to enter |
+|---|---|---|---|---|
+| Website | `Website` | URL | `Website` | The person's professional or lab website |
+| Depression Center Profile | `DepressionCenterProfile` | URL | `DepressionCenterProfile` | Their profile page on the Depression Center website |
+| External Profile | `ExternalProfile` | URL | `ExternalProfile` | Their profile page at their department or organization |
+| Michigan Experts | `MichiganExperts` | Text | `MREID` | Profile link on experts.umich.edu. Filled by flow 304. |
+| ORCID iD | `OrcidId` | Text | `ORCID` | The iD only, such as 0000-0002-1825-0097 |
+| Scopus Author ID | `ScopusAuthorId` | Text | `Scopus` | The number only, without the scopus.com link |
+| LinkedIn | `LinkedIn` | Text | `LinkedIn` | Profile link, such as https://www.linkedin.com/in/name |
+| Bluesky | `Bluesky` | Text | `Bluesky` | Handle or profile link, such as @name.bsky.social |
+| X (Twitter) | `XTwitter` | Text | `Twitter` | Profile link, such as https://x.com/name |
+| GitHub | `GitHub` | Text | `GitHub` | Profile link, such as https://github.com/name. A GitLab link is fine too. |
+| Facebook | `Facebook` | Text | `Facebook` | Profile link. No one has a value today. |
+
+Each of these columns holds one account: the person's main one. When
+MCommunity or Michigan Experts lists an account, that is the main one. A
+person with a second X account or Scopus Author ID keeps it in `Notes`. No
+cell in the current data holds more than one account. The app shows each
+value as a link.
+
+Lookup budget: `tmPeople` has six lookup or person columns
+(`Organization`, `UmSchool`, `AppointingDepartment`, `TeamsAccount`,
+`Assistant`, `Manager`) and four managed metadata columns. With Created By
+and Modified By, that is exactly the SharePoint limit of 12 lookup-type
+columns per query. Keep each app query and flow at 12 or fewer by asking
+only for the columns it needs.
+
+#### tmOrganizationContacts (Organization Contacts)
+
+One row per person, organization, role, and period. Source: none today; the
+migration creates rows for principals when a P2P contact's job title says
+"Principal" or "Counselor", and the app fills the rest over time.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Title | `Title` | Text | | Filled by code: "Principal: Person Name at Organization Name" |
+| Organization | `Organization` | Lookup to tmOrganizations, indexed | Yes | |
+| Person | `Person` | Lookup to tmPeople, indexed | Yes | |
+| Role | `Role` | Choice: Primary contact, Executive contact, Principal, Counselor, Sales contact, Technical contact, Billing contact, Sponsor contact, Staff, Other | Yes | Executive contact is the owner, director, or superintendent. Sponsor contact is a person at a third party, such as a foundation, who handles the relationship. |
+| Start Date | `StartDate` | Date | | |
+| End Date | `EndDate` | Date | | Empty means current |
+| Is Current | `IsCurrent` | Calculated | | `=ISBLANK([End Date])` |
+| Notes, LegacyKey | | | | |
+
+The app enforces that one person has at most one current row per role
+per organization.
+
+#### tmGroupMemberships (Group Memberships)
+
+One row per person per group per membership period. Source: the
+`Group_x0020_Membership` multi-value lookup on People (1,266 people have at
+least one group).
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Title | `Title` | Text | | Filled by code: "Group Name: Person Name" |
+| Group | `Group` | Lookup to tmGroups, indexed | Yes | |
+| Person | `Person` | Lookup to tmPeople, indexed | Yes | |
+| Source | `Source` | Choice: MCommunity sync, Manual, Community rule, Migration | Yes | |
+| Joined Date | `JoinedDate` | Date | | For the center membership group, copied from `CenterMembershipJoinDate`; otherwise the migration date, since the current data has no history |
+| Left Date | `LeftDate` | Date | | Empty means current. The sync sets it instead of deleting the row. |
+| Is Current | `IsCurrent` | Calculated | | `=ISBLANK([Left Date])` |
+| Notes, LegacyKey | | | | |
+
+The community flow adds and ends only rows whose `Source` is Community
+rule. It never changes rows added by hand or by the migration.
+
+#### tmCommunityRules (Community Rules)
+
+One row per rule that adds people to a community group. A community is the
+set of people who match any of its rules. Source: the `Programs` and
+`Teams` auto-add columns on the 4 current community groups.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Title | `Title` | Text | | Filled by code, such as "Mobile Technologies community: Consultations by Mobile Technologies" |
+| Community | `Community` | Lookup to tmGroups, indexed | Yes | A group whose type is Community |
+| Rule Type | `RuleType` | Choice: Consultations, Events, Program applications, Group members | Yes | |
+| Team | `Team` | Lookup to tmTeams | | Consultations whose type belongs to this team. Events and applications whose program belongs to this team. |
+| Program | `Program` | Lookup to tmPrograms | | Consultations, events, and applications for this program. For Group members, every group that belongs to this program. |
+| Source Group | `SourceGroup` | Lookup to tmGroups | | Group members only: the group whose current members are added |
+| Attended Only | `AttendedOnly` | Yes/No | | Events only. No adds everyone who registered or attended. |
+| Accepted Only | `AcceptedOnly` | Yes/No | | Program applications only. No adds everyone who applied. |
+| Months to Look Back | `MonthsToLookBack` | Number | | Only activity in this many months before today. Empty means any time. |
+| Active | `Active` | Yes/No | | |
+| Notes, LegacyKey | | | | |
+
+Who each rule type adds:
+
+| Rule type | People added |
+|---|---|
+| Consultations | The attendees and the PI of each matching consultation |
+| Events | Each person in `tmEventParticipants` for a matching event |
+| Program applications | The applicant, the primary contact, and the application contacts of each matching application whose status is not Inquiry. With Accepted Only, only applications that are Accepted or Completed. |
+| Group members | The current members of the source group, or of every group in the chosen program |
+
+Each rule needs a team, a program, or a source group. The app checks this
+when the rule is saved.
+
+Example: the Mobile Technologies community has five rules. Consultations
+by the Mobile Technologies team, Events by the Mobile Technologies team,
+and one Group members rule for each of three related groups. The events
+rule covers events for any program the team runs.
+
+A daily flow reads every active rule, works out who matches, adds a
+`tmGroupMemberships` row with `Source` = Community rule for each new match,
+and sets `LeftDate` on Community rule rows for people who no longer match
+any rule. That only happens when a rule uses Months to Look Back, or when a
+rule is changed or turned off.
+
+### Program tracking
+
+#### tmProgramCycles (Program Cycles)
+
+One row per program per cycle. A program does not need cycles. Only 4 of
+the 20 current programs have any: Impact Grants, Research Incubator, P2P,
+and Psych Tank. Source: `ProgramSummary` (16 rows).
+
+| Display name | Internal name | Type | Required | Source | Notes |
+|---|---|---|---|---|---|
+| Title | `Title` | Text | | `Title` | Filled by code as "Short Name Cycle", such as "P2P 2025-2026" |
+| Program | `Program` | Lookup to tmPrograms, indexed | Yes | `Program` | |
+| Cycle | `Cycle` | Choice | Yes | `Cycle` | Same options |
+| Status | `Status` | Choice | Yes | `Status` | Same options |
+| Cycle Start Date, Cycle End Date | `StartDate`, `EndDate` | Calculated | | same | |
+| Pre-Launch Date, Application Opening Date, Application Closing Date, Final Decision Date | same | Date | | same | |
+| Award or Presentation Date | `PresentationDate` | Date | | `PresentationDate` | |
+| Feedback Survey Date | `FeedbackSurveyDate` | Date | | `FinalFollowUpDate` | |
+| Application Link | `ApplicationLink` | URL | | same | |
+| Related Email Outreach | `RelatedEmails` | Lookup to tmEmailTracker, multi | | `RelatedEmail` | |
+| Research taxonomy, Tags, Notes, SysVersion, SysFlow, LegacyKey | | | | | |
+
+The cycle has no stored totals. The app calculates these numbers from the
+cycle's applications and their budget entries each time it shows a cycle:
+
+| Number | How the app calculates it |
+|---|---|
+| Applicants | Applications in the cycle with any status except Inquiry |
+| Recipients | Applications that are Accepted or Completed |
+| Total award amount | Sum of the Budget entries on the cycle's applications |
+| Average award amount | Total award amount divided by the number of recipients |
+| Acceptance rate | Recipients divided by applicants |
+
+Dropped: `ApplicantsCount`, `ParticipantsCount`, `TotalAwardAmount`,
+`AverageAwardAmount`, and `AcceptanceRate` (calculated by the app
+instead), `ApplicantsCalculated`, `ParticipantsCalculated`, and
+`TotalAwardCalculated` (older copies of the same numbers),
+`_hiddenProgram`, `_hiddenProgramID`, and the two projected team columns.
+Where an old total differs from what the app calculates, the migration
+writes the old numbers into the cycle's notes, as described in the
+[migration plan](migration-plan.md#tmprogramcycles-from-programsummary).
+
+#### tmProgramApplications (Program Applications)
+
+One row each time a person or an organization takes part in a program,
+from first contact to the final outcome: an application to a grant cycle,
+a school's year in P2P, or a project. The applicant is a person for most
+programs and an organization for P2P. People who ask about a program but
+never apply stay on the list with the status Inquiry, so there is no
+separate list of prospects to copy from. Source:
+`ProgramParticipantTracking` (182 rows).
+
+| Display name | Internal name | Type | Required | Source | Notes |
+|---|---|---|---|---|---|
+| Title | `Title` | Text | | `Title` | Filled by the app: "Cycle Title: Applicant or Organization". Without a cycle, "Short Name: Applicant or Organization". For a project, "Short Name: Project Name". |
+| Program | `Program` | Lookup to tmPrograms, indexed | Yes | derived from cycle | Picked by the person, or filled in by the app from the cycle |
+| Program Cycle | `ProgramCycle` | Lookup to tmProgramCycles, indexed | | `ProgramCycle` | Empty for a program that has no cycles. When the program has cycles and this is empty, the app warns and saves anyway. |
+| Project Name | `ProjectName` | Text | | new | The name of a project, such as "EMA-CleanR". Shown for the Project type through field settings. |
+| Applicant | `Applicant` | Lookup to tmPeople, indexed | | `Participant` | Filled in when the program tracking mode is People |
+| Organization | `Organization` | Lookup to tmOrganizations, indexed | | `Participant:_hiddenSchool` matched to an organization | Filled in when the tracking mode is Organizations |
+| Sponsor Organization | `SponsorOrganization` | Lookup to tmOrganizations | | new | The foundation or partner running the program for this school, if any |
+| Primary Contact | `PrimaryContact` | Lookup to tmPeople | | `PrimaryContact` | |
+| Status | `Status` | Choice: Inquiry, Applied, Under review, Accepted, Completed, Declined, Withdrawn; default Inquiry | Yes | `Status` and `ApprovalStatus` | See the status table below |
+| Legacy Status | `LegacyStatus` | Text | | `Status` and `ApprovalStatus` | The old values, such as "Closed; Rejected". Not shown on forms. |
+| Assignee | `Assignee` | Person | | `Assignee` | The staff member handling this application |
+| Application Date | `ApplicationDate` | Date | | same | Labeled Start Date for the Project type through field settings |
+| Next Follow Up Date | `FollowUpDate` | Date | | same | |
+| Closed Date | `ClosedDate` | Date | | same | Set by the app when the status changes to Completed, Declined, or Withdrawn. Labeled End Date for the Project type. |
+| Publications | `Publications` | Note | | same | |
+| External Grants | `ExternalGrants` | Note | | same | |
+| Result Links | `ResultLinks` | Note | | new | Web addresses of what a project produced, such as a knowledge base article or a code repository, one per line. Shown for the Project type through field settings. |
+| Referred By | `ReferredBy` | Lookup to tmPeople | | `ReferredBy` | |
+| Related Email Outreach | `RelatedEmails` | Lookup to tmEmailTracker, multi | | `RelatedEmail` | |
+| Research taxonomy, Tags, Notes, SysVersion, SysFlow, LegacyKey | | | | | |
+
+The application has no stored totals and no step columns. Each time the
+app shows an application, it calculates the total awarded, the total
+spent, and the balance from
+[tmProgramBudgetEntries](#tmprogrambudgetentries-program-budget-entries),
+and finds the next step in
+[tmApplicationSteps](#tmapplicationsteps-application-steps).
+
+Every program uses the same status stages:
+
+| Status | Meaning |
+|---|---|
+| Inquiry | Asked about the program but has not applied |
+| Applied | Sent an application or a letter of intent |
+| Under review | The program is reviewing the application |
+| Accepted | Selected or awarded, and taking part |
+| Completed | Finished the program |
+| Declined | The program turned the application down or did not fund it |
+| Withdrawn | The applicant decided not to take part, before or after applying |
+
+There is no Closed status. Today's Closed rows become Completed, Declined,
+or Withdrawn, based on their approval status, and `ClosedDate` still
+records when the application ended.
+
+Decision steps that differ by program, such as a letter of intent review
+or a site visit, are [program steps](#program-steps), not extra status
+values. For a project, the app shows the status Accepted as "In
+progress". The stored value stays Accepted, so reports use the same seven
+values for every program.
+
+Dropped: `ApprovalStatus` (merged into `Status`, with the old values in
+`LegacyStatus`), the 36 `L1` to `L9` columns and the 7 balance columns
+(moved to `tmProgramBudgetEntries`), `Milestones` (each row of the table
+becomes a row in `tmApplicationSteps`), `TotalAwardAmount`,
+`TotalExpenseAmount`, and `TotalBalanceAmount` (calculated by the app),
+`MentorsCount` and `ParticipantsCount` (empty or zero on all 182 rows; the
+steps hold these numbers now), the rating and likes columns, and the nine
+projected columns.
+
+#### Program steps
+
+A program's steps are its checklist: the things that happen, in order, for
+each applicant, school, or project. Examples are "Submit full proposal"
+for a grant and "Mentor training attendance" for P2P. The steps are used
+exactly as each program manager wrote them. Two lists hold them:
+
+- [tmProgramSteps](#tmprogramsteps-program-steps) has one row per step on a
+  program's checklist.
+- [tmApplicationSteps](#tmapplicationsteps-application-steps) has one row
+  per step on one application, with its dates and numbers.
+
+TrackMaster works this way today, with a milestones template on the
+program and a copy of it on each tracking row. The difference is that each
+step is now a row with typed columns instead of a line in a table inside a
+text box.
+
+The app uses the steps like this:
+
+1. When someone adds an application, the app adds a row to
+   `tmApplicationSteps` for each active step of the program and each
+   active shared step, in order. A later change to the program's checklist
+   affects new applications only.
+2. The application screen shows the steps in order as a checklist.
+   Checking a step saves today's date as its completed date, and the
+   person can change the date.
+3. The app shows the first step in order that is not complete as the next
+   step, and skips optional steps. This is how a team sees where each
+   school or applicant is. The app works it out each time, and no column
+   stores it.
+4. The app warns and never blocks. When someone checks off a step while
+   an earlier one is still open, the app says so and saves anyway.
+5. A step that asks for a number is complete when it has both the
+   completed date and the number. A step that asks for an amount spent is
+   complete when it also has the amount. When one is missing, the app
+   warns, saves what was entered, and shows what the step still needs,
+   such as "Needs a number".
+6. The app saves the amount spent as an Expense row in
+   [tmProgramBudgetEntries](#tmprogrambudgetentries-program-budget-entries)
+   that points to the step, so all money is in one list.
+7. The team can add a second row of the same step to an application, such
+   as a second education activity in one school year.
+8. An application with no steps has an "Add the program's steps" button.
+9. When a program step has a value in Sets Status, completing the step
+   sets the application to that status, such as Completed for a closeout
+   step.
+
+Due dates start empty. The team types a due date on a step when it has
+one. Default due dates based on a cycle date or the start date can be
+added later as settings on the program step, without changing any
+existing rows.
+
+Today, 3 of the 20 programs have a milestones template with step names:
+Impact Grants (15 steps), Research Incubator (18), and P2P (15). The other
+17 templates are empty tables. The migration creates all 48 as program
+steps. It also creates an application step for every step row in the 182
+tracking rows: 2,742 rows, 1,320 for Impact Grants and 1,422 for Research
+Incubator. Only 8 of the 182 tracking rows have any completed date, all
+for Impact Grants.
+
+Today, flow 295 sets the follow-up date 180 days after an application
+reaches "Completed - Final Survey Pending", as a prompt to send a final
+survey. The new design has no automatic survey reminder. A team that wants
+one sets a follow-up date by hand, or the administrator adds a reminder
+rule with Days After set to 180.
+
+#### tmProgramSteps (Program Steps)
+
+One row per step on a program's checklist. Source: the `MilestonesTemplate`
+table on each `Programs` row (48 steps across 3 programs), plus one new
+shared step.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Step | `Title` | Text | Yes | The step name as the program manager wrote it, such as "Mentor training attendance" |
+| Program | `Program` | Lookup to tmPrograms, indexed | | Empty means every program shares the step |
+| Step Order | `StepOrder` | Number | Yes | Position on the checklist. The migration numbers the steps 10, 20, 30, and so on, so a team can put a new step between two others. |
+| Is Optional | `IsOptional` | Yes/No | | The app never shows an optional step as the next step |
+| Number Label | `NumberLabel` | Text | | What number the step asks for, such as "Mentors" or "Surveys taken". Empty means the step asks for no number. |
+| Has Expense | `HasExpense` | Yes/No | | Yes when the team reports an amount spent with this step, such as a P2P education activity |
+| Expense Category | `ExpenseCategory` | Choice: the Category options in tmProgramBudgetEntries | | The category of the Expense row the app adds for this step |
+| Sets Status | `SetsStatus` | Choice: the Status options in tmProgramApplications | | When someone completes the step, the app sets the application to this status. Empty means the status does not change. The migration leaves it empty. |
+| Active | `Active` | Yes/No, default Yes | | No keeps the step off new applications. Applications that already have the step keep it. |
+| Notes, LegacyKey | | | | `Programs:<program id>:Step:<position>` |
+
+The shared step is "Inquired", with no program and Step Order 0. Every
+new application gets it. The app fills in its completed date when the
+application is added: the form submission date when the application comes
+from the form review screen, the consultation date when a project starts
+from a consultation, and today's date otherwise. The person can change it.
+
+The migration sets Is Optional to Yes on the six steps whose names start
+with "(Optional)": four for Impact Grants and two for Research Incubator.
+
+Ten of the 15 P2P steps ask for a number, and three of those also ask for
+an amount spent. The migration sets these columns from the table below,
+matched by the step's position in the template. The step names are
+shortened here. The migration copies them exactly as written.
+
+| Position | P2P step | Number Label | Has Expense | Expense Category |
+|---|---|---|---|---|
+| 1 | School participates | Students at the school | | |
+| 2 | Mentor training attendance | Mentors | | |
+| 3 | Education conference attendance | P2P students | | |
+| 4 | Pre-test with P2P members | Surveys taken | | |
+| 5 | Pre-test with the general school population | Surveys taken | | |
+| 9 | Education activity | Participants | Yes | Education Activities |
+| 10 | Recognition activity | Participants | Yes | Recognition Activities |
+| 11 | Promotion activity | Participants | Yes | Promotion Activities |
+| 12 | Post-test with P2P members | Surveys taken | | |
+| 13 | Post-test with the general school population | Surveys taken | | |
+
+The other five P2P steps ask for a date only: proposal received, proposal
+reviewed, proposal feedback provided, mentor end-of-year feedback, and
+closeout. No Impact Grants or Research Incubator step asks for a number.
+
+#### tmApplicationSteps (Application Steps)
+
+One row per step on one application. Source: the `Milestones` table on
+each `ProgramParticipantTracking` row (2,742 step rows today).
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Step | `Title` | Text | Yes | Copied from the program step when the row is added, so a later rename does not change past applications |
+| Application | `Application` | Lookup to tmProgramApplications, indexed | Yes | |
+| Program Step | `ProgramStep` | Lookup to tmProgramSteps | Yes | The checklist row this step came from. The app reads Is Optional, Number Label, Has Expense, and Sets Status from it. |
+| Program | `Program` | Lookup to tmPrograms, indexed | Yes | Written by the app from the application, so the app and reminder rules can filter steps by program |
+| Program Cycle | `ProgramCycle` | Lookup to tmProgramCycles, indexed | | Written by the app from the application, so one query returns every step in a cycle. Empty when the application has no cycle. |
+| Step Order | `StepOrder` | Number | Yes | Copied from the program step |
+| Due Date | `DueDate` | Date, indexed | | Typed by the team. Empty unless someone fills it in. |
+| Completed Date | `CompletedDate` | Date | | When the step was done |
+| Reported Number | `ReportedNumber` | Number | | The number the step asks for, such as 12 mentors. The label comes from the program step. |
+| Notes, LegacyKey | | | | `ProgramParticipantTracking:<id>:Step:<position>` |
+
+The amount spent on a step is not a column here. It is an Expense row in
+`tmProgramBudgetEntries` whose Step column points to this row.
+
+`Program` and `ProgramCycle` are copies of the application's values, not
+totals. SharePoint cannot filter one list by a column that is two lookups
+away, so the app writes both when it adds the steps and updates them if
+someone moves the application to another cycle.
+
+This list grows faster than any other except To-dos: 16 to 19 rows for
+each new application in a program that has a checklist. The app always
+filters it by `Application`, `ProgramCycle`, or `Program`, and reminder
+rules filter it by `DueDate`. All four are indexed, so the list can grow
+past 5,000 rows.
+
+#### tmProgramApplicationContacts (Program Application Contacts)
+
+People attached to an application with a role. For P2P this is where
+mentors, the principal, the counselor, and the sponsor contact for that
+school year are recorded.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Title | `Title` | Text | | Filled by code |
+| Application | `Application` | Lookup to tmProgramApplications, indexed | Yes | |
+| Person | `Person` | Lookup to tmPeople, indexed | Yes | |
+| Role | `Role` | Choice: Applicant, Principal investigator, Co-investigator, Mentor, Student leader, Primary contact, Sponsor contact, Principal, Counselor, Other | Yes | |
+| Notes, LegacyKey | | | | |
+
+#### tmProgramBudgetEntries (Program Budget Entries)
+
+One row per budget or expense line on an application, with no limit on the
+number of lines. Money given to an applicant or a school is a Budget line.
+Extra money given later is another Budget line with its own date. Money
+spent is an Expense line, and when the team reports it with a step, the
+line points to that step. Source: the nine `L1` to `L9` column groups (Item,
+Category, Date, Amount) on each tracking row. Only one row in the current
+data uses `L2`, and `L1` holds the default "Budget Allocation" line on every
+row. The columns existed only to make the standard edit form usable; the
+program tracking screen in the app edits lines as rows instead.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Item | `Title` | Text | Yes | From `LnItem`, such as "Budget Allocation" or "Pizza night" |
+| Application | `Application` | Lookup to tmProgramApplications, indexed | Yes | |
+| Entry Type | `EntryType` | Choice: Budget, Expense | Yes | Budget is money awarded or allocated. Expense is money spent. From the sign of `LnAmount`. |
+| Step | `Step` | Lookup to tmApplicationSteps | | The step this amount was spent on, such as a P2P education activity. Empty for every other line. |
+| Category | `Category` | Choice: General, Campaign, Conference, Education Activities, Food and Snacks, Promotion Activities, Recognition Activities | Yes | From `LnCategory` |
+| Entry Date | `EntryDate` | Date | | From `LnDate` |
+| Amount | `Amount` | Currency, minimum 0 | Yes | Always entered as a positive number. From the absolute value of `LnAmount`. |
+| Signed Amount | `SignedAmount` | Calculated (currency) | | `=IF([Entry Type]="Expense",-[Amount],[Amount])`. Adding this column up gives the balance. |
+| Notes, LegacyKey | | | | `ProgramParticipantTracking:<id>:L<n>` |
+
+No column stores a total. Each time the app shows an application, it adds
+up these rows to get the total awarded, the total spent, the balance, and
+the balance in each category. The seven per-category balance columns on
+the current list (General Balance, Campaign Balance, and so on) are
+dropped.
+
+Example: one school's year in P2P.
+
+| Entry Date | Item | Entry Type | Amount | Category | Step |
+|---|---|---|---|---|---|
+| 2025-09-05 | Budget Allocation | Budget | 1,000.00 | General | |
+| 2025-11-12 | Education activity | Expense | 350.00 | Education Activities | Education activity |
+| 2026-02-03 | Recognition activity | Expense | 500.00 | Recognition Activities | Recognition activity |
+| 2026-03-01 | Extra allocation | Budget | 300.00 | General | |
+| 2026-04-20 | Promotion activity | Expense | 400.00 | Promotion Activities | Promotion activity |
+
+The school received 1,300.00, spent 1,250.00, and has 50.00 left.
+
+#### Projects
+
+A project is work for a person that runs over weeks or months, such as
+"Sleep Data Automation for Fitbit" or "EMA-CleanR". It usually starts
+with a meeting, has more meetings along the way, produces something such
+as a knowledge base article, a code repository, or a publication, and has
+an end date. Projects use the same lists as applications, so they get
+steps, contacts, a status, and to-dos without a separate set of lists.
+
+- Each kind of project is a program with the type Project. The migration
+  adds two: Automation Projects and Code Publishing.
+- Each project is one row in `tmProgramApplications`, with no cycle. The
+  person who asked for the work is the applicant, and Project Name holds
+  the name. The app shows Application Date as Start Date and Closed Date
+  as End Date.
+- A project uses the statuses Inquiry, Accepted, Completed, Declined, and
+  Withdrawn. The app shows Accepted as "In progress".
+- Each meeting is a consultation whose Project or Application column
+  points to the project. The consultation screen has a "Start a project"
+  button. It adds the project with the consultation's PI as the applicant
+  and the consultation date as the start date, then links the two.
+- Results go in Result Links on the project. A publication can point to
+  the project through its Projects and Applications column.
+
+The same link works for other programs. A Research Incubator kickoff
+meeting, for example, can point to that person's application.
+
+### Activity lists
+
+#### tmConsultations (Consultations)
+
+Source: `Engagement History` (265 rows).
+
+| Display name | Internal name | Type | Required | Source | Notes |
+|---|---|---|---|---|---|
+| Title (Optional) | `Title` | Text | | `Title` | |
+| Attendees | `Attendees` | Lookup to tmPeople, multi | Yes | `Recipient` | The people who received the consultation. Staff from the providing team are not listed here. |
+| Project PI or Main Contact | `PI` | Lookup to tmPeople, indexed | Yes | `PI` | |
+| Consultation Date | `ConsultationDate` | Date | Yes | `Date` | |
+| Consultation Type | `ConsultationType` | Lookup to tmConsultationTypes, indexed | Yes | `ServicesReceived` | |
+| Team | `Team` | Lookup to tmTeams | | projected `Service_x0020_Type_x003a_hiddenP` | Written by the app from the consultation type |
+| Program | `Program` | Lookup to tmPrograms | | projected `Service_x0020_Type_x003a_hiddenP0` | Same |
+| Project or Application | `Application` | Lookup to tmProgramApplications, indexed | | new | The project or application this meeting belongs to, if any. See [projects](#projects). |
+| Follow Up Deadline | `FollowUpDate` | Date | | same | |
+| Notebook Link | `NotebookLink` | Note | | `Notebook` | |
+| Fiscal Year, Calendar Year | same | Calculated | | same | |
+| Publications | `Publications` | Note | | same | |
+| Funding | `Funding` | Note | | `ExternalGrants` | |
+| Status | `Status` | Choice | | same | |
+| Active | `Active` | Calculated | | same | |
+| Submission Date, Resubmission Date | same | Date | | same | |
+| Grant Features | `GrantFeatures` | Choice, multi | | same | |
+| Amount Requested, Amount Awarded | same | Currency | | same | |
+| Term of Funding (Months) | `FundingTermMonths` | Number | | `FundingTerm` | |
+| Grant Start Date | `GrantStartDate` | Date | | same | |
+| Assignee | `Assignee` | Person | | same | The staff member leading the consultation |
+| Related Email Outreach | `RelatedEmails` | Lookup to tmEmailTracker, multi | | `RelatedEmail` | |
+| Referral Source | `ReferralSource` | Text | | same | |
+| Research taxonomy, Tags, Notes, SysVersion, SysFlow, LegacyKey | | | | | |
+
+Dropped: the seven projected columns.
+
+A consultation is one meeting on one date. Today 49 people have two or
+more consultations, and no column connects those rows. `Application`
+connects the meetings that belong to one project or application.
+
+Lookup budget: with `Application`, `tmConsultations` has eight lookup or
+person columns and four managed metadata columns. That is the SharePoint
+limit of 12 lookup-type columns per query before Created By and Modified
+By, so each app query and flow must ask only for the columns it needs.
+
+There is no column for staff who attended. The consultation type shows
+which team provided the consultation, and `Assignee` shows who led it. When
+someone picks an attendee who is a member of the providing team, the app
+asks them to confirm, and reports that count consultation recipients leave
+those team members out the same way. Add a Staff Attendees column only if
+the center needs to report staff time.
+
+#### tmEvents (Events)
+
+Hosted events with summary and reporting data. Source: `Event Attendance`
+(170 rows), shown today as "Event Summary".
+
+| Display name | Internal name | Type | Required | Source | Notes |
+|---|---|---|---|---|---|
+| Event Title | `Title` | Text, unique | Yes | `Title` | |
+| Event Date | `EventDate` | Date | Yes | same | |
+| Program | `Program` | Lookup to tmPrograms, indexed | | `Program` | |
+| Overall Rating | `OverallRating` | Number | | same | |
+| Calculate Totals Automatically | `AutoCalculateCounts` | Yes/No | | same | |
+| # Registrants | `RegistrantsCount` | Number | | same | Maintained by code when the flag is on |
+| # Attendees | `AttendeesCount` | Number | | same | |
+| Event Location | `EventLocation` | Note | | same | |
+| Event Webpage | `Webpage` | URL | | same | |
+| Shared Folder | `SharedFolder` | URL | | same | |
+| Event Recording | `EventRecording` | URL | | `Video` | |
+| Center Expenses | `CenterExpenses` | Currency | | `Expenses` | |
+| Total Cost | `TotalCost` | Currency | | `Cost` | |
+| Event Description | `EventDescription` | Note | | same | |
+| Event Year-Month, Fiscal Year, Calendar Year | same | Calculated | | same | |
+| Research taxonomy, Tags, Notes, LegacyKey | | | | | |
+
+Dropped: `Registrants`, `Attendees0`, `Speakers`, `Vendors` (moved to
+`tmEventParticipants`).
+
+#### tmEventParticipants (Event Participants)
+
+One row per person per event.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Title | `Title` | Text | | Filled by code |
+| Event | `Event` | Lookup to tmEvents, indexed | Yes | |
+| Person | `Person` | Lookup to tmPeople, indexed | Yes | |
+| Role | `Role` | Choice: Participant, Speaker, Vendor | Yes | From which multi-value lookup held the person |
+| Registered | `Registered` | Yes/No | | Yes if the person was in `Registrants` |
+| Attended | `Attended` | Yes/No | | Yes if the person was in `Attendees0` |
+| Notes, LegacyKey | | | | `Event Attendance:<event id>:<person id>` |
+
+A person who both registered and attended gets one row with both flags set.
+
+#### tmPublications, tmCitations, tmReferrals, tmDoNotContact
+
+These change internal list name and lookup targets only, with a few column
+renames:
+
+| List | Column renames | Lookup targets |
+|---|---|---|
+| tmPublications | `RelatedEmail` to `RelatedEmails` | `PI`, `Authors` to tmPeople; `Consultations` to tmConsultations; `Programs` to tmPrograms; `Applications` to tmProgramApplications (new); `RelatedEmails` to tmEmailTracker |
+| tmCitations | none | `Publication` to tmPublications |
+| tmReferrals | none | `Client` to tmPeople; `ReferredByTeam`, `ReferredToTeam` to tmTeams |
+| tmDoNotContact | `LinkedPeople` to `Person` | `Person` to tmPeople |
+
+`tmPublications` also gets one new column, Projects and Applications
+(`Applications`), a multi-value lookup to tmProgramApplications. With it, a
+publication can point to the project or application it came from. The
+`Consultations` and `Programs` lookups stay, although both are empty on
+all 434 rows today.
+
+Projected columns (`Authors_x003a_UniqName`, `Client_x003a_Email`, and so
+on) are dropped everywhere. The app and reports read them through the
+lookup.
+
+#### tmEmailTracker (Email Tracker)
+
+Source: `EmailTracker` (7 rows).
+
+| Display name | Internal name | Type | Source | Notes |
+|---|---|---|---|---|
+| Email Subject | `Title` | Text | same | |
+| Date Sent | `DateSent` | Date | same | |
+| Email Recipients | `EmailRecipients` | Note | same | |
+| Sender | `Sender` | Person | same | |
+| Team | `Team` | Lookup to tmTeams | same | |
+| Program | `Program` | Lookup to tmPrograms | same | |
+| Message | `Message` | Note | same | |
+| Email Recipients in People List | `EmailRecipientsPeople` | Lookup to tmPeople, multi | same | |
+| Group Recipients | `GroupRecipients` | Lookup to tmGroups, multi | same | |
+| Results and Outcomes | `Outcomes` | Note | `Notes` | Renamed so `Notes` keeps its usual meaning |
+| # Recipients | `TotalRecipients` | Number | same | |
+| # Existing Contacts | `ExistingContactsCount` | Number | `PeopleCount` | |
+| # New Contacts | `NewContactsCount` | Number | `NewPeopleCount` | |
+| Email Open Rate, Email Click Rate | same | Number | same | |
+| Copy Tags to Recipients | `CopyTagsToRecipients` | Yes/No | `TagsSync` | |
+| Display Name | `DisplayName` | Calculated | `EmailDisplayName` | |
+| Tags, SysVersion, SysFlow, LegacyKey | | | | |
+
+#### tmFormSubmissions (Forms and Surveys)
+
+One row per form or survey submission. A submission is also the record of
+an inquiry, such as a school asking about P2P. Every submission adds a
+to-do for the team that runs the program named on the form, so someone
+reviews it. When the sender is not already in `tmPeople`, the submission
+keeps their details as typed and waits for that review, instead of a flow
+creating a person for everyone who writes in. Source: `FormSubmissions`
+(219 rows, all with a program).
+
+| Display name | Internal name | Type | Source | Notes |
+|---|---|---|---|---|
+| Title | `Title` | Text | same | |
+| Form Type | `FormType` | Choice | same | |
+| Submitter | `Submitter` | Lookup to tmPeople, indexed | same | Set by the flow when the email matches a person, or by the team during review |
+| Submitter Name | `SubmitterName` | Text | new | As typed on the form |
+| Submitter Email | `SubmitterEmail` | Text, indexed | new | As typed on the form |
+| Submitter Organization | `SubmitterOrganization` | Text | new | As typed on the form, such as a school name |
+| Review Status | `ReviewStatus` | Choice: New, Linked, Added, Dismissed; default New | new | Whether the sender is in `tmPeople`. See below. |
+| Organization | `Organization` | Lookup to tmOrganizations | new | For P2P and partner forms, the school or district the form is about |
+| Program | `Program` | Lookup to tmPrograms, indexed | same | |
+| Team | `Team` | Lookup to tmTeams | projected team | Written by code from the program |
+| Source | `Source` | Text | same | |
+| Details | `Details` | Note | same | |
+| Membership Requested | `MembershipRequested` | Yes/No | `RequestMembership` | |
+| Tags, LegacyKey | | | | |
+
+| Review status | Meaning |
+|---|---|
+| New | The sender did not match anyone in `tmPeople`, and the team has not decided what to do yet. |
+| Linked | The submission is linked to an existing person, by the flow or by the team. |
+| Added | The team added the sender as a new person. |
+| Dismissed | The team decided no person record is needed. |
+
+When a submission arrives, the flow looks for a person whose UniqName,
+preferred email, or additional email matches the submitter email. If one
+matches, it sets `Submitter` and Linked. If the email ends in `@umich.edu`
+or `@med.umich.edu`, the flow adds the person as it does today, because the
+directory fills in their details. For any other email, it adds no person
+and sets New. Every submission is saved in this list, whoever sent it.
+
+Then the flow adds one to-do, "Review form submission", for the team that
+runs the form's program, whoever the sender is. It is a team to-do: one
+row that any member can finish. The flow fills Match Key with
+`Form:<submission ID>`, so a rerun does not add a second one. The team
+checks the to-do off on the app's form review screen. When the review
+status is New, the screen first asks the team to add the person, link the
+submission to someone already in TrackMaster, or dismiss it. For a P2P
+inquiry, the same screen can also record the person's role at the school
+and add an application with the status Inquiry.
+
+### Administration lists
+
+| List | Source | Changes |
+|---|---|---|
+| tmAutomations | `AutomationFlows` (66 rows) | Rename only. Same columns. |
+| tmAutomationRequests | `AutomationRequests` (152 rows, not migrated) | Created empty. `PI` points to tmPeople, `Event` to tmEvents, `Group` to tmGroups, `Flow` to tmAutomations. Projected columns dropped. The 152 past requests are logs and stay in the archive. When a JavaScript import page replaces the spreadsheet import flows, this list and flow 162 can be retired. |
+| tmDigitalAssets | `Shared Digital Assets Tracker` (76 rows) | `AssetID` to `AssetId`, `Team` display name stays "Owner". |
+
+### Lists kept as they are
+
+The Events calendar (`Events`, template 106) is not changed at all. It is
+the SharePoint events list, synced with Outlook, and its columns cannot be
+customized. Its name, columns, and data stay as they are, and no other list
+looks it up.
+
+Two of its columns hold the names of programs and teams as fixed choices:
+
+- `Program` (choice) lists program titles. Flow 287 rewrites these choices
+  from the Programs list whenever a program changes. After cutover it reads
+  from `tmPrograms` instead.
+- `Category` (choice, required) lists team and topic names, such as
+  Communication, Membership, and Mobile Technologies. No flow syncs these
+  choices today, so the administrator edits them by hand when a team is
+  added or renamed. Flow 259 copies the chosen category to Outlook.
+
+Both columns stay choice columns. Reports that need to join a calendar
+event to a program match on the program title.
+
+### App settings, reminders, and to-dos
+
+#### tmFieldSettings (Field Settings)
+
+Controls which columns each team, program type, or program sees on the
+app's forms, in what order, and with what label. It lets a team track
+extra columns without a code change. The
+[redesign overview](redesign-overview.md#team-specific-fields) explains
+why this approach was chosen over generic user-defined fields. The
+migration creates this list and adds six starting rows for the Project
+type, listed below. The administrator adds the rest.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Label | `Title` | Text | Yes | Text shown on the form, such as "IRB number" |
+| List | `ListName` | Choice: the `tm` list internal names | Yes | Such as `tmConsultations` |
+| Column | `ColumnName` | Text | Yes | Column internal name, such as `IrbNumber` |
+| Team | `Team` | Lookup to tmTeams | | Empty means every team |
+| Program Type | `ProgramType` | Choice: the Program Type options in tmPrograms | | Empty means every program type |
+| Program | `Program` | Lookup to tmPrograms | | Empty means every program |
+| Section | `Section` | Text | | Heading the column appears under on the form, such as "Funding" |
+| Sort Order | `SortOrder` | Number | | |
+| Visibility | `Visibility` | Choice: Show, Hide, Read only; default Show | Yes | |
+| Is Required | `IsRequired` | Yes/No | | The app warns when this column is empty for this team, program type, or program, and saves anyway |
+| Help Text | `HelpText` | Text | | One short sentence shown under the box |
+| Active | `Active` | Yes/No | | |
+
+A column with no rows in this list shows for everyone, which is how the
+standard columns work. A column with at least one row shows only where a
+matching row says Show or Read only. When more than one row matches, the
+app uses the most specific one: a row for the program, then a row for the
+program type, then a row for the team, then a row with none of them. The
+app finds the team and program from the item being edited, such as the
+consultation type's team or the application's program, and the program
+type from the program.
+
+Program steps are not columns, so they have no rows here. They are rows in
+[tmProgramSteps](#tmprogramsteps-program-steps).
+
+Example: the Data and Design team wants an IRB number on consultations. The
+administrator adds a text column `IrbNumber` to `tmConsultations`, then adds
+one row here with List = `tmConsultations`, Column = `IrbNumber`,
+Team = Data and Design, Section = Funding, and Visibility = Show. Other
+teams do not see the box, and the value is a normal column that exports,
+flows, and reports can filter and total.
+
+Example: projects have a name and a place for links, and they use other
+labels for two dates. The migration adds these six rows, all with List =
+`tmProgramApplications` and Visibility = Show:
+
+| Column | Program Type | Label | Why |
+|---|---|---|---|
+| `ProjectName` | Project | Project Name | Only projects have a name |
+| `ResultLinks` | Project | Result Links | Only projects list their results here |
+| `ApplicationDate` | empty | Application Date | Keeps the column showing for every other type |
+| `ApplicationDate` | Project | Start Date | The more specific row gives projects their own label |
+| `ClosedDate` | empty | Closed Date | Keeps the column showing for every other type |
+| `ClosedDate` | Project | End Date | The more specific row gives projects their own label |
+
+#### tmReminderRules (Reminder Rules)
+
+One row per rule that creates to-dos from a date on a list, such as "remind
+the assignee 3 days and 1 day before a consultation's follow-up date, if it
+is still open". Anyone can make a rule that reminds themselves. Team
+leaders and site owners can make rules that remind other people. The
+app's reminder rules screen builds the column choices from the chosen
+list, so rules can use custom columns too.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Rule Name | `Title` | Text | Yes | Such as "Consultation follow-up" |
+| List | `ListName` | Choice: the `tm` list internal names | Yes | Such as `tmConsultations` |
+| Date Column | `DateColumn` | Text | Yes | Internal name of a date column on that list, such as `FollowUpDate` |
+| Days Before | `DaysBefore` | Choice, multi: 30, 14, 7, 3, 1, 0 | | When to remind before the date. 0 means on the date. Fill in this or Days After. |
+| Days After | `DaysAfter` | Number | | Remind this many days after the date instead, such as 180 for six months |
+| Remind When Overdue | `RemindWhenOverdue` | Yes/No, default Yes | | Keep listing the to-do every day after the due date until it is done |
+| Tell Manager After | `TellManagerAfter` | Number | | Days after the due date. If the to-do is still open and the assigned person has a manager, it is added to the manager's daily summary. Empty means never. |
+| Condition Column | `ConditionColumn` | Text | | Internal name, such as `Status` |
+| Condition | `Condition` | Choice: equals, does not equal, is one of, is not one of, is empty, is not empty | | |
+| Condition Value | `ConditionValue` | Text | | Such as "Completed; Withdrawn". Separate several values with semicolons. |
+| Team | `Team` | Lookup to tmTeams | | Only items for this team, through the item's team or its program's team |
+| Program | `Program` | Lookup to tmPrograms | | Only items for this program |
+| Send To | `SendTo` | Choice: Person on the item, Team on the item, Specific people, Me | Yes | Me is the person who made the rule. Team on the item makes one to-do that any member can finish for the team. Specific people makes a separate to-do for each person, for work that each of them has to do. |
+| Recipient Column | `RecipientColumn` | Text | | For Person on the item, a person column such as `Assignee`. For Team on the item, a team column such as `ReferredToTeam`. When the list has no team column, the team of the item's program. |
+| Team When Empty | `TeamWhenEmpty` | Yes/No | | For Person on the item: when the person column is empty, remind the item's team instead |
+| Recipients | `Recipients` | Person, multi | | For Specific people |
+| Message | `Message` | Text | | One sentence added to each to-do, such as "Check whether the PI needs more help." |
+| Active | `Active` | Yes/No | | |
+| Notes, LegacyKey | | | | |
+
+The migration creates these rules. They do what flows 286, 300, and 301
+do today, plus the cycle reminder teams asked for:
+
+| Rule | List and date | When | Condition | Send to |
+|---|---|---|---|---|
+| Consultation follow-up | `tmConsultations`, `FollowUpDate` | 3 days and 1 day before, and on the date | `Status` is not one of Completed; Declined; Declined on Resubmission; Withdrawn | `Assignee`, or the consultation's team when empty |
+| Referral follow-up | `tmReferrals`, `FollowUpDate` | On the date | `ReferralStatus` is not one of Completed; Cancelled | `Assignee`, or `ReferredToTeam` when empty |
+| Application follow-up | `tmProgramApplications`, `FollowUpDate` | On the date | `Status` is not one of Completed; Declined; Withdrawn | `Assignee`, or the program's team when empty |
+| Application closing | `tmProgramCycles`, `ApplicationClosingDate` | 7 days and 1 day before | `Status` is not one of Cycle Ended; Closed | The program's team |
+
+A rule reads one list. Steps have their own due dates, so a team that
+types due dates on its steps can add a rule on `tmApplicationSteps`, such
+as Date Column = `DueDate`, Days Before = 3 and 0, Condition Column =
+`CompletedDate`, Condition = is empty, and Send To = Team on the item.
+The step row has the program, so the to-do goes to the team that runs it.
+None of the starting rules does this, because step due dates start empty.
+
+#### tmTodos (To-dos)
+
+One row per follow-up that a person or a team needs to do. Most to-dos are
+created by the reminder flow from a rule. The form flows add one for each
+form submission. Anyone can also add a one-time to-do in the app, on an
+item or on its own. The app shows each person
+their own to-dos and the open to-dos of their teams, and they check them
+off when done.
+
+A to-do belongs to one person or to one team, never both. A team to-do is
+a single row, not a copy for each member. Every member sees that one row
+in the app and in their daily summary. When one member checks it off, it
+is done for the whole team, it leaves everyone's list, and Modified By
+shows who did it.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| To-do | `Title` | Text | Yes | Filled by the flow from the rule name and the item title, or typed |
+| Assigned To | `AssignedTo` | Person, indexed | | For a to-do that belongs to one person. Empty for a team to-do. |
+| Team | `Team` | Lookup to tmTeams, indexed | | For a to-do that belongs to a whole team. Empty when Assigned To is filled. |
+| List | `ListName` | Text | | The list of the item, such as `tmConsultations`. Empty for a to-do on its own. |
+| Item ID | `ItemId` | Number | | |
+| Item Link | `ItemLink` | URL | | Opens the item in the app |
+| Reminder Rule | `ReminderRule` | Lookup to tmReminderRules | | Empty for a one-time to-do |
+| Due Date | `DueDate` | Date | Yes | The date from the item plus the rule's Days After, or the date typed for a one-time to-do |
+| Next Reminder Date | `NextReminderDate` | Date, indexed | | The next day this to-do appears in the daily summary. Set by the flows. |
+| Status | `Status` | Choice: Open, Done, Dismissed; default Open | Yes | Indexed |
+| Completed Date | `CompletedDate` | Date | | |
+| Last Sent Date | `LastSentDate` | Date | | The last day the to-do was in a daily summary |
+| Match Key | `MatchKey` | Text, indexed | | Filled by the flow as rule ID, list, item ID, person or team, and due date, so it can find the to-do again. For a form review to-do, `Form:<submission ID>`. Not shown on forms. |
+| Notes, LegacyKey | | | | |
+
+Two daily flows use these lists:
+
+1. **Build to-dos**, early each morning. For each active rule, it reads the
+   items whose due date falls between 90 days ago and the furthest Days
+   Before value from today, and that meet the condition, team, and
+   program. The due date is the item's date, plus Days After when the rule
+   has it. The flow adds a to-do for each item and recipient that does not
+   have one yet: one row when the recipient is a person, and one row when
+   the recipient is a team. It marks open rule to-dos as Done when the item
+   no longer matches, such as when the status changed to Completed, the
+   date was cleared, or the item was deleted. When the date on an item
+   changes, the flow marks the old to-do as Done and adds a new one with
+   the new due date.
+2. **Send daily summary**, an hour later. It collects open to-dos whose
+   Next Reminder Date is today or earlier. It lists each person's own
+   to-dos in their message, lists each team to-do in the message of every
+   member of that team without copying the row, and adds overdue to-dos to
+   the manager's message when a rule says to tell the manager and the
+   assigned person has a manager. It
+   sends each person one message, by email or in Microsoft Teams based on
+   their Daily Summary setting in `tmPeople`. Then it sets Last Sent Date
+   and moves Next Reminder Date to the next Days Before date, to the next
+   day when the to-do is overdue and the rule says to keep reminding, or
+   clears it.
+
+Done and dismissed to-dos stay on the list for reporting. The flows and
+the app filter on the indexed `Status` column, so the list can grow past
+5,000 rows without reaching the view threshold. A yearly cleanup can delete
+done and dismissed to-dos older than two years.
+
+### Indexes and uniqueness
+
+| List | Unique | Indexed |
+|---|---|---|
+| tmPeople | `UniqName` | `UniqName`, `Organization`, `UmSchool`, `LegacyKey` |
+| tmOrganizations | `Title` | `Title`, `ParentOrganization`, `LegacyKey` |
+| tmOrganizationContacts | | `Organization`, `Person`, `LegacyKey` |
+| tmGroupMemberships | | `Group`, `Person`, `LegacyKey` |
+| tmCommunityRules | | `Community`, `LegacyKey` |
+| tmProgramApplications | | `ProgramCycle`, `Program`, `Applicant`, `Organization`, `LegacyKey` |
+| tmProgramApplicationContacts, tmProgramBudgetEntries | | `Application`, `LegacyKey` |
+| tmProgramSteps | | `Program`, `LegacyKey` |
+| tmApplicationSteps | | `Application`, `Program`, `ProgramCycle`, `DueDate`, `LegacyKey` |
+| tmEventParticipants | | `Event`, `Person`, `LegacyKey` |
+| tmFormSubmissions | | `Submitter`, `SubmitterEmail`, `Program`, `LegacyKey` |
+| tmTodos | | `AssignedTo`, `Team`, `Status`, `NextReminderDate`, `MatchKey`, `LegacyKey` |
+| tmConsultations | | `PI`, `ConsultationType`, `Application`, `LegacyKey` |
+| tmEvents | `Title` | `Program`, `LegacyKey` |
+| tmPublications | `DOI`, `DimensionsID` | `LegacyKey` |
+| tmGroups | `Title`, `McommunityGroup` | `LegacyKey` |
+| tmTeams, tmPrograms, tmConsultationTypes, tmUmSchools | `Title` | `LegacyKey` |
+| all other lists | | `LegacyKey` |
+
+### Conclusion
+
+Every list above holds one kind of row, every relationship is a lookup or a
+bridge row, and every migrated row can be traced back to its source through
+`LegacyKey`. Use this page as the checklist when creating lists, and the
+[migration plan](migration-plan.md) for the order and the field-by-field
+transforms.
+
+### Additional resources
+
+- [Redesign overview](redesign-overview.md)
+- [Entity relationship diagrams](erd.md)
+- [Organizations, schools, and Peer-to-Peer](organizations-and-schools.md)
+- [Data migration plan](migration-plan.md)
+- [Power Automate flow impact](flow-impact.md)
+- [SharePoint list view lookup threshold](https://learn.microsoft.com/en-us/office365/servicedescriptions/sharepoint-online-service-description/sharepoint-online-limits):
+  the 12-column limit referenced above.
+
+[Back to project README](../README.md)
