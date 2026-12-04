@@ -49,7 +49,6 @@ Markdown preview.
 | Number, Currency, Date | Number, Currency, Date and time |
 | YesNo | Yes/No |
 | URL | Hyperlink |
-| Person, PersonMulti | Person or Group, allowing one or several people |
 | Lookup, LookupMulti | Lookup, allowing one or several rows |
 | Calculated | Calculated |
 
@@ -71,6 +70,7 @@ erDiagram
     tmUmSchools |o--o{ tmPeople : "U-M school of"
     tmUmDepartments |o--o{ tmPeople : "department of"
     tmPeople |o--o{ tmPeople : "assistant or manager of"
+    tmPeople ||--o{ tmPersonEmails : "has address"
     tmGroups ||--o{ tmGroupMemberships : "has member"
     tmPeople ||--o{ tmGroupMemberships : "member of"
     tmGroups ||--o{ tmCommunityRules : "filled by"
@@ -100,14 +100,16 @@ erDiagram
     tmPeople ||--o{ tmReferrals : "client of"
     tmTeams ||--o{ tmReferrals : "referred to"
     tmTeams |o--o{ tmEmailTracker : "sent by"
+    tmEmailTracker ||--o{ tmEmailRecipients : "sent to"
+    tmPeople ||--o{ tmEmailRecipients : "received"
     tmPeople |o--o{ tmFormSubmissions : "submitted by"
-    tmPeople |o--o{ tmDoNotContact : "matched to"
     tmAutomations |o--o{ tmAutomationRequests : "runs"
     tmTeams ||--o{ tmDigitalAssets : "owns"
     tmTeams |o--o{ tmFieldSettings : "applies to"
     tmPrograms |o--o{ tmFieldSettings : "applies to"
     tmReminderRules |o--o{ tmTodos : "creates"
     tmTeams |o--o{ tmTodos : "team to-do"
+    tmPeople |o--o{ tmTodos : "assigned to"
 ```
 
 Text description of the diagram: organizations form a tree through a parent
@@ -125,10 +127,13 @@ consultation type, which belongs to a team, and can point to an
 application. Events have participant rows that point to people.
 Publications point to a first author, are cited by citations, and can
 point to applications. Referrals point to a client and to
-teams. Email outreach, form submissions, the do not contact list, digital
-assets, automation requests, and field settings point to people, teams,
-programs, or automations. Reminder rules create to-dos, and a to-do can
-belong to a team.
+teams. A tracked email has one recipient row for each person who received
+it. Email outreach, form submissions, digital assets, automation requests,
+and field settings point to people, teams, programs, or automations.
+Reminder rules create to-dos, and a to-do belongs to a person or a team.
+Each email address of a person is a row that points to that person. No
+list has a Person or Group column: a column that names a person is a
+lookup to people.
 
 ### People, organizations, and groups
 
@@ -143,6 +148,7 @@ erDiagram
     tmPeople ||--o{ tmOrganizationContacts : "is contact"
     tmPeople |o--o{ tmPeople : "assistant of"
     tmPeople |o--o{ tmPeople : "manager of"
+    tmPeople ||--o{ tmPersonEmails : "has address"
     tmGroups ||--o{ tmGroupMemberships : "has member"
     tmPeople ||--o{ tmGroupMemberships : "member of"
     tmGroups ||--o{ tmCommunityRules : "filled by"
@@ -205,11 +211,11 @@ erDiagram
         Lookup AppointingDepartment FK "tmUmDepartments"
         Lookup Assistant FK "tmPeople"
         Lookup Manager FK "tmPeople, staff only, entered by hand"
-        Person TeamsAccount
+        Text PreferredEmail "one of the person's addresses"
+        YesNo DoNotContact "send this person nothing"
         Text FirstName
         Text LastName
         Text JobTitle
-        Calculated Email
         Text Department "from MCommunity or typed"
         Choice JobRank
         Text BusinessPhone
@@ -228,6 +234,12 @@ erDiagram
         Text GitHub
         Text OtherColumns "about 30 more contact and profile columns"
     }
+    tmPersonEmails {
+        Counter ID PK
+        Text Title UK "Email Address"
+        Lookup Person FK "tmPeople"
+        Choice EmailType "U-M, Michigan Medicine, Work, Personal, or Other"
+    }
     tmGroups {
         Counter ID PK
         Text Title UK "Group Name"
@@ -235,7 +247,7 @@ erDiagram
         Note Description
         Lookup GroupLeader FK "tmPeople"
         Text McommunityGroup UK
-        Person TeamsAccount
+        Text TeamsAccount "email address"
         URL GroupDrive
         URL WebPage
         URL Slack
@@ -275,7 +287,9 @@ erDiagram
 Text description of the diagram: a U-M department belongs to one U-M school.
 An organization can belong to a parent organization. A person can point to
 one organization, one U-M school, one appointing department, an assistant,
-and a manager, where the assistant and manager are also people.
+and a manager, where the assistant and manager are also people. Each
+email address of a person is a row in person emails, and an address can
+belong to one person only.
 Organization contact rows link a person to an organization with a role and
 dates. Group membership rows link a person to a group with join and leave
 dates. Community rule rows belong to a community group and can name a
@@ -306,14 +320,13 @@ erDiagram
         Lookup TeamLeader FK "tmPeople"
         LookupMulti FacultyLeads FK "tmPeople"
         LookupMulti TeamMembers FK "tmPeople"
-        PersonMulti TeamMemberAccounts
-        Person TeamsAccount
+        Text TeamsAccount "email address"
         URL SharedDrive
         URL WebPage
         URL Slack
         URL GitHub
         URL TeamCalendar
-        Text McommunityGroup
+        Text McommunityGroup "email address"
         YesNo Active
     }
     tmPrograms {
@@ -370,13 +383,12 @@ erDiagram
         Lookup PrimaryContact FK "tmPeople"
         Choice Status "Inquiry through Completed"
         Text LegacyStatus
-        Person Assignee
+        Lookup Assignee FK "tmPeople"
         Date ApplicationDate
         Date FollowUpDate
         Date ClosedDate
         Note Publications
         Note ExternalGrants
-        Note ResultLinks "for the Project type"
         Lookup ReferredBy FK "tmPeople"
         LookupMulti RelatedEmails FK "tmEmailTracker"
     }
@@ -477,7 +489,7 @@ erDiagram
         Currency AmountAwarded
         Number FundingTermMonths
         Date GrantStartDate
-        Person Assignee
+        Lookup Assignee FK "tmPeople"
         LookupMulti RelatedEmails FK "tmEmailTracker"
         Text ReferralSource
     }
@@ -543,7 +555,7 @@ erDiagram
         Lookup Client FK "tmPeople"
         Lookup ReferredByTeam FK "tmTeams"
         Lookup ReferredToTeam FK "tmTeams"
-        Person Assignee
+        Lookup Assignee FK "tmPeople"
         Choice ReferralStatus
         Date FollowUpDate
     }
@@ -564,10 +576,12 @@ client and the teams that referred and received it.
 erDiagram
     tmTeams |o--o{ tmEmailTracker : "sent by"
     tmPrograms |o--o{ tmEmailTracker : "about"
+    tmPeople |o--o{ tmEmailTracker : "sender of"
+    tmEmailTracker ||--o{ tmEmailRecipients : "sent to"
+    tmPeople ||--o{ tmEmailRecipients : "received"
     tmPeople |o--o{ tmFormSubmissions : "submitted by"
     tmOrganizations |o--o{ tmFormSubmissions : "about"
     tmPrograms |o--o{ tmFormSubmissions : "for"
-    tmPeople |o--o{ tmDoNotContact : "matched to"
     tmAutomations |o--o{ tmAutomationRequests : "runs"
     tmTeams ||--o{ tmDigitalAssets : "owns"
     tmTeams |o--o{ tmFieldSettings : "applies to"
@@ -576,26 +590,28 @@ erDiagram
     tmPrograms |o--o{ tmReminderRules : "program filter"
     tmReminderRules |o--o{ tmTodos : "creates"
     tmTeams |o--o{ tmTodos : "team to-do"
+    tmPeople |o--o{ tmTodos : "assigned to"
 
     tmEmailTracker {
         Counter ID PK
         Text Title "Email Subject"
         Date DateSent
-        Note EmailRecipients
-        Person Sender
+        Lookup Sender FK "tmPeople"
         Lookup Team FK "tmTeams"
         Lookup Program FK "tmPrograms"
         Note Message
-        LookupMulti EmailRecipientsPeople FK "tmPeople"
         LookupMulti GroupRecipients FK "tmGroups"
+        Note PastedRecipients "addresses or UniqNames, as typed"
         Note Outcomes
-        Number TotalRecipients
-        Number ExistingContactsCount
-        Number NewContactsCount
-        Number EmailOpenRate
-        Number EmailClickRate
+        Number TotalRecipients "typed by the sender"
         YesNo CopyTagsToRecipients
         Calculated DisplayName
+    }
+    tmEmailRecipients {
+        Counter ID PK
+        Text Title
+        Lookup SentEmail FK "tmEmailTracker"
+        Lookup Person FK "tmPeople"
     }
     tmFormSubmissions {
         Counter ID PK
@@ -612,16 +628,6 @@ erDiagram
         Text Source
         Note Details
         YesNo MembershipRequested
-    }
-    tmDoNotContact {
-        Counter ID PK
-        Text Title "Full Name"
-        Text UniqName UK
-        Text PreferredEmail UK
-        Calculated Email
-        ChoiceMulti Channels
-        Text Reason
-        Lookup Person FK "tmPeople"
     }
     tmAutomations {
         Counter ID PK
@@ -664,7 +670,7 @@ erDiagram
         Text AssetId
         URL Location
         Lookup Team FK "tmTeams, shown as Owner"
-        Person Assignee
+        Lookup Assignee FK "tmPeople"
         Date NextRenewalDate
         URL RenewalLink
     }
@@ -700,14 +706,14 @@ erDiagram
         Choice SendTo "Person on the item, Team on the item, Specific people, or Me"
         Text RecipientColumn
         YesNo TeamWhenEmpty
-        PersonMulti Recipients
+        LookupMulti Recipients FK "tmPeople"
         Text Message
         YesNo Active
     }
     tmTodos {
         Counter ID PK
         Text Title "To-do"
-        Person AssignedTo
+        Lookup AssignedTo FK "tmPeople"
         Lookup Team FK "tmTeams"
         Text ListName
         Number ItemId
@@ -722,18 +728,19 @@ erDiagram
     }
 ```
 
-Text description of the diagram: an email outreach row can point to a team,
-a program, people, and groups. A form submission keeps the sender's name,
+Text description of the diagram: an email outreach row points to the
+person who sent it and can point to a team, a program, and groups. It has
+one recipient row for each person who received it. A form submission keeps the sender's name,
 email, and organization as typed, has a review status, and can point to
-the person who sent it, an organization, a program, and a team. A do not
-contact row can point to a person. An automation request points to the
+the person who sent it, an organization, a program, and a team. An
+automation request points to the
 automation that runs it. A digital asset belongs to a team. A field
 settings row can apply to one team, one program type, one program, or
 everyone. A reminder
 rule can be limited to one team or program and creates to-dos. A to-do is
 assigned to a person or a team and can point to the rule that created it.
 `tmAutomationRequests` starts empty, and the migration fills
-`tmFieldSettings` with six starting rows for the Project type.
+`tmFieldSettings` with five starting rows for the Project type.
 
 The Events calendar list is not shown. It stays as it is and no other list
 points to it.

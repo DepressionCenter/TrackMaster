@@ -130,6 +130,10 @@ These rules decide every structural choice in the
 - No hidden copy columns. When the app has to filter by a value that is
   two lists away, such as the program of an application's step, it writes
   a real lookup on save.
+- No Person or Group columns. A column that names a person is a lookup to
+  `tmPeople`, so reports join every list to people the same way. The app
+  finds the signed-in person by UniqName. Created By and Modified By are
+  the only account columns left.
 - No stored totals. The app calculates counts, sums, balances, and step
   progress from the rows each time it shows them. A stored total is wrong
   until something recalculates it, and that takes a flow. The exception is
@@ -164,17 +168,17 @@ The full list is in the [target data model](data-model.md). In short:
 - Reference lists: `tmTeams`, `tmPrograms`, `tmProgramSteps`,
   `tmProgramCycles`, `tmConsultationTypes`, `tmGroups`, `tmUmSchools`,
   `tmUmDepartments`, `tmOrganizations`.
-- People and their links: `tmPeople`, `tmOrganizationContacts` (person, role,
-  organization, start and end dates), `tmGroupMemberships` (person, group,
-  joined and left dates), and `tmCommunityRules` (the rules that fill each
-  community group).
+- People and their links: `tmPeople`, `tmPersonEmails` (one row per email
+  address), `tmOrganizationContacts` (person, role, organization, start and
+  end dates), `tmGroupMemberships` (person, group, joined and left dates),
+  and `tmCommunityRules` (the rules that fill each community group).
 - Program tracking: `tmProgramApplications` (one row each time a person or
   an organization takes part in a program, from inquiry to outcome), with
   child lists `tmProgramApplicationContacts`, `tmApplicationSteps`, and
   `tmProgramBudgetEntries`.
 - Activities: `tmConsultations`, `tmEvents` with child `tmEventParticipants`,
-  `tmPublications`, `tmCitations`, `tmReferrals`, `tmEmailTracker`,
-  `tmFormSubmissions`, `tmDoNotContact`.
+  `tmPublications`, `tmCitations`, `tmReferrals`, `tmEmailTracker` with
+  child `tmEmailRecipients`, and `tmFormSubmissions`.
 - App settings, reminders, and to-dos: `tmFieldSettings`,
   `tmReminderRules`, and `tmTodos`.
 - Administration: `tmAutomations`, `tmAutomationRequests` (created empty),
@@ -262,7 +266,7 @@ by hand or asks the administrator for a reminder rule.
   in `tmProgramApplications` under a program of the type Project. The
   migration adds two such programs: Automation Projects and Code
   Publishing. Each meeting about a project is a consultation that links to
-  it, and the project lists its results. The
+  it, and its results are added as publications that link to it. The
   [data model page](data-model.md#projects) has the details.
 
 ### People
@@ -282,6 +286,19 @@ by hand or asks the administrator for a reminder rule.
   Mobile phone and business phone stay. The social media and profile
   columns use their official names, such as ORCID iD and Scopus Author ID,
   and each holds the person's main account only.
+- **Email addresses.** Each address of a person is a row in
+  `tmPersonEmails`, with a type such as U-M or Michigan Medicine. An
+  address can belong to one person only, and SharePoint enforces that. The
+  person's preferred address is also plain text on the person, so screens
+  and reports read one column.
+- **Do not contact.** The checkbox on the person is the only setting, and
+  it means send this person nothing. Every action in the app that produces
+  a list of addresses leaves these people out and says how many. The
+  separate Do Not Contact List is not migrated.
+- **No account columns.** A column that names a person, such as an
+  assignee, is a lookup to People instead of a Microsoft 365 account. The
+  app finds the signed-in person by UniqName, and pickers for staff list
+  the people who are on any team.
 
 ### Communities
 
@@ -314,7 +331,18 @@ screen lets the team add the person, link the submission to someone
 already in TrackMaster, or dismiss it. Senders with an `@umich.edu` or
 `@med.umich.edu` email are still added automatically, because the
 directory fills in their details. Every submission is saved, whoever sent
-it.
+it. The migration applies the same rule to the past: 60 people that a form
+flow added with only an outside email, and that no other list uses, are
+not migrated. Their submissions keep the name and email as typed.
+
+### Tracked emails
+
+The email tracker records an email that a team sent. The sender picks the
+groups it went to, pastes addresses or UniqNames, or does both. The app
+saves one row in `tmEmailRecipients` for each person it can match, so one
+filter answers whether a person received a communication. Addresses that
+match nobody stay in the pasted text. For a group whose members TrackMaster
+cannot read, the sender types the number of recipients.
 
 ### User interface plan
 
@@ -328,13 +356,14 @@ people search tools under `src/site-assets/`.
 |---|---|---|
 | Program tracking workspace | Bulk-add flow, milestone copy flow, title and totals flows, L1 to L9 budget columns | Pick a program, and a cycle when the program has them. See applications by status and next step, add one or many by pasting UniqNames or picking schools, check off steps with their dates, numbers, and amounts spent, add budget and expense lines, attach contacts by role, set a follow-up, and end a cycle. The app calculates totals and balances by category each time the screen loads. |
 | Program setup | Milestones template on each program | Set a program's type and edit its checklist: step names, order, optional steps, the number or amount a step asks for, and the status a step sets. |
-| Teams | Flow 285 | Edit a team's leader and members. Saving also updates the members' accounts on the team. |
+| Teams | Flow 285 | Edit a team's leader and members. |
 | Organization directory | Company drop-down, School Affiliation drop-down, empty Organizations list | Browse the hierarchy, see current and past contacts by role, change a principal without editing history, see every application for a school by year. |
-| Person profile | Existing people search pages | Show affiliations, assistant and manager, group memberships, events, consultations, and applications in one place. Editing a directory field by hand locks it. |
+| Person profile | Existing people search pages | Show affiliations, email addresses, assistant and manager, group memberships, events, consultations, and applications in one place. Pick the preferred address and check Do not contact. Editing a directory field by hand locks it. |
 | Consultation form | Standard consultation form, flow 301 | Record a consultation, link it to a project or application, start a project from it, set a follow-up, and get a warning when a member of the providing team is picked as an attendee. |
 | Event participants manager | Update Event Participants flows and the four multi-value lookups | Paste UniqNames, mark registered and attended, add speakers and vendors. |
 | Groups and communities | Auto-add columns on the Groups list | See members of any group, and add or change the rules that fill a community. |
 | Form review | People created by flows 299 and 302 | Review each new form submission and check off its to-do. For an unknown sender: add the person, link to an existing person, or dismiss. |
+| Email tracker | Flow 288 | Record an email, pick groups or paste addresses, see which people matched, and add unmatched U-M people. |
 | My to-dos | Reminder emails from flow 286 | See your to-dos and your teams' to-dos, check them off, add a one-time to-do, and choose email or Microsoft Teams for the daily summary. |
 | Reminder rules | Flows 286, 300, and 301 | Create and edit reminder rules. Anyone can make rules that remind themselves; team leaders and site owners can make rules for others. |
 | Migration console | New | Runs the migration plan in dry-run and live mode, with per-list counts and a downloadable log. |
@@ -388,10 +417,10 @@ through the settings list instead of deleting it, so its past values stay.
 
 The [flow impact page](flow-impact.md) classifies all 66 automations:
 
-- 18 to retire, because the schema, the app, or reminder rules make them
+- 21 to retire, because the schema, the app, or reminder rules make them
   unnecessary.
-- 21 that need logic changes beyond pointing at a new list.
-- 24 that only need their list and column references updated.
+- 24 that need logic changes beyond pointing at a new list.
+- 18 that only need their list and column references updated.
 - 3 generic sub-flows that take the list name as a parameter and need no
   change.
 
@@ -513,6 +542,24 @@ The TrackMaster administrator confirmed these on 2026-12-04:
 33. A flow stays only when the work runs on a schedule, starts outside
     the app, or needs something the browser cannot do. Flows 285, 294,
     295, 297, and 298 are retired, which makes 18.
+34. Do not contact is the checkbox on People and nothing else. The Do Not
+    Contact List is not migrated, and a reason goes in the person's Notes.
+35. Each email address of a person is a row in `tmPersonEmails`, and an
+    address can belong to one person only. The preferred address is plain
+    text on the person.
+36. No list has a Person or Group column. A column that names a person is
+    a lookup to `tmPeople`. `TeamsAccount` on People and the member
+    accounts column on Teams are dropped. Teams and groups keep their
+    MCommunity group and their Teams account as email addresses.
+37. People that a form flow added with only an outside email are not
+    migrated when no other list uses them. Their form submissions keep
+    the name and email as typed. That is 60 people today.
+38. The email tracker has no open or click rates. Its recipients are rows
+    in `tmEmailRecipients`, filled by the app from the picked groups and
+    the pasted addresses.
+39. A project has no column for result links. Its results are added as
+    publications that point to it.
+40. Flows 288, 289, and 291 are retired, which makes 21.
 
 ### Open decisions
 
@@ -527,6 +574,10 @@ None of these blocks the migration.
    program for now. They may fit Ongoing program better.
 3. The team and program manager for Automation Projects and Code
    Publishing. The migration adds both programs with those columns empty.
+4. Leaving one community. When someone removes a person from a community
+   group and the person still matches its rules, the daily community flow
+   adds the person back the next day. A marker on the membership row
+   would stop that. The design does not have one.
 
 ### Risks
 
@@ -554,7 +605,10 @@ None of these blocks the migration.
   administrator should hide columns instead of deleting them.
 - Dropped columns, such as Mailing Address with 1,458 values and Primary
   Team Engagement with 858, stay only in the archive lists and the final
-  JSON export.
+  JSON export. So do the 60 people who are not migrated.
+- An email address can belong to one person only. One address is on three
+  people today, and the administrator has to fix that in the old list
+  before the live run.
 - Totals are calculated, not stored. A report that reads the total
   awarded, the total spent, or the cycle counts from the old lists has to
   add up `tmProgramBudgetEntries` and count `tmProgramApplications`
@@ -571,8 +625,9 @@ None of these blocks the migration.
   such as a step and its expense, can stop partway. The app says which
   part it did not save and lets the person try again.
 - `tmApplicationSteps` grows by 16 to 19 rows for each new application in
-  a program with a checklist. Its filter columns are indexed, so it can
-  grow past 5,000 rows.
+  a program with a checklist, and `tmEmailRecipients` grows by 600 to
+  1,200 rows for each tracked email. Their filter columns are indexed, so
+  both can grow past 5,000 rows.
 - Flows must be turned off during the final migration pass, and the
   re-pointed flows must be tested on the new lists before being turned on.
 

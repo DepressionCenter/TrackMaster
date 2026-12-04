@@ -151,7 +151,7 @@ start empty.
 | 8 | tmCommunityRules | Groups `ProgramsId` and `TeamsId` | See [community rules](#tmcommunityrules-from-groups). |
 | 9 | tmConsultationTypes | Services | Copy rows; resolve `Program` and `ProvidedBy` through the ID maps. |
 | 10 | tmReminderRules | none | Create the four default rules listed in the [data model](data-model.md#tmreminderrules-reminder-rules), with `LegacyKey` = `Default:<rule name>`. |
-| 11 | tmFieldSettings | none | Create the six starting rows for the Project type listed in the [data model](data-model.md#tmfieldsettings-field-settings), with `LegacyKey` = `Default:<column>:<program type or All>`. |
+| 11 | tmFieldSettings | none | Create the five starting rows for the Project type listed in the [data model](data-model.md#tmfieldsettings-field-settings), with `LegacyKey` = `Default:<column>:<program type or All>`. |
 
 Each step writes an ID map file `Migration/map-<target>.json` of the form
 `{"<source id>": <target id>}`. Organizations map by value instead:
@@ -161,13 +161,19 @@ Each step writes an ID map file `Migration/map-<target>.json` of the form
 
 ### Phase 3: migrate people
 
-Source: People (2,303 rows). Target: tmPeople.
+Source: People (2,303 rows). Target: tmPeople, for every person except the
+ones described under
+[people who are not migrated](#people-who-are-not-migrated). That leaves
+2,243 people today.
 
 1. Create each person with every non-lookup column, `Organization`,
-   `UmSchool`, `AppointingDepartment`, and `TeamsAccount`. These columns are
-   not copied: `PrimaryPI`, `PrimaryLab`, `PrimaryTeamEngagement`,
-   `HomePhone`, `FaxNumber`, and `Address`. `Assistant`, `Manager`, and
-   `LockedFields` start empty. `DailySummary` starts as Email. The U-M
+   `UmSchool`, and `AppointingDepartment`. These columns are not copied:
+   `PrimaryPI`, `PrimaryLab`, `PrimaryTeamEngagement`, `HomePhone`,
+   `FaxNumber`, `Address`, `TeamsAccount`, `_SysProfile`, the calculated
+   `Email`, `AdditionalEmail1`, and `AdditionalEmail2`. The new
+   `PreferredEmail` takes the value of the old calculated `Email` when that
+   value is an email address, and stays empty otherwise. `Assistant`,
+   `Manager`, and `LockedFields` start empty. `DailySummary` starts as Email. The U-M
    directory does not list managers, so the administrator enters them on
    the person screen after cutover.
 2. `Organization` resolution, in this order: if `SchoolAffiliation` maps to
@@ -184,11 +190,51 @@ Source: People (2,303 rows). Target: tmPeople.
    `ProgramManager` on tmPrograms through the People map.
 7. For each person, migrate attachments and comments as described in the
    REST section.
+8. Save `Migration/map-accounts.json`, which maps each site user ID in the
+   old `TeamsAccountId` column to the new People ID. Later phases use it to
+   turn Person columns such as `Assignee` and `Sender` into lookups to
+   tmPeople. Every account in those columns matches a person today. If one
+   does not at the final run, leave the lookup empty and log the item ID.
+9. Do not contact: `DoNotContact` copies as it is. For each row in the old
+   Do Not Contact List, find the person through `LinkedPeople`, set
+   `DoNotContact` to Yes, and add "Do not contact: " and the row's reason
+   to the person's `Notes`, unless the notes already have it. The list has
+   one row today, and that person's box is already checked. If a row has
+   no linked person, log its item ID so the administrator can check the
+   box by hand.
+
+#### People who are not migrated
+
+Form flows used to add a People row for every sender. The migration leaves
+out a person from those flows when all of these are true:
+
+1. A form flow added the person. The person is the `Submitter` of at least
+   one form submission, and the People row was created within 10 minutes
+   of the person's first submission.
+2. Every address the person has is an outside address. None ends in
+   `@umich.edu` or `@med.umich.edu`.
+3. No other list uses the person. The person is in no group, and no lookup
+   names them on consultations, events, program tracking, publications,
+   referrals, the email tracker, the Do Not Contact List, teams, groups,
+   programs, or automation requests.
+
+For each form submission of such a person, the migration leaves
+`Submitter` empty and fills `SubmitterName`, `SubmitterEmail`, and
+`SubmitterOrganization` from the person's name, address, and company. The
+submission still shows who sent it.
+
+Today a form flow added 96 people. 62 of them have only outside addresses,
+and no other list uses 60 of those. The migration leaves out those 60
+people and keeps the typed details on their 60 submissions. The other 2
+stay. The dry run writes the item IDs of the people it leaves out to
+`Migration/people-not-migrated.json`, so the administrator can check the
+list before the live run. Their rows stay in the archive list.
 
 ### Phase 4: bridge lists for people
 
 | Target | Source | Rule |
 |---|---|---|
+| tmPersonEmails | People `UniqName`, `PreferredEmail`, `AdditionalEmail1`, `AdditionalEmail2` | See [person emails](#tmpersonemails-from-people). |
 | tmGroupMemberships | People `Group_x0020_MembershipId` | One row per person per group ID. `Source` = Migration. `JoinedDate` = `CenterMembershipJoinDate` for the center group when present, otherwise the migration date. `LegacyKey` = `People:<person id>:Group:<group id>`. |
 | tmOrganizationContacts | People with contact type Peer-to-Peer Partner | When `JobTitle` contains "Principal" (not "Assistant Principal") create a Principal row; when it contains "Counselor" create a Counselor row. `Organization` is the person's organization. `StartDate` empty. `LegacyKey` = `People:<person id>:Role:<role>`. |
 
@@ -201,22 +247,26 @@ field, then migrate attachments and comments.
 
 | Order | Target | Source | Lookups resolved through |
 |---|---|---|---|
-| 1 | tmEmailTracker | EmailTracker | People, Teams, Programs, Groups |
-| 2 | tmProgramCycles | ProgramSummary | Programs, EmailTracker |
-| 3 | tmProgramApplications | ProgramParticipantTracking | Cycles, People, Organizations, EmailTracker |
-| 4 | tmProgramApplicationContacts | derived | Applications, People |
-| 5 | tmApplicationSteps | `Milestones` table on each tracking row | Applications, Program Steps, Programs, Cycles |
-| 6 | tmProgramBudgetEntries | L1 to L9 columns | Applications |
-| 7 | tmConsultations | Engagement History | People, ConsultationTypes, EmailTracker, Teams, Programs |
-| 8 | tmEvents | Event Attendance | Programs |
-| 9 | tmEventParticipants | Registrants, Attendees0, Speakers, Vendors | Events, People |
-| 10 | tmPublications | Publications | People, Consultations, Programs, EmailTracker |
-| 11 | tmCitations | Citations | Publications |
-| 12 | tmReferrals | Referrals | People, Teams |
-| 13 | tmFormSubmissions | FormSubmissions | People, Programs, Teams |
-| 14 | tmDoNotContact | DoNotContact | People |
+| 1 | tmEmailTracker | EmailTracker | Accounts, Teams, Programs, Groups |
+| 2 | tmEmailRecipients | EmailTracker `EmailRecipientsPeopleId` | EmailTracker, People |
+| 3 | tmProgramCycles | ProgramSummary | Programs, EmailTracker |
+| 4 | tmProgramApplications | ProgramParticipantTracking | Cycles, People, Organizations, EmailTracker, Accounts |
+| 5 | tmProgramApplicationContacts | derived | Applications, People |
+| 6 | tmApplicationSteps | `Milestones` table on each tracking row | Applications, Program Steps, Programs, Cycles |
+| 7 | tmProgramBudgetEntries | L1 to L9 columns | Applications |
+| 8 | tmConsultations | Engagement History | People, ConsultationTypes, EmailTracker, Teams, Programs, Accounts |
+| 9 | tmEvents | Event Attendance | Programs |
+| 10 | tmEventParticipants | Registrants, Attendees0, Speakers, Vendors | Events, People |
+| 11 | tmPublications | Publications | People, Consultations, Programs, EmailTracker |
+| 12 | tmCitations | Citations | Publications |
+| 13 | tmReferrals | Referrals | People, Teams, Accounts |
+| 14 | tmFormSubmissions | FormSubmissions | People, Programs, Teams |
 | 15 | tmAutomations | AutomationFlows | none |
-| 16 | tmDigitalAssets | Shared Digital Assets Tracker | Teams |
+| 16 | tmDigitalAssets | Shared Digital Assets Tracker | Teams, Accounts |
+
+"Accounts" is the accounts map from phase 3, which turns a Person column
+into a lookup to tmPeople. The Do Not Contact List is not migrated as a
+list. Phase 3 moves its one row onto the person.
 
 The 152 rows in `AutomationRequests` are not migrated. They are logs of past
 imports, and they stay in the archive. `tmAutomationRequests` starts empty.
@@ -303,6 +353,7 @@ and renames are listed. Projected columns (`X_x003a_Y`) are never copied.
   such as "Closed; Rejected", or the `Status` alone when `ApprovalStatus`
   is empty.
 - `PrimaryContactId`, `ReferredById` through the People map.
+- `AssigneeId` through the accounts map, so `Assignee` points to a person.
 - `MentorsCount` and `ParticipantsCount` are not copied. Both are empty or
   zero on all 182 rows today. If a row has a value at the final run, log
   the item ID so the administrator can enter the number on the matching
@@ -313,7 +364,7 @@ and renames are listed. Projected columns (`X_x003a_Y`) are never copied.
   entries.
 - `Milestones` is not copied to the application. Each row of the table
   becomes a row in `tmApplicationSteps`, as described below.
-- `ProjectName` and `ResultLinks` start empty.
+- `ProjectName` starts empty.
 - `RelatedEmailId` to `RelatedEmailsId`.
 - Rating and likes columns are not copied.
 
@@ -376,6 +427,7 @@ and renames are listed. Projected columns (`X_x003a_Y`) are never copied.
 - `Team` and `Program` from the consultation type's team and program.
 - `Application` starts empty. No old consultation points to an
   application.
+- `AssigneeId` through the accounts map.
 
 #### tmEvents and tmEventParticipants from Event Attendance
 
@@ -385,6 +437,47 @@ and renames are listed. Projected columns (`X_x003a_Y`) are never copied.
   `RegistrantsId` sets `Registered`, `Attendees0Id` sets `Attended`,
   `SpeakersId` sets `Role` = Speaker, `VendorsId` sets `Role` = Vendor.
   Everyone else gets `Role` = Participant. One row per person per event.
+
+#### tmEmailTracker and tmEmailRecipients from EmailTracker
+
+- `SenderId` through the accounts map. `EmailRecipients` to
+  `PastedRecipients`, `Notes` to `Outcomes`, `TagsSync` to
+  `CopyTagsToRecipients`, and `EmailDisplayName` to `DisplayName`.
+- `PeopleCount`, `NewPeopleCount`, `EmailOpenRate`, and `EmailClickRate`
+  are not copied. The two rate columns are empty on all 7 rows.
+- For each person ID in `EmailRecipientsPeopleId`, one row in
+  `tmEmailRecipients` with `SentEmail` = the email and `Person` through
+  the People map. `LegacyKey` = `EmailTracker:<email id>:<person id>`.
+  Today that is 4,872 rows from 7 emails.
+
+#### tmPersonEmails from People
+
+For each migrated person, collect these values, trim them, and make them
+lowercase:
+
+- The UniqName followed by `@umich.edu`, or the UniqName itself when it
+  already has an `@` in it. 233 outside people have an email address as
+  their UniqName today.
+- `PreferredEmail`, `AdditionalEmail1`, and `AdditionalEmail2`.
+
+Then create one row in `tmPersonEmails` for each different address:
+
+- `Title` = the address. `Person` through the People map.
+- `EmailType` = U-M when the address ends in `@umich.edu`, Michigan
+  Medicine when it ends in `@med.umich.edu`, and Other for every other
+  address.
+- `LegacyKey` = `People:<person id>:<source column>`, such as
+  `People:412:AdditionalEmail1`.
+- A value that is not an email address gets no row, and the item ID is
+  logged. Seven values are like that today.
+- An address can belong to one person only. One address is on three
+  people today. The dry run lists the item IDs of people who share an
+  address, and the administrator fixes them in the old list before the
+  live run. In the live run, the first person keeps the address, the
+  others do not get that row, and their item IDs are logged.
+
+Today this gives 2,572 rows: 1,963 U-M, 174 Michigan Medicine, and 435
+Other.
 
 #### tmCommunityRules from Groups
 
@@ -411,7 +504,8 @@ community because of the migration.
 
 #### tmPeople from People
 
-See phase 3. Renames: `State_x002f_Province` to `StateProvince`,
+See phase 3. Renames: the calculated `Email` to `PreferredEmail` as plain
+text, `State_x002f_Province` to `StateProvince`,
 `Country_x002f_Region` to `CountryRegion`, `MREID` to `MichiganExperts`,
 `ORCID` to `OrcidId`, `Scopus` to `ScopusAuthorId`, `Twitter` to
 `XTwitter`, `Job_x0020_Rank` to `JobRank`, `PrimaryInvestigator` to `IsPrimaryInvestigator`,
@@ -432,12 +526,14 @@ today.
 #### Other renames
 
 - tmTeams: `Team_x0020_Drive` to `SharedDrive`, `Team_x0020_WebPage` to
-  `WebPage`, `Teams` to `TeamsAccount`, `Team_x0020_Calendar` to
-  `TeamCalendar`, `MCommunity_x0020_Group` to `McommunityGroup`,
-  `Team_x0020_Leader` to `TeamLeader`, `TeamMembersAccounts` to
-  `TeamMemberAccounts`.
+  `WebPage`, `Team_x0020_Calendar` to `TeamCalendar`,
+  `MCommunity_x0020_Group` to `McommunityGroup`, and `Team_x0020_Leader`
+  to `TeamLeader`. `Teams` to `TeamsAccount` as text: read the account's
+  email address with `/_api/web/getuserbyid(<TeamsId>)?$select=Email`.
+  `TeamMembersAccounts` is not copied.
 - tmGroups: `Group_x0020_Leader` to `GroupLeader`, `MCommunity_x0020_Group`
-  to `McommunityGroup`, `Teams_x0020_Account` to `TeamsAccount`,
+  to `McommunityGroup`, `Teams_x0020_Account` to `TeamsAccount` as the
+  account's email address, read the same way as for tmTeams,
   `Group_x0020_Drive` to `GroupDrive`, `Group_x0020_WebPage` to `WebPage`,
   `Meeting_x0020_Schedule` to `MeetingSchedule`, `GroupDisplayName` to
   `DisplayName`. `Sync`, `Programs`, and `Teams` are not copied; they
@@ -446,15 +542,14 @@ today.
 - tmUmDepartments: `Prefixes` to `McommunityPrefixes`; `field_1` resolved
   to `UmSchool`.
 - tmConsultationTypes: `ProvidedBy` to `Team`, `Summary` to `Description`.
-- tmEmailTracker: `Notes` to `Outcomes`, `PeopleCount` to
-  `ExistingContactsCount`, `NewPeopleCount` to `NewContactsCount`, `TagsSync`
-  to `CopyTagsToRecipients`, `EmailDisplayName` to `DisplayName`.
 - tmFormSubmissions: `RequestMembership` to `MembershipRequested`.
-  `ReviewStatus` = Linked when `SubmitterId` is set (165 rows today) and
-  empty otherwise, so old submissions do not appear as new inquiries.
+  `ReviewStatus` = Linked when the submitter is migrated (105 rows today)
+  and empty otherwise, so old submissions do not appear as new inquiries.
   `SubmitterName`, `SubmitterEmail`, and `SubmitterOrganization` start
-  empty.
-- tmDoNotContact: `LinkedPeople` to `Person`.
+  empty, except on the 60 submissions of
+  [people who are not migrated](#people-who-are-not-migrated), where they
+  hold the person's name, address, and company.
+- tmReferrals and tmDigitalAssets: `AssigneeId` through the accounts map.
 - tmPublications: the new `Applications` column starts empty.
 - tmPublications, tmProgramCycles, tmProgramApplications, tmConsultations:
   `RelatedEmail` to `RelatedEmails`.
@@ -485,9 +580,11 @@ Creating or updating a target row:
   example `{"__metadata":{"type":"SP.Data.TmPeopleListItem"}, ...}`.
 - Single lookup: `"OrganizationId": 12`. Multi-value lookup:
   `"AttendeesId": {"__metadata":{"type":"Collection(Edm.Int32)"},"results":[3,7]}`.
-- Person column: `"AssigneeId": <site user id>`. The new lists live in the
-  same site, so the user IDs in `AuthorId`, `EditorId`, and the Person
-  columns are reused as they are. If the target is a different site, call
+- Person columns: the new lists have none. An old Person value becomes a
+  lookup to tmPeople through the accounts map, such as `"AssigneeId": 412`
+  with the People ID. `AuthorId` and `EditorId` are still site user IDs.
+  The new lists live in the same site, so those IDs are reused as they
+  are. If the target is a different site, call
   `POST /_api/web/ensureuser` with the login name first.
 - Multi-choice: `"GrantFeatures": {"__metadata":{"type":"Collection(Edm.String)"},"results":["Pilot"]}`.
 - URL column: `"Website": {"__metadata":{"type":"SP.FieldUrlValue"},"Url":"https://example.org","Description":"example.org"}`.
@@ -566,8 +663,9 @@ Throttling and batching:
   speeds up tmPeople and the bridge lists. Batching is an optimization, not
   a requirement.
 - Expect the full live run to take a few hours for the current volumes
-  (about 2,300 people, 2,700 application steps, 1,300 group memberships,
-  450 publications, and several hundred event participant rows).
+  (about 2,200 people, 4,900 email recipients, 2,700 application steps,
+  2,600 email addresses, 1,300 group memberships, 450 publications, and
+  several hundred event participant rows).
 
 ### Phase 6: verification
 
@@ -578,7 +676,9 @@ Run after every dry run and after the live run. Save the report to the
    number of target rows with a `LegacyKey` from that list. For derived
    lists, the expected count is computed from the source (for example the
    sum of the sizes of the four participant arrays, deduplicated per event).
-   `AutomationRequests` is left out, since it is not migrated.
+   `AutomationRequests` and the Do Not Contact List are left out, since
+   they are not migrated. For People, the target count is the source count
+   minus the people listed in `Migration/people-not-migrated.json`.
 2. Lookup resolution: for each lookup column, the number of source rows
    with a value equals the number of target rows with a value, and every
    unresolved source value is listed by item ID.
@@ -608,9 +708,17 @@ Run after every dry run and after the live run. Save the report to the
 8. Attachments and comments: for each item, the number of attachments and
    the number of comments match the old item. Comments that SharePoint
    refused are listed from the log.
-9. Spot checks: twenty randomly chosen rows per major list compared field
-   by field in a side-by-side view in the migration console.
-10. Created, Modified, Author, and Editor: match on the spot-check rows.
+9. People and addresses: every migrated person with at least one valid
+   address has a `PreferredEmail` that is one of their rows in
+   `tmPersonEmails`. No address appears twice. Every person checked as do
+   not contact in the old list is checked in the new one. The number of
+   `tmEmailRecipients` rows equals the total number of IDs in the old
+   `EmailRecipientsPeopleId` arrays.
+10. Accounts: every old `Assignee` and `Sender` value has a lookup value
+    in the new list, and the ones that match nobody are listed by item ID.
+11. Spot checks: twenty randomly chosen rows per major list compared field
+    by field in a side-by-side view in the migration console.
+12. Created, Modified, Author, and Editor: match on the spot-check rows.
 
 ### Phase 7: cutover
 
