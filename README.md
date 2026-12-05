@@ -82,6 +82,8 @@ TrackMaster is a SharePoint Online application — no local server or build step
 ## Documentation
 View the documentation at the [Depression Center Knowledge Base](https://teamdynamix.umich.edu/TDClient/210/DepressionCenter/KB/?CategoryID=846).
 
+Design and planning pages for developers are in the [docs folder](docs/README.md): redesign overview, target data model, entity relationship diagrams, organizations and Peer-to-Peer design, Power Automate flow impact, and data migration plan.
+
 
 ## Additional Resources
 None.
