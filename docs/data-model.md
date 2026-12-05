@@ -312,8 +312,10 @@ Program Applications. Reports can group programs by type.
 An ongoing program runs all year and has no cycles. Automation Projects
 and Code Publishing are new programs that the migration adds. Each of
 their rows in Program Applications is one project, such as "EMA-CleanR",
-as described under [projects](#projects). The administrator can change a
-program's type at any time.
+as described under [projects](#projects). Both start with no team, no
+program manager, and no projects, and the administrator fills in the team
+and the program manager later. The administrator can change a program's
+type at any time.
 
 #### tmConsultationTypes (Consultation Types)
 
@@ -1004,9 +1006,9 @@ Hosted events with summary and reporting data. Source: `Event Attendance`
 | Event Date | `EventDate` | Date | Yes | same | |
 | Program | `Program` | Lookup to tmPrograms, indexed | | `Program` | |
 | Overall Rating | `OverallRating` | Number | | same | |
-| Calculate Totals Automatically | `AutoCalculateCounts` | Yes/No | | same | |
-| # Registrants | `RegistrantsCount` | Number | | same | Maintained by code when the flag is on |
-| # Attendees | `AttendeesCount` | Number | | same | |
+| Calculate Totals Automatically | `AutoCalculateCounts` | Yes/No | | same | Decides whether the app sets the two counts or a person types them. See [event counts](#event-counts). |
+| # Registrants | `RegistrantsCount` | Number | | same | A stored number |
+| # Attendees | `AttendeesCount` | Number | | same | A stored number |
 | Event Location | `EventLocation` | Note | | same | |
 | Event Webpage | `Webpage` | URL | | same | |
 | Shared Folder | `SharedFolder` | URL | | same | |
@@ -1019,6 +1021,21 @@ Hosted events with summary and reporting data. Source: `Event Attendance`
 
 Dropped: `Registrants`, `Attendees0`, `Speakers`, `Vendors` (moved to
 `tmEventParticipants`).
+
+#### Event counts
+
+The two counts on an event stay as stored numbers. They are the exception
+to the rule of no stored totals, because a person can enter an event with
+only the totals, such as 85 attendees, and no list of the people who came.
+Calculate Totals Automatically on the event decides how the counts are
+filled in:
+
+- When the box is checked, the app shows the event's lists of registrants
+  and attendees. Each time someone changes those lists, the app sets the
+  two counts from the event's rows in `tmEventParticipants`. The daily
+  flow 274 sets them again, which covers rows that a flow added.
+- When the box is not checked, a person types the two counts. The app
+  does not show the lists, and nothing else changes the counts.
 
 #### tmEventParticipants (Event Participants)
 

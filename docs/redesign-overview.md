@@ -136,9 +136,12 @@ These rules decide every structural choice in the
   the only account columns left.
 - No stored totals. The app calculates counts, sums, balances, and step
   progress from the rows each time it shows them. A stored total is wrong
-  until something recalculates it, and that takes a flow. The exception is
-  a value that is very slow to calculate in the browser, such as the last
-  event date for each of 2,300 people, which a daily flow still fills in.
+  until something recalculates it, and that takes a flow. There are two
+  exceptions. One is a value that is very slow to calculate in the
+  browser, such as the last event date for each of 2,300 people, which a
+  daily flow still fills in. The other is the two counts on an event,
+  because a person can type them for an event that has no list of
+  attendees.
 - Every new list has a `LegacyKey` text column, indexed, holding the source
   list and item ID (for example `Engagement History:124`). It makes the
   migration rerunnable and lets reports join old exports to new rows.
@@ -564,27 +567,32 @@ The TrackMaster administrator confirmed these on 2026-12-04:
     publications that point to it.
 40. Flows 288, 289, and 291 are retired, which makes 21.
 
-The TrackMaster administrator confirmed this on 2026-12-05:
+The TrackMaster administrator confirmed these on 2026-12-05:
 
 41. The daily flows can add a person to a group again after someone
     removes them in TrackMaster, and that is intended. MCommunity groups
     are managed in MCommunity and synced to TrackMaster, and communities
     are filled by their rules. A group membership row has no marker that
     keeps a person out.
+42. The registrant and attendee counts on an event stay as stored
+    numbers, because a person can enter an event with only the counts and
+    no list of attendees. Calculate Totals Automatically on the event
+    decides which. When it is checked, the app shows the lists of
+    registrants and attendees and sets the counts from them. When it is
+    not checked, a person types the counts and the app does not show the
+    lists.
+43. Athletes Connected and Campus Mind Works have the type Other program.
+44. Automation Projects and Code Publishing start with no team, no
+    program manager, and no projects, because both programs are new. The
+    administrator fills in the team and the program manager later.
+45. The migration treats a person as added by a form flow when their
+    People row was created within 10 minutes of their first form
+    submission. This is the test that decision 37 uses.
 
 ### Open decisions
 
-None of these blocks the migration.
-
-1. Stored counts on events. `RegistrantsCount` and `AttendeesCount` on
-   `tmEvents` are stored numbers that code updates when Calculate Totals
-   Automatically is on. Under decision 27, the app would calculate them
-   from `tmEventParticipants`. They are unchanged for now, because an
-   event can have a typed count without a row for each participant.
-2. The type of Athletes Connected and Campus Mind Works. Both are Other
-   program for now. They may fit Ongoing program better.
-3. The team and program manager for Automation Projects and Code
-   Publishing. The migration adds both programs with those columns empty.
+None. The TrackMaster administrator closed the last four on 2026-12-05, as
+decisions 41 to 44.
 
 ### Risks
 
