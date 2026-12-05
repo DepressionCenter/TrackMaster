@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/redesign-overview.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-04
+Last Modified: 2026-12-05
 Summary: Design document for restructuring TrackMaster's SharePoint lists into a relational model, with organizations, schools, and Peer-to-Peer tracking.
 Notes: See README file for documentation and full license information.
 
@@ -307,7 +307,10 @@ events, applications, or the members of other groups. Communities stay in
 `tmGroups` with the group type Community, so mass email and reports treat
 every group the same way. Each community has rows in `tmCommunityRules`,
 such as "consultations by the Mobile Technologies team" or "members of
-these three groups". A daily flow adds new matches to the community.
+these three groups". A daily flow adds new matches to the community. When
+someone removes a person who still matches a rule, the flow adds the
+person again the next day. That is intended, because a community lists
+everyone who matches its rules.
 
 ### Reminders and to-dos
 
@@ -561,6 +564,14 @@ The TrackMaster administrator confirmed these on 2026-12-04:
     publications that point to it.
 40. Flows 288, 289, and 291 are retired, which makes 21.
 
+The TrackMaster administrator confirmed this on 2026-12-05:
+
+41. The daily flows can add a person to a group again after someone
+    removes them in TrackMaster, and that is intended. MCommunity groups
+    are managed in MCommunity and synced to TrackMaster, and communities
+    are filled by their rules. A group membership row has no marker that
+    keeps a person out.
+
 ### Open decisions
 
 None of these blocks the migration.
@@ -574,10 +585,6 @@ None of these blocks the migration.
    program for now. They may fit Ongoing program better.
 3. The team and program manager for Automation Projects and Code
    Publishing. The migration adds both programs with those columns empty.
-4. Leaving one community. When someone removes a person from a community
-   group and the person still matches its rules, the daily community flow
-   adds the person back the next day. A marker on the membership row
-   would stop that. The design does not have one.
 
 ### Risks
 

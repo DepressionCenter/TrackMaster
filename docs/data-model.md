@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/data-model.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-04
+Last Modified: 2026-12-05
 Summary: Target SharePoint list structure for TrackMaster, with every list, column, lookup, and the rename map from the current lists.
 Notes: See README file for documentation and full license information.
 
@@ -496,7 +496,9 @@ and the migration copies its reason into the person's Notes.
 - The app warns before someone deletes a person who is marked, because a
   form could add the person again without the mark.
 - A person who wants to stop one newsletter or leave one group is removed
-  from that group or mailing tool. That is not do not contact.
+  where that list is managed: in the mailing tool, in MCommunity for an
+  MCommunity group, or in TrackMaster for a manual group. That is not do
+  not contact.
 - TrackMaster cannot stop email that is sent outside it, such as to the
   address of an MCommunity group. When someone checks the box for a person
   who is in an MCommunity group, the app says that the person also has to
@@ -541,6 +543,17 @@ least one group).
 
 The community flow adds and ends only rows whose `Source` is Community
 rule. It never changes rows added by hand or by the migration.
+
+The daily flows can add a person again after someone removes them from a
+group in TrackMaster. That is intended, and no column on a membership row
+keeps a person out.
+
+- An MCommunity group is managed in MCommunity. The sync adds a person
+  again when they are still a member there. To take a person out of the
+  group, remove them in MCommunity.
+- A community lists everyone who matches its rules. The community flow
+  adds a person again when they still match a rule.
+- A manual group changes only when someone changes it in TrackMaster.
 
 #### tmCommunityRules (Community Rules)
 

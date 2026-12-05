@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/flow-impact.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-04
+Last Modified: 2026-12-05
 Summary: Classification of all TrackMaster Power Automate automations into retire, change, re-point, and no change, with the reason for each.
 Notes: See README file for documentation and full license information.
 
@@ -103,7 +103,7 @@ site navigation.
 | 266 | TrackMaster Sub Flow - Remove Group from Person | Sets `LeftDate` on the current membership row instead of removing the lookup value. Clears `IsCenterMember` for the center group. |
 | 254 | TrackMaster Sub Flow - Get Group Members from People List | Reads current rows from `tmGroupMemberships` and returns People IDs and UniqNames through the `Person` lookup. |
 | 241 | TrackMaster Sub Flow - Update Group Membership Using CSV File | Computes the difference between the CSV and the current `tmGroupMemberships` rows for the group, then calls 242 and 266 only for the differences. Today it patches the lookup on every person. |
-| 280 | TrackMaster Sub Flow - Update Community Membership | Runs daily instead of on request. For each group with `GroupType` = Community, calls 281 for each active rule, then adds `tmGroupMemberships` rows with `Source` = Community rule for new matches and sets `LeftDate` on Community rule rows for people who no longer match. Never changes rows from other sources. |
+| 280 | TrackMaster Sub Flow - Update Community Membership | Runs daily instead of on request. For each group with `GroupType` = Community, calls 281 for each active rule, then adds `tmGroupMemberships` rows with `Source` = Community rule for new matches and sets `LeftDate` on Community rule rows for people who no longer match. Never changes rows from other sources. When someone removed a person by hand and the person still matches a rule, the flow adds a new row for them, which is intended. |
 | 260 | TrackMaster Sub Flow - Get Team Info | Finds a person's teams from `TeamMembers` on `tmTeams` instead of `PrimaryTeamEngagement`. When the person is on two teams, returns both, with the first active team as the main one. Reads the team's `TeamsAccount` as a text email address, and stops reading `TeamMemberAccounts`, which is dropped. |
 | 305 | TrackMaster Flow - Create Membership Requests from New Form Submissions | Also runs when `Submitter` is set on an existing submission, so a membership request from a new person is created after the team reviews it. Sets `Assignee` on the referral to the membership manager's row in `tmPeople`, because `Assignee` is now a lookup. |
 | 243 | TrackMaster Sub Flow - Parse UniqName CSV | Stops reading the old `PreferredEmail` override on People. For a value that is an email address, it looks for the person in `tmPersonEmails`. |
