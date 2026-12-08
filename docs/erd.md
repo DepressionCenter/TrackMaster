@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/erd.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-04
+Last Modified: 2026-12-07
 Summary: Entity relationship diagrams for the new TrackMaster lists, showing each list's columns and lookups.
 Notes: See README file for documentation and full license information.
 
@@ -21,7 +21,7 @@ See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license inf
 
 This page shows the new TrackMaster lists as entity relationship diagrams
 (ERDs). The first diagram shows every list and how they connect. The next
-four diagrams show the columns of each list, grouped by area. The
+five diagrams show the columns of each list, grouped by area. The
 [target data model](data-model.md) has the full column details, including
 display names, required columns, and where each value comes from.
 
@@ -53,10 +53,11 @@ Markdown preview.
 | Calculated | Calculated |
 
 The diagrams leave out the columns that are on every list, to save space:
-`LegacyKey`, the four managed metadata columns (Tags, Research Areas,
-Research Methodologies and Applications, and Population Focus), and the
-built-in Created, Modified, Created By, and Modified By columns. The
-[common columns table](data-model.md#columns-on-every-list) lists them.
+`LegacyKey` and the built-in Created, Modified, Created By, and Modified By
+columns. The [common columns table](data-model.md#columns-on-every-list)
+lists them. No list has a term store column. Research terms and tags are
+rows in their own lists, shown in the
+[last diagram](#research-terms-and-tags).
 
 ### All lists
 
@@ -101,7 +102,8 @@ erDiagram
     tmTeams ||--o{ tmReferrals : "referred to"
     tmTeams |o--o{ tmEmailTracker : "sent by"
     tmEmailTracker ||--o{ tmEmailRecipients : "sent to"
-    tmPeople ||--o{ tmEmailRecipients : "received"
+    tmPeople |o--o{ tmEmailRecipients : "received"
+    tmGroups |o--o{ tmEmailRecipients : "reached through"
     tmPeople |o--o{ tmFormSubmissions : "submitted by"
     tmAutomations |o--o{ tmAutomationRequests : "runs"
     tmTeams ||--o{ tmDigitalAssets : "owns"
@@ -110,6 +112,9 @@ erDiagram
     tmReminderRules |o--o{ tmTodos : "creates"
     tmTeams |o--o{ tmTodos : "team to-do"
     tmPeople |o--o{ tmTodos : "assigned to"
+    tmTaxonomy |o--o{ tmTaxonomy : "parent of"
+    tmTaxonomy ||--o{ tmTaxonomyLinks : "used on a record"
+    tmTags ||--o{ tmTagLinks : "used on a record"
 ```
 
 Text description of the diagram: organizations form a tree through a parent
@@ -127,13 +132,15 @@ consultation type, which belongs to a team, and can point to an
 application. Events have participant rows that point to people.
 Publications point to a first author, are cited by citations, and can
 point to applications. Referrals point to a client and to
-teams. A tracked email has one recipient row for each person who received
-it. Email outreach, form submissions, digital assets, automation requests,
-and field settings point to people, teams, programs, or automations.
+teams. A tracked email has one row for each recipient, and that row can
+point to a person and to the group the person was reached through. Email
+outreach, form submissions, digital assets, automation requests, and
+field settings point to people, teams, programs, or automations.
 Reminder rules create to-dos, and a to-do belongs to a person or a team.
 Each email address of a person is a row that points to that person. No
 list has a Person or Group column: a column that names a person is a
-lookup to people.
+lookup to people. Research terms form a tree, and a link row puts a term
+or a tag on a record.
 
 ### People, organizations, and groups
 
@@ -212,6 +219,7 @@ erDiagram
         Lookup Assistant FK "tmPeople"
         Lookup Manager FK "tmPeople, staff only, entered by hand"
         Text PreferredEmail "one of the person's addresses"
+        Person TeamsAccount "Michigan Medicine account"
         YesNo DoNotContact "send this person nothing"
         Text FirstName
         Text LastName
@@ -245,10 +253,10 @@ erDiagram
         Text Title UK "Group Name"
         Choice GroupType "MCommunity, Community, or Manual"
         Note Description
-        Lookup GroupLeader FK "tmPeople"
+        Lookup Leader FK "tmPeople"
         Text McommunityGroup UK
         Text TeamsAccount "email address"
-        URL GroupDrive
+        URL SharedDrive
         URL WebPage
         URL Slack
         URL GitHub
@@ -317,7 +325,7 @@ erDiagram
         Counter ID PK
         Text Title UK "Team Name"
         Text Description
-        Lookup TeamLeader FK "tmPeople"
+        Lookup Leader FK "tmPeople"
         LookupMulti FacultyLeads FK "tmPeople"
         LookupMulti TeamMembers FK "tmPeople"
         Text TeamsAccount "email address"
@@ -325,7 +333,7 @@ erDiagram
         URL WebPage
         URL Slack
         URL GitHub
-        URL TeamCalendar
+        URL Calendar
         Text McommunityGroup "email address"
         YesNo Active
     }
@@ -578,7 +586,8 @@ erDiagram
     tmPrograms |o--o{ tmEmailTracker : "about"
     tmPeople |o--o{ tmEmailTracker : "sender of"
     tmEmailTracker ||--o{ tmEmailRecipients : "sent to"
-    tmPeople ||--o{ tmEmailRecipients : "received"
+    tmPeople |o--o{ tmEmailRecipients : "received"
+    tmGroups |o--o{ tmEmailRecipients : "reached through"
     tmPeople |o--o{ tmFormSubmissions : "submitted by"
     tmOrganizations |o--o{ tmFormSubmissions : "about"
     tmPrograms |o--o{ tmFormSubmissions : "for"
@@ -595,13 +604,15 @@ erDiagram
     tmEmailTracker {
         Counter ID PK
         Text Title "Email Subject"
+        Choice EmailStatus "Draft, or Sent outside TrackMaster"
         Date DateSent
-        Lookup Sender FK "tmPeople"
+        Lookup Sender FK "tmPeople, shown as From"
         Lookup Team FK "tmTeams"
         Lookup Program FK "tmPrograms"
-        Note Message
-        LookupMulti GroupRecipients FK "tmGroups"
-        Note PastedRecipients "addresses or UniqNames, as typed"
+        Note ToRecipients "the To line, as typed"
+        Note CcRecipients "the CC line, as typed"
+        Note BccRecipients "the BCC line, as typed"
+        Note Message "formatted text"
         Note Outcomes
         Number TotalRecipients "typed by the sender"
         YesNo CopyTagsToRecipients
@@ -611,7 +622,10 @@ erDiagram
         Counter ID PK
         Text Title
         Lookup SentEmail FK "tmEmailTracker"
-        Lookup Person FK "tmPeople"
+        Lookup Person FK "tmPeople, empty when the address matches nobody"
+        Choice RecipientLine "To, CC, or BCC"
+        Text Address "as typed"
+        Lookup Group FK "tmGroups, the group the person was reached through"
     }
     tmFormSubmissions {
         Counter ID PK
@@ -728,9 +742,11 @@ erDiagram
     }
 ```
 
-Text description of the diagram: an email outreach row points to the
-person who sent it and can point to a team, a program, and groups. It has
-one recipient row for each person who received it. A form submission keeps the sender's name,
+Text description of the diagram: an email outreach row has a status,
+points to the person who sent it, and can point to a team and a program.
+It keeps the To, CC, and BCC lines as typed and has one row for each
+recipient. A recipient row can point to a person and to the group the
+person was reached through. A form submission keeps the sender's name,
 email, and organization as typed, has a review status, and can point to
 the person who sent it, an organization, a program, and a team. An
 automation request points to the
@@ -744,6 +760,50 @@ assigned to a person or a team and can point to the rule that created it.
 
 The Events calendar list is not shown. It stays as it is and no other list
 points to it.
+
+### Research terms and tags
+
+```mermaid
+erDiagram
+    tmTaxonomy |o--o{ tmTaxonomy : "parent of"
+    tmTaxonomy ||--o{ tmTaxonomyLinks : "used on a record"
+    tmTags ||--o{ tmTagLinks : "used on a record"
+
+    tmTaxonomy {
+        Counter ID PK
+        Text Title "Term"
+        Choice TermSet "Research Areas, Research Methodologies and Applications, or Population Focus"
+        Lookup ParentTerm FK "tmTaxonomy, empty at the top of a set"
+        YesNo Active
+    }
+    tmTags {
+        Counter ID PK
+        Text Title UK "Tag"
+        YesNo Active
+    }
+    tmTaxonomyLinks {
+        Counter ID PK
+        Text Title
+        Lookup Term FK "tmTaxonomy"
+        Text ListName "the list of the record, such as tmPeople"
+        Number ItemId "the item ID of the record"
+    }
+    tmTagLinks {
+        Counter ID PK
+        Text Title
+        Lookup Tag FK "tmTags"
+        Text ListName "the list of the record, such as tmPeople"
+        Number ItemId "the item ID of the record"
+    }
+```
+
+Text description of the diagram: a research term belongs to one of three
+term sets and can point to a parent term in the same set, so each set is
+a tree. Tags are a flat list. A taxonomy link row puts one term on one
+record, and a tag link row puts one tag on one record. A link row names
+its record by list name and item ID, so a record in any list can have
+terms and tags. No line connects a link row to the record's list, because
+the record can be in any list.
 
 ### Conclusion
 

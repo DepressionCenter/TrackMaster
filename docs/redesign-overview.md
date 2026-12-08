@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/redesign-overview.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-05
+Last Modified: 2026-12-07
 Summary: Design document for restructuring TrackMaster's SharePoint lists into a relational model, with organizations, schools, and Peer-to-Peer tracking.
 Notes: See README file for documentation and full license information.
 
@@ -132,8 +132,13 @@ These rules decide every structural choice in the
   a real lookup on save.
 - No Person or Group columns. A column that names a person is a lookup to
   `tmPeople`, so reports join every list to people the same way. The app
-  finds the signed-in person by UniqName. Created By and Modified By are
-  the only account columns left.
+  finds the signed-in person by UniqName. The one exception is
+  `TeamsAccount` on People, which holds the person's own Michigan
+  Medicine account. Created By and Modified By are the only other
+  account columns.
+- No term store columns. Research terms and tags are rows in TrackMaster's
+  own lists, and link rows put them on a record. Term store columns are
+  hard to read and write from code.
 - No stored totals. The app calculates counts, sums, balances, and step
   progress from the rows each time it shows them. A stored total is wrong
   until something recalculates it, and that takes a flow. There are two
@@ -184,12 +189,15 @@ The full list is in the [target data model](data-model.md). In short:
   child `tmEmailRecipients`, and `tmFormSubmissions`.
 - App settings, reminders, and to-dos: `tmFieldSettings`,
   `tmReminderRules`, and `tmTodos`.
+- Research terms and tags: `tmTaxonomy` and `tmTags`, with the link lists
+  `tmTaxonomyLinks` and `tmTagLinks` that put a term or a tag on a record.
 - Administration: `tmAutomations`, `tmAutomationRequests` (created empty),
   and `tmDigitalAssets`.
 
-Every new list also has `LegacyKey` and the four managed metadata columns:
+Every new list also has `LegacyKey`. No new list has a term store column:
 Tags, Research Areas, Research Methodologies and Applications, and
-Population Focus.
+Population Focus are rows, as described under
+[research terms and tags](#research-terms-and-tags).
 
 The [entity relationship diagrams](erd.md) show every list with its columns.
 
@@ -302,6 +310,36 @@ by hand or asks the administrator for a reminder rule.
   assignee, is a lookup to People instead of a Microsoft 365 account. The
   app finds the signed-in person by UniqName, and pickers for staff list
   the people who are on any team.
+- **Teams account.** A person's Michigan Medicine account stays in a
+  Person column, as it is today, so the flow that fills a person's
+  details from Microsoft 365 keeps its account and picture steps. The
+  account's address is also one of the person's email rows.
+
+### Research terms and tags
+
+Tags, Research Areas, Research Methodologies and Applications, and
+Population Focus are term store columns today. They are hard to read and
+write from code, so the new lists do not have them.
+
+- **Taxonomy.** `tmTaxonomy` holds the terms of the three research sets.
+  Each term points to its parent, so each set is a tree. Only
+  administrators can change it.
+- **Tags.** `tmTags` is a flat list. Anyone can add a tag by typing it on
+  a form.
+- **Two lists, because of permissions.** SharePoint sets permissions for a
+  whole list. Keeping the taxonomy and the tags apart lets SharePoint
+  itself enforce who can add to each.
+- **Link rows.** A term or a tag on a record is a row in `tmTaxonomyLinks`
+  or `tmTagLinks` that names the record's list and item ID. A record on
+  any list can have terms and tags, and no list needs a column for them.
+- **Searching.** The term on a link row is indexed, so finding every
+  record with a term is one filter. To include the terms under it, the
+  app filters on those terms too.
+- **Tagging many records.** Adding a tag to 1,000 people adds 1,000 link
+  rows and leaves the 1,000 people unchanged.
+
+The [data model page](data-model.md#research-terms-and-tags) has the
+columns. The Events calendar keeps its own Tags column.
 
 ### Communities
 
@@ -343,12 +381,21 @@ not migrated. Their submissions keep the name and email as typed.
 
 ### Tracked emails
 
-The email tracker records an email that a team sent. The sender picks the
-groups it went to, pastes addresses or UniqNames, or does both. The app
-saves one row in `tmEmailRecipients` for each person it can match, so one
-filter answers whether a person received a communication. Addresses that
-match nobody stay in the pasted text. For a group whose members TrackMaster
-cannot read, the sender types the number of recipients.
+The email tracker screen is a form that looks like an Outlook message,
+with From, To, CC, BCC, a subject, and a formatted message. A team uses it
+to record an email it sent. Each email has a status, Draft or Sent outside
+TrackMaster. The form has a Send button that is grayed out until
+TrackMaster can send email. The status column is there now so that Send
+needs no list change later.
+
+Someone types or pastes addresses, UniqNames, and group addresses into
+the three lines. When they save, the app expands each team and each group
+that has members in TrackMaster, the way Outlook expands a group, and saves one row
+in `tmEmailRecipients` for each recipient. One filter then answers whether
+a person received a communication. An address that matches nobody still
+gets a row, so it can be searched. For a group whose members TrackMaster
+does not have, the sender types the number of recipients. The form also
+has a Tags box, and it can copy the email's tags to every recipient.
 
 ### User interface plan
 
@@ -364,12 +411,13 @@ people search tools under `src/site-assets/`.
 | Program setup | Milestones template on each program | Set a program's type and edit its checklist: step names, order, optional steps, the number or amount a step asks for, and the status a step sets. |
 | Teams | Flow 285 | Edit a team's leader and members. |
 | Organization directory | Company drop-down, School Affiliation drop-down, empty Organizations list | Browse the hierarchy, see current and past contacts by role, change a principal without editing history, see every application for a school by year. |
-| Person profile | Existing people search pages | Show affiliations, email addresses, assistant and manager, group memberships, events, consultations, and applications in one place. Pick the preferred address and check Do not contact. Editing a directory field by hand locks it. |
+| Person profile | Existing people search pages | Show the picture, affiliations, email addresses, assistant and manager, group memberships, events, consultations, and applications in one place. Pick the preferred address and check Do not contact. Editing a directory field by hand locks it. |
 | Consultation form | Standard consultation form, flow 301 | Record a consultation, link it to a project or application, start a project from it, set a follow-up, and get a warning when a member of the providing team is picked as an attendee. |
 | Event participants manager | Update Event Participants flows and the four multi-value lookups | Paste UniqNames, mark registered and attended, add speakers and vendors. |
 | Groups and communities | Auto-add columns on the Groups list | See members of any group, and add or change the rules that fill a community. |
 | Form review | People created by flows 299 and 302 | Review each new form submission and check off its to-do. For an unknown sender: add the person, link to an existing person, or dismiss. |
-| Email tracker | Flow 288 | Record an email, pick groups or paste addresses, see which people matched, and add unmatched U-M people. |
+| Email tracker | Flow 288 | Record an email on a form like an Outlook message, with To, CC, and BCC lines. Save it as a draft or as sent outside TrackMaster, see each group's members and which addresses matched, and add unmatched U-M people. |
+| Taxonomy and tags | The term store and the Enterprise Keywords column | Administrators add, rename, move, merge, and retire research terms, and rename and merge tags. Anyone adds a tag from the Tags box on a form. |
 | My to-dos | Reminder emails from flow 286 | See your to-dos and your teams' to-dos, check them off, add a one-time to-do, and choose email or Microsoft Teams for the daily summary. |
 | Reminder rules | Flows 286, 300, and 301 | Create and edit reminder rules. Anyone can make rules that remind themselves; team leaders and site owners can make rules for others. |
 | Migration console | New | Runs the migration plan in dry-run and live mode, with per-list counts and a downloadable log. |
@@ -425,9 +473,9 @@ The [flow impact page](flow-impact.md) classifies all 66 automations:
 
 - 21 to retire, because the schema, the app, or reminder rules make them
   unnecessary.
-- 24 that need logic changes beyond pointing at a new list.
+- 25 that need logic changes beyond pointing at a new list.
 - 18 that only need their list and column references updated.
-- 3 generic sub-flows that take the list name as a parameter and need no
+- 2 generic sub-flows that take the list name as a parameter and need no
   change.
 
 Two new daily flows are added: one builds to-dos from the reminder rules,
@@ -467,7 +515,8 @@ The TrackMaster administrator confirmed these on 2026-11-05:
 5. The four managed metadata columns (Tags, Research Areas, Research
    Methodologies and Applications, Population Focus) are added by hand to
    every new list before the migration runs. Tags is the Enterprise
-   Keywords site column, renamed to "Tags".
+   Keywords site column, renamed to "Tags". This changed on 2026-12-07:
+   the new lists have no term store columns (decisions 46 and 47).
 6. Budget and expense lines move from the L1 to L9 columns to
    `tmProgramBudgetEntries`, one row per line. Each line has an entry type
    of Budget or Expense and a positive amount, instead of using a negative
@@ -556,13 +605,16 @@ The TrackMaster administrator confirmed these on 2026-12-04:
 36. No list has a Person or Group column. A column that names a person is
     a lookup to `tmPeople`. `TeamsAccount` on People and the member
     accounts column on Teams are dropped. Teams and groups keep their
-    MCommunity group and their Teams account as email addresses.
+    MCommunity group and their Teams account as email addresses. On
+    2026-12-07, `TeamsAccount` on People came back, and it is a Person column
+    (decision 55).
 37. People that a form flow added with only an outside email are not
     migrated when no other list uses them. Their form submissions keep
     the name and email as typed. That is 60 people today.
 38. The email tracker has no open or click rates. Its recipients are rows
     in `tmEmailRecipients`, filled by the app from the picked groups and
-    the pasted addresses.
+    the pasted addresses. The way someone enters recipients changed on
+    2026-12-07 (decisions 48 and 49).
 39. A project has no column for result links. Its results are added as
     publications that point to it.
 40. Flows 288, 289, and 291 are retired, which makes 21.
@@ -589,6 +641,48 @@ The TrackMaster administrator confirmed these on 2026-12-05:
     People row was created within 10 minutes of their first form
     submission. This is the test that decision 37 uses.
 
+The TrackMaster administrator confirmed these on 2026-12-07:
+
+46. Research terms and tags leave the term store. `tmTaxonomy` holds the
+    three research term sets as trees, and `tmTags` holds the tags. They
+    are two lists so that SharePoint permissions let only administrators
+    change the taxonomy while anyone adds a tag.
+47. A term or a tag on a record is a row in `tmTaxonomyLinks` or
+    `tmTagLinks`, not a value in a column. The row names the record by
+    list name and item ID.
+48. The email tracker screen is a form like an Outlook message, with From,
+    To, CC, BCC, a subject, a formatted message, and a Tags box. An email
+    has a status: Draft or Sent outside TrackMaster. The form has a Send
+    button that is grayed out until TrackMaster can send email. Pictures
+    in the message get no special handling.
+49. Email recipients are rows. When someone saves a sent email, the app
+    expands each group that has members in TrackMaster and saves one row
+    per recipient, with the line, the address as typed, and the group. An
+    address that matches nobody still gets a row. Flow 288 stays retired.
+50. `TeamsAccount` stays on People as a plain text address, the same as on
+    Teams and Groups. It holds the person's Michigan Medicine account
+    address. The app builds the picture address and the Teams chat link
+    from it. Decision 55 changed this for People.
+51. Flow 292 changes to write tag rows, which makes 25 flows to change
+    and 2 that need no change.
+52. Teams and Groups stay two lists. The columns they both have use the
+    same internal names, such as `Leader`, `SharedDrive`, and `Calendar`,
+    so the app uses one form layout for both.
+53. Someone can type a team's address on the email form. The app expands
+    it to the people in the team's Team Members column and the team's
+    leader, and not the faculty leads. Expanding a group also adds the
+    group's leader. No list changes for this.
+54. `tmTags` keeps the setting that lets a staff member change only the
+    tags they added. Administrators can change anyone's tags.
+55. `TeamsAccount` on People stays a Person column, as it is today.
+    Flows 248, 275, and 270 then keep the steps that read and write it,
+    and the column formatting keeps the picture and the hover card.
+    `TeamsAccount` on Teams and Groups stays a text address, because it
+    names a Microsoft Teams group and not a person.
+56. Every person with a Michigan Medicine account has that account's
+    address as a Michigan Medicine row in `tmPersonEmails`. That makes
+    3,822 email rows after the migration.
+
 ### Open decisions
 
 None. The TrackMaster administrator closed the last four on 2026-12-05, as
@@ -609,11 +703,16 @@ decisions 41 to 44.
   comment's text, and posts the comments oldest first so they stay in
   order.
 - The SharePoint list view lookup threshold is 12 lookup-type columns per
-  query, and managed metadata columns count toward it. With four of them
-  on every list, `tmPeople`, `tmConsultations`, and
-  `tmProgramApplications` are at or over the limit when a query asks for
-  every column. App queries and flows must select only the columns they
+  query. `tmProgramApplications` has nine lookups and `tmConsultations`
+  has eight, and Created By and Modified By count as two more. App
+  queries and flows on those lists should select only the columns they
   need.
+- A term or tag row names its record by list name and item ID, not by a
+  lookup. SharePoint does not remove those rows when someone deletes the
+  record directly in its list. The app removes them when someone deletes
+  the record in the app.
+- The Events calendar keeps its own Tags column in the term store, so a
+  search by tag in the app does not find calendar events.
 - Reminder rules and field settings refer to columns by internal name. If
   a column is renamed or deleted, its rules and settings stop matching. The
   build to-dos flow logs each rule whose column no longer exists, and the

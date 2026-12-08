@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/data-model.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-05
+Last Modified: 2026-12-07
 Summary: Target SharePoint list structure for TrackMaster, with every list, column, lookup, and the rename map from the current lists.
 Notes: See README file for documentation and full license information.
 
@@ -54,13 +54,14 @@ by role, steps, and budget lines. A consultation or a publication can
 point to an application. Events, groups, organizations, and tracked emails
 connect to people through bridge lists. Each email address of a person is
 a row in its own list. Community rules fill community groups, and reminder
-rules create to-dos.
+rules create to-dos. Research terms and tags are rows in their own lists,
+and link rows put them on any record.
 
 ### List rename map
 
 | Current display name | Current internal name | New internal name | New display name | Change |
 |---|---|---|---|---|
-| People | `People` | `tmPeople` | People | Drop-downs become lookups; group membership moves to a bridge list; email addresses move to a child list |
+| People | `People` | `tmPeople` | People | Drop-downs become lookups; group membership moves to a bridge list; email addresses move to a child list; the Teams account stays a Person column |
 | (new) | | `tmPersonEmails` | Person Emails | New child list; one row per email address, so no two people can share one |
 | Organizations | `Organizations` | `tmOrganizations` | Organizations | Rebuilt (current list has 0 rows); hierarchy and types added |
 | (new) | | `tmOrganizationContacts` | Organization Contacts | New bridge list |
@@ -85,8 +86,8 @@ rules create to-dos.
 | Publications | `Publications` | `tmPublications` | Publications | Rename, plus a link to projects and applications |
 | Citations | `Citations` | `tmCitations` | Citations | Rename only |
 | Referrals | `Referrals` | `tmReferrals` | Referrals | Rename only |
-| Email Tracker | `EmailTracker` | `tmEmailTracker` | Email Tracker | Projected columns, stored counts, and open and click rates dropped; people recipients move to a bridge list |
-| (new) | | `tmEmailRecipients` | Email Recipients | New bridge list; one row per person who received a tracked email |
+| Email Tracker | `EmailTracker` | `tmEmailTracker` | Email Tracker | Projected columns, stored counts, and open and click rates dropped; a status and To, CC, and BCC lines added; recipients move to a bridge list |
+| (new) | | `tmEmailRecipients` | Email Recipients | New bridge list; one row per recipient of a tracked email |
 | Forms and Surveys | `FormSubmissions` | `tmFormSubmissions` | Forms and Surveys | Organization lookup and review columns added. Every submission gets a to-do for the program's team, and an unknown outside sender waits for review instead of becoming a person |
 | Do Not Contact List | `DoNotContact` | (not migrated) | | Replaced by the Do Not Contact checkbox on People. The list has 1 row, and that person's box is already checked. |
 | Automations List | `AutomationFlows` | `tmAutomations` | Automations | Rename only |
@@ -95,6 +96,10 @@ rules create to-dos.
 | (new) | | `tmFieldSettings` | Field Settings | New list; see [app settings, reminders, and to-dos](#app-settings-reminders-and-to-dos) |
 | (new) | | `tmReminderRules` | Reminder Rules | New list; replaces the reminder logic in flows 286, 300, and 301 |
 | (new) | | `tmTodos` | To-dos | New list; one row per follow-up a person or team needs to do |
+| (new) | | `tmTaxonomy` | Taxonomy | New list; the terms of the three research term sets, which are in the term store today |
+| (new) | | `tmTags` | Tags | New list; the tags, which are Enterprise Keywords in the term store today |
+| (new) | | `tmTaxonomyLinks` | Taxonomy Links | New list; one row per research term on a record |
+| (new) | | `tmTagLinks` | Tag Links | New list; one row per tag on a record |
 | Publicity | `Promotions` | (not migrated) | | Not in use |
 | Team Members | `Team Members` | (not migrated) | | Not in use |
 | TestList | `TestList` | (not migrated) | | Test data |
@@ -108,34 +113,35 @@ libraries, Site Assets, Site Pages) are out of scope and keep their names.
 |---|---|---|---|
 | Title | `Title` | Text | Built in. The display name varies by list (Full Name, Name, Event Title). Bridge lists fill it automatically. |
 | Legacy Key | `LegacyKey` | Text, indexed | Source list internal name and item ID, such as `Engagement History:124`. Rows derived from a drop-down value use the field and value, such as `People.Company:Saline Area Schools`. Empty for rows created after the migration. |
-| Tags | `TaxKeyword` | Managed metadata, multi | The Enterprise Keywords site column, renamed to "Tags" at the site column level. Added to every list. |
-| Research Areas | `ResearchAreas` | Managed metadata, multi | Existing site column. Added to every list. |
-| Research Methodologies and Applications | `ResearchMethodologies` | Managed metadata, multi | Existing site column. Added to every list. |
-| Population Focus | `Populations` | Managed metadata, multi | Existing site column. Added to every list. |
 | Notes | `Notes` | Note | Free text. Present on the same lists as today. |
 | Active | `Active` | Yes/No, default Yes | Present where the current list has it, plus the reference lists. |
 | System Version | `SysVersion` | Number | Loop guard for flows. Replaces `_SysVersion` on the same lists. |
 | System Flow | `SysFlow` | Text | Loop guard for flows. Replaces `_SysFlow` on the same lists. |
 
-`LegacyKey` and the four managed metadata columns are on every new list,
-including bridge and child lists. The tables below repeat some of these
-names as reminders, but every list has them either way. The administrator
-adds the four managed metadata columns by hand before the migration runs,
-as described in the [migration plan](migration-plan.md#phase-1-create-the-lists).
-The Events calendar is not changed and keeps only the Tags column it has
-today.
+`LegacyKey` is on every new list, including bridge and child lists. The
+tables below repeat some of these names as reminders.
 
-Each managed metadata column counts toward the SharePoint limit of 12
-lookup-type columns per query, the same as a lookup or person column. With
-four on every list, app queries and flows on the larger lists
-(`tmPeople`, `tmProgramApplications`, `tmConsultations`) must select only the
+No new list has a term store column. Tags, Research Areas, Research
+Methodologies and Applications, and Population Focus are not columns any
+more. A record's tags and research terms are rows in two link lists, as
+described under [research terms and tags](#research-terms-and-tags), so a
+record on any list can have them. Where a table below lists Tags or
+Research taxonomy with the other columns, it means the app shows those
+boxes on that list's screen. The Events calendar is not changed and keeps
+the Tags column it has today, which still uses the term store.
+
+SharePoint allows 12 lookup-type columns per query, and a term store
+column counts as one. Without the four term store columns, the widest
+lists are `tmProgramApplications` with nine lookups and `tmConsultations`
+with eight. With Created By and Modified By, that is 11 and 10 of the 12.
+App queries and flows on those two lists should still ask only for the
 columns they need.
 
 ### Columns that name a person
 
-No new list has a Person or Group column. A column that names a person,
-such as an assignee, a sender, or the person a to-do belongs to, is a
-lookup to `tmPeople`. Reports then join every list to people the same way.
+No new list has a Person or Group column, except `TeamsAccount` on
+`tmPeople`. A column that names a person, such as an assignee, a sender,
+or the person a to-do belongs to, is a lookup to `tmPeople`. Reports then join every list to people the same way.
 
 - The app matches the signed-in person's login to `UniqName` to find their
   row in `tmPeople`, and finds their teams from `tmTeams`. When nobody
@@ -144,10 +150,16 @@ lookup to `tmPeople`. Reports then join every list to people the same way.
   lists the people who are the leader or a member of any team.
 - A team or a group keeps the email address of its Microsoft Teams group as
   text.
-- Flows find a person's Microsoft 365 account from their U-M address, which
-  is the UniqName followed by `@umich.edu`.
-- The built-in Created By and Modified By columns are the only account
-  columns left. SharePoint fills them in itself.
+- A person keeps their Michigan Medicine account in `TeamsAccount`, which
+  is a Person column as it is today. The flows that fill a person's
+  details from Microsoft 365 read it, and the account's address is also
+  a row in `tmPersonEmails`. See
+  [pictures and Teams chat](#pictures-and-teams-chat).
+- Flows look for a person's Michigan Medicine account by the UniqName
+  followed by `@med.umich.edu`, and for their U-M profile by the UniqName
+  followed by `@umich.edu`.
+- The built-in Created By and Modified By columns are the only other
+  account columns. SharePoint fills them in itself.
 
 ### Reference lists
 
@@ -230,9 +242,9 @@ Internal teams and cores. Source: `Teams List` (7 rows).
 | Slack | `Slack` | URL | | `Slack` | |
 | Teams Account | `TeamsAccount` | Text | | `Teams` | The email address of the team's Microsoft Teams group. Today this is a Person or Group column. |
 | GitHub | `GitHub` | URL | | `GitHub` | |
-| Team Calendar | `TeamCalendar` | URL | | `Team_x0020_Calendar` | |
+| Team Calendar | `Calendar` | URL | | `Team_x0020_Calendar` | |
 | MCommunity Group | `McommunityGroup` | Text | | `MCommunity_x0020_Group` | The email address of the team's MCommunity group |
-| Team Leader | `TeamLeader` | Lookup to tmPeople | Yes | `Team_x0020_Leader` | |
+| Team Leader | `Leader` | Lookup to tmPeople | Yes | `Team_x0020_Leader` | |
 | Faculty Leads | `FacultyLeads` | Lookup to tmPeople, multi | | `FacultyLeads` | |
 | Team Members | `TeamMembers` | Lookup to tmPeople, multi | | `TeamMembers` | Small and stable, so a multi-value lookup is enough |
 | Active, Tags, LegacyKey | | | | | |
@@ -240,6 +252,12 @@ Internal teams and cores. Source: `Teams List` (7 rows).
 Dropped: the five projected columns, `_hiddenTeamMemberEmails`, and
 `TeamMembersAccounts`, a copy of the members' Microsoft 365 accounts.
 `TeamMembers` already says who is on the team.
+
+The columns that Teams and Groups both have use the same internal names
+on both lists: `Description`, `Leader`, `SharedDrive`, `WebPage`, `Slack`,
+`GitHub`, `Calendar`, `TeamsAccount`, and `McommunityGroup`. The app uses
+one form layout for a team and a group. Teams and Groups stay two lists,
+because the columns that point to a team must not accept a group.
 
 #### tmGroups (Groups)
 
@@ -255,10 +273,10 @@ from MCommunity and 4 communities).
 | Group Name | `Title` | Text, unique | Yes | `Title` | |
 | Group Type | `GroupType` | Choice: MCommunity, Community, Manual | Yes | new; MCommunity when `Sync` is Yes, Community when the group has auto-add settings, Manual otherwise | |
 | Description | `Description` | Note | | `Description` | |
-| Group Leader | `GroupLeader` | Lookup to tmPeople | | `Group_x0020_Leader` | |
+| Group Leader | `Leader` | Lookup to tmPeople | | `Group_x0020_Leader` | |
 | MCommunity Group | `McommunityGroup` | Text, unique | | `MCommunity_x0020_Group` | Same validation formula |
 | Teams Account | `TeamsAccount` | Text | | `Teams_x0020_Account` | The email address of the group's Microsoft Teams group. Today this is a Person or Group column, and one group has a value. |
-| Group Drive | `GroupDrive` | URL | | `Group_x0020_Drive` | |
+| Group Drive | `SharedDrive` | URL | | `Group_x0020_Drive` | |
 | Group Web Page | `WebPage` | URL | | `Group_x0020_WebPage` | |
 | Slack, GitHub, Calendar | same | URL | | same | |
 | Meeting Schedule | `MeetingSchedule` | Text | | `Meeting_x0020_Schedule` | |
@@ -347,6 +365,7 @@ keep their current internal name and type.
 | UniqName | `UniqName` | Text, unique, indexed | Yes | `UniqName` | Same validation formula |
 | Contact Type | `ContactType` | Choice | Yes | `ContactType` | Same options |
 | Preferred Email | `PreferredEmail` | Text, indexed | | `Email` (calculated) | The address to use for this person. Someone picks it on the person screen from the person's rows in [tmPersonEmails](#tmpersonemails-person-emails). |
+| Teams Account | `TeamsAccount` | Person | | `TeamsAccount` | The person's Michigan Medicine account, as today. Empty when the person has no account. The account's address, such as `uniqname@med.umich.edu`, is also a row in `tmPersonEmails`. See [pictures and Teams chat](#pictures-and-teams-chat). |
 | Do Not Contact | `DoNotContact` | Yes/No | | `DoNotContact` | Checked means send this person nothing. See [do not contact](#do-not-contact). |
 | Organization | `Organization` | Lookup to tmOrganizations, indexed | | `Company`, and `SchoolAffiliation` for K-12 values | Primary employer or school. See the organizations page for the rules. |
 | U-M School | `UmSchool` | Lookup to tmUmSchools, indexed | | `SchoolAffiliation` when the value is a U-M school | U-M contacts only |
@@ -366,16 +385,15 @@ keep their current internal name and type.
 | Internal Speaker | `InternalSpeaker` | Yes/No | | `Internal_x0020_speaker_x003f_` | |
 | External Speaker | `ExternalSpeaker` | Yes/No | | `External_x0020_Speaker_x003f_` | |
 | Earned Media | `EarnedMedia` | Yes/No | | `Earned_x0020_Media_x003f_` | |
-| Profile Picture | `ProfilePictureURL` | Text | | `ProfilePictureURL` | Display name was an emoji |
+| Profile Picture | `ProfilePictureURL` | Text | | `ProfilePictureURL` | A saved picture address. 262 people have one today. The display name was an emoji. See [pictures and Teams chat](#pictures-and-teams-chat). |
 | System Version, System Flow | `SysVersion`, `SysFlow` | | | `_SysVersion`, `_SysFlow` | |
 | LegacyKey | | | | | |
 
 Unchanged columns: `Honorific`, `FirstName`, `LastName`, `Credentials`,
 `JobTitle`, `BusinessPhone`, `MobilePhone`, `City`, `Biography`, `Notes`,
 `CenterMembershipJoinDate`, `ReferralSource`, `HasReceivedServices`,
-`LastServiceDate`, `HasAttendedEvents`, `ResearchAreas`,
-`ResearchMethodologies`, `Populations`, `TaxKeyword`, `MCommunityRole`,
-`DisplayName`, `ContactName`, `Active`.
+`LastServiceDate`, `HasAttendedEvents`, `MCommunityRole`, `DisplayName`,
+`ContactName`, `Active`.
 The website, profile, and social media columns are in the next table.
 
 Dropped:
@@ -390,8 +408,9 @@ Dropped:
   plain text and holds the address that the calculated `Email` shows
   today. Calculated columns that use `Email`, such as `ContactName`, use
   `PreferredEmail` instead.
-- `TeamsAccount`, the person's Microsoft 365 account. 1,424 people have a
-  value today. Flows find the account from the person's U-M address.
+- `ResearchAreas`, `ResearchMethodologies`, `Populations`, and `TaxKeyword`,
+  the four term store columns. A person's research terms and tags become
+  rows in `tmTaxonomyLinks` and `tmTagLinks`.
 - `PrimaryPI` and `PrimaryLab`, because they are hard to keep current.
   They hold values for 17 and 4 people today.
 - `PrimaryTeamEngagement`, because people receive services from every core.
@@ -431,17 +450,49 @@ cell in the current data holds more than one account. The app shows each
 value as a link.
 
 Lookup budget: `tmPeople` has five lookup columns (`Organization`,
-`UmSchool`, `AppointingDepartment`, `Assistant`, `Manager`) and four
-managed metadata columns. With Created By and Modified By, that is 11 of
-the 12 lookup-type columns SharePoint allows per query. Keep each app
-query and flow at 12 or fewer by asking only for the columns it needs.
+`UmSchool`, `AppointingDepartment`, `Assistant`, `Manager`). With
+`TeamsAccount`, Created By, and Modified By, that is 8 of the 12
+lookup-type columns SharePoint allows per query.
+
+#### Pictures and Teams chat
+
+`TeamsAccount` is a Person column, as it is today. It holds the person's
+Michigan Medicine account. The app reads the account's address from it.
+For the picture, the app uses the first of these that applies:
+
+1. When `ProfilePictureURL` has an address, the app shows that picture.
+2. When `TeamsAccount` has an account, the app asks SharePoint for that
+   account's picture, with an address such as
+   `/_layouts/15/userphoto.aspx?size=M&accountname=uniqname@med.umich.edu`.
+   The People search page and the current column formatting already get
+   pictures this way.
+3. Otherwise the app shows the person's initials.
+
+The Teams chat link is `https://teams.microsoft.com/l/chat/0/0?users=`
+followed by the account's address. The app grays the link out when
+`TeamsAccount` is empty.
+
+Flow 248 fills `TeamsAccount` when it finds the person's Michigan Medicine
+account, the same way it does today. When someone sets the account on
+the person screen, they type its address, and the app asks SharePoint for
+the matching site user with `/_api/web/ensureuser` before it saves.
+
+Filling the column adds the account to the site's list of users. It gives
+the account no access to the site, and SharePoint sends the person no
+email about it. The 1,424 people who have a value today are already on
+that list.
+
+The column formatting on People keeps the picture and the hover card with
+the person's Microsoft 365 profile, because it still reads
+`[$TeamsAccount.email]`.
 
 #### tmPersonEmails (Person Emails)
 
 One row per email address of a person. An address can belong to only one
 person. SharePoint enforces that, because the address column is unique.
 Source: `UniqName`, `PreferredEmail`, `AdditionalEmail1`, and
-`AdditionalEmail2` on `People` (2,572 rows).
+`AdditionalEmail2`, and the address of the account in `TeamsAccount`, on
+`People` (3,822 rows).
 
 | Display name | Internal name | Type | Required | Notes |
 |---|---|---|---|---|
@@ -462,19 +513,23 @@ How the app and the flows use this list:
 - To find the person behind an address, such as a form sender or a pasted
   recipient, the app or flow runs one filter on this list. Today that
   takes a search of four columns on People.
-- Flows use the U-M address as the name of the person's Microsoft 365
-  account, and a Michigan Medicine address to look the person up there.
+- Every person who has a Michigan Medicine account in `TeamsAccount` has
+  a Michigan Medicine row here with the account's address. Flow 248 adds
+  the row when it finds the account, and the app adds it when someone
+  sets the account on the person screen. A pasted recipient or a form
+  sender with that address then matches the person.
 - When someone types an address that another person already has,
   SharePoint refuses it. The app then says who has it, such as "This
   address belongs to Jane Doe", and offers to open that person.
 
-A person can have any number of addresses. After the migration, 1,840
-people have one, 312 have two, 36 have three, and 55 have none.
+A person can have any number of addresses. After the migration, 722
+people have one, 1,321 have two, 122 have three, 23 have four, and 55
+have none.
 
 | Email type | Rows after the migration |
 |---|---|
 | U-M | 1,963 |
-| Michigan Medicine | 174 |
+| Michigan Medicine | 1,424 |
 | Other | 435 |
 
 The migration cannot tell a work address from a personal one, so every
@@ -984,9 +1039,8 @@ more consultations, and no column connects those rows. `Application`
 connects the meetings that belong to one project or application.
 
 Lookup budget: with `Application`, `tmConsultations` has eight lookup
-columns and four managed metadata columns. That is the SharePoint
-limit of 12 lookup-type columns per query before Created By and Modified
-By, so each app query and flow must ask only for the columns it needs.
+columns. With Created By and Modified By, that is 10 of the 12 lookup-type
+columns SharePoint allows per query.
 
 There is no column for staff who attended. The consultation type shows
 which team provided the consultation, and `Assignee` shows who led it. When
@@ -1079,76 +1133,132 @@ lookup.
 
 #### tmEmailTracker (Email Tracker)
 
-One row per email that a team sent and wants on record. Source:
-`EmailTracker` (7 rows).
+One row per email that a team wants on record. The email tracker screen is
+a form that looks like an Outlook message. Source: `EmailTracker` (7
+rows).
 
 | Display name | Internal name | Type | Source | Notes |
 |---|---|---|---|---|
 | Email Subject | `Title` | Text | same | |
-| Date Sent | `DateSent` | Date | same | |
-| Sender | `Sender` | Lookup to tmPeople | same | Today a Person column |
-| Team | `Team` | Lookup to tmTeams | same | |
+| Status | `EmailStatus` | Choice: Draft, Sent outside TrackMaster | new | Required. Migrated emails are Sent outside TrackMaster. A third status, Sent from TrackMaster, is added when the app can send email. |
+| Date Sent | `DateSent` | Date | same | Empty on a draft |
+| From | `Sender` | Lookup to tmPeople | same | Today a Person column shown as Sender. Starts as the signed-in person. |
+| Team | `Team` | Lookup to tmTeams | same | Starts as the sender's team |
 | Program | `Program` | Lookup to tmPrograms | same | |
-| Message | `Message` | Note | same | |
-| Group Recipients | `GroupRecipients` | Lookup to tmGroups, multi | same | The groups the email went to |
-| Pasted Recipients | `PastedRecipients` | Note | `EmailRecipients` | Addresses or UniqNames that the sender pasted, kept as typed |
+| To | `ToRecipients` | Note | `EmailRecipients` | The To line as typed |
+| CC | `CcRecipients` | Note | new | The CC line as typed |
+| BCC | `BccRecipients` | Note | new | The BCC line as typed |
+| Message | `Message` | Note, rich text | same | Formatted text pasted from Outlook keeps its formatting |
 | Results and Outcomes | `Outcomes` | Note | `Notes` | Renamed so `Notes` keeps its usual meaning |
-| # Recipients | `TotalRecipients` | Number | same | Typed by the sender. It can be higher than the number of recipient rows, such as for a group whose members TrackMaster cannot read. |
+| # Recipients | `TotalRecipients` | Number | same | Typed by the sender. It can be higher than the number of recipient rows, such as for a group whose members TrackMaster does not have. |
 | Copy Tags to Recipients | `CopyTagsToRecipients` | Yes/No | `TagsSync` | |
 | Display Name | `DisplayName` | Calculated | `EmailDisplayName` | |
 | Tags, SysVersion, SysFlow, LegacyKey | | | | |
 
-Dropped: `EmailRecipientsPeople` (each person becomes a row in
-`tmEmailRecipients`), `PeopleCount` and `NewPeopleCount` (the app counts
-the recipient rows instead), and `EmailOpenRate` and `EmailClickRate`
-(TrackMaster does not get open or click rates, and no row has a value in
-either column).
+Dropped: `GroupRecipients` (a group is now a line entry and its members
+are recipient rows; no email has a value in it today),
+`EmailRecipientsPeople` (each person becomes a row in `tmEmailRecipients`),
+`PeopleCount` and `NewPeopleCount` (the app counts the recipient rows
+instead), and `EmailOpenRate` and `EmailClickRate` (TrackMaster does not
+get open or click rates, and no row has a value in either column).
+
+The form has these parts:
+
+- From, To, CC, BCC, and Email Subject lines, and a formatted message, laid
+  out as in Outlook.
+- Status, Date Sent, Team, and Program boxes.
+- A Tags box, as on every other form, and the Copy Tags to Recipients box.
+- A Save button.
+- A Send button that is grayed out, with the hint "Sending from TrackMaster
+  is not available yet." The status column is there now so that turning
+  Send on later needs no list change.
+
+Someone types or pastes email addresses, UniqNames, and the addresses of
+groups and teams into the To, CC, and BCC lines, separated by commas, semicolons,
+spaces, or new lines. A column copied from an export works. As someone
+types, the form suggests people and groups by name and puts the picked
+one on the line as its address. The form has no special handling for
+pictures in the message.
+
+When the app can send email, Send will save the email with the status
+Sent from TrackMaster, and a flow will send it, because a browser cannot
+send email. The flow will send to each person's own address and leave out
+the people marked Do not contact.
 
 #### tmEmailRecipients (Email Recipients)
 
-One row per person who received a tracked email. One filter on this list
-answers whether a person received a communication. Source:
+One row per recipient of a tracked email. One filter on this list answers
+whether a person received a communication. Source:
 `EmailRecipientsPeople` on `EmailTracker` (4,872 rows).
 
 | Display name | Internal name | Type | Required | Notes |
 |---|---|---|---|---|
 | Title | `Title` | Text | | Filled by the app |
 | Sent Email | `SentEmail` | Lookup to tmEmailTracker, indexed | Yes | |
-| Person | `Person` | Lookup to tmPeople, indexed | Yes | |
+| Person | `Person` | Lookup to tmPeople, indexed | | Empty when the address matches nobody, and on the row of a group that the app could not expand |
+| Line | `RecipientLine` | Choice: To, CC, BCC | | Empty on migrated rows, because the old list did not record it |
+| Address | `Address` | Text, indexed | | What the sender typed for this recipient: an email address, a UniqName, or the address of a group. Empty for a person who was reached through a group or a team. |
+| Group | `Group` | Lookup to tmGroups | | The group the person was reached through, as a member or as its leader. On the row of a group that the app could not expand, the group itself. |
 | LegacyKey | | | | `EmailTracker:<email id>:<person id>` |
 
-A person gets one row per email, whether they were reached through a
-group, a pasted address, or both.
+A person gets one row per email. When a person is on an email more than
+once, the app keeps the row for the address typed for them over a row
+from a group, and To over CC over BCC.
 
-The email tracker screen fills this list when someone records an email:
+When someone saves an email, the app reads each entry on the To, CC, and
+BCC lines and shows what it found, such as "Matched 212 of 230 addresses.
+18 match nobody."
 
-1. The sender picks one or more groups, pastes addresses or UniqNames, or
-   does both. Pasted values can be separated by commas, semicolons,
-   spaces, or new lines, so a column copied from an export works.
-2. For each picked group, the app adds a row for every current member in
-   `tmGroupMemberships`. That covers every group TrackMaster keeps members
-   for, including the MCommunity groups it reads each day.
-3. For each pasted value, the app looks for the person by UniqName or in
-   `tmPersonEmails` and adds a row for each match.
-4. The screen says what it found, such as "Matched 212 of 230 pasted
-   addresses", and lists the values that match nobody. The pasted text
-   stays in Pasted Recipients, so no address is lost. For unmatched
-   addresses that end in `@umich.edu` or `@med.umich.edu`, the screen
-   offers to add those people. An outside address that matches nobody
-   stays as text only.
-5. A group whose members TrackMaster cannot read gets no rows. The sender
-   picks the group and types the number in # Recipients.
+1. An entry that is the address of a group in `tmGroups`, by its
+   MCommunity group address or its Teams account address: the form shows
+   the group's members under it, the way Outlook expands a group. The app
+   adds one row for each current member in `tmGroupMemberships`, and one
+   for the group's leader when the group has one, with `Group` set. That
+   covers every group that has members in TrackMaster:
+   the MCommunity groups it syncs, the communities, and the manual groups.
+2. A group in `tmGroups` that has no membership rows gets one row, with
+   `Group` set and no person. The sender types the number of people in
+   # Recipients.
+3. An entry that is the address of a team in `tmTeams`, by its MCommunity
+   group address or its Teams account address: the form shows the people
+   in the team's Team Members column and the team's leader under it. It
+   does not add the faculty leads. The app adds one row for each of
+   them, with `Person` only. The To, CC, or BCC line keeps the
+   team's address as typed. When the same address is on a group and on a
+   team, the app uses the group.
+4. An entry that is a person's UniqName, or an address in
+   `tmPersonEmails`, gets one row with `Person` and `Address`.
+5. An entry that matches nothing gets one row with `Address` only, so the
+   address can still be searched. For unmatched addresses that end in
+   `@umich.edu` or `@med.umich.edu`, the form offers to add those people.
 6. A person marked Do not contact still gets a row when they received the
-   email, and the screen warns about them.
+   email, and the form warns about them, such as "2 recipients are marked
+   Do not contact".
 7. When Copy Tags to Recipients is checked, the app adds the email's tags
-   to each recipient.
+   to each recipient who is a person, as rows in `tmTagLinks`. It skips a
+   tag the person already has.
+
+While the status is Draft, the app saves the three lines as typed and
+shows what it found, but it saves no recipient rows, because nobody has
+received a draft. It saves the rows when the status changes to Sent
+outside TrackMaster. When someone changes the lines of a sent email
+later, the app adds and removes only the rows that changed.
+
+The app uses the members a group has on the day it saves the rows. Record
+an email soon after sending it, so the rows match the people who received
+it.
+
+To find out whether an address received an email, the app looks the
+address up in `tmPersonEmails` and filters this list by `Person`. It also
+filters by `Address`, which finds addresses that match nobody.
 
 The screen replaces flow 288, which reads the recipients and adds them to
 People today.
 
 This list has 4,872 rows after the migration and grows by 600 to 1,200
 rows for each email, going by the seven emails tracked so far. The app
-filters it by `SentEmail` or `Person`, and both are indexed.
+filters it by `SentEmail`, `Person`, or `Address`, and all three are
+indexed.
 
 #### tmFormSubmissions (Forms and Surveys)
 
@@ -1216,6 +1326,121 @@ submissions keep the name, email, and organization as typed, with
 | tmAutomationRequests | `AutomationRequests` (152 rows, not migrated) | Created empty. `PI` points to tmPeople, `Event` to tmEvents, `Group` to tmGroups, `Flow` to tmAutomations. Projected columns dropped. The 152 past requests are logs and stay in the archive. When a JavaScript import page replaces the spreadsheet import flows, this list and flow 162 can be retired. |
 | tmDigitalAssets | `Shared Digital Assets Tracker` (76 rows) | `AssetID` to `AssetId`, `Team` display name stays "Owner". `Assignee` is a Person column today and becomes a lookup to tmPeople. |
 
+### Research terms and tags
+
+Research terms and tags are rows in TrackMaster's own lists. They are not
+term store columns, because term store columns are hard to read and write
+from code. Four lists hold them:
+
+| List | One row is | Who can change it |
+|---|---|---|
+| `tmTaxonomy` | One research term | Administrators only |
+| `tmTags` | One tag | Anyone can add a tag |
+| `tmTaxonomyLinks` | One research term on one record | Anyone who can edit the record |
+| `tmTagLinks` | One tag on one record | Anyone who can edit the record |
+
+The taxonomy and the tags are two lists because SharePoint sets
+permissions for a whole list. With two lists, SharePoint itself refuses a
+staff member who tries to add a research term, and lets the same person
+add a tag.
+
+#### tmTaxonomy (Taxonomy)
+
+One row per research term. Source: the three term sets in the term store
+that the Research Areas, Research Methodologies and Applications, and
+Population Focus columns use today. Records use 115 of their terms today:
+72, 20, and 23.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Term | `Title` | Text | Yes | Not unique, because the same name can be under two parents |
+| Term Set | `TermSet` | Choice: Research Areas, Research Methodologies and Applications, Population Focus | Yes | Indexed |
+| Parent Term | `ParentTerm` | Lookup to tmTaxonomy, indexed | | The term one level up, in the same term set. Empty for a term at the top of its set. |
+| Active | `Active` | Yes/No | | No hides the term from the boxes on forms. Records that have the term keep it. |
+| Notes, LegacyKey | | | | `LegacyKey` = `TermStore:<term GUID>` |
+
+Each term set is a tree. A term points to its parent, the same way an
+organization points to its parent organization. A term such as
+"Postpartum depression" would point to "Depression", and that term to
+"Mood disorders". The list is small, so the app reads it once when it
+opens and builds the trees in the browser.
+
+Permissions: staff can read this list. Only administrators can add,
+change, or delete a row. They do that on the taxonomy and tags screen,
+where they add a term, rename it, move it under another parent, merge it
+into another term, or mark it inactive.
+
+#### tmTags (Tags)
+
+One row per tag. Source: the Enterprise Keywords values in the Tags
+column of the current lists. Records use 249 tags today.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Tag | `Title` | Text, unique, indexed | Yes | SharePoint refuses a second tag with the same name |
+| Active | `Active` | Yes/No | | No hides the tag from the Tags box on forms |
+| Notes, LegacyKey | | | | `LegacyKey` = `Keyword:<term GUID>` |
+
+Tags are a flat list. Anyone can add a tag by typing it into a Tags box.
+The box suggests the tags that match what the person has typed, so they
+pick one that exists before adding a new one.
+
+Permissions: staff can add rows. In the list's advanced settings, choose
+"Create items and edit items that were created by the user". A staff
+member can then fix a tag they just added, and only administrators rename
+or delete a tag that someone else added. This setting does not apply to
+a person whose permission level lets them manage lists, so give staff the
+Contribute level on this list.
+
+#### tmTaxonomyLinks (Taxonomy Links) and tmTagLinks (Tag Links)
+
+One row per research term on a record, and one row per tag on a record.
+The two lists have the same columns, except that one has `Term` and the
+other has `Tag`.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Title | `Title` | Text | | Filled by the app |
+| Term | `Term` | Lookup to tmTaxonomy, indexed | Yes | On `tmTaxonomyLinks` only |
+| Tag | `Tag` | Lookup to tmTags, indexed | Yes | On `tmTagLinks` only |
+| List Name | `ListName` | Text | Yes | The internal name of the record's list, such as `tmPeople` |
+| Item ID | `ItemId` | Number, indexed | Yes | The record's item ID in that list |
+| LegacyKey | | | | `<source list>:<item id>:<column>:<term GUID>` |
+
+A link row names its record by list name and item ID, the same way a
+to-do does. It does not use a lookup to the record, because a lookup
+column points to one list, and a term or a tag can be on a record in any
+list.
+
+How the app uses these lists:
+
+- Every record screen has a Tags box. The screens for people,
+  consultations, events, program cycles, and program applications also
+  have a box for each of the three term sets, where someone picks terms
+  from the tree. Showing the boxes on another screen needs no list change.
+- When a record opens, the app reads its rows from both link lists, with
+  one filter on `ItemId` and `ListName` for each list.
+- When someone saves a record, the app adds a row for each term or tag
+  that was added and deletes the row for each one that was removed. It
+  does not add the same term or tag to a record twice.
+- When someone deletes a record in the app, the app deletes its link rows.
+- To find the records that have a term, the app filters `tmTaxonomyLinks`
+  on `Term`. To include the terms under it, such as everything under
+  "Depression", the app takes those term IDs from the tree and filters on
+  all of them.
+- Adding a tag to many records, such as the recipients of an email, adds
+  link rows and does not change the records. No flow that runs when a
+  person changes is started, and the person's modified date stays as it
+  was.
+- SharePoint refuses to delete a term or a tag that is on a record,
+  because the `Term` and `Tag` lookups restrict deletes. The app then says
+  how many records have it, such as "This tag is on 12 records", and
+  offers to merge it into another one or to mark it inactive. Merging
+  moves the link rows to the other term or tag.
+
+After the migration, `tmTaxonomyLinks` has 955 rows and `tmTagLinks` has
+1,904 rows. People have 1,549 of the tag rows.
+
 ### Lists kept as they are
 
 The Events calendar (`Events`, template 106) is not changed at all. It is
@@ -1235,6 +1460,10 @@ Two of its columns hold the names of programs and teams as fixed choices:
 
 Both columns stay choice columns. Reports that need to join a calendar
 event to a program match on the program title.
+
+The calendar's Tags column also stays as it is and still uses the term
+store. Tags on calendar events are not rows in `tmTagLinks`. Eight
+calendar events have tags today.
 
 ### App settings, reminders, and to-dos
 
@@ -1419,7 +1648,11 @@ done and dismissed to-dos older than two years.
 | tmProgramSteps | | `Program`, `LegacyKey` |
 | tmApplicationSteps | | `Application`, `Program`, `ProgramCycle`, `DueDate`, `LegacyKey` |
 | tmEventParticipants | | `Event`, `Person`, `LegacyKey` |
-| tmEmailRecipients | | `SentEmail`, `Person`, `LegacyKey` |
+| tmEmailRecipients | | `SentEmail`, `Person`, `Address`, `LegacyKey` |
+| tmTaxonomy | | `TermSet`, `ParentTerm`, `LegacyKey` |
+| tmTags | `Title` | `Title`, `LegacyKey` |
+| tmTaxonomyLinks | | `Term`, `ItemId`, `LegacyKey` |
+| tmTagLinks | | `Tag`, `ItemId`, `LegacyKey` |
 | tmFormSubmissions | | `Submitter`, `SubmitterEmail`, `Program`, `LegacyKey` |
 | tmTodos | | `AssignedTo`, `Team`, `Status`, `NextReminderDate`, `MatchKey`, `LegacyKey` |
 | tmConsultations | | `PI`, `ConsultationType`, `Application`, `LegacyKey` |

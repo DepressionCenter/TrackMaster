@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/flow-impact.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-05
+Last Modified: 2026-12-07
 Summary: Classification of all TrackMaster Power Automate automations into retire, change, re-point, and no change, with the reason for each.
 Notes: See README file for documentation and full license information.
 
@@ -36,7 +36,7 @@ Automations List.
   [data model](data-model.md).
 - No change: the flow takes the list name as a parameter and works as is.
 
-Totals: 21 retire, 24 change, 18 re-point, 3 no change. Two new daily flows
+Totals: 21 retire, 25 change, 18 re-point, 2 no change. Two new daily flows
 are added for reminders and to-dos; see [new flows](#new-flows).
 
 ### Flows that stay
@@ -79,7 +79,7 @@ site navigation.
 | 295 | TrackMaster - Process Changes to Program Participant Tracking | The app fills in the application's `Title` and `Program`, sets `ClosedDate` when the status changes to Completed, Declined, or Withdrawn, and adds the program's steps to a new application as rows in `tmApplicationSteps`. The `ApprovalStatus` default and the `Participant:_hiddenSchool` logic have nothing left to update. The follow-up date set 180 days after "Completed - Final Survey Pending" is removed, and nothing replaces it: a team that wants a survey reminder sets a follow-up date by hand, or the administrator adds a reminder rule. |
 | 297 | TrackMaster Sub Flow - Update Program Statistics | The app calculates applicant and recipient counts, award totals, amounts spent, and balances from `tmProgramApplications` and `tmProgramBudgetEntries` each time it shows them. No column stores them. |
 | 298 | TrackMaster Daily Flow - Update Program Statistics Hourly | It only called 297 every hour. |
-| 288 | TrackMaster Flow - Sync Email Tracker Recipients to People List | The email tracker screen matches the picked groups and the pasted addresses to people and saves them as rows in `tmEmailRecipients`. It offers to add unmatched U-M people, and it copies tags when the box is checked. The stored contact counts are dropped. |
+| 288 | TrackMaster Flow - Sync Email Tracker Recipients to People List | The email tracker screen reads the To, CC, and BCC lines, expands each group that has members in TrackMaster and each team, adds the group's or team's leader, and saves one row per recipient in `tmEmailRecipients`. It offers to add unmatched U-M people, and it copies tags as rows in `tmTagLinks` when the box is checked. The stored contact counts are dropped. |
 | 289 | TrackMaster Flow - Link Do Not Contact to People | The Do Not Contact List is not migrated. The Do Not Contact checkbox on People is the only setting. |
 | 291 | TrackMaster Flow - Process Changes in People List | Both of its jobs are gone. Team membership is edited on `tmTeams`, and no Do Not Contact List is left to update when a person changes. |
 
@@ -88,13 +88,13 @@ site navigation.
 | ID | Flow | Change |
 |---|---|---|
 | 287 | TrackMaster - Sync Program Changes | Remove the part that copies program names into hidden columns on cycles and applications, since those columns no longer exist. Keep the part that rewrites the Events calendar's `Program` choices, reading program titles from `tmPrograms`. The calendar cannot be customized, so its `Program` column stays a choice column. |
-| 275 | TrackMaster Sub Flow - Update Common People Fields | Writes `UmSchool` as a lookup ID (match the guessed school name against `tmUmSchools` name and aliases) instead of `SchoolAffiliation` text. Writes `Organization` as the University of Michigan or Michigan Medicine row ID instead of `Company` text, and only when the current value is empty or one of those two. Writes the MCommunity department to the `Department` text column instead of the old choice column. Skips each field checked in the person's `LockedFields`. Stops reading `PrimaryTeamEngagement`. Stops reading and writing `_SysProfile`, which is dropped. Reads the name, job title, and department from the Microsoft 365 profile that 248 returns instead of from `TeamsAccount`, which is dropped. |
-| 248 | TrackMaster Sub Flow - Update Person with Info from Office 365 Account | Same school, organization, and `LockedFields` changes as 275. Stops writing `Address`, which is dropped. Writes `OrcidId`, `XTwitter`, and `MichiganExperts` instead of `ORCID`, `Twitter`, and `MREID`. Uses the team of the person who created the record where it now uses `PrimaryTeamEngagement`. Finds the Microsoft 365 account from the person's U-M or Michigan Medicine address in `tmPersonEmails` instead of `TeamsAccount`, which is dropped. |
+| 275 | TrackMaster Sub Flow - Update Common People Fields | Writes `UmSchool` as a lookup ID (match the guessed school name against `tmUmSchools` name and aliases) instead of `SchoolAffiliation` text. Writes `Organization` as the University of Michigan or Michigan Medicine row ID instead of `Company` text, and only when the current value is empty or one of those two. Writes the MCommunity department to the `Department` text column instead of the old choice column. Skips each field checked in the person's `LockedFields`. Stops reading `PrimaryTeamEngagement`. Stops reading and writing `_SysProfile`, which is dropped. |
+| 248 | TrackMaster Sub Flow - Update Person with Info from Office 365 Account | Same school, organization, and `LockedFields` changes as 275. Stops writing `Address`, which is dropped. Writes `OrcidId`, `XTwitter`, and `MichiganExperts` instead of `ORCID`, `Twitter`, and `MREID`. Uses the team of the person who created the record where it now uses `PrimaryTeamEngagement`. Finds the person's Michigan Medicine account and writes it to `TeamsAccount` as today, because that column is still a Person column. Its "Resolve person" step does not change. After it finds the account, it adds the account's address as a Michigan Medicine row in `tmPersonEmails` when the person does not have that row. |
 | 277 | TrackMaster Sub Flow - Get Person Info from MCommunity | Returns the school name as today; add the `tmUmSchools` ID to its output so callers do not repeat the match. |
 | 244 | TrackMaster Sub Flow - Update People with info from Spreadsheet | Spreadsheet columns for school and company must be resolved to `UmSchool` and `Organization` IDs, with a clear error row when no match exists. The upload template changes to match: it drops Home Phone, Fax Number, and Mailing Address, and uses the new names for ORCID iD, Scopus Author ID, X (Twitter), and Michigan Experts. Email columns in the spreadsheet become rows in `tmPersonEmails`, and the first one becomes `PreferredEmail` when the person has none. |
 | 302 | TrackMaster Flow - Process Form and Survey Notification Emails | Stops creating a person for every sender. Fills `SubmitterName`, `SubmitterEmail`, and `SubmitterOrganization` from the form, then looks for a person with a matching UniqName, or with that address in `tmPersonEmails`. If one matches, it sets `Submitter` and `ReviewStatus` = Linked. If the email ends in `@umich.edu` or `@med.umich.edu`, it adds the person as today. Otherwise it adds no person and sets `ReviewStatus` = New. For every submission, whoever sent it, it adds one "Review form submission" to-do for the team that runs the form's program, with `MatchKey` = `Form:<submission ID>`. Form fields for school and district resolve to `tmOrganizations` rows (create a School row under the district when missing, following the crosswalk rules), and the `Organization` lookup is set. Never clears `DoNotContact` on a person. |
 | 299 | TrackMaster Flow - Process P2P Manual Requests | Same changes as 302: no new person for an unknown outside sender, and a review to-do for the P2P team on every request. Stops writing `PrimaryTeamEngagement`. Recording a principal or counselor in `tmOrganizationContacts` moves to the form review screen, after the team adds or links the person. |
-| 274 | TrackMaster Daily Flow - Update Metadata and Hidden Fields | Event counts and `LastEventAttendanceDate` come from `tmEventParticipants` (count rows with `Attended` = Yes per event; latest event date per person) instead of the `Attendees0` lookup. As today, it sets the counts only for events with Calculate Totals Automatically checked. Speaker history comes from rows with `Role` = Speaker. Stops reading and writing `PrimaryTeamEngagement`, `_SysProfile`, and `TeamsAccount`, which are dropped. |
+| 274 | TrackMaster Daily Flow - Update Metadata and Hidden Fields | Event counts and `LastEventAttendanceDate` come from `tmEventParticipants` (count rows with `Attended` = Yes per event; latest event date per person) instead of the `Attendees0` lookup. As today, it sets the counts only for events with Calculate Totals Automatically checked. Speaker history comes from rows with `Role` = Speaker. Stops reading and writing `PrimaryTeamEngagement` and `_SysProfile`, which are dropped. It reads `TeamsAccount` only to fill `_SysProfile`, so it stops reading that too. |
 | 276 | TrackMaster Sub Flow - Update Last Service Dates in People List | An applicant may be an organization. For `TrackingMode` = Organizations, use `tmProgramApplicationContacts` people instead of `Applicant`. Count only applications that are Accepted or Completed as services received. |
 | 281 | TrackMaster Sub Flow - Get Community by Program or Team | Takes one `tmCommunityRules` row and returns the people who match it, by rule type: consultation attendees and PIs, event participants from `tmEventParticipants`, applicants and contacts from `tmProgramApplications` and `tmProgramApplicationContacts`, or group members from `tmGroupMemberships`. Applies the team, program, Attended Only, Accepted Only, and Months to Look Back settings. The Publicity part is removed. |
 | 279 | TrackMaster Sub Flow - Get Event Participants | Read `tmEventParticipants` filtered by event or program and role instead of the `Attendees0` lookup. |
@@ -109,8 +109,9 @@ site navigation.
 | 243 | TrackMaster Sub Flow - Parse UniqName CSV | Stops reading the old `PreferredEmail` override on People. For a value that is an email address, it looks for the person in `tmPersonEmails`. |
 | 245 | TrackMaster Subflow - Create People Fast by UniqName Only | Stops writing the old `PreferredEmail` override. When it adds a person by an outside address, it sets the new `PreferredEmail`, and flow 270 adds the address rows. |
 | 253 | TrackMaster Flow - Send Referral Notifications | `Assignee` on `tmReferrals` is now a lookup to `tmPeople`, so the flow reads the assignee's `PreferredEmail` through the lookup instead of the account's email. |
-| 270 | TrackMaster Flow - Cleanup Tasks When Adding New People | Stops reading `TeamsAccount`, which is dropped, and gives 248 the person's U-M address instead. Adds the person's rows in `tmPersonEmails`: the U-M address when the UniqName is a U-M one, and `PreferredEmail` when it is filled. Sets `PreferredEmail` to the U-M address when it is empty. Skips an address that already has a row. |
-| 309 | TrackMaster Sub Flow - Get Membership Manager Info | Finds the membership manager's row in `tmPeople` by looking up the email from the environment variable in `tmPersonEmails`, instead of matching `TeamsAccount`. Gets the manager's team from 260's new output. |
+| 270 | TrackMaster Flow - Cleanup Tasks When Adding New People | Adds the person's rows in `tmPersonEmails`: the U-M address when the UniqName is a U-M one, and `PreferredEmail` when it is filled. Sets `PreferredEmail` to the U-M address when it is empty. Skips an address that already has a row. |
+| 309 | TrackMaster Sub Flow - Get Membership Manager Info | Finds the membership manager's row in `tmPeople` by the email in the environment variable. It looks for the address in `tmPersonEmails`, where every person with a Michigan Medicine account has that account's address. It returns the row's ID instead of the account, because `Assignee` is a lookup. Gets the manager's team from 260's new output. |
+| 292 | TrackMaster Sub Flow - Batch-Update Tags in List Items | Adds a row in `tmTagLinks` for each item and tag, and adds a tag to `tmTags` when it is new, instead of writing the Tags column. With Replace Existing, it first deletes the item's other tag rows. Its inputs stay the same. Going by the step names, only flow 288 calls it today, and 288 is retired. Retire this flow too if no other flow calls it. |
 
 ### Flows that only need re-pointing
 
@@ -125,9 +126,9 @@ site navigation.
 | 257 | TrackMaster Sub Flow - Get Group and Team Info from MCommunity Email | `tmGroups`, `tmTeams`, `McommunityGroup`. |
 | 258 | TrackMaster Sub Flow - Get Group Members from MCommunity CSV File | Reads a document library; no list change. |
 | 259 | TrackMaster Flow - Sync Calendar Categories After Updating | No list change; the calendar is not changed. It copies the item's category to Outlook. No flow updates the `Category` choices themselves, so the administrator edits them by hand when a team changes. |
-| 261 | TrackMaster Sub Flow - Get Team Lead Email | `tmTeams`, `TeamLeader`. |
+| 261 | TrackMaster Sub Flow - Get Team Lead Email | `tmTeams`, `Leader`. |
 | 262 | TrackMaster Sub Flow - Extract UniqNames from Spreadsheet | No list change. |
-| 267 | TrackMaster Sub Flow - Get Group Lead Email | `tmGroups`, `GroupLeader`. |
+| 267 | TrackMaster Sub Flow - Get Group Lead Email | `tmGroups`, `Leader`. |
 | 269 | TrackMaster Sub Flow - PeopleUpload | Calls 244 and 245. |
 | 278 | TrackMaster Sub Flow - Get Service Recipients | `tmConsultations`, `tmConsultationTypes`, `ConsultationType`, `Team`. |
 | 303 | TM: Refresh Publications | `tmPeople`. |
@@ -140,7 +141,6 @@ site navigation.
 | ID | Flow | Notes |
 |---|---|---|
 | 273 | TrackMaster Sub Flow - Add Comment to List Item | Takes the list name as a parameter. |
-| 292 | TrackMaster Sub Flow - Batch-Update Tags in List Items | Takes the list name as a parameter. |
 | 293 | TrackMaster Sub Flow - Batch-Update List Items | Takes the list name as a parameter. Writes `SysFlow`, so pass the new column name. |
 
 ### New flows
@@ -170,7 +170,8 @@ daily, so communities stay current without anyone starting it.
 | Follow-up date 180 days after a project is completed (295) | Removed. A team sets a follow-up date by hand, or the administrator adds a reminder rule. |
 | New people from P2P and other forms (299, 302) | Form review screen, where the team also checks off the review to-do for each submission |
 | Team membership from the primary team, and the copy of member accounts (285, 291) | Team members on `tmTeams`, edited in the app. `TeamMemberAccounts` is dropped. |
-| Email tracker recipients, people added from recipients, and tag copies (288) | Email tracker screen, which saves recipients as rows in `tmEmailRecipients` |
+| Email tracker recipients, people added from recipients, and tag copies (288) | Email tracker screen, which saves recipients as rows in `tmEmailRecipients` and copied tags as rows in `tmTagLinks` |
+| Tags and research terms in the term store columns | Tags and research term boxes on the record screens, which save rows in `tmTagLinks` and `tmTaxonomyLinks` |
 | Links between the Do Not Contact List and People (289, 291) | Not needed. The Do Not Contact checkbox on People is the only setting. |
 
 ### Environment variables
@@ -186,8 +187,9 @@ daily, so communities stay current without anyone starting it.
 
 1. Build the new lists and run the migration in dry-run mode on a copy of
    the site.
-2. Update the three generic sub-flows' callers to pass new list names, then
-   update the re-point flows and test each against the test site.
+2. Update the callers of the two generic sub-flows, 273 and 293, to pass
+   new list names, then update the re-point flows and test each against
+   the test site.
 3. Rewrite the change flows, starting with the People sync chain (277, 275,
    248, 270, 249, 250) because everything else depends on People being
    correct.
