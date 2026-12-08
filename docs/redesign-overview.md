@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/redesign-overview.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-07
+Last Modified: 2026-12-08
 Summary: Design document for restructuring TrackMaster's SharePoint lists into a relational model, with organizations, schools, and Peer-to-Peer tracking.
 Notes: See README file for documentation and full license information.
 
@@ -537,7 +537,8 @@ The TrackMaster administrator confirmed these on 2026-11-08:
     `tmCommunityRules` holds the rules that fill them.
 11. On People, `PrimaryTeamEngagement`, `HomePhone`, `FaxNumber`, and
     `Address` are dropped. `Assistant`, `Manager`, `LockedFields`, and
-    `DailySummary` are added. The social media and profile columns use
+    `StaffNotificationPreference` are added. The social media and profile
+    columns use
     their official names, and each holds one account, the main one, as
     listed in MCommunity when it is there.
 12. Form submissions from unknown outside senders wait for review instead
@@ -682,6 +683,14 @@ The TrackMaster administrator confirmed these on 2026-12-07:
 56. Every person with a Michigan Medicine account has that account's
     address as a Michigan Medicine row in `tmPersonEmails`. That makes
     3,822 email rows after the migration.
+57. `tmEvents` keeps the display name Event Summary, which the list has
+    today. The Events calendar cannot be renamed, and SharePoint allows
+    only one list with a name on a site.
+58. On People, `PrimaryInvestigator` and `StudyTeamMember` are dropped
+    too. They are Yes for 4 and 3 people today, and no flow reads them.
+59. The People column that says how a staff member gets the daily
+    message is `StaffNotificationPreference`, shown as "Notification
+    Preference (Staff Only)". It was `DailySummary` before.
 
 ### Open decisions
 

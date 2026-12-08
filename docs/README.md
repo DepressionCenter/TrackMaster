@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/README.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-11-05
+Last Modified: 2026-12-08
 Summary: Index of the TrackMaster documentation folder.
 Notes: See README file for documentation and full license information.
 
@@ -41,6 +41,8 @@ lives in the Depression Center knowledge base, linked at the end of this page.
 - [Data migration plan](migration-plan.md): step-by-step plan, field
   mappings, and SharePoint REST details for moving the existing data into the
   new lists without losing anything.
+- [Migration scripts](../migration/README.md): the script that creates the
+  new lists and columns on a SharePoint site, and how to run it.
 
 ### Conclusion
 

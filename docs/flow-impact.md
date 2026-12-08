@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/flow-impact.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-07
+Last Modified: 2026-12-08
 Summary: Classification of all TrackMaster Power Automate automations into retire, change, re-point, and no change, with the reason for each.
 Notes: See README file for documentation and full license information.
 
@@ -148,7 +148,7 @@ site navigation.
 | Flow | Schedule | What it does |
 |---|---|---|
 | TrackMaster Daily Flow - Build To-dos | Daily, early morning | Reads each active row in `tmReminderRules`, adds a `tmTodos` row for each matching item and recipient that does not have one, and marks rule to-dos as Done when their item no longer matches. |
-| TrackMaster Daily Flow - Send Daily Summary | Daily, one hour after the first | Sends each person one message listing their open to-dos, their teams' open to-dos, and overdue to-dos of the people they manage when a rule says so. Sends by email or in Microsoft Teams, based on `DailySummary` in `tmPeople`, to the person's U-M address. |
+| TrackMaster Daily Flow - Send Daily Summary | Daily, one hour after the first | Sends each person one message listing their open to-dos, their teams' open to-dos, and overdue to-dos of the people they manage when a rule says so. Sends by email or in Microsoft Teams, based on `StaffNotificationPreference` in `tmPeople`, to the person's U-M address. |
 
 The [data model page](data-model.md#tmtodos-to-dos) describes both flows
 step by step. Flow 280 also changes from running on request to running
