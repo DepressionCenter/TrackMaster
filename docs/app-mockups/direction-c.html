@@ -1,0 +1,2114 @@
+<!DOCTYPE html>
+<!--
+This file is part of TrackMaster
+docs/app-mockups/direction-c.html
+Author(s): Gabriel Mongefranco.
+Created: 2026-12-08
+Last Modified: 2026-12-08
+Summary: Mockup of one design direction for the TrackMaster app, with made-up data.
+Notes: See README file for documentation and full license information.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrackMaster mockup, Direction C: Split view</title>
+<style>
+/* ### Page reset. The app itself only styles what is inside #tm-app. ### */
+body { margin: 0; background: #ffffff; }
+
+/* ### Colors and base text ### */
+#tm-app {
+    --tm-blue: #00274c;
+    --tm-blue-2: #174992;
+    --tm-text: #173149;
+    --tm-text-2: #526476;
+    --tm-rule: #c9d3dc;
+    --tm-ctl: #62748a;
+    --tm-pane: #f5f7f9;
+    --tm-rail: #e9edf1;
+    --tm-sel: #e3ecf7;
+    --tm-maize: #ffcb05;
+    --tm-red: #a4262c;
+    --tm-green: #1b6e3c;
+    --tm-warn: #7a4b00;
+    --tm-white: #ffffff;
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--tm-text);
+    background: var(--tm-white);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+#tm-app *, #tm-app *::before, #tm-app *::after { box-sizing: border-box; }
+#tm-app h1, #tm-app h2, #tm-app h3, #tm-app p, #tm-app ul, #tm-app dl, #tm-app dd { margin: 0; padding: 0; }
+#tm-app ul { list-style: none; }
+#tm-app a { color: var(--tm-blue-2); }
+#tm-app [hidden] { display: none !important; }
+#tm-app svg { flex: none; }
+#tm-app .tm-vh {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+#tm-app :focus-visible { outline: 3px solid var(--tm-blue-2); outline-offset: 2px; }
+#tm-app [tabindex="-1"]:focus-visible { outline-offset: 0; }
+/* A heading that the script moves focus to is not a control, so it gets no outline. */
+#tm-app h1[tabindex="-1"]:focus-visible, #tm-app h2[tabindex="-1"]:focus-visible { outline: none; }
+#tm-app .tm-step-done { white-space: nowrap; }
+
+/* ### Skip link ### */
+#tm-app .tm-skip {
+    position: absolute; left: 0.5rem; top: -4rem; z-index: 20;
+    padding: 0.5rem 0.75rem; background: var(--tm-white); color: var(--tm-blue);
+    border: 2px solid var(--tm-blue); border-radius: 2px; font-weight: 600;
+}
+#tm-app .tm-skip:focus { top: 0.25rem; }
+
+/* ### Header strip: the only dark area ### */
+#tm-app .tm-top {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem;
+    min-height: 3rem; padding: 0.25rem 1rem;
+    background: var(--tm-blue); color: var(--tm-white);
+    border-bottom: 3px solid var(--tm-maize);
+}
+#tm-app .tm-top :focus-visible { outline-color: var(--tm-white); }
+#tm-app .tm-brand {
+    color: var(--tm-white); font-size: 1.125rem; font-weight: 700; letter-spacing: 0.01em;
+    text-decoration: none; padding: 0.25rem 0;
+}
+#tm-app .tm-gsearch { display: flex; flex: 1 1 12rem; max-width: 26rem; margin-left: auto; }
+#tm-app .tm-gsearch input {
+    flex: 1; min-width: 0; height: 2.25rem; padding: 0 0.625rem;
+    font: inherit; color: var(--tm-text); background: var(--tm-white);
+    border: 1px solid var(--tm-white); border-right: 0; border-radius: 2px 0 0 2px;
+}
+#tm-app .tm-gsearch button {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2.5rem; height: 2.25rem; padding: 0; cursor: pointer;
+    color: var(--tm-blue); background: var(--tm-sel);
+    border: 1px solid var(--tm-white); border-radius: 0 2px 2px 0;
+}
+#tm-app .tm-top-btn {
+    display: inline-flex; align-items: center; gap: 0.375rem;
+    min-height: 2.25rem; padding: 0 0.625rem;
+    color: var(--tm-white); text-decoration: none; font-weight: 600;
+    border: 1px solid #8fa3ba; border-radius: 2px;
+}
+#tm-app .tm-top-btn:hover { background: #12406f; }
+#tm-app .tm-top-btn .tm-top-count { font-weight: 400; }
+#tm-app .tm-user { display: inline-flex; align-items: center; gap: 0.5rem; }
+#tm-app .tm-user-pic {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.875rem; height: 1.875rem; font-size: 0.75rem; font-weight: 700;
+    color: var(--tm-blue); background: var(--tm-white); border-radius: 2px;
+}
+
+/* ### Rail and the area beside it ### */
+#tm-app .tm-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#tm-app .tm-rail { background: var(--tm-rail); border-bottom: 1px solid var(--tm-rule); }
+#tm-app .tm-rail ul { display: grid; grid-template-columns: repeat(3, 1fr); }
+#tm-app .tm-rail a {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem;
+    min-height: 3.5rem; padding: 0.375rem 0.125rem;
+    color: var(--tm-blue); text-decoration: none; text-align: center;
+    font-size: 0.8125rem; font-weight: 600; line-height: 1.25;
+    border-left: 4px solid transparent;
+}
+#tm-app .tm-rail a:hover { background: #dbe2e9; }
+#tm-app .tm-rail a:focus-visible { outline-offset: -3px; }
+#tm-app .tm-rail a[aria-current="page"] {
+    background: var(--tm-white); border-left-color: var(--tm-maize);
+    box-shadow: inset 0 0 0 1px var(--tm-rule);
+}
+#tm-app .tm-rail-count { font-size: 0.75rem; font-weight: 400; color: var(--tm-text); }
+#tm-app .tm-main { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+#tm-app .tm-main:focus { outline: none; }
+#tm-app .tm-note {
+    padding: 0.25rem 1rem; font-size: 0.875rem; color: var(--tm-text);
+    background: var(--tm-pane); border-bottom: 1px solid var(--tm-rule);
+}
+#tm-app .tm-note strong { color: var(--tm-blue); }
+
+/* ### Message area ### */
+#tm-app .tm-status { display: flex; align-items: flex-start; gap: 0.75rem; }
+#tm-app .tm-status.tm-on {
+    padding: 0.5rem 1rem; border-bottom: 1px solid var(--tm-rule);
+    border-left: 4px solid var(--tm-green); background: #eef6f0;
+}
+#tm-app .tm-status.tm-on.tm-is-warn { border-left-color: var(--tm-warn); background: #fdf6e3; }
+#tm-app .tm-status-text { flex: 1; min-width: 0; }
+#tm-app .tm-status-text strong { display: inline-block; margin-right: 0.375rem; }
+#tm-app .tm-is-warn .tm-status-text strong { color: var(--tm-warn); }
+
+/* ### Buttons and inputs ### */
+#tm-app .tm-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
+    min-height: 2.5rem; padding: 0.25rem 0.75rem;
+    font: inherit; font-weight: 600; line-height: 1.25; text-decoration: none; cursor: pointer;
+    color: var(--tm-blue); background: var(--tm-white);
+    border: 1px solid var(--tm-ctl); border-radius: 2px;
+}
+#tm-app .tm-btn:hover { background: var(--tm-sel); }
+#tm-app .tm-btn-primary { color: var(--tm-white); background: var(--tm-blue-2); border-color: var(--tm-blue-2); }
+#tm-app .tm-btn-primary:hover { background: #103a78; }
+#tm-app .tm-btn-small { min-height: 2rem; padding: 0.125rem 0.5rem; font-size: 0.875rem; }
+#tm-app .tm-btn-big { min-height: 3rem; padding: 0.5rem 1rem; font-size: 1.0625rem; }
+#tm-app .tm-label { display: block; margin-bottom: 0.125rem; font-size: 0.875rem; font-weight: 600; color: var(--tm-text); }
+#tm-app .tm-hint { font-size: 0.875rem; color: var(--tm-text-2); }
+#tm-app .tm-input {
+    display: block; width: 100%; min-width: 0; max-width: 100%; min-height: 2.5rem; padding: 0.25rem 0.5rem;
+    font: inherit; color: var(--tm-text); background: var(--tm-white);
+    border: 1px solid var(--tm-ctl); border-radius: 2px;
+}
+#tm-app textarea.tm-input { min-height: 6rem; resize: vertical; }
+#tm-app .tm-check { width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--tm-blue-2); cursor: pointer; }
+#tm-app .tm-error { margin-top: 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--tm-red); }
+
+/* ### Small square labels that show a status as text ### */
+#tm-app .tm-tag {
+    display: inline-flex; align-items: center; gap: 0.25rem;
+    padding: 0 0.375rem; font-size: 0.8125rem; font-weight: 600; line-height: 1.5; white-space: nowrap;
+    color: var(--tm-text); background: var(--tm-white); border: 1px solid var(--tm-ctl); border-radius: 0;
+}
+#tm-app .tm-tag-blue { color: var(--tm-blue-2); border-color: var(--tm-blue-2); background: #f1f5fb; }
+#tm-app .tm-tag-green { color: var(--tm-green); border-color: var(--tm-green); background: #eef6f0; }
+#tm-app .tm-tag-warn { color: var(--tm-warn); border-color: var(--tm-warn); background: #fdf6e3; }
+#tm-app .tm-tag-red { color: var(--tm-red); border-color: var(--tm-red); background: #fbeeee; }
+#tm-app .tm-tags { display: flex; flex-wrap: wrap; gap: 0.25rem 0.375rem; }
+
+/* ### Screen: a bar with the heading and actions, then the two panes ### */
+#tm-app .tm-screen { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#tm-app .tm-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem;
+    min-height: 3rem; padding: 0.375rem 1rem; border-bottom: 1px solid var(--tm-rule); background: var(--tm-white);
+}
+#tm-app .tm-bar h1 { margin-right: auto; font-size: 1.25rem; line-height: 1.3; color: var(--tm-blue); }
+#tm-app .tm-bar-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#tm-app .tm-bar-text { color: var(--tm-text-2); }
+#tm-app .tm-split { display: block; flex: 1; min-height: 0; }
+#tm-app .tm-list-pane { display: flex; flex-direction: column; min-height: 0; background: var(--tm-pane); border-bottom: 1px solid var(--tm-rule); }
+#tm-app .tm-detail-pane { min-width: 0; min-height: 0; background: var(--tm-white); container-type: inline-size; container-name: tm-detail; }
+#tm-app .tm-list-head { display: grid; grid-template-columns: minmax(0, 1fr); flex: none; gap: 0.5rem; padding: 0.75rem; border-bottom: 1px solid var(--tm-rule); }
+#tm-app .tm-list-head h2 { font-size: 1rem; color: var(--tm-blue); }
+#tm-app .tm-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; }
+#tm-app .tm-count-line { font-size: 0.875rem; font-weight: 600; color: var(--tm-text); }
+#tm-app .tm-list-scroll { flex: 1; min-height: 0; }
+#tm-app .tm-group-title {
+    padding: 0.375rem 0.75rem; font-size: 0.875rem; font-weight: 700; color: var(--tm-blue);
+    background: var(--tm-rail); border-bottom: 1px solid var(--tm-rule);
+}
+#tm-app .tm-empty { padding: 1rem 0.75rem; color: var(--tm-text-2); }
+
+/* ### List rows ### */
+#tm-app .tm-rows > li { display: flex; align-items: stretch; border-bottom: 1px solid var(--tm-rule); }
+#tm-app .tm-row {
+    display: flex; flex: 1; align-items: center; gap: 0.625rem; min-width: 0; min-height: 3.25rem;
+    padding: 0.375rem 0.75rem 0.375rem 0.5625rem; border-left: 3px solid transparent;
+    color: var(--tm-text); text-decoration: none;
+}
+#tm-app .tm-row:hover { background: #ebf0f5; }
+#tm-app .tm-row:focus-visible { outline-offset: -3px; }
+#tm-app .tm-row[aria-current="true"] { background: var(--tm-sel); border-left-color: var(--tm-blue); }
+#tm-app .tm-row[aria-current="true"] .tm-row-name { font-weight: 700; }
+#tm-app .tm-row-main { flex: 1; min-width: 0; }
+#tm-app .tm-row-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
+#tm-app .tm-row-name { flex: 1; min-width: 0; font-weight: 600; color: var(--tm-blue); overflow-wrap: anywhere; }
+#tm-app .tm-row-date { font-size: 0.8125rem; color: var(--tm-text-2); white-space: nowrap; }
+#tm-app .tm-row-sub { display: block; font-size: 0.875rem; line-height: 1.35; color: var(--tm-text-2); overflow-wrap: anywhere; }
+#tm-app .tm-row-main > .tm-row-name { display: block; }
+#tm-app .tm-row-main > .tm-tags { margin-top: 0.125rem; }
+#tm-app .tm-row[aria-current="true"] .tm-row-sub, #tm-app .tm-row[aria-current="true"] .tm-row-date { color: var(--tm-text); }
+#tm-app .tm-row-check { display: flex; align-items: center; padding: 0 0 0 0.75rem; }
+#tm-app .tm-pic {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    width: 2rem; height: 2rem; font-size: 0.8125rem; font-weight: 700;
+    color: var(--tm-blue); background: var(--tm-white); border: 1px solid var(--tm-ctl); border-radius: 2px;
+}
+#tm-app .tm-pic-big { width: 3.25rem; height: 3.25rem; font-size: 1.25rem; background: var(--tm-sel); }
+#tm-app .tm-overdue { font-weight: 700; color: var(--tm-red); }
+#tm-app progress.tm-prog {
+    display: block; width: 100%; height: 0.5rem; margin: 0.25rem 0 0.125rem;
+    appearance: none; -webkit-appearance: none; color: var(--tm-blue-2);
+    background: var(--tm-white); border: 1px solid var(--tm-ctl); border-radius: 0;
+}
+#tm-app progress.tm-prog::-webkit-progress-bar { background: var(--tm-white); }
+#tm-app progress.tm-prog::-webkit-progress-value { background: var(--tm-blue-2); }
+#tm-app progress.tm-prog::-moz-progress-bar { background: var(--tm-blue-2); }
+
+/* ### Detail pane ### */
+#tm-app .tm-back { margin: 0.75rem 1rem 0; }
+#tm-app .tm-detail-head { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; padding: 1rem; border-bottom: 1px solid var(--tm-rule); }
+#tm-app .tm-detail-who { flex: 1 1 14rem; min-width: 0; }
+#tm-app .tm-detail-who h2 { font-size: 1.375rem; line-height: 1.25; color: var(--tm-blue); overflow-wrap: anywhere; }
+#tm-app .tm-detail-who p { color: var(--tm-text); }
+#tm-app .tm-detail-who .tm-tags { margin-top: 0.375rem; }
+#tm-app .tm-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem; }
+#tm-app .tm-notice {
+    margin: 0.75rem 1rem 0; padding: 0.5rem 0.75rem;
+    border: 1px solid var(--tm-warn); border-left-width: 4px; background: #fdf6e3; color: var(--tm-text);
+}
+#tm-app .tm-notice-red { border-color: var(--tm-red); background: #fbeeee; }
+#tm-app .tm-notice strong { color: var(--tm-warn); }
+#tm-app .tm-notice-red strong { color: var(--tm-red); }
+#tm-app .tm-sec { border-bottom: 1px solid var(--tm-rule); }
+#tm-app .tm-sec > h3 { font-size: 1rem; }
+#tm-app .tm-sec-btn {
+    display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2.75rem; padding: 0.25rem 1rem;
+    font: inherit; font-weight: 700; text-align: left; cursor: pointer;
+    color: var(--tm-blue); background: var(--tm-pane); border: 0;
+}
+#tm-app .tm-sec-btn:hover { background: var(--tm-sel); }
+#tm-app .tm-sec-btn:focus-visible { outline-offset: -3px; }
+#tm-app .tm-sec-btn svg { transition: transform 0.15s; }
+#tm-app .tm-sec-btn[aria-expanded="true"] svg { transform: rotate(90deg); }
+#tm-app .tm-sec-count {
+    margin-left: auto; min-width: 1.75rem; padding: 0 0.375rem; text-align: center; font-size: 0.875rem;
+    color: var(--tm-text); background: var(--tm-white); border: 1px solid var(--tm-ctl);
+}
+#tm-app .tm-sec-body { padding: 0.75rem 1rem 1rem; }
+#tm-app .tm-sec-body > * + * { margin-top: 0.75rem; }
+#tm-app .tm-dl { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr); gap: 0.25rem 1rem; }
+#tm-app .tm-dl dt { font-size: 0.875rem; font-weight: 600; color: var(--tm-text-2); padding-top: 0.0625rem; }
+#tm-app .tm-dl dd { min-width: 0; overflow-wrap: anywhere; }
+#tm-app .tm-figures { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#tm-app .tm-figure { flex: 1 1 8rem; padding: 0.5rem 0.75rem; border: 1px solid var(--tm-rule); border-top: 3px solid var(--tm-blue-2); }
+#tm-app .tm-figure dt { font-size: 0.875rem; font-weight: 600; color: var(--tm-text-2); }
+#tm-app .tm-figure dd { font-size: 1.375rem; font-weight: 700; color: var(--tm-blue); }
+
+/* ### Tables. Each one becomes stacked cards when its pane is narrow. ### */
+#tm-app .tm-table { width: 100%; border-collapse: collapse; font-size: 1rem; }
+#tm-app .tm-table th, #tm-app .tm-table td { padding: 0.375rem 0.5rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--tm-rule); overflow-wrap: anywhere; }
+#tm-app .tm-table thead th { font-size: 0.8125rem; color: var(--tm-text-2); background: var(--tm-pane); border-top: 1px solid var(--tm-rule); white-space: nowrap; }
+#tm-app .tm-table tbody th { font-weight: 600; color: var(--tm-blue); }
+#tm-app .tm-table .tm-num { text-align: right; }
+#tm-app .tm-table .tm-input { min-height: 2.25rem; min-width: 5rem; }
+#tm-app .tm-table .tm-cell-note { display: block; font-size: 0.875rem; font-weight: 400; color: var(--tm-text-2); }
+#tm-app .tm-row-next > th, #tm-app .tm-row-next > td { background: #f1f5fb; }
+#tm-app .tm-file-actions { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+@container tm-detail (max-width: 38rem) {
+    #tm-app .tm-table, #tm-app .tm-table tbody, #tm-app .tm-table tr, #tm-app .tm-table th, #tm-app .tm-table td { display: block; width: auto; }
+    #tm-app .tm-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    #tm-app .tm-table tr { padding: 0.5rem 0; border-bottom: 1px solid var(--tm-rule); }
+    #tm-app .tm-table tbody th, #tm-app .tm-table td { padding: 0.125rem 0; border: 0; background: none; text-align: left; }
+    #tm-app .tm-table .tm-num { text-align: left; }
+    #tm-app .tm-table td[data-label]::before { content: attr(data-label) ": "; font-size: 0.8125rem; font-weight: 600; color: var(--tm-text-2); }
+    #tm-app .tm-table td:empty { display: none; }
+    #tm-app .tm-row-next { padding-left: 0.5rem; border-left: 3px solid var(--tm-blue-2); }
+    #tm-app .tm-dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    #tm-app .tm-dl dd { margin-bottom: 0.375rem; }
+}
+
+/* ### Side panel: a dialog at the right edge of the window ### */
+#tm-app .tm-panel {
+    position: fixed; top: 0; right: 0; bottom: 0; left: auto;
+    width: 26rem; max-width: 100vw; height: 100%; max-height: 100%; margin: 0; padding: 0;
+    color: var(--tm-text); background: var(--tm-white);
+    border: 0; border-left: 1px solid var(--tm-blue); box-shadow: -4px 0 16px rgba(0, 39, 76, 0.2);
+}
+#tm-app .tm-panel[open] { display: flex; flex-direction: column; animation: tm-slide 0.18s ease-out; }
+#tm-app .tm-panel::backdrop { background: rgba(0, 39, 76, 0.35); }
+@keyframes tm-slide { from { transform: translateX(2rem); opacity: 0; } to { transform: none; opacity: 1; } }
+#tm-app .tm-panel-head { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--tm-rule); background: var(--tm-pane); }
+#tm-app .tm-panel-head h2 { flex: 1; font-size: 1.125rem; color: var(--tm-blue); }
+#tm-app .tm-panel-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#tm-app .tm-panel-body { flex: 1; min-height: 0; overflow: auto; padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.875rem; }
+#tm-app .tm-panel-foot { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem 1rem; border-top: 1px solid var(--tm-rule); background: var(--tm-pane); }
+
+/* ### Home: four panels ### */
+#tm-app .tm-home { flex: 1; min-height: 0; padding: 1rem; background: var(--tm-pane); }
+#tm-app .tm-home-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; max-width: 80rem; }
+#tm-app .tm-card { display: flex; flex-direction: column; min-width: 0; background: var(--tm-white); border: 1px solid var(--tm-rule); border-top: 3px solid var(--tm-blue-2); }
+#tm-app .tm-card > h2 { padding: 0.5rem 0.75rem; font-size: 1.0625rem; color: var(--tm-blue); border-bottom: 1px solid var(--tm-rule); }
+#tm-app .tm-card-body { padding: 0.75rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+#tm-app .tm-card .tm-rows > li:last-child { border-bottom: 0; }
+#tm-app .tm-card-foot { margin-top: auto; padding: 0.5rem 0.75rem; border-top: 1px solid var(--tm-rule); }
+#tm-app .tm-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.5rem; padding: 0.75rem; }
+#tm-app .tm-shortcuts .tm-btn { justify-content: flex-start; min-height: 3rem; }
+
+/* ### Peer-to-Peer: larger, plainer text for program staff ### */
+#tm-app .tm-plain { font-size: 1.0625rem; }
+#tm-app .tm-plain .tm-label { font-size: 1rem; }
+#tm-app .tm-plain .tm-input { min-height: 2.75rem; font-size: 1.0625rem; }
+#tm-app .tm-plain .tm-row { align-items: flex-start; padding-top: 0.625rem; padding-bottom: 0.625rem; }
+#tm-app .tm-plain .tm-row-name { font-size: 1.125rem; }
+#tm-app .tm-plain .tm-row-sub { font-size: 1rem; color: var(--tm-text); }
+#tm-app .tm-plain .tm-table { font-size: 1rem; }
+#tm-app .tm-plain .tm-table thead th { font-size: 0.9375rem; }
+#tm-app .tm-plain .tm-sec-btn { min-height: 3rem; font-size: 1.125rem; }
+#tm-app .tm-plain .tm-tag { font-size: 0.9375rem; }
+#tm-app .tm-next {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem;
+    margin: 1rem; padding: 0.75rem 1rem; border: 1px solid var(--tm-blue-2); border-left-width: 4px; background: #f1f5fb;
+}
+#tm-app .tm-next-text { flex: 1 1 14rem; min-width: 0; }
+#tm-app .tm-next-text h3 { font-size: 1rem; color: var(--tm-text-2); }
+#tm-app .tm-next-text p { font-size: 1.1875rem; font-weight: 700; color: var(--tm-blue); }
+#tm-app .tm-next-text p + p { font-size: 1rem; font-weight: 400; color: var(--tm-text); }
+#tm-app .tm-step-done { display: flex; align-items: center; gap: 0.5rem; }
+
+/* ### To-do detail, reports, and Add people ### */
+#tm-app .tm-pad { padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; align-content: start; }
+#tm-app .tm-pad > h2 { font-size: 1.25rem; line-height: 1.3; color: var(--tm-blue); }
+#tm-app .tm-pad > h3 { font-size: 1.0625rem; color: var(--tm-blue); }
+#tm-app .tm-scroll { overflow-x: auto; border: 1px solid var(--tm-rule); }
+#tm-app .tm-chart { display: block; width: 100%; min-width: 30rem; max-width: 46rem; height: auto; }
+#tm-app .tm-chart text { font-family: "Segoe UI", Tahoma, Arial, sans-serif; fill: #173149; }
+#tm-app .tm-chart .tm-ch-axis { stroke: #62748a; stroke-width: 1; }
+#tm-app .tm-chart .tm-ch-grid { stroke: #c9d3dc; stroke-width: 1; }
+#tm-app .tm-chart .tm-ch-line { fill: none; stroke: #174992; stroke-width: 2.5; }
+#tm-app .tm-chart .tm-ch-edge { stroke: #00274c; stroke-width: 1; }
+#tm-app .tm-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+#tm-app .tm-legend li { display: inline-flex; align-items: center; gap: 0.375rem; }
+#tm-app .tm-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin-top: 0.25rem; }
+#tm-app .tm-summary { font-weight: 600; color: var(--tm-blue); }
+
+/* ### Wide windows: rail at the left, and two panes that each scroll on their own ### */
+@media (min-width: 48rem) {
+    #tm-app .tm-body { flex-direction: row; }
+    #tm-app .tm-rail { flex: none; width: 5rem; border-bottom: 0; border-right: 1px solid var(--tm-rule); }
+    #tm-app .tm-rail ul { display: block; }
+    #tm-app .tm-rail a { min-height: 4rem; border-bottom: 1px solid var(--tm-rule); }
+    #tm-app .tm-split { display: grid; grid-template-columns: 22rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+    #tm-app .tm-list-pane { border-bottom: 0; border-right: 1px solid var(--tm-rule); }
+    #tm-app .tm-back { display: none; }
+    #tm-app .tm-home-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (min-width: 48rem) and (min-height: 34rem) {
+    #tm-app { height: 100vh; }
+    #tm-app .tm-rail { overflow-y: auto; }
+    #tm-app .tm-list-pane, #tm-app .tm-list-scroll, #tm-app .tm-detail-pane, #tm-app .tm-home { overflow-y: auto; }
+    #tm-app .tm-list-scroll { min-height: 10rem; }
+}
+
+/* ### Narrow windows: one pane at a time ### */
+@media (max-width: 47.99rem) {
+    #tm-app .tm-split[data-pane="detail"] .tm-list-pane { display: none; }
+    #tm-app .tm-split[data-pane="list"] .tm-detail-pane { display: none; }
+    #tm-app .tm-screen[data-pane="detail"] .tm-list-only { display: none; }
+    #tm-app .tm-user { display: none; }
+    #tm-app .tm-gsearch { order: 3; flex-basis: 100%; max-width: none; }
+    #tm-app .tm-top-btn { margin-left: auto; }
+    #tm-app .tm-bar { padding: 0.375rem 0.75rem; }
+    #tm-app .tm-bar-actions { width: 100%; }
+    #tm-app .tm-bar-actions .tm-btn { flex: 1 1 auto; }
+    #tm-app .tm-panel { width: 100vw; border-left: 0; }
+}
+@media (min-width: 30rem) and (max-width: 47.99rem) {
+    #tm-app .tm-rail ul { grid-template-columns: repeat(6, 1fr); }
+}
+
+/* ### People who ask for less motion, and Windows contrast themes ### */
+@media (prefers-reduced-motion: reduce) {
+    #tm-app .tm-panel[open] { animation: none; }
+    #tm-app .tm-sec-btn svg { transition: none; }
+}
+@media (forced-colors: active) {
+    #tm-app .tm-top { border-bottom: 3px solid CanvasText; }
+    #tm-app .tm-rail a[aria-current="page"] { border-left-color: Highlight; outline: 2px solid Highlight; outline-offset: -4px; }
+    #tm-app .tm-row[aria-current="true"] { border-left: 6px solid Highlight; }
+    #tm-app .tm-sec-btn, #tm-app .tm-btn, #tm-app .tm-top-btn, #tm-app .tm-gsearch button { border: 1px solid ButtonText; }
+    #tm-app .tm-card, #tm-app .tm-notice, #tm-app .tm-next, #tm-app .tm-status.tm-on { border: 1px solid CanvasText; }
+    #tm-app .tm-chart text { fill: CanvasText; }
+    #tm-app .tm-chart .tm-ch-axis, #tm-app .tm-chart .tm-ch-grid, #tm-app .tm-chart .tm-ch-line, #tm-app .tm-chart .tm-ch-edge { stroke: CanvasText; }
+    #tm-app :focus-visible { outline-color: Highlight; }
+}
+</style>
+</head>
+<body>
+<div id="tm-app">
+    <a class="tm-skip" href="#tm-main">Skip to main content</a>
+
+    <header class="tm-top">
+        <a class="tm-brand" href="#home">TrackMaster</a>
+        <form class="tm-gsearch" id="tm-gsearch" role="search" action="#people">
+            <label class="tm-vh" for="tm-gsearch-box">Find a person in TrackMaster</label>
+            <input id="tm-gsearch-box" type="search" placeholder="Find a person" autocomplete="off">
+            <button type="submit" aria-label="Find">
+                <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+            </button>
+        </form>
+        <a class="tm-top-btn" href="#todos">
+            <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25"><rect x="3.5" y="3.5" width="17" height="17"/><path d="m7.5 12 3.2 3.2 5.8-6.4"/></svg>
+            <span>To-dos:</span> <span class="tm-top-count" data-tm-count="open">0 open</span>
+        </a>
+        <span class="tm-user"><span class="tm-user-pic" aria-hidden="true" id="tm-user-pic"></span><span><span class="tm-vh">Signed in as </span><span id="tm-user-name"></span></span></span>
+    </header>
+
+    <div class="tm-body">
+        <nav class="tm-rail" aria-label="Main">
+            <ul id="tm-rail-list"></ul>
+        </nav>
+        <main class="tm-main" id="tm-main" tabindex="-1">
+            <p class="tm-note"><strong>Direction C: Split view.</strong> Mockup. Every person and school here is made up, and nothing you do is saved.</p>
+            <div class="tm-status" id="tm-status-box">
+                <p class="tm-status-text" id="tm-status" role="status" aria-live="polite"></p>
+                <button type="button" class="tm-btn tm-btn-small" id="tm-status-hide" data-action="message-hide" hidden>Hide this message</button>
+            </div>
+            <div class="tm-screen" id="tm-screen"></div>
+        </main>
+    </div>
+
+    <div class="tm-vh" id="tm-live" aria-live="polite"></div>
+
+    <dialog class="tm-panel" id="tm-panel" aria-labelledby="tm-panel-title">
+        <div class="tm-panel-head">
+            <h2 id="tm-panel-title" tabindex="-1"></h2>
+            <button type="button" class="tm-btn tm-btn-small" data-action="panel-close">Close</button>
+        </div>
+        <form class="tm-panel-form" id="tm-panel-form" novalidate>
+            <div class="tm-panel-body" id="tm-panel-body"></div>
+            <div class="tm-panel-foot">
+                <button type="submit" class="tm-btn tm-btn-primary" id="tm-panel-save">Save</button>
+                <button type="button" class="tm-btn" data-action="panel-close">Cancel</button>
+            </div>
+        </form>
+    </dialog>
+</div>
+
+<script src="mock-data.js"></script>
+<script>
+// ### TrackMaster mockup, Direction C: Split view ###
+// A list pane on the left, a detail pane on the right, and a side panel for short forms.
+// The script keeps every change in memory only. It never writes anywhere.
+(function () {
+    'use strict';
+
+    var M = window.TM_MOCK;
+    var H = M.helpers;
+    var DIRECTION = 'Direction C: Split view';
+    var NARROW = '(max-width: 47.99rem)'; // Below this width the app shows one pane at a time.
+
+    var screenEl = document.getElementById('tm-screen');
+    var statusBox = document.getElementById('tm-status-box');
+    var statusEl = document.getElementById('tm-status');
+    var statusHide = document.getElementById('tm-status-hide');
+    var liveEl = document.getElementById('tm-live');
+    var panelEl = document.getElementById('tm-panel');
+    var me = H.person(M.signedInPersonId);
+
+    // Everything the person has chosen so far. A reload of the page starts over.
+    var state = {
+        family: '',
+        pane: 'list',
+        pf: { text: '', type: '', member: '', org: '', viewId: '' },
+        filtersOpen: false,
+        personId: null,
+        personOpen: { details: true, consultations: true, events: false, programs: false, emails: false, files: false },
+        cycleId: 2,
+        appId: null,
+        schoolOpen: { steps: true, people: false, money: false, files: false },
+        todoId: null,
+        reportId: 1,
+        homeText: '',
+        paste: { checked: false, choice: {}, org: '', email: '' },
+        panelKind: '',
+        panelPersonId: null,
+        opener: null,
+        nextTodoId: 100
+    };
+
+    // ### Small helpers ###
+
+    // Makes text safe to put inside HTML.
+    function esc(value) {
+        return String(value === undefined || value === null ? '' : value)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    var ICONS = {
+        home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/>',
+        people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.5c2 1 3.5 3 3.5 5.5"/>',
+        school: '<path d="M2 9.5 12 5l10 4.500L12 14z"/><path d="M6 11.500V16c1.500 1.500 3.500 2.500 6 2.500s4.500-1 6-2.500v-4.500"/>',
+        todos: '<rect x="3.5" y="3.5" width="17" height="17"/><path d="m7.5 12 3.200 3.200 5.800-6.400"/>',
+        reports: '<path d="M4 4v16h16"/><path d="M8.500 20v-7"/><path d="M13 20V8"/><path d="M17.500 20v-10"/>',
+        add: '<circle cx="9.500" cy="8" r="3.500"/><path d="M3 20c0-3.500 3-6 6.500-6 1.500 0 2.500.300 3.500 1"/><path d="M18 13v7"/><path d="M14.500 16.500h7"/>',
+        chevron: '<path d="m9 5 7 7-7 7"/>',
+        back: '<path d="m14 5-7 7 7 7"/>',
+        plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+        mail: '<rect x="3" y="5.500" width="18" height="13"/><path d="m3.500 6.500 8.500 6.500 8.500-6.500"/>',
+        warn: '<path d="M12 3.500 22 20H2z"/><path d="M12 10v5"/><path d="M12 17.500v.500"/>',
+        stop: '<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>'
+    };
+
+    function icon(name, size) {
+        var px = size || 20;
+        return '<svg aria-hidden="true" focusable="false" width="' + px + '" height="' + px +
+            '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' + ICONS[name] + '</svg>';
+    }
+
+    function tag(text, kind, iconName) {
+        return '<span class="tm-tag' + (kind ? ' tm-tag-' + kind : '') + '">' + (iconName ? icon(iconName, 14) : '') + esc(text) + '</span>';
+    }
+
+    // The color of a status label. The label always shows the status as text too.
+    function statusTag(status) {
+        var kinds = { 'Completed': 'green', 'Done': 'green', 'Open': 'blue', 'Accepted': 'blue', 'In progress': 'blue', 'Attended': 'green', 'Speaker': 'blue' };
+        return tag(status, kinds[status] || '');
+    }
+
+    function personLink(id) {
+        var p = H.person(id);
+        return p ? '<a href="#person/' + p.id + '">' + esc(p.name) + '</a>' : '';
+    }
+
+    function col(label, isNumber) { return { label: label, num: !!isNumber }; }
+
+    // Builds a table. The first cell of each row is the row heading. The roles keep the table
+    // readable by screen readers when the style sheet stacks the rows in a narrow pane.
+    function table(caption, heads, rows) {
+        var html = '<table class="tm-table" role="table"><caption class="tm-vh">' + esc(caption) + '</caption><thead role="rowgroup"><tr role="row">';
+        heads.forEach(function (h) {
+            html += '<th role="columnheader" scope="col"' + (h.num ? ' class="tm-num"' : '') + '>' + esc(h.label) + '</th>';
+        });
+        html += '</tr></thead><tbody role="rowgroup">';
+        rows.forEach(function (row) {
+            html += '<tr role="row"' + (row.cls ? ' class="' + row.cls + '"' : '') + '>';
+            row.cells.forEach(function (cell, i) {
+                var cls = heads[i].num ? ' class="tm-num"' : '';
+                if (i === 0) {
+                    html += '<th role="rowheader" scope="row"' + cls + '>' + cell + '</th>';
+                } else {
+                    html += '<td role="cell"' + cls + ' data-label="' + esc(heads[i].label) + '">' + cell + '</td>';
+                }
+            });
+            html += '</tr>';
+        });
+        return html + '</tbody></table>';
+    }
+
+    // One section of a detail pane that opens and closes. group names the state object that remembers it.
+    function section(group, key, title, count, bodyHtml) {
+        var open = state[group][key];
+        var id = 'tm-sec-' + key;
+        return '<section class="tm-sec"><h3><button type="button" class="tm-sec-btn" data-action="section" data-group="' + group +
+            '" data-key="' + key + '" id="' + id + '-btn" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="' + id + '">' +
+            icon('chevron', 16) + '<span>' + esc(title) + '</span>' +
+            (count === null ? '' : '<span class="tm-sec-count"><span class="tm-vh">: </span>' + count + '</span>') +
+            '</button></h3><div class="tm-sec-body" id="' + id + '"' + (open ? '' : ' hidden') + '>' + bodyHtml + '</div></section>';
+    }
+
+    function field(id, label, control, hint) {
+        return '<div><label class="tm-label" for="' + id + '">' + esc(label) + '</label>' + control +
+            (hint ? '<p class="tm-hint" id="' + id + '-hint">' + esc(hint) + '</p>' : '') +
+            '<p class="tm-error" id="' + id + '-error" hidden></p></div>';
+    }
+
+    // options is a list of [value, label] pairs.
+    function selectHtml(id, options, value, attrs) {
+        var html = '<select class="tm-input" id="' + id + '"' + (attrs || '') + '>';
+        options.forEach(function (o) {
+            html += '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(value) ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+        });
+        return html + '</select>';
+    }
+
+    function inputHtml(id, type, value, attrs) {
+        return '<input class="tm-input" id="' + id + '" type="' + type + '" value="' + esc(value) + '"' + (attrs || '') + '>';
+    }
+
+    function isNarrow() { return window.matchMedia(NARROW).matches; }
+
+    function byName(a, b) { return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0); }
+
+    // ### Messages ###
+
+    // Shows a message that stays until the person hides it or opens another screen.
+    function showMessage(text, kind) {
+        statusBox.className = 'tm-status tm-on' + (kind === 'warn' ? ' tm-is-warn' : '');
+        statusEl.innerHTML = (kind === 'warn' ? '<strong>Warning.</strong> ' : '') + esc(text);
+        statusHide.hidden = false;
+    }
+
+    function clearMessage() {
+        statusBox.className = 'tm-status';
+        statusEl.textContent = '';
+        statusHide.hidden = true;
+    }
+
+    // Tells screen reader users about a change that sighted users can already see.
+    function say(text) { liveEl.textContent = text; }
+
+    // ### Rail and to-do count ###
+
+    var NAV = [
+        { family: 'home', hash: '#home', label: 'Home', icon: 'home' },
+        { family: 'people', hash: '#people', label: 'People', icon: 'people' },
+        { family: 'p2p', hash: '#p2p', label: 'P2P', name: 'Peer-to-Peer', icon: 'school' },
+        { family: 'todos', hash: '#todos', label: 'To-dos', icon: 'todos', count: true },
+        { family: 'reports', hash: '#reports', label: 'Reports', icon: 'reports' },
+        { family: 'add', hash: '#add-people', label: 'Add people', icon: 'add' }
+    ];
+
+    function buildRail() {
+        var html = '';
+        NAV.forEach(function (item) {
+            html += '<li><a href="' + item.hash + '" data-family="' + item.family + '"' +
+                (item.name ? ' aria-label="' + esc(item.name) + '"' : '') + '>' + icon(item.icon, 24) +
+                '<span>' + esc(item.label) + '</span>' +
+                (item.count ? '<span class="tm-rail-count" data-tm-count="open"></span>' : '') + '</a></li>';
+        });
+        document.getElementById('tm-rail-list').innerHTML = html;
+        document.getElementById('tm-user-name').textContent = me.name;
+        document.getElementById('tm-user-pic').textContent = H.initials(me.name);
+    }
+
+    function setNav(family) {
+        var links = document.querySelectorAll('#tm-rail-list a');
+        for (var i = 0; i < links.length; i++) {
+            if (links[i].getAttribute('data-family') === family) {
+                links[i].setAttribute('aria-current', 'page');
+            } else {
+                links[i].removeAttribute('aria-current');
+            }
+        }
+    }
+
+    function updateCounts() {
+        var text = H.myOpenTodos().length + ' open';
+        var spots = document.querySelectorAll('#tm-app [data-tm-count="open"]');
+        for (var i = 0; i < spots.length; i++) { spots[i].textContent = text; }
+    }
+
+    // Marks which pane a narrow window shows, and which row of the list is the chosen one.
+    function setPane(pane) {
+        state.pane = pane;
+        screenEl.setAttribute('data-pane', pane);
+        var split = screenEl.querySelector('.tm-split');
+        if (split) { split.setAttribute('data-pane', pane); }
+    }
+
+    function markRow(hash) {
+        var rows = screenEl.querySelectorAll('.tm-list-pane .tm-row');
+        for (var i = 0; i < rows.length; i++) {
+            if (rows[i].getAttribute('href') === hash) {
+                rows[i].setAttribute('aria-current', 'true');
+                if (!isNarrow() && rows[i].scrollIntoView) { rows[i].scrollIntoView({ block: 'nearest' }); }
+            } else {
+                rows[i].removeAttribute('aria-current');
+            }
+        }
+    }
+
+    function bar(title, actionsHtml) {
+        return '<div class="tm-bar"><h1 id="tm-h1" tabindex="-1">' + esc(title) + '</h1>' + (actionsHtml || '') + '</div>';
+    }
+
+    function backLink(hash) {
+        return '<a class="tm-btn tm-back" href="' + hash + '">' + icon('back', 16) + 'Back to the list</a>';
+    }
+
+    var screens = {};
+
+    function splitHtml() {
+        return '<div class="tm-split"><div class="tm-list-pane" id="tm-list"></div><div class="tm-detail-pane" id="tm-detail"></div></div>';
+    }
+
+    function fileRows(files) {
+        return files.map(function (f) {
+            return { cells: [
+                esc(f.name), esc(f.size), esc(H.formatDate(f.added)) + ' by ' + esc(H.person(f.addedBy).name),
+                '<span class="tm-file-actions"><button type="button" class="tm-btn tm-btn-small" data-action="file" data-verb="open" data-name="' + esc(f.name) +
+                '">Open<span class="tm-vh"> ' + esc(f.name) + '</span></button><button type="button" class="tm-btn tm-btn-small" data-action="file" data-verb="download" data-name="' +
+                esc(f.name) + '">Download<span class="tm-vh"> ' + esc(f.name) + '</span></button></span>'
+            ] };
+        });
+    }
+
+    function filesBody(files, emptyText) {
+        return (files.length ? table('Files', [col('File'), col('Size'), col('Added'), col('Actions')], fileRows(files)) : '<p class="tm-hint">' + esc(emptyText) + '</p>') +
+            '<p><button type="button" class="tm-btn" data-action="file" data-verb="add">' + icon('plus', 16) + 'Add a file</button></p>';
+    }
+
+    // ### People: the list pane ###
+
+    function metThisYear(personId) {
+        var year = M.today.slice(0, 4);
+        return M.consultations.some(function (c) {
+            return c.assigneeId === me.id && c.date.slice(0, 4) === year && c.attendeeIds.indexOf(personId) !== -1;
+        });
+    }
+
+    function savedView(id) {
+        var found = M.savedViews.filter(function (v) { return String(v.id) === String(id); });
+        return found.length ? found[0] : null;
+    }
+
+    function filteredPeople() {
+        var f = state.pf;
+        var group = M.groups.filter(function (g) { return g.id === 2; })[0];
+        return H.searchPeople(f.text).filter(function (p) {
+            if (f.type && p.contactType !== f.type) { return false; }
+            if (f.member === 'yes' && !p.isMember) { return false; }
+            if (f.member === 'no' && p.isMember) { return false; }
+            if (f.org && String(p.orgId) !== f.org) { return false; }
+            if (f.viewId === '3' && group.memberIds.indexOf(p.id) === -1) { return false; }
+            if (f.viewId === '4' && (p.contactType === 'Center staff' || !metThisYear(p.id))) { return false; }
+            return true;
+        }).sort(byName);
+    }
+
+    // A saved view sets the filters. Views 3 and 4 also use a rule that has no filter control.
+    function applyView(viewId) {
+        state.pf = { text: '', type: '', member: '', org: '', viewId: String(viewId || '') };
+        if (state.pf.viewId === '1') { state.pf.member = 'yes'; }
+        if (state.pf.viewId === '2') { state.pf.type = 'School contact'; }
+        if (state.pf.member || state.pf.type) { state.filtersOpen = true; }
+    }
+
+    function filtersOn() {
+        var f = state.pf;
+        return (f.type ? 1 : 0) + (f.member ? 1 : 0) + (f.org ? 1 : 0);
+    }
+
+    function personRow(p) {
+        var org = H.org(p.orgId);
+        var sub = [p.jobTitle, org ? org.name : ''].filter(Boolean).join(', ');
+        return '<li><a class="tm-row" href="#person/' + p.id + '"' + (state.family === 'people' && p.id === state.personId ? ' aria-current="true"' : '') + '>' +
+            '<span class="tm-pic" aria-hidden="true">' + esc(H.initials(p.name)) + '</span>' +
+            '<span class="tm-row-main"><span class="tm-row-top"><span class="tm-row-name">' + esc(p.name) + '</span>' +
+            (p.lastActivity ? '<span class="tm-row-date"><span class="tm-vh">, last activity </span>' + esc(H.formatDate(p.lastActivity)) + '</span>' : '') +
+            '</span><span class="tm-row-sub">' + esc(sub) + '</span>' +
+            (p.doNotContact ? '<span class="tm-tags">' + tag('Do not contact', 'red', 'stop') + '</span>' : '') +
+            '</span></a></li>';
+    }
+
+    function refreshPeopleRows(announce) {
+        var rows = filteredPeople();
+        var list = document.getElementById('tm-people-rows');
+        var count = 'Showing ' + rows.length + ' of ' + H.plural(M.people.length, 'person', 'people');
+        list.innerHTML = rows.map(personRow).join('');
+        document.getElementById('tm-pf-count').textContent = count;
+        document.getElementById('tm-pf-empty').hidden = rows.length > 0;
+        if (announce) { say(count + '.'); }
+    }
+
+    function renderPeopleList(focusId) {
+        var f = state.pf;
+        var view = savedView(f.viewId);
+        var viewOptions = [['', 'All people']];
+        var types = [];
+        var orgs = [];
+        M.savedViews.forEach(function (v) {
+            viewOptions.push([v.id, v.name + (v.shared === 'Only me' ? ' (only you see it)' : ' (shared with ' + v.shared + ')')]);
+        });
+        M.people.forEach(function (p) {
+            if (types.indexOf(p.contactType) === -1) { types.push(p.contactType); }
+            if (orgs.indexOf(p.orgId) === -1) { orgs.push(p.orgId); }
+        });
+        types.sort();
+        var orgOptions = orgs.map(function (id) { return H.org(id); }).sort(byName).map(function (o) { return [o.id, o.name]; });
+        var on = filtersOn();
+        var open = state.filtersOpen;
+        var html = '<div class="tm-list-head"><h2 class="tm-vh">List of people</h2>' +
+            field('tm-pf-view', 'Saved view', selectHtml('tm-pf-view', viewOptions, f.viewId, ' data-filter="view"')) +
+            (view ? '<p class="tm-hint">' + esc(view.shared === 'Only me' ? 'Only you see this view. ' : 'Shared with: ' + view.shared + '. ') + esc(view.filterText) + '.</p>' : '') +
+            field('tm-pf-text', 'Filter the list', inputHtml('tm-pf-text', 'search', f.text, ' data-filter="text" autocomplete="off" placeholder="Name, uniqname, department, or organization"')) +
+            '<div class="tm-actions"><button type="button" class="tm-btn tm-btn-small" data-action="filters-toggle" id="tm-pf-toggle" aria-expanded="' + (open ? 'true' : 'false') +
+            '" aria-controls="tm-pf-more">More filters' + (on ? ' (' + on + ' in use)' : '') + '</button>' +
+            '<button type="button" class="tm-btn tm-btn-small" data-action="filters-clear" id="tm-pf-clear">Clear all filters</button></div>' +
+            '<div id="tm-pf-more"' + (open ? '' : ' hidden') + '><div class="tm-two">' +
+            field('tm-pf-type', 'Contact type', selectHtml('tm-pf-type', [['', 'Any']].concat(types.map(function (t) { return [t, t]; })), f.type, ' data-filter="type"')) +
+            field('tm-pf-member', 'Center member', selectHtml('tm-pf-member', [['', 'Any'], ['yes', 'Yes'], ['no', 'No']], f.member, ' data-filter="member"')) +
+            '</div>' + field('tm-pf-org', 'Organization', selectHtml('tm-pf-org', [['', 'Any']].concat(orgOptions), f.org, ' data-filter="org"')) + '</div>' +
+            '<p class="tm-count-line" id="tm-pf-count"></p></div>' +
+            '<div class="tm-list-scroll"><ul class="tm-rows" id="tm-people-rows"></ul>' +
+            '<p class="tm-empty" id="tm-pf-empty" hidden>No people match these filters. Change a filter, or select Clear all filters.</p></div>';
+        document.getElementById('tm-list').innerHTML = html;
+        refreshPeopleRows(false);
+        if (focusId && document.getElementById(focusId)) { document.getElementById(focusId).focus(); }
+    }
+
+    // What the two list actions say: how many people they used and how many they left out.
+    function listCounts() {
+        var rows = filteredPeople();
+        var kept = rows.filter(function (p) { return !p.doNotContact; });
+        var out = rows.length - kept.length;
+        return {
+            kept: kept,
+            leftOut: out ? ' TrackMaster left out ' + H.plural(out, 'person', 'people') + ' marked Do not contact.' : ' Nobody in this list is marked Do not contact.'
+        };
+    }
+
+    function copyEmails() {
+        var counts = listCounts();
+        var text = counts.kept.map(function (p) { return p.email; }).join('; ');
+        var done = 'Copied ' + H.plural(counts.kept.length, 'address', 'addresses') + '.' + counts.leftOut;
+        var failed = 'TrackMaster could not copy the addresses because the browser blocked it. Open this mockup from a web address that starts with https, then try again.';
+        if (!counts.kept.length) {
+            showMessage('There are no addresses to copy. Change the filters so the list shows at least one person.', 'warn');
+            return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { showMessage(done); }, function () { showMessage(failed, 'warn'); });
+        } else {
+            showMessage(failed, 'warn');
+        }
+    }
+
+    function downloadList() {
+        var counts = listCounts();
+        showMessage('Mockup only. TrackMaster did not download a file. The spreadsheet would have ' +
+            H.plural(counts.kept.length, 'person', 'people') + '.' + counts.leftOut);
+    }
+
+    // ### People: the detail pane ###
+
+    function dlRow(label, html) {
+        return '<dt>' + esc(label) + '</dt><dd>' + (html || '<span class="tm-hint">Not entered</span>') + '</dd>';
+    }
+
+    function personDetailHtml(p) {
+        var org = H.org(p.orgId);
+        var history = H.historyForPerson(p.id);
+        var files = H.attachmentsFor('people', p.id);
+        var outside = p.uniqname.indexOf('@') !== -1;
+
+        function ofKind(kinds) { return history.filter(function (r) { return kinds.indexOf(r.kind) !== -1; }); }
+        var consultations = ofKind(['Consultation']);
+        var events = ofKind(['Event']);
+        var programs = ofKind(['Program']);
+        var other = ofKind(['Email', 'Publication']);
+
+        var html = backLink('#people') +
+            '<div class="tm-detail-head"><span class="tm-pic tm-pic-big" aria-hidden="true">' + esc(H.initials(p.name)) + '</span>' +
+            '<div class="tm-detail-who"><h2 id="tm-h2" tabindex="-1">' + esc(p.name) + '</h2><p>' + esc(p.jobTitle) + '</p><p>' + esc(org ? org.name : '') + '</p>' +
+            '<div class="tm-tags">' + tag(p.contactType) + (p.isMember ? tag('Center member', 'blue') : '') +
+            (p.doNotContact ? tag('Do not contact', 'red', 'stop') : '') + '</div></div>' +
+            '<div class="tm-actions"><button type="button" class="tm-btn tm-btn-primary" data-action="panel-open" data-panel="consultation">' + icon('plus', 16) + 'Add a consultation</button>' +
+            '<button type="button" class="tm-btn" data-action="panel-open" data-panel="program">Add to a program</button>' +
+            '<button type="button" class="tm-btn" data-action="send-email">' + icon('mail', 16) + 'Send email</button></div></div>';
+
+        if (p.doNotContact) {
+            html += '<p class="tm-notice tm-notice-red"><strong>Do not contact.</strong> Do not send email or invitations to ' + esc(p.name) +
+                '. TrackMaster leaves this person out when you copy email addresses or download a list.</p>';
+        }
+
+        var details = '<dl class="tm-dl">' +
+            dlRow('Job title', esc(p.jobTitle)) +
+            dlRow('Department', esc(p.department)) +
+            dlRow('School or college', esc(p.umSchool)) +
+            dlRow('Organization', esc(org ? H.orgPath(org.id).join(', part of ') : '')) +
+            dlRow('Contact type', esc(p.contactType)) +
+            dlRow('Uniqname', outside ? '<span class="tm-hint">None. This person is outside the university.</span>' : esc(p.uniqname)) +
+            dlRow('Email', esc(p.email) + (p.doNotContact ? ' ' + tag('Do not contact', 'red', 'stop') : '')) +
+            dlRow('Phone', esc(p.phone)) +
+            dlRow('Center member since', p.isMember ? esc(H.formatDate(p.memberSince)) : '<span class="tm-hint">Not a center member</span>') +
+            dlRow('Tags', p.tags && p.tags.length ? '<span class="tm-tags">' + p.tags.map(function (t) { return tag(t); }).join('') + '</span>' : '') +
+            dlRow('Research areas', esc((p.researchAreas || []).join(', '))) +
+            dlRow('Assistant', p.assistantId ? personLink(p.assistantId) : '') +
+            '</dl>';
+        html += section('personOpen', 'details', 'Details', null, details);
+
+        html += section('personOpen', 'consultations', 'Consultations', consultations.length, consultations.length ?
+            table('Consultations with ' + p.name, [col('Consultation'), col('Date'), col('Notes'), col('Status')], consultations.map(function (r) {
+                return { cells: [esc(r.title), esc(H.formatDate(r.date)), esc(r.detail), statusTag(r.status)] };
+            })) : '<p class="tm-hint">No consultations yet. Select Add a consultation to record the first one.</p>');
+
+        html += section('personOpen', 'events', 'Events', events.length, events.length ?
+            table('Events for ' + p.name, [col('Event'), col('Date'), col('Place'), col('Took part as')], events.map(function (r) {
+                return { cells: [esc(r.title), esc(H.formatDate(r.date)), esc(H.event(r.itemId).location), statusTag(r.status)] };
+            })) : '<p class="tm-hint">No events yet.</p>');
+
+        html += section('personOpen', 'programs', 'Programs', programs.length, programs.length ?
+            table('Programs for ' + p.name, [col('Program'), col('Started'), col('Status')], programs.map(function (r) {
+                var application = H.application(r.itemId);
+                var title = application.orgId ? '<a href="#school/' + application.id + '">' + esc(r.title) + '</a>' : esc(r.title);
+                return { cells: [title, esc(H.formatDate(r.date)), statusTag(r.status)] };
+            })) : '<p class="tm-hint">Not in any program yet. Select Add to a program to add this person.</p>');
+
+        html += section('personOpen', 'emails', 'Emails and publications', other.length, other.length ?
+            table('Emails and publications for ' + p.name, [col('Title'), col('Kind'), col('Date'), col('More')], other.map(function (r) {
+                return { cells: [esc(r.title), esc(r.kind), esc(r.kind === 'Publication' ? r.date.slice(0, 4) : H.formatDate(r.date)), esc(r.detail)] };
+            })) : '<p class="tm-hint">No emails or publications yet.</p>');
+
+        html += section('personOpen', 'files', 'Files', files.length, filesBody(files, 'No files yet.'));
+        return html;
+    }
+
+    function renderPersonDetail() {
+        var p = H.person(state.personId);
+        var pane = document.getElementById('tm-detail');
+        pane.innerHTML = p ? personDetailHtml(p) : backLink('#people') +
+            '<div class="tm-pad"><h2 id="tm-h2" tabindex="-1">Person not found</h2><p>TrackMaster could not find this person. Choose a person from the list.</p></div>';
+        pane.scrollTop = 0;
+    }
+
+    screens.people = {
+        name: 'People',
+        build: function (r, same) {
+            var rows;
+            if (r.id !== null) {
+                state.personId = r.id;
+            } else if (!same || !state.personId) {
+                rows = filteredPeople();
+                state.personId = rows.length ? rows[0].id : null;
+            }
+            if (!same) {
+                screenEl.innerHTML = bar('People', '<div class="tm-bar-actions tm-list-only">' +
+                    '<button type="button" class="tm-btn" data-action="copy-emails">Copy email addresses</button>' +
+                    '<button type="button" class="tm-btn" data-action="download-list">Download as a spreadsheet</button>' +
+                    '<button type="button" class="tm-btn" data-action="panel-open" data-panel="view">Save as a view</button>' +
+                    '<a class="tm-btn" href="#add-people">' + icon('plus', 16) + 'Add people</a></div>') + splitHtml();
+                renderPeopleList();
+            }
+            renderPersonDetail();
+            markRow('#person/' + state.personId);
+            setPane(r.name === 'person' ? 'detail' : 'list');
+            var p = H.person(state.personId);
+            return r.name === 'person' && p ? p.name : '';
+        }
+    };
+
+    // ### Peer-to-Peer: the list of schools ###
+
+    function stepRow(applicationId, stepId) {
+        return H.stepsForApplication(applicationId).filter(function (r) { return r.step.id === stepId; })[0];
+    }
+
+    function nextText(application) {
+        if (application.status === 'Completed') { return 'Finished on ' + H.formatDate(application.closedDate); }
+        if (application.status === 'Withdrawn') { return 'Withdrew on ' + H.formatDate(application.closedDate); }
+        var next = H.nextStep(application.id);
+        if (!next) { return 'Every step is done'; }
+        return 'Next step: ' + next.step.name + (next.needs ? ' (' + next.needs.toLowerCase() + ')' : '') +
+            (next.due ? ', ' + H.dueLabel(next.due).toLowerCase() : '');
+    }
+
+    function schoolRow(a) {
+        var prog = H.stepProgress(a.id);
+        var mentors = stepRow(a.id, 2);
+        var budget = H.budgetFor(a.id);
+        var hasMentors = mentors.number !== undefined && mentors.number !== null;
+        return '<li><a class="tm-row" href="#school/' + a.id + '"' + (a.id === state.appId ? ' aria-current="true"' : '') + '><span class="tm-row-main">' +
+            '<span class="tm-row-top"><span class="tm-row-name">' + esc(H.org(a.orgId).name) + '</span>' + statusTag(a.status) + '</span>' +
+            '<progress class="tm-prog" max="' + prog.total + '" value="' + prog.done + '" aria-hidden="true"></progress>' +
+            '<span class="tm-row-sub">' + prog.done + ' of ' + prog.total + ' steps done</span>' +
+            '<span class="tm-row-sub"><strong>' + esc(nextText(a)) + '</strong></span>' +
+            '<span class="tm-row-sub">' + esc(hasMentors ? H.plural(mentors.number, 'mentor', 'mentors') : 'Mentors not entered yet') + '. ' +
+            esc(budget.given ? H.formatMoney(budget.left) + ' left of ' + H.formatMoney(budget.given) : 'No money given yet') + '.</span>' +
+            '</span></a></li>';
+    }
+
+    function renderSchoolList() {
+        var schools = H.p2pSchools(state.cycleId);
+        var cycle = H.cycle(state.cycleId);
+        var years = M.cycles.filter(function (c) { return c.programId === 1; }).sort(function (a, b) { return a.label < b.label ? 1 : -1; });
+        document.getElementById('tm-list').innerHTML = '<div class="tm-list-head"><h2 class="tm-vh">Schools in the school year</h2>' +
+            field('tm-cycle', 'School year', selectHtml('tm-cycle', years.map(function (c) { return [c.id, c.label]; }), state.cycleId, ' data-filter="cycle"')) +
+            '<p class="tm-count-line">' + esc(H.plural(schools.length, 'school', 'schools')) + ' in ' + esc(cycle.label) + '</p></div>' +
+            '<div class="tm-list-scroll"><ul class="tm-rows">' + schools.map(schoolRow).join('') + '</ul></div>';
+    }
+
+    // ### Peer-to-Peer: one school in one school year ###
+
+    function stepTableRow(row, nextId, closed) {
+        var id = row.step.id;
+        var name = esc(row.step.name);
+        var first = name + (row.needs ? '<span class="tm-cell-note">' + tag(row.needs, 'warn', 'warn') + '</span>' : '') +
+            (row.due && !row.done ? '<span class="tm-cell-note">Due on ' + esc(H.formatDate(row.due)) + '</span>' : '') +
+            (id === nextId && !closed ? '<span class="tm-cell-note">' + tag('Next step', 'blue') + '</span>' : '');
+        var number = row.step.numberLabel ? '<label class="tm-cell-note" for="tm-step-num-' + id + '">' + esc(row.step.numberLabel) + '</label>' +
+            '<input class="tm-input" id="tm-step-num-' + id + '" type="number" min="0" step="1" inputmode="numeric" data-step="' + id + '" data-kind="number" value="' +
+            esc(row.number === undefined || row.number === null ? '' : row.number) + '">' : '';
+        var amount = row.step.hasExpense ? '<label class="tm-cell-note" for="tm-step-amt-' + id + '">Dollars spent</label>' +
+            '<input class="tm-input" id="tm-step-amt-' + id + '" type="number" min="0" step="1" inputmode="numeric" data-step="' + id + '" data-kind="amount" value="' +
+            esc(row.amount === undefined || row.amount === null ? '' : row.amount) + '">' : '';
+        var check = '<span class="tm-step-done"><input class="tm-check" type="checkbox" id="tm-step-chk-' + id + '" data-step="' + id + '" data-kind="check"' +
+            (row.done ? ' checked' : '') + '><label for="tm-step-chk-' + id + '">Done<span class="tm-vh">: ' + name + '</span></label></span>';
+        return { cls: id === nextId && !closed ? 'tm-row-next' : '', cells: [first, esc(H.formatDate(row.done)), number, amount, check] };
+    }
+
+    function schoolDetailHtml(a) {
+        var org = H.org(a.orgId);
+        var cycle = H.cycle(a.cycleId);
+        var path = H.orgPath(a.orgId);
+        var rows = H.stepsForApplication(a.id);
+        var prog = H.stepProgress(a.id);
+        var next = H.nextStep(a.id);
+        var budget = H.budgetFor(a.id);
+        var files = H.attachmentsFor('applications', a.id);
+        var closed = a.status === 'Completed' || a.status === 'Withdrawn';
+        var sponsor = a.sponsorOrgId ? H.org(a.sponsorOrgId) : null;
+
+        var html = backLink('#p2p') + '<div class="tm-detail-head"><div class="tm-detail-who">' +
+            '<h2 id="tm-h2" tabindex="-1">' + esc(org.name) + ', school year ' + esc(cycle.label) + '</h2>' +
+            '<p>District: ' + esc(path[1] || 'Not entered') + '. Intermediate school district: ' + esc(path[2] || 'Not entered') + '.</p>' +
+            '<p>' + esc(org.city) + ', ' + esc(org.county) + ' County. ' + esc(org.students) + ' students.' + (sponsor ? ' Sponsor: ' + esc(sponsor.name) + '.' : '') + '</p>' +
+            '<div class="tm-tags">' + statusTag(a.status) + '</div>' +
+            '<progress class="tm-prog" max="' + prog.total + '" value="' + prog.done + '" aria-hidden="true"></progress>' +
+            '<p>' + prog.done + ' of ' + prog.total + ' steps done</p></div></div>';
+
+        html += '<div class="tm-next"><div class="tm-next-text"><h3>Next step</h3>';
+        if (closed) {
+            html += '<p>' + esc(nextText(a)) + '</p><p>This school year is closed. You can still correct a step below.</p></div>';
+        } else if (!next) {
+            html += '<p>Every step is done</p><p>There is nothing left to do for this school year.</p></div>';
+        } else if (next.needs) {
+            html += '<p>' + esc(next.step.name) + '</p><p>This step is checked, but it ' + esc(next.needs.toLowerCase()) + '. Type what is missing in the list of steps.</p></div>' +
+                '<button type="button" class="tm-btn tm-btn-primary tm-btn-big" id="tm-next-btn" data-action="step-go" data-step="' + next.step.id + '">Go to this step</button>';
+        } else {
+            html += '<p>' + esc(next.step.name) + '</p><p>' + (next.due ? esc(H.dueLabel(next.due)) + ', on ' + esc(H.formatDate(next.due)) + '.' : 'No due date.') + '</p></div>' +
+                '<button type="button" class="tm-btn tm-btn-primary tm-btn-big" id="tm-next-btn" data-action="step-next" data-step="' + next.step.id + '">Mark this step as done</button>';
+        }
+        html += '</div>';
+
+        var nextId = next ? next.step.id : -1;
+        html += section('schoolOpen', 'steps', 'Steps', prog.done + ' of ' + prog.total,
+            table('Steps for ' + org.name + ' in ' + cycle.label, [col('Step'), col('Done on'), col('Number'), col('Amount'), col('Done')],
+                rows.map(function (row) { return stepTableRow(row, nextId, closed); })));
+
+        var people = (a.contacts || []).map(function (c) {
+            var p = H.person(c.personId);
+            return { cells: [personLink(p.id), esc(c.role), esc(p.email), esc(p.phone)] };
+        });
+        var staff = H.person(a.assigneeId);
+        people.push({ cells: [personLink(staff.id), 'Center staff for this school', esc(staff.email), esc(staff.phone)] });
+        html += section('schoolOpen', 'people', 'People', people.length,
+            table('People for ' + org.name + ' in ' + cycle.label, [col('Name'), col('Role this school year'), col('Email'), col('Phone')], people));
+
+        var money = '<dl class="tm-figures"><div class="tm-figure"><dt>Money given</dt><dd>' + esc(H.formatMoney(budget.given)) + '</dd></div>' +
+            '<div class="tm-figure"><dt>Money spent</dt><dd>' + esc(H.formatMoney(budget.spent)) + '</dd></div>' +
+            '<div class="tm-figure"><dt>Money left</dt><dd>' + esc(H.formatMoney(budget.left)) + '</dd></div></dl>' +
+            (budget.entries.length ? table('Money lines for ' + org.name + ' in ' + cycle.label, [col('Line'), col('Date'), col('Kind'), col('Amount', true)],
+                budget.entries.map(function (e) {
+                    return { cells: [esc(e.item), esc(H.formatDate(e.date)), e.type === 'Budget' ? 'Money given' : 'Money spent', esc(H.formatMoney(e.amount))] };
+                })) : '<p class="tm-hint">The center has not given this school any money for this school year yet.</p>');
+        html += section('schoolOpen', 'money', 'Money', esc(H.formatMoney(budget.left)) + ' left', money);
+
+        html += section('schoolOpen', 'files', 'Files', files.length, filesBody(files, 'No files yet.'));
+        return html;
+    }
+
+    function renderSchoolDetail(keepScroll) {
+        var a = H.application(state.appId);
+        var pane = document.getElementById('tm-detail');
+        var top = pane.scrollTop;
+        pane.innerHTML = a && a.orgId ? schoolDetailHtml(a) : backLink('#p2p') +
+            '<div class="tm-pad"><h2 id="tm-h2" tabindex="-1">School not found</h2><p>TrackMaster could not find this school year. Choose a school from the list.</p></div>';
+        pane.scrollTop = keepScroll ? top : 0;
+    }
+
+    // Draws the list and the detail again after a step changes, and keeps focus on the same control.
+    function refreshSchool() {
+        var id = document.activeElement ? document.activeElement.id : '';
+        renderSchoolList();
+        renderSchoolDetail(true);
+        setPane(state.pane);
+        if (id && document.getElementById(id)) { document.getElementById(id).focus(); }
+        else if (id && document.getElementById('tm-h2')) { document.getElementById('tm-h2').focus(); }
+    }
+
+    // The saved row for one step of a school year. The function adds an empty row when there is none.
+    function savedStep(application, stepId) {
+        var i;
+        application.steps = application.steps || [];
+        for (i = 0; i < application.steps.length; i++) {
+            if (application.steps[i].stepId === stepId) { return application.steps[i]; }
+        }
+        application.steps.push({ stepId: stepId });
+        return application.steps[application.steps.length - 1];
+    }
+
+    // Checks or unchecks a step. TrackMaster warns about an earlier open step and never blocks the change.
+    function setStepDone(stepId, checked) {
+        var a = H.application(state.appId);
+        var step = H.p2pStep(stepId);
+        var open = H.stepsForApplication(a.id).filter(function (r) { return r.step.id < stepId && !r.done; });
+        var saved = savedStep(a, stepId);
+        if (checked) { saved.done = M.today; } else { delete saved.done; }
+        refreshSchool();
+        var prog = H.stepProgress(a.id);
+        var tail = ' ' + prog.done + ' of ' + prog.total + ' steps are done.';
+        var row = stepRow(a.id, stepId);
+        var needs = row.needs ? ' This step ' + row.needs.toLowerCase() + '. Type what is missing in the row for this step.' : '';
+        if (!checked) {
+            showMessage('Unchecked "' + step.name + '".' + tail);
+        } else if (open.length) {
+            showMessage('TrackMaster checked "' + step.name + '", but an earlier step, "' + open[0].step.name +
+                '", is still open. Check the earlier step when it is done.' + needs, 'warn');
+        } else if (needs) {
+            showMessage('TrackMaster checked "' + step.name + '".' + needs, 'warn');
+        } else {
+            showMessage('Checked "' + step.name + '".' + tail);
+        }
+    }
+
+    // Updates the lines in the Money section when the person types the dollars spent on a step.
+    function saveExpense(a, step, saved) {
+        var found = -1;
+        M.budgetEntries.forEach(function (e, i) {
+            if (e.applicationId === a.id && e.type === 'Expense' && e.item === step.name) { found = i; }
+        });
+        if (saved.amount === undefined) {
+            if (found !== -1) { M.budgetEntries.splice(found, 1); }
+        } else if (found !== -1) {
+            M.budgetEntries[found].amount = saved.amount;
+        } else {
+            M.budgetEntries.push({ applicationId: a.id, date: saved.done || M.today, item: step.name, type: 'Expense', amount: saved.amount, category: step.name });
+        }
+    }
+
+    function setStepValue(stepId, kind, raw) {
+        var a = H.application(state.appId);
+        var step = H.p2pStep(stepId);
+        var saved = savedStep(a, stepId);
+        var text = String(raw).trim();
+        var value = Number(text);
+        var what = kind === 'amount' ? 'the dollars spent' : '"' + step.numberLabel + '"';
+        if (text !== '' && (isNaN(value) || value < 0)) {
+            refreshSchool();
+            showMessage('TrackMaster did not change the step "' + step.name + '" because "' + text + '" is not a number. Type a number such as 4.', 'warn');
+            return;
+        }
+        if (text === '') { delete saved[kind]; } else { saved[kind] = Math.round(value); }
+        if (kind === 'amount') { saveExpense(a, step, saved); }
+        refreshSchool();
+        if (text === '') {
+            showMessage('Removed ' + what + ' from the step "' + step.name + '".');
+        } else {
+            showMessage('Changed ' + what + ' to ' + (kind === 'amount' ? H.formatMoney(saved.amount) : saved.number) + ' for the step "' + step.name + '".' +
+                (kind === 'amount' ? ' The Money section shows the new totals.' : ''));
+        }
+    }
+
+    function changeCycle(value) {
+        var schools;
+        state.cycleId = parseInt(value, 10);
+        schools = H.p2pSchools(state.cycleId);
+        state.appId = schools.length ? schools[0].id : null;
+        renderSchoolList();
+        document.getElementById('tm-cycle').focus();
+        say(H.plural(schools.length, 'school', 'schools') + ' in ' + H.cycle(state.cycleId).label + '.');
+        if (window.location.hash === '#p2p') {
+            renderSchoolDetail(false);
+            setPane('list');
+        } else {
+            window.location.hash = '#p2p';
+        }
+    }
+
+    screens.p2p = {
+        name: 'Peer-to-Peer',
+        build: function (r, same) {
+            var a = r.id !== null ? H.application(r.id) : null;
+            var shownCycle = state.cycleId;
+            var schools;
+            if (a && a.orgId) { state.cycleId = a.cycleId; }
+            if (r.id !== null) {
+                state.appId = r.id;
+            } else if (!same || !state.appId) {
+                schools = H.p2pSchools(state.cycleId);
+                state.appId = schools.length ? schools[0].id : null;
+            }
+            if (!same) {
+                screenEl.innerHTML = bar('Peer-to-Peer schools', '<div class="tm-bar-actions tm-list-only">' +
+                    '<button type="button" class="tm-btn tm-btn-primary tm-btn-big" data-action="panel-open" data-panel="school">' + icon('plus', 18) + 'Add a school</button></div>') + splitHtml();
+                renderSchoolList();
+            } else if (shownCycle !== state.cycleId) {
+                renderSchoolList();
+            }
+            renderSchoolDetail(false);
+            markRow('#school/' + state.appId);
+            setPane(r.name === 'school' ? 'detail' : 'list');
+            a = H.application(state.appId);
+            return r.name === 'school' && a && a.orgId ? H.org(a.orgId).name + ', ' + H.cycle(a.cycleId).label : '';
+        }
+    };
+
+    // ### To-dos ###
+
+    function myTeamIds() {
+        return M.teams.filter(function (t) { return t.leaderId === me.id || t.memberIds.indexOf(me.id) !== -1; }).map(function (t) { return t.id; });
+    }
+
+    function todoById(id) {
+        var found = M.todos.filter(function (t) { return t.id === id; });
+        return found.length ? found[0] : null;
+    }
+
+    function todoOwner(t) { return t.personId ? 'For you' : 'For the ' + H.team(t.teamId).name + ' team'; }
+
+    function ownerName(t) { return t.personId ? 'You' : 'The ' + H.team(t.teamId).name + ' team'; }
+
+    function isOverdue(t) { return t.status === 'Open' && H.daysFromToday(t.due) < 0; }
+
+    function doneTodos() {
+        var teams = myTeamIds();
+        return M.todos.filter(function (t) {
+            return t.status === 'Done' && (t.personId === me.id || (t.teamId && teams.indexOf(t.teamId) !== -1));
+        }).sort(function (a, b) { return a.completed < b.completed ? 1 : -1; });
+    }
+
+    // The person or school that a to-do is about, with the screen that shows it.
+    function todoLink(t) {
+        var c, a, name;
+        if (!t.link) { return { text: 'This to-do is not linked to a person or a school.', href: '' }; }
+        if (t.link.list === 'consultations') {
+            c = H.consultation(t.link.itemId);
+            name = H.person(c.piId).name;
+            return { text: H.consultationType(c.typeId).name + ' consultation with ' + name + ' on ' + H.formatDate(c.date), href: '#person/' + c.piId, open: 'Open ' + name };
+        }
+        if (t.link.list === 'applications') {
+            a = H.application(t.link.itemId);
+            name = a.orgId ? H.org(a.orgId).name : H.person(a.personId).name;
+            return { text: name + (a.cycleId ? ', ' + H.cycle(a.cycleId).name : ''), href: a.orgId ? '#school/' + a.id : '#person/' + a.personId, open: 'Open ' + name };
+        }
+        if (t.link.list === 'events') {
+            return { text: H.event(t.link.itemId).title + '. This mockup has no screen for events.', href: '' };
+        }
+        return { text: '', href: '' };
+    }
+
+    function dueHtml(t) {
+        if (t.status === 'Done') { return 'Done on ' + esc(H.formatDate(t.completed)); }
+        if (isOverdue(t)) { return '<span class="tm-overdue">' + icon('warn', 14) + ' ' + esc(H.dueLabel(t.due)) + '</span>'; }
+        return esc(H.dueLabel(t.due));
+    }
+
+    function todoRow(t) {
+        return '<li><span class="tm-row-check"><input class="tm-check" type="checkbox" id="tm-todo-chk-' + t.id + '" data-todo="' + t.id + '"' +
+            (t.status === 'Done' ? ' checked' : '') + '><label class="tm-vh" for="tm-todo-chk-' + t.id + '">Done: ' + esc(t.title) + '</label></span>' +
+            '<a class="tm-row" id="tm-todo-row-' + t.id + '" href="#todos/' + t.id + '"' + (state.family === 'todos' && t.id === state.todoId ? ' aria-current="true"' : '') + '>' +
+            '<span class="tm-row-main"><span class="tm-row-name">' + esc(t.title) + '</span>' +
+            '<span class="tm-row-sub">' + dueHtml(t) + '</span>' +
+            '<span class="tm-row-sub">' + esc(todoOwner(t)) + '. ' + esc(t.source) + '.</span></span></a></li>';
+    }
+
+    function renderTodoList() {
+        var open = H.myOpenTodos();
+        var overdue = open.filter(isOverdue);
+        var groups = [
+            { title: 'Overdue', rows: overdue, empty: 'Nothing is overdue.' },
+            { title: 'Due soon', rows: open.filter(function (t) { return !isOverdue(t); }), empty: 'Nothing else is due.' },
+            { title: 'Done', rows: doneTodos(), empty: 'No finished to-dos yet.' }
+        ];
+        var html = '<div class="tm-list-head"><h2 class="tm-vh">List of to-dos</h2><p class="tm-count-line">' +
+            esc(H.plural(open.length, 'open to-do', 'open to-dos')) + ', ' + overdue.length + ' overdue</p>' +
+            '<p class="tm-hint">Your to-dos and the to-dos of your teams. Check a box to mark a to-do as done.</p></div><div class="tm-list-scroll">';
+        groups.forEach(function (g) {
+            html += '<h3 class="tm-group-title">' + esc(g.title) + ' (' + g.rows.length + ')</h3>' +
+                (g.rows.length ? '<ul class="tm-rows">' + g.rows.map(todoRow).join('') + '</ul>' : '<p class="tm-empty">' + esc(g.empty) + '</p>');
+        });
+        document.getElementById('tm-list').innerHTML = html + '</div>';
+    }
+
+    function renderTodoDetail() {
+        var t = todoById(state.todoId);
+        var pane = document.getElementById('tm-detail');
+        var link, done;
+        if (!t) {
+            pane.innerHTML = backLink('#todos') + '<div class="tm-pad"><h2 id="tm-h2" tabindex="-1">No to-do chosen</h2><p>Choose a to-do from the list, or select Add a to-do.</p></div>';
+            return;
+        }
+        link = todoLink(t);
+        done = t.status === 'Done';
+        pane.innerHTML = backLink('#todos') + '<div class="tm-pad"><h2 id="tm-h2" tabindex="-1">' + esc(t.title) + '</h2>' +
+            '<div class="tm-tags">' + (done ? tag('Done', 'green') : (isOverdue(t) ? tag(H.dueLabel(t.due), 'red', 'warn') : tag(H.dueLabel(t.due), 'blue'))) + '</div>' +
+            '<dl class="tm-dl">' + dlRow('Due', esc(H.formatDate(t.due))) + (done ? dlRow('Done on', esc(H.formatDate(t.completed))) : '') +
+            dlRow('For', esc(ownerName(t))) + dlRow('Came from', esc(t.source)) +
+            dlRow('About', link.href ? '<a href="' + link.href + '">' + esc(link.text) + '</a>' : esc(link.text)) + '</dl>' +
+            '<div class="tm-actions"><button type="button" class="tm-btn' + (done ? '' : ' tm-btn-primary') + '" id="tm-todo-toggle" data-action="todo-toggle" data-todo="' + t.id + '">' +
+            (done ? 'Open it again' : 'Mark as done') + '</button>' +
+            (link.href ? '<a class="tm-btn" href="' + link.href + '">' + esc(link.open) + '</a>' : '') + '</div></div>';
+        pane.scrollTop = 0;
+    }
+
+    function setTodoDone(id, done) {
+        var t = todoById(id);
+        var focusId = document.activeElement ? document.activeElement.id : '';
+        var open;
+        t.status = done ? 'Done' : 'Open';
+        if (done) { t.completed = M.today; } else { delete t.completed; }
+        updateCounts();
+        if (state.family === 'todos') {
+            renderTodoList();
+            renderTodoDetail();
+            setPane(state.pane);
+            if (focusId && document.getElementById(focusId)) { document.getElementById(focusId).focus(); }
+        } else if (state.family === 'home') {
+            renderHomeTodos();
+            if (focusId && document.getElementById(focusId)) { document.getElementById(focusId).focus(); }
+            else { document.getElementById('tm-home-todos-title').focus(); }
+        }
+        open = H.myOpenTodos().length;
+        showMessage((done ? 'Marked "' + t.title + '" as done.' : 'Opened "' + t.title + '" again.') + ' You have ' + H.plural(open, 'open to-do', 'open to-dos') + '.');
+    }
+
+    screens.todos = {
+        name: 'To-dos',
+        build: function (r, same) {
+            var open, t;
+            if (r.id !== null) {
+                state.todoId = r.id;
+            } else if (!same || !state.todoId) {
+                open = H.myOpenTodos();
+                state.todoId = open.length ? open[0].id : null;
+            }
+            if (!same) {
+                screenEl.innerHTML = bar('To-dos', '<div class="tm-bar-actions tm-list-only">' +
+                    '<button type="button" class="tm-btn tm-btn-primary" data-action="panel-open" data-panel="todo">' + icon('plus', 16) + 'Add a to-do</button></div>') + splitHtml();
+                renderTodoList();
+            }
+            renderTodoDetail();
+            markRow('#todos/' + state.todoId);
+            setPane(r.id !== null ? 'detail' : 'list');
+            t = todoById(state.todoId);
+            return r.id !== null && t ? t.title : '';
+        }
+    };
+
+    // ### Home ###
+
+    // The people in the consultations that the signed-in person led, newest first.
+    function recentPeople() {
+        var seen = [];
+        var rows = [];
+        M.consultations.filter(function (c) { return c.assigneeId === me.id; })
+            .sort(function (a, b) { return a.date < b.date ? 1 : -1; })
+            .forEach(function (c) {
+                c.attendeeIds.forEach(function (id) {
+                    if (id !== me.id && seen.indexOf(id) === -1) {
+                        seen.push(id);
+                        rows.push({ person: H.person(id), consultation: c });
+                    }
+                });
+            });
+        return rows.slice(0, 5);
+    }
+
+    function renderHomeResults(announce) {
+        var text = state.homeText.trim();
+        var found = text ? H.searchPeople(text).sort(byName) : [];
+        var shown = found.slice(0, 8);
+        var count = 'Type a name to find a person.';
+        if (text && !found.length) {
+            count = 'No person matches "' + text + '". Check the spelling, or add the person on the Add people screen.';
+        } else if (text && found.length > shown.length) {
+            count = 'Showing the first ' + shown.length + ' of ' + found.length + ' people found. Type more to shorten the list.';
+        } else if (text) {
+            count = H.plural(found.length, 'person', 'people') + ' found.';
+        }
+        document.getElementById('tm-home-results').innerHTML = shown.map(personRow).join('');
+        document.getElementById('tm-home-count').textContent = count;
+        if (announce) { say(count); }
+    }
+
+    function renderHomeTodos() {
+        var open = H.myOpenTodos();
+        document.getElementById('tm-home-todos').innerHTML = open.length ?
+            '<ul class="tm-rows">' + open.map(todoRow).join('') + '</ul>' :
+            '<p class="tm-empty">You have no open to-dos.</p>';
+    }
+
+    screens.home = {
+        name: 'Home',
+        build: function () {
+            var recent = recentPeople().map(function (row) {
+                var p = row.person;
+                return '<li><a class="tm-row" href="#person/' + p.id + '"><span class="tm-pic" aria-hidden="true">' + esc(H.initials(p.name)) + '</span>' +
+                    '<span class="tm-row-main"><span class="tm-row-name">' + esc(p.name) + '</span><span class="tm-row-sub">' +
+                    esc(H.consultationType(row.consultation.typeId).name) + ' consultation on ' + esc(H.formatDate(row.consultation.date)) + '</span></span></a></li>';
+            }).join('');
+            screenEl.innerHTML = bar('Home', '<span class="tm-bar-text">Today is ' + esc(H.formatDate(M.today)) + '</span>') +
+                '<div class="tm-home"><div class="tm-home-grid">' +
+                '<section class="tm-card"><h2>Find a person</h2><div class="tm-card-body">' +
+                field('tm-home-search', 'Name, uniqname, email, job title, department, or organization',
+                    inputHtml('tm-home-search', 'search', state.homeText, ' autocomplete="off"')) +
+                '<p class="tm-hint" id="tm-home-count"></p></div><ul class="tm-rows" id="tm-home-results"></ul></section>' +
+                '<section class="tm-card"><h2 id="tm-home-todos-title" tabindex="-1">Your to-dos</h2><div id="tm-home-todos"></div>' +
+                '<p class="tm-card-foot"><a href="#todos">See all to-dos</a></p></section>' +
+                '<section class="tm-card"><h2>People you worked with recently</h2><ul class="tm-rows">' + recent + '</ul>' +
+                '<p class="tm-card-foot"><a href="#people">See all people</a></p></section>' +
+                '<section class="tm-card"><h2>Shortcuts</h2><div class="tm-shortcuts">' +
+                '<a class="tm-btn" href="#add-people">' + icon('add', 20) + 'Add a person</a>' +
+                '<button type="button" class="tm-btn" data-action="panel-open" data-panel="consultation">' + icon('plus', 20) + 'Add a consultation</button>' +
+                '<a class="tm-btn" href="#p2p">' + icon('school', 20) + 'Peer-to-Peer schools</a>' +
+                '<button type="button" class="tm-btn" data-action="panel-open" data-panel="todo">' + icon('todos', 20) + 'Add a to-do</button>' +
+                '<a class="tm-btn" href="#reports">' + icon('reports', 20) + 'Reports</a>' +
+                '</div></section></div></div>';
+            renderHomeResults(false);
+            renderHomeTodos();
+            setPane('both');
+            return '';
+        }
+    };
+
+    // ### Reports ###
+
+    var REPORTS = [
+        { id: 1, name: 'Consultations by team by year', about: 'The number of consultations each team held in each year.' },
+        { id: 2, name: 'Center members by school', about: 'The number of center members in each school or college of the university.' },
+        { id: 3, name: 'Growth in membership', about: 'The number of center members at the end of each year.' },
+        { id: 4, name: 'Publications by year', about: 'The number of publications by center members in each year.' },
+        { id: 5, name: 'Peer-to-Peer by school year', about: 'The number of schools, mentors, and students in each school year.' }
+    ];
+
+    // Three fills that differ by pattern as well as by color: solid, stripes, and dots.
+    var FILLS = ['#00274c', 'url(#tm-pat-1)', 'url(#tm-pat-2)'];
+    var PATTERNS = '<defs><pattern id="tm-pat-1" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+        '<rect width="6" height="6" fill="#ffffff"/><rect width="3" height="6" fill="#174992"/></pattern>' +
+        '<pattern id="tm-pat-2" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#ffffff"/>' +
+        '<circle cx="3" cy="3" r="1.500" fill="#00274c"/></pattern></defs>';
+
+    // The top of the number scale: a round number at or above the largest value.
+    function scaleTop(max) {
+        var unit = Math.pow(10, Math.floor(Math.log(max) / Math.LN10)) * 2;
+        return Math.ceil(max / unit) * unit;
+    }
+
+    function svgOpen(label, height) {
+        return '<svg class="tm-chart" viewBox="0 0 640 ' + height + '" role="img" aria-label="' + esc(label) + ' The table after the chart has the same numbers.">';
+    }
+
+    // Draws the lines across the chart and the numbers at the left. Returns the SVG text.
+    function gridLines(top, plotH, left, maxValue) {
+        var svg = '';
+        var i, y;
+        for (i = 0; i <= 4; i++) {
+            y = top + plotH - plotH * i / 4;
+            svg += '<line class="' + (i === 0 ? 'tm-ch-axis' : 'tm-ch-grid') + '" x1="' + left + '" y1="' + y + '" x2="632" y2="' + y + '"/>' +
+                '<text x="' + (left - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="12">' + Math.round(maxValue * i / 4) + '</text>';
+        }
+        return svg;
+    }
+
+    // Upright bars. series is a list of { name, values }, with one value for each category.
+    function barChart(label, cats, series) {
+        var left = 48, top = 22, plotH = 230, plotW = 632 - left;
+        var max = 0;
+        series.forEach(function (s) { s.values.forEach(function (v) { if (v > max) { max = v; } }); });
+        var maxValue = scaleTop(max);
+        var groupW = plotW / cats.length;
+        var barW = Math.min(46, (groupW - 18) / series.length);
+        var svg = svgOpen(label, 290) + PATTERNS + gridLines(top, plotH, left, maxValue);
+        cats.forEach(function (cat, ci) {
+            var groupX = left + groupW * ci + (groupW - barW * series.length) / 2;
+            series.forEach(function (s, si) {
+                var h = Math.round(plotH * s.values[ci] / maxValue);
+                var x = Math.round(groupX + barW * si);
+                var y = top + plotH - h;
+                svg += '<rect class="tm-ch-edge" x="' + x + '" y="' + y + '" width="' + Math.round(barW - 4) + '" height="' + h + '" fill="' + FILLS[si] + '"/>' +
+                    '<text x="' + Math.round(x + (barW - 4) / 2) + '" y="' + (y - 5) + '" text-anchor="middle" font-size="12" font-weight="600">' + s.values[ci] + '</text>';
+            });
+            svg += '<text x="' + Math.round(left + groupW * ci + groupW / 2) + '" y="274" text-anchor="middle" font-size="13">' + esc(cat) + '</text>';
+        });
+        return svg + '</svg>';
+    }
+
+    // Bars that run left to right, each with its name above it and its number after it.
+    function sideBarChart(label, rows) {
+        var max = 0;
+        rows.forEach(function (r) { if (r.value > max) { max = r.value; } });
+        var svg = svgOpen(label, rows.length * 44 + 8);
+        rows.forEach(function (r, i) {
+            var y = 4 + i * 44;
+            var w = Math.max(2, Math.round(560 * r.value / max));
+            svg += '<text x="8" y="' + (y + 14) + '" font-size="13">' + esc(r.label) + '</text>' +
+                '<rect class="tm-ch-edge" x="8" y="' + (y + 20) + '" width="' + w + '" height="16" fill="#174992"/>' +
+                '<text x="' + (w + 14) + '" y="' + (y + 33) + '" font-size="13" font-weight="600">' + r.value + '</text>';
+        });
+        return svg + '</svg>';
+    }
+
+    // One line with a labeled point for each year.
+    function lineChart(label, rows) {
+        var left = 48, top = 26, plotH = 220, plotW = 632 - left;
+        var max = 0;
+        var path = '';
+        var marks = '';
+        rows.forEach(function (r) { if (r.value > max) { max = r.value; } });
+        var maxValue = scaleTop(max);
+        var stepW = plotW / rows.length;
+        rows.forEach(function (r, i) {
+            var x = Math.round(left + stepW * i + stepW / 2);
+            var y = Math.round(top + plotH - plotH * r.value / maxValue);
+            path += (i === 0 ? 'M' : ' L') + x + ' ' + y;
+            marks += '<circle cx="' + x + '" cy="' + y + '" r="4.500" fill="#174992" stroke="#ffffff" stroke-width="1.500"/>' +
+                '<text x="' + x + '" y="' + (y - 10) + '" text-anchor="middle" font-size="12" font-weight="600">' + r.value + '</text>' +
+                '<text x="' + x + '" y="270" text-anchor="middle" font-size="13">' + esc(r.label) + '</text>';
+        });
+        return svgOpen(label, 286) + gridLines(top, plotH, left, maxValue) + '<path class="tm-ch-line" d="' + path + '"/>' + marks + '</svg>';
+    }
+
+    function legendHtml(series) {
+        return '<ul class="tm-legend">' + series.map(function (s, i) {
+            return '<li><svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 18 18"><rect x="0.500" y="0.500" width="17" height="17" stroke="#00274c" fill="' +
+                FILLS[i] + '"/></svg>' + esc(s.name) + '</li>';
+        }).join('') + '</ul>';
+    }
+
+    function reportById(id) {
+        var found = REPORTS.filter(function (r) { return r.id === id; });
+        return found.length ? found[0] : null;
+    }
+
+    function reportHtml(report) {
+        var R = M.reports;
+        var chart = '';
+        var legend = '';
+        var numbers = '';
+        var series, rows;
+        if (report.id === 1) {
+            series = R.consultationsByTeamByYear.series.map(function (s) { return { name: s.team, values: s.values }; });
+            chart = barChart(report.about, R.consultationsByTeamByYear.years, series);
+            legend = legendHtml(series);
+            numbers = table(report.name, [col('Team')].concat(R.consultationsByTeamByYear.years.map(function (y) { return col(y, true); })),
+                series.map(function (s) { return { cells: [esc(s.name)].concat(s.values.map(String)) }; }));
+        } else if (report.id === 2) {
+            chart = sideBarChart(report.about, R.membersBySchool.map(function (r) { return { label: r.school, value: r.members }; }));
+            numbers = table(report.name, [col('School or college'), col('Center members', true)],
+                R.membersBySchool.map(function (r) { return { cells: [esc(r.school), String(r.members)] }; }));
+        } else if (report.id === 3) {
+            chart = lineChart(report.about, R.membershipGrowth.map(function (r) { return { label: r.year, value: r.members }; }));
+            numbers = table(report.name, [col('Year'), col('Center members', true)],
+                R.membershipGrowth.map(function (r) { return { cells: [esc(r.year), String(r.members)] }; }));
+        } else if (report.id === 4) {
+            chart = barChart(report.about, R.publicationsByYear.map(function (r) { return r.year; }),
+                [{ name: 'Publications', values: R.publicationsByYear.map(function (r) { return r.publications; }) }]);
+            numbers = table(report.name, [col('Year'), col('Publications', true)],
+                R.publicationsByYear.map(function (r) { return { cells: [esc(r.year), String(r.publications)] }; }));
+        } else {
+            rows = R.p2pByYear;
+            series = [
+                { name: 'Schools', values: rows.map(function (r) { return r.schools; }) },
+                { name: 'Mentors', values: rows.map(function (r) { return r.mentors; }) },
+                { name: 'Students', values: rows.map(function (r) { return r.students; }) }
+            ];
+            chart = barChart(report.about, rows.map(function (r) { return r.year; }), series);
+            legend = legendHtml(series);
+            numbers = table(report.name, [col('School year'), col('Schools', true), col('Mentors', true), col('Students', true)],
+                rows.map(function (r) { return { cells: [esc(r.year), String(r.schools), String(r.mentors), String(r.students)] }; }));
+        }
+        return backLink('#reports') + '<div class="tm-pad"><h2 id="tm-h2" tabindex="-1">' + esc(report.name) + '</h2><p>' + esc(report.about) + '</p>' +
+            '<div class="tm-scroll" role="region" tabindex="0" aria-label="Chart: ' + esc(report.name) + '">' + chart + '</div>' + legend +
+            '<h3>The same numbers as a list</h3>' + numbers +
+            '<div class="tm-actions"><button type="button" class="tm-btn" data-action="report-download">Download as a spreadsheet</button></div></div>';
+    }
+
+    screens.reports = {
+        name: 'Reports',
+        build: function (r, same) {
+            var report;
+            if (r.id !== null) { state.reportId = r.id; }
+            report = reportById(state.reportId);
+            if (!same) {
+                screenEl.innerHTML = bar('Reports') + splitHtml();
+                document.getElementById('tm-list').innerHTML = '<div class="tm-list-head"><h2>Built-in reports</h2></div><div class="tm-list-scroll"><ul class="tm-rows">' +
+                    REPORTS.map(function (item) {
+                        return '<li><a class="tm-row" href="#reports/' + item.id + '"><span class="tm-row-main"><span class="tm-row-name">' + esc(item.name) +
+                            '</span><span class="tm-row-sub">' + esc(item.about) + '</span></span></a></li>';
+                    }).join('') + '</ul></div>';
+            }
+            document.getElementById('tm-detail').innerHTML = report ? reportHtml(report) : backLink('#reports') +
+                '<div class="tm-pad"><h2 id="tm-h2" tabindex="-1">Report not found</h2><p>TrackMaster could not find this report. Choose a report from the list.</p></div>';
+            document.getElementById('tm-detail').scrollTop = 0;
+            markRow('#reports/' + state.reportId);
+            setPane(r.id !== null ? 'detail' : 'list');
+            return r.id !== null && report ? report.name : '';
+        }
+    };
+
+    // ### Add people ###
+
+    function pasteChoice(row) {
+        return state.paste.choice[row.row] || (row.status === 'New' ? 'add' : 'skip');
+    }
+
+    // How many people the current choices add and update, and how many chosen rows still need an email.
+    function pasteCounts() {
+        var counts = { add: 0, update: 0, noEmail: 0 };
+        M.paste.rows.forEach(function (row) {
+            var choice = pasteChoice(row);
+            if (choice === 'update') { counts.update += 1; }
+            if (choice === 'add' && row.status === 'Needs an email' && !state.paste.email.trim()) { counts.noEmail += 1; }
+            else if (choice === 'add') { counts.add += 1; }
+        });
+        return counts;
+    }
+
+    function pasteButtonText() {
+        var counts = pasteCounts();
+        return 'Add ' + H.plural(counts.add, 'person', 'people') + (counts.update ? ' and update ' + H.plural(counts.update, 'person', 'people') : '');
+    }
+
+    function pasteSummary() {
+        var n = { 'New': 0, 'Already in TrackMaster': 0, 'Repeated in this list': 0, 'Needs an email': 0 };
+        M.paste.rows.forEach(function (row) { n[row.status] += 1; });
+        return H.plural(n['New'], 'new person', 'new people') + ', ' + n['Already in TrackMaster'] + ' already in TrackMaster, ' +
+            n['Repeated in this list'] + ' repeated, ' + n['Needs an email'] + (n['Needs an email'] === 1 ? ' needs an email' : ' need an email');
+    }
+
+    function pasteOrgHtml(row) {
+        var name = H.org(row.suggestOrgId).name;
+        var change = '<button type="button" class="tm-btn tm-btn-small" id="tm-paste-org-change" data-action="paste-org" data-value="">Change<span class="tm-vh"> the organization for ' + esc(row.name) + '</span></button>';
+        if (state.paste.org === 'yes') { return '<span class="tm-suggest">' + tag('Organization: ' + name, 'green') + change + '</span>'; }
+        if (state.paste.org === 'no') { return '<span class="tm-suggest">' + tag('No organization') + change + '</span>'; }
+        return '<span class="tm-suggest"><span>Add ' + esc(row.name) + ' to ' + esc(name) + '?</span>' +
+            '<button type="button" class="tm-btn tm-btn-small" id="tm-paste-org-yes" data-action="paste-org" data-value="yes">Accept<span class="tm-vh"> ' + esc(name) + '</span></button>' +
+            '<button type="button" class="tm-btn tm-btn-small" data-action="paste-org" data-value="no">Decline<span class="tm-vh"> ' + esc(name) + '</span></button></span>';
+    }
+
+    function renderPasteReview() {
+        var pane = document.getElementById('tm-detail');
+        var kinds = { 'New': 'green', 'Already in TrackMaster': 'blue', 'Repeated in this list': '', 'Needs an email': 'warn' };
+        if (!state.paste.checked) {
+            pane.innerHTML = '<div class="tm-pad"><h2 id="tm-h2" tabindex="-1">Review the list</h2>' +
+                '<p>Select Check the list. TrackMaster then shows each row here. It adds people only after you select the Add button.</p></div>';
+            return;
+        }
+        var rows = M.paste.rows.map(function (row) {
+            var options = row.status === 'Already in TrackMaster' ? [['skip', 'Skip'], ['update', 'Update']] : [['add', 'Add'], ['skip', 'Skip']];
+            var email = row.status === 'Needs an email' ?
+                '<label class="tm-cell-note" for="tm-paste-email">Email address or uniqname for ' + esc(row.name) + '</label>' +
+                inputHtml('tm-paste-email', 'text', state.paste.email, ' autocomplete="off"') : esc(row.email);
+            return { cells: [
+                esc(row.name) + '<span class="tm-cell-note">Row ' + row.row + '</span>', email, esc(row.title),
+                tag(row.status, kinds[row.status], row.status === 'Needs an email' ? 'warn' : ''),
+                esc(row.note) + (row.suggestOrgId ? pasteOrgHtml(row) : ''),
+                '<label class="tm-vh" for="tm-paste-do-' + row.row + '">What to do with row ' + row.row + ', ' + esc(row.name) + '</label>' +
+                selectHtml('tm-paste-do-' + row.row, options, pasteChoice(row), ' data-paste-row="' + row.row + '"')
+            ] };
+        });
+        pane.innerHTML = '<div class="tm-pad"><h2 id="tm-h2" tabindex="-1">Review the list</h2>' +
+            '<p class="tm-summary">' + esc(pasteSummary()) + '</p>' +
+            table('Rows TrackMaster found', [col('Name'), col('Email'), col('Job title'), col('Status'), col('Note'), col('What to do')], rows) +
+            '<div class="tm-actions"><button type="button" class="tm-btn tm-btn-primary" id="tm-paste-add" data-action="paste-add">' + esc(pasteButtonText()) + '</button></div>' +
+            '<p class="tm-hint">TrackMaster adds only the rows set to Add, and changes only the rows set to Update.</p></div>';
+    }
+
+    screens.add = {
+        name: 'Add people',
+        build: function () {
+            screenEl.innerHTML = bar('Add people') + splitHtml();
+            document.getElementById('tm-list').innerHTML = '<div class="tm-list-head"><h2>Paste the rows</h2>' +
+                field('tm-paste-text', 'Rows copied from a spreadsheet',
+                    '<textarea class="tm-input" id="tm-paste-text" rows="9" wrap="off" spellcheck="false" aria-describedby="tm-paste-text-hint">' + esc(M.paste.text) + '</textarea>',
+                    'Copy the rows in Excel, with the heading row, and paste them here. This mockup always checks the six sample rows.') +
+                '<div class="tm-actions"><button type="button" class="tm-btn tm-btn-primary" data-action="paste-check">Check the list</button></div></div>';
+            renderPasteReview();
+            setPane('both');
+            return '';
+        }
+    };
+
+    screens.missing = {
+        name: 'Not part of this mockup',
+        build: function () {
+            screenEl.innerHTML = bar('Not part of this mockup') +
+                '<div class="tm-pad"><p>This mockup has no screen at this address. Go to <a href="#home">Home</a> to choose another screen.</p></div>';
+            setPane('both');
+            return '';
+        }
+    };
+
+    // ### Side panel: the short forms ###
+
+    var PANELS = {
+        consultation: { title: 'Add a consultation', save: 'Save the consultation' },
+        program: { title: 'Add to a program', save: 'Add to the program' },
+        todo: { title: 'Add a to-do', save: 'Add the to-do' },
+        view: { title: 'Save these filters as a view', save: 'Save the view' },
+        school: { title: 'Add a school', save: 'Add the school' }
+    };
+
+    // The filters on the People list in words, for the form that saves a view.
+    function filterWords() {
+        var f = state.pf;
+        var view = savedView(f.viewId);
+        var parts = [];
+        if (f.text) { parts.push('Text has "' + f.text + '"'); }
+        if (f.type) { parts.push('Contact type is ' + f.type); }
+        if (f.member) { parts.push('Center member is ' + (f.member === 'yes' ? 'Yes' : 'No')); }
+        if (f.org) { parts.push('Organization is ' + H.org(parseInt(f.org, 10)).name); }
+        if (view && (f.viewId === '3' || f.viewId === '4')) { parts.push(view.filterText); }
+        return parts.length ? parts.join('. ') + '.' : 'No filters. The view would show all people.';
+    }
+
+    function panelBody(kind) {
+        var p = state.family === 'people' ? H.person(state.personId) : null;
+        var teams = myTeamIds().map(function (id) { return [id, 'The ' + H.team(id).name + ' team']; });
+        var years = M.cycles.filter(function (c) { return c.programId === 1; }).map(function (c) { return [c.id, c.label]; }).reverse();
+        state.panelPersonId = p ? p.id : null;
+        if (kind === 'consultation') {
+            return (p ? '<p>For <strong>' + esc(p.name) + '</strong>, ' + esc(p.jobTitle) + '.</p>' :
+                field('tm-f-person', 'Person', selectHtml('tm-f-person', M.people.slice().sort(byName).map(function (x) { return [x.id, x.name]; }), ''))) +
+                field('tm-f-date', 'Date', inputHtml('tm-f-date', 'date', M.today)) +
+                field('tm-f-type', 'Consultation type', selectHtml('tm-f-type', M.consultationTypes.map(function (t) {
+                    return [t.id, t.name + ' (' + H.team(t.teamId).name + ')'];
+                }), '')) +
+                field('tm-f-who', 'Who attended', inputHtml('tm-f-who', 'text', p ? p.name : ''), 'Separate the names with commas, such as Priya Raman, Tobias Lindgren.') +
+                field('tm-f-follow', 'Follow-up date', inputHtml('tm-f-follow', 'date', ''), 'Leave this empty when no follow-up is needed. TrackMaster adds a to-do for this date.') +
+                field('tm-f-notes', 'Notes', '<textarea class="tm-input" id="tm-f-notes" rows="5"></textarea>');
+        }
+        if (kind === 'program') {
+            return '<p>For <strong>' + esc(p.name) + '</strong>, ' + esc(p.jobTitle) + '.</p>' +
+                field('tm-f-program', 'Program', selectHtml('tm-f-program', M.programs.filter(function (g) { return g.tracks === 'People'; }).map(function (g) { return [g.id, g.name]; }), '')) +
+                field('tm-f-name', 'Project or proposal title', inputHtml('tm-f-name', 'text', ''), 'Such as Sleep diary data pipeline.') +
+                field('tm-f-date', 'Start date', inputHtml('tm-f-date', 'date', M.today));
+        }
+        if (kind === 'todo') {
+            return field('tm-f-name', 'To-do', inputHtml('tm-f-name', 'text', ''), 'Say what needs to be done, such as Send the price list to Tobias Lindgren.') +
+                field('tm-f-date', 'Due date', inputHtml('tm-f-date', 'date', M.today)) +
+                field('tm-f-for', 'For', selectHtml('tm-f-for', [['me', 'Me']].concat(teams), 'me'));
+        }
+        if (kind === 'view') {
+            return '<p>This view would keep the filters that are on the People list now.</p><p><strong>Filters:</strong> ' + esc(filterWords()) + '</p>' +
+                field('tm-f-name', 'Name of the view', inputHtml('tm-f-name', 'text', ''), 'Such as Faculty in Psychiatry.') +
+                field('tm-f-for', 'Share with', selectHtml('tm-f-for', [['me', 'Only me']].concat(teams).concat([['all', 'Everyone']]), 'me'));
+        }
+        return field('tm-f-name', 'Name of the school', inputHtml('tm-f-name', 'text', ''), 'Such as Larkmoor High School.') +
+            field('tm-f-year', 'School year', selectHtml('tm-f-year', years, state.cycleId)) +
+            field('tm-f-who', 'Main contact at the school', inputHtml('tm-f-who', 'text', ''), 'The name of the principal, a counselor, or a mentor.');
+    }
+
+    // Connects each hint to its input, so a screen reader reads the hint with the label.
+    function linkHints(root) {
+        var hints = root.querySelectorAll('.tm-hint[id$="-hint"]');
+        var i, control;
+        for (i = 0; i < hints.length; i++) {
+            control = document.getElementById(hints[i].id.replace(/-hint$/, ''));
+            if (control) { control.setAttribute('aria-describedby', hints[i].id); }
+        }
+    }
+
+    // Tells screen readers which buttons open the side panel.
+    function markPanelButtons() {
+        var buttons = screenEl.querySelectorAll('[data-action="panel-open"]');
+        for (var i = 0; i < buttons.length; i++) { buttons[i].setAttribute('aria-haspopup', 'dialog'); }
+    }
+
+    function fieldError(id, text) {
+        var control = document.getElementById(id);
+        var error = document.getElementById(id + '-error');
+        error.textContent = text;
+        error.hidden = false;
+        control.setAttribute('aria-invalid', 'true');
+        control.setAttribute('aria-describedby', id + '-error' + (document.getElementById(id + '-hint') ? ' ' + id + '-hint' : ''));
+        control.focus();
+    }
+
+    function openPanel(kind, opener) {
+        var first;
+        state.panelKind = kind;
+        state.opener = opener;
+        document.getElementById('tm-panel-title').textContent = PANELS[kind].title;
+        document.getElementById('tm-panel-save').textContent = PANELS[kind].save;
+        document.getElementById('tm-panel-body').innerHTML = panelBody(kind);
+        linkHints(panelEl);
+        panelEl.showModal();
+        first = panelEl.querySelector('.tm-panel-body .tm-input');
+        if (first) { first.focus(); }
+    }
+
+    // Reads the form in the side panel. Only a new to-do changes what the mockup shows.
+    function savePanel() {
+        var kind = state.panelKind;
+        var nameBox = document.getElementById('tm-f-name');
+        var name = nameBox ? nameBox.value.trim() : '';
+        var p = state.panelPersonId ? H.person(state.panelPersonId) : null;
+        var todo, owner, select;
+        if (kind === 'todo' && !name) { fieldError('tm-f-name', 'Type what needs to be done.'); return; }
+        if (kind === 'view' && !name) { fieldError('tm-f-name', 'Type a name for the view.'); return; }
+        if (kind === 'school' && !name) { fieldError('tm-f-name', 'Type the name of the school.'); return; }
+        if (kind === 'todo') {
+            owner = document.getElementById('tm-f-for').value;
+            todo = { id: state.nextTodoId, title: name, due: document.getElementById('tm-f-date').value || M.today, status: 'Open', source: 'Added by you', link: null };
+            state.nextTodoId += 1;
+            if (owner === 'me') { todo.personId = me.id; } else { todo.teamId = parseInt(owner, 10); }
+            M.todos.push(todo);
+            panelEl.close();
+            updateCounts();
+            if (state.family === 'todos') {
+                state.todoId = todo.id;
+                renderTodoList();
+                renderTodoDetail();
+                setPane(state.pane);
+            } else if (state.family === 'home') {
+                renderHomeTodos();
+            }
+            showMessage('Added the to-do "' + name + '". This is a mockup, so it does not keep the to-do after you reload.');
+            return;
+        }
+        if (kind === 'consultation') {
+            select = document.getElementById('tm-f-person');
+            p = p || H.person(parseInt(select.value, 10));
+            showMessage('Mockup only. Nothing was saved. TrackMaster would add this consultation to ' + p.name + '.');
+        } else if (kind === 'program') {
+            select = document.getElementById('tm-f-program');
+            showMessage('Mockup only. Nothing was saved. TrackMaster would add ' + p.name + ' to ' + H.program(parseInt(select.value, 10)).name + '.');
+        } else if (kind === 'view') {
+            showMessage('Mockup only. Nothing was saved. TrackMaster would add "' + name + '" to the Saved view list.');
+        } else {
+            select = document.getElementById('tm-f-year');
+            showMessage('Mockup only. Nothing was saved. TrackMaster would add ' + name + ' to school year ' + H.cycle(parseInt(select.value, 10)).label + '.');
+        }
+        panelEl.close();
+    }
+
+    // ### Clicks, changes, typing, and keys ###
+
+    function focusId(id) {
+        var el = document.getElementById(id);
+        if (el) { el.focus(); }
+    }
+
+    var ACTIONS = {
+        'message-hide': function () { clearMessage(); focusId('tm-h1'); },
+        'section': function (btn) {
+            var group = btn.getAttribute('data-group');
+            var key = btn.getAttribute('data-key');
+            state[group][key] = !state[group][key];
+            btn.setAttribute('aria-expanded', state[group][key] ? 'true' : 'false');
+            document.getElementById(btn.getAttribute('aria-controls')).hidden = !state[group][key];
+        },
+        'filters-toggle': function (btn) {
+            state.filtersOpen = !state.filtersOpen;
+            btn.setAttribute('aria-expanded', state.filtersOpen ? 'true' : 'false');
+            document.getElementById('tm-pf-more').hidden = !state.filtersOpen;
+        },
+        'filters-clear': function () {
+            applyView('');
+            renderPeopleList('tm-pf-clear');
+            say('TrackMaster cleared the filters. ' + document.getElementById('tm-pf-count').textContent + '.');
+        },
+        'copy-emails': copyEmails,
+        'download-list': downloadList,
+        'report-download': function () { showMessage('Mockup only. TrackMaster did not download a file.'); },
+        'panel-open': function (btn) { openPanel(btn.getAttribute('data-panel'), btn); },
+        'panel-close': function () { panelEl.close(); },
+        'send-email': function () {
+            var p = H.person(state.personId);
+            if (p.doNotContact) {
+                showMessage(p.name + ' is marked Do not contact, so TrackMaster did not start an email. Leave this person out of your message.', 'warn');
+            } else {
+                showMessage('Mockup only. TrackMaster would start a new email to ' + p.email + '.');
+            }
+        },
+        'file': function (btn) {
+            var verb = btn.getAttribute('data-verb');
+            var name = btn.getAttribute('data-name');
+            if (verb === 'open') { showMessage('Mockup only. TrackMaster would open ' + name + '.'); }
+            else if (verb === 'download') { showMessage('Mockup only. TrackMaster did not download ' + name + '.'); }
+            else { showMessage('Mockup only. TrackMaster would ask you to choose a file. Nothing was saved.'); }
+        },
+        'step-next': function (btn) { setStepDone(parseInt(btn.getAttribute('data-step'), 10), true); },
+        'step-go': function (btn) {
+            var stepId = parseInt(btn.getAttribute('data-step'), 10);
+            var row = stepRow(state.appId, stepId);
+            var noNumber = row.step.numberLabel && (row.number === undefined || row.number === null);
+            state.schoolOpen.steps = true;
+            renderSchoolDetail(true);
+            focusId((noNumber ? 'tm-step-num-' : 'tm-step-amt-') + stepId);
+        },
+        'todo-toggle': function (btn) {
+            var id = parseInt(btn.getAttribute('data-todo'), 10);
+            setTodoDone(id, todoById(id).status !== 'Done');
+        },
+        'paste-check': function () {
+            state.paste.checked = true;
+            renderPasteReview();
+            focusId('tm-h2');
+            say('TrackMaster checked ' + H.plural(M.paste.rows.length, 'row', 'rows') + ': ' + pasteSummary() + '.');
+        },
+        'paste-org': function (btn) {
+            var row = M.paste.rows.filter(function (r) { return r.suggestOrgId; })[0];
+            state.paste.org = btn.getAttribute('data-value');
+            renderPasteReview();
+            focusId(state.paste.org ? 'tm-paste-org-change' : 'tm-paste-org-yes');
+            say(state.paste.org === 'yes' ? 'TrackMaster will add ' + row.name + ' to ' + H.org(row.suggestOrgId).name + '.' :
+                (state.paste.org === 'no' ? 'TrackMaster will add ' + row.name + ' with no organization.' : 'Choose Accept or Decline.'));
+        },
+        'paste-add': function () {
+            var counts = pasteCounts();
+            var skipped = counts.noEmail ? ' TrackMaster skipped ' + H.plural(counts.noEmail, 'row', 'rows') + ' with no email address.' : '';
+            if (!counts.add && !counts.update) {
+                showMessage('TrackMaster has nothing to add. Choose Add or Update for at least one row.' + skipped, 'warn');
+                return;
+            }
+            showMessage('Mockup only. Nothing was saved. TrackMaster would add ' + H.plural(counts.add, 'person', 'people') +
+                (counts.update ? ' and update ' + H.plural(counts.update, 'person', 'people') : '') + '.' + skipped);
+        }
+    };
+
+    function handleClick(e) {
+        var skip = e.target.closest('.tm-skip');
+        var btn = e.target.closest('[data-action]');
+        if (skip) {
+            e.preventDefault();
+            focusId('tm-h1');
+            return;
+        }
+        if (btn && ACTIONS[btn.getAttribute('data-action')]) { ACTIONS[btn.getAttribute('data-action')](btn); }
+    }
+
+    function updatePasteButton() {
+        var button = document.getElementById('tm-paste-add');
+        if (button) { button.textContent = pasteButtonText(); }
+    }
+
+    function handleChange(e) {
+        var el = e.target;
+        var filter = el.getAttribute('data-filter');
+        var kind = el.getAttribute('data-kind');
+        var stepId = parseInt(el.getAttribute('data-step'), 10);
+        var row;
+        if (filter === 'view') {
+            applyView(el.value);
+            renderPeopleList(el.id);
+            say(document.getElementById('tm-pf-count').textContent + '.');
+        } else if (filter === 'type' || filter === 'member' || filter === 'org') {
+            state.pf[filter] = el.value;
+            if (state.pf.viewId === '1' || state.pf.viewId === '2') { state.pf.viewId = ''; }
+            renderPeopleList(el.id);
+            say(document.getElementById('tm-pf-count').textContent + '.');
+        } else if (filter === 'cycle') {
+            changeCycle(el.value);
+        } else if (kind === 'check') {
+            setStepDone(stepId, el.checked);
+        } else if (kind === 'number' || kind === 'amount') {
+            // Waits until focus has moved to the next control, so that the new drawing can keep focus there.
+            window.setTimeout(function () { setStepValue(stepId, kind, el.value); }, 0);
+        } else if (el.getAttribute('data-todo')) {
+            setTodoDone(parseInt(el.getAttribute('data-todo'), 10), el.checked);
+        } else if (el.getAttribute('data-paste-row')) {
+            row = M.paste.rows[parseInt(el.getAttribute('data-paste-row'), 10) - 1];
+            state.paste.choice[row.row] = el.value;
+            updatePasteButton();
+            say('The button now says ' + pasteButtonText() + '.');
+            if (el.value === 'add' && row.status === 'Needs an email' && !state.paste.email.trim()) {
+                showMessage('Row ' + row.row + ' has no email address, so TrackMaster cannot add ' + row.name + ' yet. Type an email address or a uniqname in that row, or choose Skip.', 'warn');
+            }
+        }
+    }
+
+    function handleInput(e) {
+        var el = e.target;
+        if (el.id === 'tm-pf-text') {
+            state.pf.text = el.value;
+            refreshPeopleRows(true);
+        } else if (el.id === 'tm-home-search') {
+            state.homeText = el.value;
+            renderHomeResults(true);
+        } else if (el.id === 'tm-paste-email') {
+            state.paste.email = el.value;
+            updatePasteButton();
+        }
+    }
+
+    // Up, Down, Home, and End move through the rows of a list.
+    function handleKeydown(e) {
+        var row = e.target.closest ? e.target.closest('.tm-row') : null;
+        var scope = row ? row.closest('.tm-list-pane, .tm-card') : null;
+        var rows, i, at, next;
+        if (!scope || e.altKey || e.ctrlKey || e.metaKey || ['ArrowDown', 'ArrowUp', 'Home', 'End'].indexOf(e.key) === -1) { return; }
+        rows = scope.querySelectorAll('.tm-row');
+        at = 0;
+        for (i = 0; i < rows.length; i++) { if (rows[i] === row) { at = i; } }
+        next = e.key === 'Home' ? 0 : (e.key === 'End' ? rows.length - 1 : at + (e.key === 'ArrowDown' ? 1 : -1));
+        next = Math.max(0, Math.min(rows.length - 1, next));
+        e.preventDefault();
+        rows[next].focus();
+    }
+
+    // The search box in the header filters the People list.
+    function handleSearch(e) {
+        var rows;
+        e.preventDefault();
+        applyView('');
+        state.pf.text = document.getElementById('tm-gsearch-box').value.trim();
+        if (state.family !== 'people') {
+            window.location.hash = '#people';
+            return;
+        }
+        rows = filteredPeople();
+        state.personId = rows.length ? rows[0].id : null;
+        renderPeopleList();
+        if (window.location.hash === '#people') {
+            renderPersonDetail();
+            markRow('#person/' + state.personId);
+            focusId('tm-h1');
+        } else {
+            window.location.hash = '#people';
+        }
+    }
+
+    // ### Screens by address ###
+
+    var ROUTES = { 'home': 'home', 'people': 'people', 'person': 'people', 'p2p': 'p2p', 'school': 'p2p', 'todos': 'todos', 'reports': 'reports', 'add-people': 'add' };
+
+    function parseHash() {
+        var parts = (window.location.hash || '#home').replace(/^#/, '').split('/');
+        var name = parts[0] || 'home';
+        var id = parts.length > 1 ? parseInt(parts[1], 10) : NaN;
+        return { name: name, id: isNaN(id) ? null : id, family: ROUTES[name] || 'missing' };
+    }
+
+    // Shows the screen for the address. A change inside the same screen keeps the list pane and its focus.
+    function route() {
+        var r = parseHash();
+        var same = r.family === state.family;
+        var list = document.getElementById('tm-list');
+        var keepFocus = same && !isNarrow() && list && list.contains(document.activeElement);
+        var extra, target;
+        if (panelEl.open) { panelEl.close(); }
+        if (!same) { clearMessage(); }
+        state.family = r.family;
+        screenEl.className = 'tm-screen' + (r.family === 'p2p' ? ' tm-plain' : '');
+        extra = screens[r.family].build(r, same);
+        setNav(r.family);
+        linkHints(screenEl);
+        markPanelButtons();
+        updateCounts();
+        document.title = (extra ? extra + ' | ' : '') + screens[r.family].name + ' | TrackMaster mockup, ' + DIRECTION;
+        if (keepFocus) {
+            say(extra ? 'Showing ' + extra + '.' : '');
+            return;
+        }
+        if (same && state.pane === 'detail') { target = document.getElementById('tm-h2'); }
+        if (same && state.pane === 'list' && isNarrow()) { target = screenEl.querySelector('.tm-list-pane .tm-row[aria-current="true"]'); }
+        if (!same || (isNarrow() && state.pane === 'detail')) { window.scrollTo(0, 0); }
+        target = target || document.getElementById('tm-h1');
+        target.focus();
+    }
+
+    // ### Start ###
+
+    var app = document.getElementById('tm-app');
+    buildRail();
+    app.addEventListener('click', handleClick);
+    app.addEventListener('change', handleChange);
+    app.addEventListener('input', handleInput);
+    app.addEventListener('keydown', handleKeydown);
+    document.getElementById('tm-gsearch').addEventListener('submit', handleSearch);
+    document.getElementById('tm-panel-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        savePanel();
+    });
+    // When the side panel closes, focus goes back to the button that opened it.
+    panelEl.addEventListener('close', function () {
+        if (state.opener && document.body.contains(state.opener)) { state.opener.focus(); } else { focusId('tm-h1'); }
+        state.opener = null;
+    });
+    window.addEventListener('hashchange', route);
+    route();
+})();
+</script>
+</body>
+</html>
