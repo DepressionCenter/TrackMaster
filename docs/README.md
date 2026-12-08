@@ -44,12 +44,24 @@ lives in the Depression Center knowledge base, linked at the end of this page.
 - [Migration scripts](../migration/README.md): the script that creates the
   new lists and columns on a SharePoint site, and how to run it.
 
+### Writing pages and skills
+
+- [Documentation template](doc-template.md): the starting structure for a new
+  page in this folder.
+- [Skill authoring examples](skill-examples.md): optional starting points for
+  writing a skill, which is a set of instructions that a coding assistant
+  follows for one kind of task.
+
 ### Conclusion
 
 Read the overview first, then the data model, then the migration plan. The
 flow impact page is a checklist to work through once the new lists exist.
 
 ### Additional resources
+
+- [Project instructions](../AGENTS.md): the rules that people and coding
+  assistants follow when they change this repository.
+- [Skills index](../SKILLS.md): the skills this repository has.
 
 - [TrackMaster knowledge base](https://teamdynamix.umich.edu/TDClient/210/DepressionCenter/KB/?CategoryID=846):
   end-user documentation for the current site.
