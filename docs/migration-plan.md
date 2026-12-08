@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/migration-plan.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-04
+Last Modified: 2026-12-07
 Summary: Step-by-step plan for migrating TrackMaster data from the current lists to the new tm lists through the SharePoint REST API, with field mappings and verification.
 Notes: See README file for documentation and full license information.
 
@@ -86,6 +86,20 @@ field-by-field transforms, verification, cutover, and rollback.
    status each pair maps to under the
    [status rules](#tmprogramapplications-from-programparticipanttracking),
    so the administrator can check the mapping before the live run.
+6. Read the three research term sets from the term store and save them as
+   `Migration/taxonomy.json`, with each term's GUID, name, term set, and
+   parent GUID. Each term store column names its term set in its
+   `TermSetId` property, which
+   `/_api/web/lists/getbytitle('People')/fields/getbyinternalnameortitle('ResearchAreas')`
+   returns. Read the top terms of a set with
+   `/_api/v2.1/termStore/sets/<set id>/children`, and the terms under a
+   term with `/_api/v2.1/termStore/sets/<set id>/terms/<term id>/children`.
+   Repeat until no term has children. These addresses have the same form
+   as the Microsoft Graph term store addresses. Try them in the first dry
+   run. If the site refuses them, read the site's hidden
+   `TaxonomyHiddenList` instead. Its `IdForTerm` column has the term's
+   GUID, and its `Path1033` column has the term's path with the names
+   separated by colons. That list has only the terms that a record uses.
 
 ### Phase 1: create the lists
 
@@ -113,18 +127,16 @@ start empty.
    `Type="LookupMulti" Mult="TRUE"`, `List="{target list GUID}"`, and
    `ShowField="Title"`. Read the target GUID from
    `/_api/web/lists/getbytitle('<name>')?$select=Id`.
-4. Add the four managed metadata columns to every new list by hand, before
-   any rows are written. In each list's settings, choose "Add from existing
-   site columns" and add Tags, Research Areas, Research Methodologies and
-   Applications, and Population Focus. Tags is the Enterprise Keywords site
-   column, renamed to "Tags" at the site column level, so its internal name
-   is still `TaxKeyword`. The import tool cannot create managed metadata
-   columns, which is why this step is manual. Afterward, the script reads
-   each list's fields and records the hidden note field linked to each
-   managed metadata column (the column's `TextField` property holds that
-   field's ID). For Tags the hidden field is `TaxKeywordTaxHTField`. The
-   script stops with a list of what is missing if any list lacks one of the
-   four columns.
+4. Do not add term store columns. The new lists have none, so nothing in
+   this phase is added by hand to every list. Create `tmTaxonomy`,
+   `tmTags`, `tmTaxonomyLinks`, and `tmTagLinks` like the other lists.
+   Create the `Term` and `Tag` lookups on the two link lists with
+   `Indexed="TRUE"` and `RelationshipDeleteBehavior="Restrict"`, so
+   SharePoint refuses to delete a term or a tag that is on a record. Then
+   the administrator sets the permissions of two lists by hand. On
+   `tmTaxonomy`, stop inheriting permissions and give staff Read. On
+   `tmTags`, give staff Contribute, and in the list's advanced settings
+   choose "Create items and edit items that were created by the user".
 5. Set indexes and uniqueness from the
    [indexes table](data-model.md#indexes-and-uniqueness) by updating the
    field with `Indexed` and `EnforceUniqueValues`.
@@ -132,7 +144,9 @@ start empty.
    column still exists. The app does not use list views, so recreate only
    the views under `src/lists/<List>/views/` that the administrator still
    wants for checking data. Views that only existed for Power Automate
-   (`zSystem-*`, `zPowerAutomate*`) are not recreated.
+   (`zSystem-*`, `zPowerAutomate*`) are not recreated. The `DisplayName`
+   formatting on People reads the old `Email` column. Change it to read
+   `PreferredEmail` before applying it, or leave it out.
 7. Save the list GUIDs and entity type names
    (`ListItemEntityTypeFullName`) to `Migration/lists.json` for the later
    phases.
@@ -147,11 +161,13 @@ start empty.
 | 4 | tmTeams | Teams List | Copy rows without the three People lookups. |
 | 5 | tmPrograms | Programs | Copy rows. `ShortName` from the text in parentheses in the title, or the full title when there are none. `TrackingMode` = Organizations for the P2P program, People otherwise. `ProgramType` from the [program types table](data-model.md#program-types). Then add two new programs, Automation Projects and Code Publishing, with `ProgramType` = Project, `TrackingMode` = People, and `LegacyKey` = `Default:<program title>`. The administrator fills in their team and program manager. |
 | 6 | tmProgramSteps | Programs `MilestonesTemplate` | See [program steps](#tmprogramsteps-from-the-milestones-templates). |
-| 7 | tmGroups | Groups | Copy rows without `GroupLeader`. `GroupType` = MCommunity when `Sync` is Yes, Community when `Programs` or `Teams` has a value, otherwise Manual. Set `IsCenterMembershipGroup` on the group whose ID matches the environment variable. |
+| 7 | tmGroups | Groups | Copy rows without `Leader`. `GroupType` = MCommunity when `Sync` is Yes, Community when `Programs` or `Teams` has a value, otherwise Manual. Set `IsCenterMembershipGroup` on the group whose ID matches the environment variable. |
 | 8 | tmCommunityRules | Groups `ProgramsId` and `TeamsId` | See [community rules](#tmcommunityrules-from-groups). |
 | 9 | tmConsultationTypes | Services | Copy rows; resolve `Program` and `ProvidedBy` through the ID maps. |
 | 10 | tmReminderRules | none | Create the four default rules listed in the [data model](data-model.md#tmreminderrules-reminder-rules), with `LegacyKey` = `Default:<rule name>`. |
 | 11 | tmFieldSettings | none | Create the five starting rows for the Project type listed in the [data model](data-model.md#tmfieldsettings-field-settings), with `LegacyKey` = `Default:<column>:<program type or All>`. |
+| 12 | tmTaxonomy | `Migration/taxonomy.json` from phase 0 | See [taxonomy and tags](#tmtaxonomy-and-tmtags-from-the-term-store). |
+| 13 | tmTags | The Tags values on the old lists | See [taxonomy and tags](#tmtaxonomy-and-tmtags-from-the-term-store). |
 
 Each step writes an ID map file `Migration/map-<target>.json` of the form
 `{"<source id>": <target id>}`. Organizations map by value instead:
@@ -169,10 +185,14 @@ ones described under
 1. Create each person with every non-lookup column, `Organization`,
    `UmSchool`, and `AppointingDepartment`. These columns are not copied:
    `PrimaryPI`, `PrimaryLab`, `PrimaryTeamEngagement`, `HomePhone`,
-   `FaxNumber`, `Address`, `TeamsAccount`, `_SysProfile`, the calculated
-   `Email`, `AdditionalEmail1`, and `AdditionalEmail2`. The new
+   `FaxNumber`, `Address`, `_SysProfile`, the calculated `Email`,
+   `AdditionalEmail1`, `AdditionalEmail2`, and the four term store
+   columns, whose values become link rows in phase 5. The new
    `PreferredEmail` takes the value of the old calculated `Email` when that
-   value is an email address, and stays empty otherwise. `Assistant`,
+   value is an email address, and stays empty otherwise. `TeamsAccount`
+   is a Person column in both lists. Write `TeamsAccountId` with the same
+   site user ID, because the new list is on the same site. 1,424 people
+   have an account today. `Assistant`,
    `Manager`, and `LockedFields` start empty. `DailySummary` starts as Email. The U-M
    directory does not list managers, so the administrator enters them on
    the person screen after cutover.
@@ -185,8 +205,8 @@ ones described under
    `AppointingDepartment` takes the mapped `Department0Id`.
 5. `IsCenterMember` is Yes when the old `Group_x0020_MembershipId` array
    contains the center membership group ID.
-6. After all people exist, patch `TeamLeader`, `FacultyLeads`, and
-   `TeamMembers` on tmTeams, `GroupLeader` on tmGroups, and
+6. After all people exist, patch `Leader`, `FacultyLeads`, and
+   `TeamMembers` on tmTeams, `Leader` on tmGroups, and
    `ProgramManager` on tmPrograms through the People map.
 7. For each person, migrate attachments and comments as described in the
    REST section.
@@ -242,12 +262,13 @@ list before the live run. Their rows stay in the archive list.
 
 Migrate in this order so lookups resolve. Each list uses the generic
 copy-with-map routine: copy scalar columns by the mapping tables below,
-resolve lookups through the ID maps, write taxonomy through the hidden note
-field, then migrate attachments and comments.
+resolve lookups through the ID maps, then migrate attachments and
+comments. The routine does not copy the four term store columns. The last
+step of this phase turns their values into link rows.
 
 | Order | Target | Source | Lookups resolved through |
 |---|---|---|---|
-| 1 | tmEmailTracker | EmailTracker | Accounts, Teams, Programs, Groups |
+| 1 | tmEmailTracker | EmailTracker | Accounts, Teams, Programs |
 | 2 | tmEmailRecipients | EmailTracker `EmailRecipientsPeopleId` | EmailTracker, People |
 | 3 | tmProgramCycles | ProgramSummary | Programs, EmailTracker |
 | 4 | tmProgramApplications | ProgramParticipantTracking | Cycles, People, Organizations, EmailTracker, Accounts |
@@ -263,6 +284,7 @@ field, then migrate attachments and comments.
 | 14 | tmFormSubmissions | FormSubmissions | People, Programs, Teams |
 | 15 | tmAutomations | AutomationFlows | none |
 | 16 | tmDigitalAssets | Shared Digital Assets Tracker | Teams, Accounts |
+| 17 | tmTaxonomyLinks and tmTagLinks | The four term store columns on every migrated list | Taxonomy, Tags, and the ID map of every migrated list |
 
 "Accounts" is the accounts map from phase 3, which turns a Person column
 into a lookup to tmPeople. The Do Not Contact List is not migrated as a
@@ -440,15 +462,84 @@ and renames are listed. Projected columns (`X_x003a_Y`) are never copied.
 
 #### tmEmailTracker and tmEmailRecipients from EmailTracker
 
-- `SenderId` through the accounts map. `EmailRecipients` to
-  `PastedRecipients`, `Notes` to `Outcomes`, `TagsSync` to
-  `CopyTagsToRecipients`, and `EmailDisplayName` to `DisplayName`.
-- `PeopleCount`, `NewPeopleCount`, `EmailOpenRate`, and `EmailClickRate`
-  are not copied. The two rate columns are empty on all 7 rows.
+- `SenderId` through the accounts map. `Notes` to `Outcomes`, `TagsSync`
+  to `CopyTagsToRecipients`, and `EmailDisplayName` to `DisplayName`.
+- `EmailStatus` = Sent outside TrackMaster on every migrated email. All 7
+  have a date sent.
+- `EmailRecipients` to `ToRecipients`. The old list has one box for
+  recipients, so its text goes on the To line. `CcRecipients` and
+  `BccRecipients` start empty.
+- `GroupRecipients`, `PeopleCount`, `NewPeopleCount`, `EmailOpenRate`, and
+  `EmailClickRate` are not copied. `GroupRecipients` and the two rate
+  columns are empty on all 7 rows.
 - For each person ID in `EmailRecipientsPeopleId`, one row in
   `tmEmailRecipients` with `SentEmail` = the email and `Person` through
-  the People map. `LegacyKey` = `EmailTracker:<email id>:<person id>`.
-  Today that is 4,872 rows from 7 emails.
+  the People map. `RecipientLine`, `Address`, and `Group` stay empty,
+  because the old list did not record them. `LegacyKey` =
+  `EmailTracker:<email id>:<person id>`. Today that is 4,872 rows from 7
+  emails.
+
+#### tmTaxonomy and tmTags from the term store
+
+Taxonomy, from `Migration/taxonomy.json`:
+
+- Create the rows one level at a time, starting with the terms that have
+  no parent, so every parent exists before its children.
+- `Title` = the term's name. `TermSet` = Research Areas, Research
+  Methodologies and Applications, or Population Focus. `ParentTerm`
+  through the taxonomy map. `Active` = Yes.
+- `LegacyKey` = `TermStore:<term GUID>`. Save
+  `Migration/map-taxonomy.json` as `{"<term GUID>": <id>}`.
+- Every term in the three sets is migrated, including the ones that no
+  record uses. Records use 115 terms today.
+
+Tags, from the `TaxKeyword` values in the phase 0 extract:
+
+- Collect each different `TermGuid` with its `Label` from every migrated
+  list. That is 249 tags today.
+- `Title` = the label. `LegacyKey` = `Keyword:<term GUID>`. Save
+  `Migration/map-tags.json` as `{"<term GUID>": <id>}`.
+- `Title` is unique. If two keywords have the same label, create the
+  first one, point both GUIDs to it in the map, and log both GUIDs. No two
+  keywords share a label today.
+- A keyword that only the Events calendar uses is not created.
+
+#### tmTaxonomyLinks and tmTagLinks
+
+Run this after every other list in this phase, because a link row needs
+the new item ID of its record.
+
+- For each migrated row, read the values of `ResearchAreas`,
+  `ResearchMethodologies`, `Populations`, and `TaxKeyword` from the phase
+  0 extract. Each value has a `TermGuid`.
+- For each value, create one row: `Term` or `Tag` through the taxonomy or
+  tags map, `ListName` = the internal name of the new list, and `ItemId`
+  = the new item ID from that list's ID map.
+- `LegacyKey` = `<source list>:<source item id>:<column>:<term GUID>`,
+  such as `People:412:TaxKeyword:<term GUID>`.
+- A value whose GUID is in neither map gets no row, and the script logs
+  the source list and item ID.
+- The Events calendar is not migrated, so the tags on its events stay
+  where they are.
+
+Today this gives 955 rows in `tmTaxonomyLinks` and 1,904 rows in
+`tmTagLinks`:
+
+| Source list | Research terms | Tags |
+|---|---|---|
+| People | 169 | 1,549 |
+| Engagement History | 618 | 193 |
+| Event Attendance | 72 | 51 |
+| ProgramParticipantTracking | 96 | 0 |
+| Programs | 0 | 31 |
+| Referrals | 0 | 32 |
+| Citations | 0 | 24 |
+| Publications | 0 | 9 |
+| Services | 0 | 7 |
+| EmailTracker | 0 | 3 |
+| Teams List | 0 | 3 |
+| Groups | 0 | 2 |
+| Total | 955 | 1,904 |
 
 #### tmPersonEmails from People
 
@@ -459,6 +550,8 @@ lowercase:
   already has an `@` in it. 233 outside people have an email address as
   their UniqName today.
 - `PreferredEmail`, `AdditionalEmail1`, and `AdditionalEmail2`.
+- The address of the account in `TeamsAccount`. Read it with
+  `$select=TeamsAccount/EMail&$expand=TeamsAccount`.
 
 Then create one row in `tmPersonEmails` for each different address:
 
@@ -476,8 +569,12 @@ Then create one row in `tmPersonEmails` for each different address:
   live run. In the live run, the first person keeps the address, the
   others do not get that row, and their item IDs are logged.
 
-Today this gives 2,572 rows: 1,963 U-M, 174 Michigan Medicine, and 435
-Other.
+Today this gives 3,822 rows: 1,963 U-M, 1,424 Michigan Medicine, and 435
+Other. These counts take each account's address to be the UniqName
+followed by `@med.umich.edu`, which is the address flow 248 searches
+for. The extract has the account's site user ID and not its address, so
+the dry run shows the real counts. 174 people already have that address
+in one of the other columns, and they get one row for it.
 
 #### tmCommunityRules from Groups
 
@@ -504,8 +601,10 @@ community because of the migration.
 
 #### tmPeople from People
 
-See phase 3. Renames: the calculated `Email` to `PreferredEmail` as plain
-text, `State_x002f_Province` to `StateProvince`,
+See phase 3. `TeamsAccount` keeps its name and stays a Person column.
+Renames: the calculated `Email`
+to `PreferredEmail` as plain text, `State_x002f_Province` to
+`StateProvince`,
 `Country_x002f_Region` to `CountryRegion`, `MREID` to `MichiganExperts`,
 `ORCID` to `OrcidId`, `Scopus` to `ScopusAuthorId`, `Twitter` to
 `XTwitter`, `Job_x0020_Rank` to `JobRank`, `PrimaryInvestigator` to `IsPrimaryInvestigator`,
@@ -526,15 +625,15 @@ today.
 #### Other renames
 
 - tmTeams: `Team_x0020_Drive` to `SharedDrive`, `Team_x0020_WebPage` to
-  `WebPage`, `Team_x0020_Calendar` to `TeamCalendar`,
+  `WebPage`, `Team_x0020_Calendar` to `Calendar`,
   `MCommunity_x0020_Group` to `McommunityGroup`, and `Team_x0020_Leader`
-  to `TeamLeader`. `Teams` to `TeamsAccount` as text: read the account's
+  to `Leader`. `Teams` to `TeamsAccount` as text: read the account's
   email address with `/_api/web/getuserbyid(<TeamsId>)?$select=Email`.
   `TeamMembersAccounts` is not copied.
-- tmGroups: `Group_x0020_Leader` to `GroupLeader`, `MCommunity_x0020_Group`
+- tmGroups: `Group_x0020_Leader` to `Leader`, `MCommunity_x0020_Group`
   to `McommunityGroup`, `Teams_x0020_Account` to `TeamsAccount` as the
   account's email address, read the same way as for tmTeams,
-  `Group_x0020_Drive` to `GroupDrive`, `Group_x0020_WebPage` to `WebPage`,
+  `Group_x0020_Drive` to `SharedDrive`, `Group_x0020_WebPage` to `WebPage`,
   `Meeting_x0020_Schedule` to `MeetingSchedule`, `GroupDisplayName` to
   `DisplayName`. `Sync`, `Programs`, and `Teams` are not copied; they
   become `GroupType` and community rules.
@@ -568,8 +667,9 @@ Reading source rows:
   lookup columns in `$select` and `$expand` or SharePoint returns a
   threshold error. Lookup IDs are also available without `$expand` as
   `<Column>Id`, which is enough for the migration.
-- Taxonomy values come back in the hidden note field, for example
-  `TaxKeywordTaxHTField`, as `Label|GUID;Label|GUID`.
+- Term store values come back on the column as a list of objects, each
+  with a `Label` and a `TermGuid`. They are also in a hidden note field,
+  for example `TaxKeywordTaxHTField`, as `Label|GUID;Label|GUID`.
 
 Creating or updating a target row:
 
@@ -589,10 +689,9 @@ Creating or updating a target row:
 - Multi-choice: `"GrantFeatures": {"__metadata":{"type":"Collection(Edm.String)"},"results":["Pilot"]}`.
 - URL column: `"Website": {"__metadata":{"type":"SP.FieldUrlValue"},"Url":"https://example.org","Description":"example.org"}`.
 - Dates: ISO 8601 strings in UTC as returned by the source read.
-- Taxonomy: write the hidden note field with the same `Label|GUID;` string
-  read from the source, in the same request. Alternatively call
-  `POST .../items(<id>)/ValidateUpdateListItem` with
-  `{"formValues":[{"FieldName":"TaxKeyword","FieldValue":"Label|GUID;Label|GUID"}],"bNewDocumentUpdate":false}`.
+- Research terms and tags: the new lists have no term store columns. Each
+  value becomes a row in `tmTaxonomyLinks` or `tmTagLinks`, such as
+  `{"TermId": 31, "ListName": "tmPeople", "ItemId": 412}`.
 
 Preserving created and modified metadata:
 
@@ -663,9 +762,9 @@ Throttling and batching:
   speeds up tmPeople and the bridge lists. Batching is an optimization, not
   a requirement.
 - Expect the full live run to take a few hours for the current volumes
-  (about 2,200 people, 4,900 email recipients, 2,700 application steps,
-  2,600 email addresses, 1,300 group memberships, 450 publications, and
-  several hundred event participant rows).
+  (about 2,200 people, 4,900 email recipients, 2,900 term and tag rows,
+  2,700 application steps, 2,600 email addresses, 1,300 group memberships,
+  450 publications, and several hundred event participant rows).
 
 ### Phase 6: verification
 
@@ -716,9 +815,17 @@ Run after every dry run and after the live run. Save the report to the
    `EmailRecipientsPeopleId` arrays.
 10. Accounts: every old `Assignee` and `Sender` value has a lookup value
     in the new list, and the ones that match nobody are listed by item ID.
-11. Spot checks: twenty randomly chosen rows per major list compared field
+    Every migrated person who had a Teams account has the same account
+    in `TeamsAccount` and a row for its address in `tmPersonEmails`.
+11. Terms and tags: the number of `tmTaxonomy` rows equals the number of
+    terms in `Migration/taxonomy.json`, and every term except the top ones
+    has a parent. For each migrated list, the number of `tmTaxonomyLinks`
+    and `tmTagLinks` rows equals the number of term store values on its
+    source rows. Values that got no row are listed by source list and item
+    ID.
+12. Spot checks: twenty randomly chosen rows per major list compared field
     by field in a side-by-side view in the migration console.
-12. Created, Modified, Author, and Editor: match on the spot-check rows.
+13. Created, Modified, Author, and Editor: match on the spot-check rows.
 
 ### Phase 7: cutover
 
@@ -758,8 +865,9 @@ copied back by hand, so keep the window short and verify before step 6.
 
 The migration creates the new lists, seeds reference data from a reviewed
 crosswalk, copies every row with a `LegacyKey`, fills bridge lists from
-multi-value lookups, turns milestone tables into step rows and group
-settings into community rules, preserves dates, authors, attachments,
+multi-value lookups, turns milestone tables into step rows, group
+settings into community rules, and term store values into term and tag
+rows, preserves dates, authors, attachments,
 and comments, and proves the result with counts before anything is switched
 over. Implement it list by list in the order given, running dry runs on the
 test site until verification is clean.
