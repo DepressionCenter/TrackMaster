@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/erd.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-07
+Last Modified: 2026-12-08
 Summary: Entity relationship diagrams for the new TrackMaster lists, showing each list's columns and lookups.
 Notes: See README file for documentation and full license information.
 
@@ -229,7 +229,7 @@ erDiagram
         Text BusinessPhone
         Text MobilePhone
         ChoiceMulti LockedFields "skipped by the directory sync"
-        Choice DailySummary "Email, Microsoft Teams, or Off"
+        Choice StaffNotificationPreference "Email, Microsoft Teams, or Off"
         YesNo IsCenterMember
         Date CenterMembershipJoinDate
         Date LastEventAttendanceDate

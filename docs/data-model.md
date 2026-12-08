@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/data-model.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-07
+Last Modified: 2026-12-08
 Summary: Target SharePoint list structure for TrackMaster, with every list, column, lookup, and the rename map from the current lists.
 Notes: See README file for documentation and full license information.
 
@@ -80,7 +80,7 @@ and link rows put them on any record.
 | (new) | | `tmProgramBudgetEntries` | Program Budget Entries | New child list; one row per budget or expense line, replacing the L1 to L9 columns |
 | Consultation Types | `Services` | `tmConsultationTypes` | Consultation Types | Hidden columns dropped |
 | Consultations | `Engagement History` | `tmConsultations` | Consultations | Program and Team become real lookups; a link to a project or application added |
-| Event Summary | `Event Attendance` | `tmEvents` | Events | Four multi-value lookups move to a bridge list |
+| Event Summary | `Event Attendance` | `tmEvents` | Event Summary | Four multi-value lookups move to a bridge list. The display name stays, because the Events calendar already has the name Events. |
 | (new) | | `tmEventParticipants` | Event Participants | New bridge list |
 | Events (calendar) | `Events` | `Events` (unchanged) | Events (unchanged) | Not changed; see [lists kept as they are](#lists-kept-as-they-are) |
 | Publications | `Publications` | `tmPublications` | Publications | Rename, plus a link to projects and applications |
@@ -377,10 +377,8 @@ keep their current internal name and type.
 | Assistant | `Assistant` | Lookup to tmPeople | | new | The person to contact when scheduling with this person, such as a PI's administrative assistant |
 | Manager | `Manager` | Lookup to tmPeople | | new | Staff only. The person this staff member reports to, entered by hand on the person screen because the U-M directory does not list managers. When a reminder rule says to tell the manager, this person's overdue to-dos are added to the manager's daily summary. For a person who works on two teams, this is whoever they report to, even when that is the other team's leader. |
 | Locked Fields | `LockedFields` | Choice, multi: Name, Contact Type, Job Title, Job Rank, Department, Organization, U-M School, Phone Numbers, Website and Profiles | | new | Fields the MCommunity and Office 365 sync flows must not change. The app checks the field here when someone edits it by hand, so a corrected job title stays corrected. |
-| Daily Summary | `DailySummary` | Choice: Email, Microsoft Teams, Off; default Email | | new | Staff only. How this person gets the daily message that lists their to-dos. |
+| Notification Preference (Staff Only) | `StaffNotificationPreference` | Choice: Email, Microsoft Teams, Off; default Email | | new | Staff only. How this person gets the daily message that lists their to-dos. |
 | Center Member | `IsCenterMember` | Yes/No | | `CenterMember` (calculated) | Set by the group sync from the center membership group |
-| Is Primary Investigator | `IsPrimaryInvestigator` | Yes/No | | `PrimaryInvestigator` | |
-| Is Study Team Member | `IsStudyTeamMember` | Yes/No | | `StudyTeamMember` | |
 | Last Event Attendance Date | `LastEventAttendanceDate` | Date | | `LastEventAttndanceDate` | Spelling fixed |
 | Internal Speaker | `InternalSpeaker` | Yes/No | | `Internal_x0020_speaker_x003f_` | |
 | External Speaker | `ExternalSpeaker` | Yes/No | | `External_x0020_Speaker_x003f_` | |
@@ -413,6 +411,8 @@ Dropped:
   rows in `tmTaxonomyLinks` and `tmTagLinks`.
 - `PrimaryPI` and `PrimaryLab`, because they are hard to keep current.
   They hold values for 17 and 4 people today.
+- `PrimaryInvestigator` and `StudyTeamMember`, the two Yes/No columns
+  that go with them. They are Yes for 4 and 3 people today.
 - `PrimaryTeamEngagement`, because people receive services from every core.
   858 people have a value today. For staff, `TeamMembers` on `tmTeams`
   records which teams they belong to, including a person on two teams. For
@@ -1049,10 +1049,17 @@ asks them to confirm, and reports that count consultation recipients leave
 those team members out the same way. Add a Staff Attendees column only if
 the center needs to report staff time.
 
-#### tmEvents (Events)
+#### tmEvents (Event Summary)
 
-Hosted events with summary and reporting data. Source: `Event Attendance`
-(170 rows), shown today as "Event Summary".
+Hosted events with their registrants, attendees, and reporting data.
+Source: `Event Attendance` (170 rows), shown today as "Event Summary".
+
+The list keeps the display name Event Summary. The internal calendar is
+already called Events and cannot be renamed, and SharePoint allows only
+one list with a name on a site. The two lists hold different things: the
+calendar shows what each team has going on and syncs with Outlook, and
+this list tracks the events the center hosts, with the people who
+registered and attended.
 
 | Display name | Internal name | Type | Required | Source | Notes |
 |---|---|---|---|---|---|
@@ -1623,7 +1630,8 @@ Two daily flows use these lists:
    the manager's message when a rule says to tell the manager and the
    assigned person has a manager. It
    sends each person one message, by email or in Microsoft Teams based on
-   their Daily Summary setting in `tmPeople`. Then it sets Last Sent Date
+   their Notification Preference setting in `tmPeople`. Then it sets Last
+   Sent Date
    and moves Next Reminder Date to the next Days Before date, to the next
    day when the to-do is overdue and the rule says to keep reminding, or
    clears it.

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/migration-plan.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-07
+Last Modified: 2026-12-08
 Summary: Step-by-step plan for migrating TrackMaster data from the current lists to the new tm lists through the SharePoint REST API, with field mappings and verification.
 Notes: See README file for documentation and full license information.
 
@@ -103,6 +103,13 @@ field-by-field transforms, verification, cutover, and rollback.
 
 ### Phase 1: create the lists
 
+The script [create-lists.js](../migration/create-lists.js) does this phase,
+except step 6. It also sets the two list permissions in step 4, so the
+administrator does not set them by hand. For step 7, it saves `lists.json`
+on the computer of the person who runs it. The
+[migration scripts page](../migration/README.md) says how to run it. The
+steps below describe what the script does.
+
 Create every list in the [rename map](data-model.md#list-rename-map). Create
 the lists without lookup columns, then add lookup columns once all lists
 exist. `tmAutomationRequests` and `tmTodos` are created like the others but
@@ -184,7 +191,8 @@ ones described under
 
 1. Create each person with every non-lookup column, `Organization`,
    `UmSchool`, and `AppointingDepartment`. These columns are not copied:
-   `PrimaryPI`, `PrimaryLab`, `PrimaryTeamEngagement`, `HomePhone`,
+   `PrimaryPI`, `PrimaryLab`, `PrimaryInvestigator`, `StudyTeamMember`,
+   `PrimaryTeamEngagement`, `HomePhone`,
    `FaxNumber`, `Address`, `_SysProfile`, the calculated `Email`,
    `AdditionalEmail1`, `AdditionalEmail2`, and the four term store
    columns, whose values become link rows in phase 5. The new
@@ -193,7 +201,8 @@ ones described under
    is a Person column in both lists. Write `TeamsAccountId` with the same
    site user ID, because the new list is on the same site. 1,424 people
    have an account today. `Assistant`,
-   `Manager`, and `LockedFields` start empty. `DailySummary` starts as Email. The U-M
+   `Manager`, and `LockedFields` start empty. `StaffNotificationPreference`
+   starts as Email. The U-M
    directory does not list managers, so the administrator enters them on
    the person screen after cutover.
 2. `Organization` resolution, in this order: if `SchoolAffiliation` maps to
@@ -607,8 +616,7 @@ to `PreferredEmail` as plain text, `State_x002f_Province` to
 `StateProvince`,
 `Country_x002f_Region` to `CountryRegion`, `MREID` to `MichiganExperts`,
 `ORCID` to `OrcidId`, `Scopus` to `ScopusAuthorId`, `Twitter` to
-`XTwitter`, `Job_x0020_Rank` to `JobRank`, `PrimaryInvestigator` to `IsPrimaryInvestigator`,
-`StudyTeamMember` to `IsStudyTeamMember`, `LastEventAttndanceDate` to
+`XTwitter`, `Job_x0020_Rank` to `JobRank`, `LastEventAttndanceDate` to
 `LastEventAttendanceDate`, `Internal_x0020_speaker_x003f_` to
 `InternalSpeaker`, `External_x0020_Speaker_x003f_` to `ExternalSpeaker`,
 `Earned_x0020_Media_x003f_` to `EarnedMedia`, `_SysVersion` to
