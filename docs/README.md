@@ -44,6 +44,14 @@ lives in the Depression Center knowledge base, linked at the end of this page.
 - [Migration scripts](../migration/README.md): the script that creates the
   new lists and columns on a SharePoint site, and how to run it.
 
+### TrackMaster app (planned)
+
+- [TrackMaster app plan](app-plan.md): the phases for building the app and
+  the two migration scripts, with the decisions, risks, and open
+  questions. Nothing in it is built yet.
+- [App design mockups](app-mockups/README.md): three design directions to
+  choose from, with made-up people and schools.
+
 ### Writing pages and skills
 
 - [Documentation template](doc-template.md): the starting structure for a new
