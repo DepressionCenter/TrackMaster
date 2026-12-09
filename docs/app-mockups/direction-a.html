@@ -4,7 +4,7 @@ This file is part of TrackMaster
 docs/app-mockups/direction-a.html
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-08
-Last Modified: 2026-12-08
+Last Modified: 2026-12-09
 Summary: Mockup of one design direction for the TrackMaster app, with made-up data.
 Notes: See README file for documentation and full license information.
 
@@ -208,7 +208,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         #tm-app .tm-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
         #tm-app .tm-grid-home { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
         #tm-app .tm-stack > * + * { margin-top: 1rem; }
-        #tm-app .tm-tablewrap { overflow-x: auto; }
+        /* position: relative keeps text that only screen readers read inside the scrolling box, so it cannot widen the page. */
+        #tm-app .tm-tablewrap { position: relative; overflow-x: auto; }
         #tm-app .tm-card-body + .tm-tablewrap { border-top: 1px solid var(--tm-rule); }
         #tm-app .tm-card-head .tm-hint { margin-top: 0; }
         #tm-app .tm-card-head .tm-count { margin-left: 0.25rem; font-weight: 600; }
@@ -359,6 +360,26 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         #tm-app .tm-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; font-size: 0.875rem; }
         #tm-app .tm-legend li { display: inline-flex; align-items: center; gap: 0.375rem; }
 
+        /* --- Consultations, events, programs, cycles, and applications --- */
+        #tm-app .tm-stats-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        #tm-app .tm-filterbar .tm-checkfield { display: flex; flex: 0 0 auto; align-items: center; gap: 0.5rem; min-height: 2.5rem; }
+        #tm-app .tm-checkfield label { font-size: 0.9375rem; font-weight: 600; color: var(--tm-blue); cursor: pointer; }
+        #tm-app .tm-summary { padding-top: 0.875rem; border-top: 1px solid var(--tm-rule); }
+        #tm-app .tm-summary p { margin-top: 0.25rem; max-width: 60rem; }
+        #tm-app .tm-rowmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin-top: 0.25rem; }
+        #tm-app .tm-ol { padding-left: 2.25rem; list-style: decimal; }
+        #tm-app .tm-ol li { padding: 0.375rem 0 0.375rem 0.25rem; border-bottom: 1px solid #e3e9ef; }
+        #tm-app .tm-ol li:last-child { border-bottom: 0; }
+        #tm-app .tm-cell-btn { margin-top: 0.375rem; }
+        /* The box for a new person sits under the box that picks a person, with a line that ties the two together. */
+        #tm-app .tm-newperson { padding-left: 0.75rem; border-left: 4px solid var(--tm-maize); }
+        #tm-app .tm-zoom-name { margin-top: 0.5rem; max-width: 16rem; }
+        #tm-app .tm-zoom-ready { font-weight: 600; color: var(--tm-blue); }
+        #tm-app .tm-dl-1 { grid-template-columns: minmax(0, 1fr); }
+        #tm-app .tm-nowrap { white-space: nowrap; }
+        #tm-app .tm-record .tm-actions-end { align-items: flex-end; }
+        #tm-app .tm-cell-btn { display: flex; width: fit-content; }
+
         /* --- Messages and dialogs --- */
         #tm-app .tm-status {
             position: fixed; right: 1rem; bottom: 1rem; z-index: 40; display: flex; align-items: flex-start; gap: 0.625rem;
@@ -376,6 +397,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             width: 34rem; max-width: calc(100vw - 2rem); max-height: calc(100vh - 2rem); padding: 0; background: #ffffff; color: var(--tm-text);
             border: 1px solid var(--tm-blue); border-radius: 6px; box-shadow: 0 16px 48px rgba(0, 39, 76, 0.3);
         }
+        #tm-app .tm-dialog-wide { width: 70rem; }
         #tm-app .tm-dialog::backdrop { background: rgba(0, 39, 76, 0.45); }
         #tm-app .tm-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--tm-rule); }
         #tm-app .tm-dialog-head h2 { font-size: 1.1875rem; }
@@ -549,10 +571,23 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var state = {
         lastHash: null,
         people: { text: '', type: '', member: '', org: '', special: null, view: 'all', sortKey: 'name', sortDir: 'ascending', custom: [] },
-        tabs: { person: 'overview', school: 'steps' },
+        tabs: defaultTabs(),
         p2pCycle: currentCycleId(),
-        schoolId: null,
+        stepsFor: null,        // The school year or application whose steps are on the screen.
+        consultationId: null,
+        eventId: null,
+        cycleId: null,
         paste: null,
+        zoom: null,
+        filters: defaultListFilters(),
+        // The column each list is sorted by. The People list keeps its own sort above.
+        sort: {
+            consultations: { key: 'date', dir: 'descending' },
+            eventsUpcoming: { key: 'date', dir: 'ascending' },
+            eventsPast: { key: 'date', dir: 'descending' },
+            programs: { key: 'name', dir: 'ascending' },
+            cycleApplications: { key: 'date', dir: 'descending' }
+        },
         dialog: { opener: null, openerId: '', submit: null },
         nextTodoId: 1000
     };
@@ -581,6 +616,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         mail: 'M3 6h18v12H3zM3 7l9 7 9-7',
         ban: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8',
         clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+        video: 'M3 7h12v10H3zM15 10.5l6-3v9l-6-3',
+        edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
         up: 'M6 14l6-7 6 7',
         down: 'M6 10l6 7 6-7',
         updown: 'M7 10l5-5 5 5M7 14l5 5 5-5'
@@ -589,8 +626,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // The pill style for each status word. A status with no style here gets the plain outline.
     var STATUS_KIND = {
         'Open': 'blue', 'In progress': 'blue', 'Applied': 'blue', 'Already in TrackMaster': 'blue', 'Speaker': 'blue',
-        'Completed': 'green', 'Accepted': 'green', 'Attended': 'green', 'New': 'green',
-        'Repeated in this list': 'warn', 'Needs an email': 'warn'
+        'Applications open': 'blue', 'In TrackMaster': 'blue', 'Registered': 'blue',
+        'Completed': 'green', 'Accepted': 'green', 'Attended': 'green', 'New': 'green', 'New U-M address': 'green',
+        'Repeated in this list': 'warn', 'Needs an email': 'warn', 'No email address': 'warn'
     };
 
     var NAV = [
@@ -601,7 +639,17 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     ];
 
     // A record screen marks the list it belongs to as the current item in the sidebar.
-    var NAV_PARENT = { person: 'people', school: 'p2p' };
+    var NAV_PARENT = { person: 'people', school: 'p2p', consultation: 'consultations', event: 'events', program: 'programs', cycle: 'programs', application: 'programs' };
+
+    // The statuses an application or project can have, in the order the status box lists them.
+    var APPLICATION_STATUSES = ['Inquiry', 'Applied', 'Accepted', 'Completed', 'Declined', 'Withdrawn'];
+
+    // The words that say which way a list is sorted, for text, dates, and numbers.
+    var SORT_WORDS = {
+        text: ['A to Z', 'Z to A'],
+        date: ['oldest first', 'newest first'],
+        number: ['smallest first', 'largest first']
+    };
 
     var PEOPLE_COLS = [
         { key: 'name', label: 'Name', up: 'A to Z', down: 'Z to A' },
@@ -681,6 +729,56 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return D.teams.filter(function (t) { return t.leaderId === me.id || t.memberIds.indexOf(me.id) !== -1; });
     }
 
+    // The tab each record screen opens on. An empty name means the first tab.
+    function defaultTabs() {
+        return { person: 'overview', school: 'steps', consultation: '', event: '', program: '', application: '' };
+    }
+
+    // The filters of the Consultations, Events, and Programs lists, and of the applications in one cycle.
+    function defaultListFilters() {
+        return {
+            consultations: { team: '', type: '', status: '', year: '', mine: false },
+            events: { program: '', team: '', year: '' },
+            programs: { team: '', tracks: '' },
+            cycle: { status: '' }
+        };
+    }
+
+    // A link to the screen for one row of a list, such as one consultation. Plain text when the row has no screen.
+    function rowLink(list, itemId, text) {
+        var hash = H.hashFor(list, itemId);
+        return hash ? '<a href="' + esc(hash) + '">' + esc(text) + '</a>' : esc(text);
+    }
+
+    // "a, b, and c" from a list of phrases.
+    function sentenceList(parts) {
+        if (parts.length < 3) { return parts.join(' and '); }
+        return parts.slice(0, -1).join(', ') + ', and ' + parts[parts.length - 1];
+    }
+
+    // Sets the text of an element only when it changes, so a screen reader does not read the same message twice.
+    function setText(id, text) {
+        var el = byId(id);
+        if (el && el.textContent !== text) { el.textContent = text; }
+    }
+
+    function byNewestDate(a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); }
+
+    function centerStaff() {
+        return D.people.filter(function (p) { return p.contactType === 'Center staff'; });
+    }
+
+    // The years that a list of rows has dates in, newest first, as choices for a Year filter.
+    function yearOptions(rows) {
+        var years = [];
+        rows.forEach(function (row) {
+            var year = row.date.slice(0, 4);
+            if (years.indexOf(year) === -1) { years.push(year); }
+        });
+        years.sort().reverse();
+        return [['', 'Any year']].concat(years.map(function (year) { return [year, year]; }));
+    }
+
     // Builds a list of rows. cols are the column headings, and each row is an array of cell HTML that the
     // caller has already made safe. options.headCol says which cell names the row, options.numCols lists
     // the columns that hold numbers, and options.wide or options.fit sets how narrow the list may get
@@ -708,7 +806,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // Builds one labeled form control. o has: id, label, type (text, date, number, select, textarea), value,
     // options for a select as [value, label] pairs, hint, required (the message to show when it is empty),
-    // and mark (false leaves out the word "optional").
+    // mark (false leaves out the word "optional"), and vh (more words for the label that only a screen reader reads).
     function field(o) {
         var describedBy = (o.hint ? o.id + '-hint ' : '') + o.id + '-error';
         var common = ' id="' + o.id + '" class="tm-input' + (o.cls ? ' ' + o.cls : '') + '" aria-describedby="' + describedBy + '"'
@@ -722,9 +820,172 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             control = '<input type="' + (o.type || 'text') + '"' + common + ' value="' + esc(o.value === undefined ? '' : o.value) + '" autocomplete="off">';
         }
         return '<div class="tm-field"><label class="tm-label" for="' + o.id + '">' + esc(o.label)
+            + (o.vh ? '<span class="tm-vh"> ' + esc(o.vh) + '</span>' : '')
             + (o.required || o.mark === false ? '' : ' <span class="tm-optional">(optional)</span>') + '</label>' + control
             + (o.hint ? '<p class="tm-hint" id="' + o.id + '-hint">' + esc(o.hint) + '</p>' : '')
             + '<p class="tm-error" id="' + o.id + '-error"></p></div>';
+    }
+
+    // A box that picks a person. Its second choice is "Add a new person", which shows one more box for a
+    // uniqname or an email address, so nobody has to leave a form to add someone. o has: id, label, value,
+    // required, hint, mark, and people (the people to offer, when the box should not offer everyone).
+    function personField(o) {
+        var list = (o.people || D.people).slice().sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+        var options = [['', 'Choose a person'], ['new', 'Add a new person']].concat(list.map(function (p) { return [p.id, p.name]; }));
+        return field({ id: o.id, label: o.label, type: 'select', value: o.value === undefined ? '' : o.value, options: options, required: o.required,
+            hint: o.hint, mark: o.mark, attrs: ' data-person-pick="' + o.id + '-newbox"' })
+            + '<div class="tm-newperson" id="' + o.id + '-newbox"' + (o.value === 'new' ? '' : ' hidden') + '>'
+            + field({ id: o.id + '-new', label: 'Uniqname or email address', vh: 'of the new person for ' + o.label,
+                hint: 'TrackMaster fills in the rest from the directory.', required: 'Type a uniqname or an email address, such as praman or praman@example.edu.' })
+            + '</div>';
+    }
+
+    // ### Lists with column headings that sort ###
+
+    // The Consultations, Events, and Programs screens, and the applications in one cycle, describe their
+    // columns once. A column has: key, label, cell (a function that returns the safe HTML for one row), head
+    // (true for the cell that names the row), and num (true for numbers). A column that can sort also has
+    // value (a function that returns what to sort by) and words ('text', 'date', or 'number').
+
+    // The rows of one list in the order its sort asks for. Empty values sort last.
+    function sortedItems(listKey, cols, items) {
+        var sort = state.sort[listKey];
+        var col = cols.filter(function (c) { return c.key === sort.key; })[0];
+        var direction = sort.dir === 'descending' ? -1 : 1;
+        var rows;
+        if (!col || !col.value) { return items.slice(); }
+        rows = items.map(function (item, i) {
+            var value = col.value(item);
+            return { item: item, i: i, value: typeof value === 'string' ? value.toLowerCase() : value };
+        });
+        rows.sort(function (a, b) {
+            if (a.value === b.value) { return a.i - b.i; }
+            if (a.value === '' || a.value === null) { return 1; }
+            if (b.value === '' || b.value === null) { return -1; }
+            return (a.value < b.value ? -1 : 1) * direction;
+        });
+        return rows.map(function (row) { return row.item; });
+    }
+
+    function sortableTableHtml(listKey, caption, cols, items) {
+        var sort = state.sort[listKey];
+        var html = '<div class="tm-tablewrap" role="region" tabindex="0" aria-label="' + esc(caption) + '"><table class="tm-table tm-table-wide">'
+            + '<caption class="tm-vh">' + esc(caption) + '. Use the column headings to sort.</caption><thead><tr>';
+        cols.forEach(function (col) {
+            var on = sort.key === col.key;
+            var cls = col.num ? ' class="tm-num"' : '';
+            if (!col.value) {
+                html += '<th scope="col"' + cls + '>' + esc(col.label) + '</th>';
+                return;
+            }
+            html += '<th scope="col"' + cls + (on ? ' aria-sort="' + sort.dir + '"' : '') + '><button type="button" class="tm-sort" id="tm-lsort-' + listKey + '-' + col.key
+                + '" data-action="sort-list" data-list="' + listKey + '" data-key="' + col.key + '">' + esc(col.label)
+                + icon(on ? (sort.dir === 'ascending' ? 'up' : 'down') : 'updown') + '</button></th>';
+        });
+        html += '</tr></thead><tbody>';
+        sortedItems(listKey, cols, items).forEach(function (item) {
+            html += '<tr>';
+            cols.forEach(function (col) {
+                var cls = col.num ? ' class="tm-num"' : '';
+                html += col.head ? '<th scope="row"' + cls + '>' + col.cell(item) + '</th>' : '<td' + cls + '>' + col.cell(item) + '</td>';
+            });
+            html += '</tr>';
+        });
+        return html + '</tbody></table></div>';
+    }
+
+    // " Sorted by date, newest first." for the count above a list. Empty when the list has fewer than 2 rows.
+    function sortSentence(listKey, cols, count) {
+        var sort = state.sort[listKey];
+        var col = cols.filter(function (c) { return c.key === sort.key; })[0];
+        if (count < 2 || !col || !col.value) { return ''; }
+        return ' Sorted by ' + col.label.toLowerCase() + ', ' + SORT_WORDS[col.words || 'text'][sort.dir === 'ascending' ? 0 : 1] + '.';
+    }
+
+    // One filter of a list, as a labeled box. The change handler reads the list and the filter from data-lfilter.
+    function filterField(id, label, listKey, key, options) {
+        return field({ id: id, label: label, type: 'select', value: state.filters[listKey][key], mark: false,
+            attrs: ' data-lfilter="' + listKey + '.' + key + '"', options: options });
+    }
+
+    function clearFiltersButton(listKey) {
+        return '<button type="button" class="tm-btn" id="tm-clear-' + listKey + '" data-action="clear-list-filters" data-list="' + listKey + '">Clear filters</button>';
+    }
+
+    // Draws one list again after a filter or a sort changes, and keeps the keyboard focus on the control
+    // the person used. LIST_REFRESH is filled in after the list screens are defined.
+    var LIST_REFRESH = {};
+
+    function refreshList(listKey, focusId) {
+        var activeId = document.activeElement ? document.activeElement.id : '';
+        var target;
+        if (!has(LIST_REFRESH, listKey)) { return; }
+        LIST_REFRESH[listKey]();
+        target = byId(focusId || activeId);
+        if (target && target !== document.activeElement) { target.focus(); }
+    }
+
+    function sortList(listKey, key) {
+        var sort = state.sort[listKey];
+        if (!sort || !key) { return; }
+        sort.dir = sort.key === key && sort.dir === 'ascending' ? 'descending' : 'ascending';
+        sort.key = key;
+        refreshList(listKey, 'tm-lsort-' + listKey + '-' + key);
+    }
+
+    function clearListFilters(listKey) {
+        var count, button;
+        if (!has(state.filters, listKey)) { return; }
+        state.filters[listKey] = defaultListFilters()[listKey];
+        renderScreen(false);
+        button = byId('tm-clear-' + listKey);
+        if (button) { button.focus(); }
+        count = main.querySelector('.tm-listcount');
+        announce('Cleared the filters.' + (count ? ' ' + count.textContent : ''));
+    }
+
+    // "a" or "an", for a word such as "application" or "project".
+    function article(word) { return /^[aeiou]/i.test(word) ? 'an ' : 'a '; }
+
+    // The words for the rows of a program: applications, projects, or schools.
+    function applicationWords(program) {
+        if (program.type === 'Project') { return { one: 'project', many: 'projects' }; }
+        if (program.tracks === 'Organizations') { return { one: 'school', many: 'schools' }; }
+        return { one: 'application', many: 'applications' };
+    }
+
+    function applicationTitle(a) {
+        if (a.orgId) { return orgName(a.orgId) + (a.cycleId ? ', ' + H.cycle(a.cycleId).label : ''); }
+        return a.title || a.projectName || H.program(a.programId).name;
+    }
+
+    function consultationName(c) { return H.consultationType(c.typeId).name + ' with ' + H.person(c.piId).name; }
+
+    // The date is part of the link for a screen reader, because two consultations can have the same type.
+    function consultationLink(c) {
+        return '<a href="' + esc(H.hashFor('consultations', c.id)) + '">' + esc(H.consultationType(c.typeId).name)
+            + '<span class="tm-vh">, ' + esc(H.formatDate(c.date)) + '</span></a>';
+    }
+
+    function peopleLinks(ids) {
+        return ids.map(function (id) { return personLink(H.person(id)); }).join(', ');
+    }
+
+    // The statuses that end an application, so it has no next step.
+    var CLOSED_STATUSES = ['Completed', 'Declined', 'Withdrawn'];
+
+    function nextStepHtml(a) {
+        var next = H.nextStep(a.id);
+        if (CLOSED_STATUSES.indexOf(a.status) !== -1) { return none('None, ' + H.statusLabel(a).toLowerCase()); }
+        if (!next) { return none('Every step is done'); }
+        return '<span class="tm-cell-title">' + esc(next.step.name) + '</span>' + (next.needs ? pill(next.needs, 'warn', 'warn') : (next.due ? duePill(next.due) : ''));
+    }
+
+    function todosTableHtml(todos, caption, emptyText) {
+        if (!todos.length) { return emptyHtml(emptyText); }
+        return tableHtml(caption, ['To-do', 'Due', 'For', 'Came from'], todos.map(function (t) {
+            return [esc(t.title), duePill(t.due) + '<span class="tm-cell-sub">' + esc(H.formatDate(t.due)) + '</span>', esc(todoOwner(t)), esc(t.source)];
+        }));
     }
 
     // ### Messages ###
@@ -920,10 +1181,16 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     function renderScreen(moveFocus) {
         var route = parseRoute();
         var build = has(SCREENS, route.name) ? SCREENS[route.name] : screenUnknown;
+        var elsewhere = redirectFor(route);
         var screen;
+        if (elsewhere) {
+            // Replacing the address keeps the Back button working. The change draws the other screen.
+            window.location.replace('#' + elsewhere);
+            return;
+        }
         if (window.location.hash !== state.lastHash) {
-            state.tabs.person = 'overview';
-            state.tabs.school = 'steps';
+            state.tabs = defaultTabs();
+            state.filters.cycle.status = '';
         }
         state.lastHash = window.location.hash;
         screen = build(route);
@@ -958,17 +1225,35 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         };
     }
 
-    // The mockup leaves out four list screens. Each one says so.
+    // The mockup leaves out the Organizations list screen, and that screen says so.
     function screenNotBuilt(label) {
         return function () {
             return {
                 title: label,
                 crumbs: [{ label: label }],
                 html: headHtml(label, '', '') + '<div class="tm-callout">' + icon('info') + '<p class="tm-callout-text">The ' + esc(label)
-                    + ' screen is not part of this mockup. The mockup has Home, To-dos, People, Peer-to-Peer, Reports, and Add people.</p></div>'
+                    + ' screen is not part of this mockup. Choose another screen in the menu.</p></div>'
                     + '<p><a href="#home">Go to Home</a></p>'
             };
         };
+    }
+
+    // A Peer-to-Peer school year and a Peer-to-Peer school have their own screens, so the address of
+    // their cycle or application opens that screen. Returns '' when the address needs no change.
+    function redirectFor(route) {
+        var cycle, application;
+        if (route.name === 'cycle' && route.id !== null) {
+            cycle = H.cycle(route.id);
+            if (cycle && cycle.programId === P2P_PROGRAM_ID) {
+                state.p2pCycle = cycle.id;
+                return 'p2p';
+            }
+        }
+        if (route.name === 'application' && route.id !== null) {
+            application = H.application(route.id);
+            if (application && application.programId === P2P_PROGRAM_ID) { return 'school/' + application.id; }
+        }
+        return '';
     }
 
     // ### Home ###
@@ -997,18 +1282,18 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         if (link && link.list === 'consultations') {
             consultation = H.consultation(link.itemId);
             person = consultation ? H.person(consultation.piId) : null;
-            if (person) { return '<a href="#person/' + person.id + '">Consultation with ' + esc(person.name) + '</a>'; }
+            if (person) { return rowLink('consultations', consultation.id, 'Consultation with ' + person.name); }
         }
         if (link && link.list === 'applications') {
             application = H.application(link.itemId);
             if (application && application.orgId) {
-                return '<a href="#school/' + application.id + '">' + esc(orgName(application.orgId) + ', ' + H.cycle(application.cycleId).label) + '</a>';
+                return rowLink('applications', application.id, orgName(application.orgId) + ', ' + H.cycle(application.cycleId).label);
             }
-            if (application && application.personId) { return personLink(H.person(application.personId)); }
+            if (application) { return rowLink('applications', application.id, applicationTitle(application)); }
         }
         if (link && link.list === 'events') {
             event = H.event(link.itemId);
-            if (event) { return '<a href="#events">' + esc(event.title) + '</a>'; }
+            if (event) { return rowLink('events', event.id, event.title); }
         }
         return none('Nothing linked');
     }
@@ -1028,7 +1313,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var recentRows = recentPeople().map(function (r) {
             return [
                 '<span class="tm-cell-person">' + avatar(r.person.name) + personLink(r.person) + '</span>',
-                esc(H.consultationType(r.consultation.typeId).name) + '<span class="tm-cell-sub">' + esc(H.formatDate(r.consultation.date)) + '</span>'
+                consultationLink(r.consultation) + '<span class="tm-cell-sub">' + esc(H.formatDate(r.consultation.date)) + '</span>'
             ];
         });
         var html = headHtml('Home', 'Signed in as ' + me.name + '. Today is ' + H.formatDate(D.today) + '.', '');
@@ -1046,6 +1331,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             + '<button type="button" class="tm-btn" id="tm-home-add-person" data-action="add-person">' + icon('addperson') + 'Add a person</button>'
             + '<button type="button" class="tm-btn" id="tm-home-add-consultation" data-action="add-consultation">' + icon('chat') + 'Add a consultation</button>'
             + '<a class="tm-btn" href="#p2p">' + icon('school') + 'Peer-to-Peer schools</a>'
+            + '<a class="tm-btn" href="#events">' + icon('calendar') + 'Events</a>'
+            + '<a class="tm-btn" href="#programs">' + icon('program') + 'Programs</a>'
             + '<a class="tm-btn" href="#add-people">' + icon('copy') + 'Add people from a spreadsheet</a>'
             + '</div></div></div>';
 
@@ -1475,8 +1762,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     function historyTitle(row) {
         var title = esc(row.title);
-        var application = row.list === 'applications' ? H.application(row.itemId) : null;
-        if (application && application.orgId) { title = '<a href="#school/' + application.id + '">' + title + '</a>'; }
+        var hash = H.hashFor(row.list, row.itemId);
+        // The date is part of the link for a screen reader, because two rows can have the same title.
+        if (hash) { title = '<a href="' + esc(hash) + '">' + title + '<span class="tm-vh">, ' + esc(historyDate(row)) + '</span></a>'; }
         return '<span class="tm-cell-title">' + title + '</span><span class="tm-cell-sub">' + esc(row.detail) + '</span>';
     }
 
@@ -1540,11 +1828,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             if (c.followUpDate) {
                 follow = esc(H.formatDate(c.followUpDate)) + (c.status === 'Open' ? '<span class="tm-cell-sub">' + esc(H.dueLabel(c.followUpDate)) + '</span>' : '');
             }
-            return [esc(H.formatDate(c.date)), esc(type.name), esc(H.team(type.teamId).name) + '<span class="tm-cell-sub">Led by ' + esc(H.person(c.assigneeId).name) + '</span>',
+            return [esc(H.formatDate(c.date)), consultationLink(c), esc(H.team(type.teamId).name) + '<span class="tm-cell-sub">Led by ' + esc(H.person(c.assigneeId).name) + '</span>',
                 esc(c.summary), follow, statusPill(c.status)];
         });
         eventRows = byKind.Event.map(function (row) {
-            return [esc(H.formatDate(row.date)), esc(row.title), esc(H.event(row.itemId).location), statusPill(row.status)];
+            return [esc(H.formatDate(row.date)), rowLink('events', row.itemId, row.title), esc(H.event(row.itemId).location), statusPill(row.status)];
         });
         programRows = byKind.Program.map(function (row) {
             return [esc(H.formatDate(row.date)), historyTitle(row), statusPill(row.status)];
@@ -1577,12 +1865,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // ### Dialogs ###
 
     // Opens the one dialog with a form in it. onSubmit may return { text, kind } for the message to show
-    // after the dialog closes. Without it, the message says that nothing was saved.
-    function openDialog(opener, title, bodyHtml, submitLabel, onSubmit) {
+    // after the dialog closes, or false to keep the dialog open. Without it, the message says that nothing
+    // was saved. options.wide makes room for a list with many columns.
+    function openDialog(opener, title, bodyHtml, submitLabel, onSubmit, options) {
         var first;
         state.dialog.opener = opener || null;
         state.dialog.openerId = opener && opener.id ? opener.id : '';
         state.dialog.submit = onSubmit || null;
+        dialog.className = 'tm-dialog' + (options && options.wide ? ' tm-dialog-wide' : '');
         byId('tm-dialog-title').textContent = title;
         byId('tm-dialog-body').innerHTML = bodyHtml;
         byId('tm-dialog-submit').textContent = submitLabel;
@@ -1621,7 +1911,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var firstEmpty = null;
         var result;
         for (var i = 0; i < required.length; i++) {
-            var empty = !String(required[i].value).trim();
+            // The box for a new person only needs a value while it is showing.
+            var empty = !required[i].closest('[hidden]') && !String(required[i].value).trim();
             byId(required[i].id + '-error').textContent = empty ? required[i].getAttribute('data-required') : '';
             if (empty) {
                 required[i].setAttribute('aria-invalid', 'true');
@@ -1635,6 +1926,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return;
         }
         result = state.dialog.submit ? state.dialog.submit() : null;
+        if (result === false) { return; }
         closeDialog();
         announce(result && result.text ? result.text : MOCK_ONLY, result ? result.kind : '');
     }
@@ -1648,7 +1940,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var p = personId ? H.person(personId) : null;
         var body = p
             ? '<p>For <strong>' + esc(p.name) + '</strong>' + (p.jobTitle ? ', ' + esc(p.jobTitle) : '') + '.</p>'
-            : field({ id: 'tm-f-person', label: 'Person', type: 'select', value: '', options: peopleOptions('Choose a person'), required: 'Choose the person the consultation was with.' });
+            : personField({ id: 'tm-f-person', label: 'Lead researcher', hint: 'The person the consultation is for.',
+                required: 'Choose the lead researcher, or choose Add a new person.' });
         body += '<div class="tm-field-row">'
             + field({ id: 'tm-f-date', label: 'Date', type: 'date', value: D.today, required: 'Choose the date of the consultation.' })
             + field({ id: 'tm-f-type', label: 'Consultation type', type: 'select', value: D.consultationTypes[0].id, mark: false,
@@ -1661,15 +1954,117 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         openDialog(opener, 'Add a consultation', body, 'Save consultation');
     }
 
-    function dialogAddProgram(opener, personId) {
-        var p = H.person(personId);
-        var programs = D.programs.filter(function (program) { return program.tracks === 'People'; });
-        var body = '<p>For <strong>' + esc(p ? p.name : '') + '</strong>.</p>'
-            + field({ id: 'tm-f-program', label: 'Program', type: 'select', value: programs[0].id, mark: false, options: programs.map(function (program) { return [program.id, program.name]; }) })
-            + field({ id: 'tm-f-title', label: 'Project or proposal title' })
-            + field({ id: 'tm-f-status', label: 'Status', type: 'select', value: 'Inquiry', mark: false, options: [['Inquiry', 'Inquiry'], ['Applied', 'Applied'], ['Accepted', 'Accepted']] })
-            + field({ id: 'tm-f-notes', label: 'Notes', type: 'textarea', rows: 3 });
-        openDialog(opener, 'Add to a program', body, 'Add to program');
+    function peoplePrograms() {
+        return D.programs.filter(function (program) { return program.tracks === 'People'; });
+    }
+
+    // The form that adds an application or a project. o has one of: personId (the applicant, when the form
+    // opens from a person), cycleId (when it opens from a cycle), or programId (a program with no cycles).
+    function dialogAddApplication(opener, o) {
+        var person = o.personId ? H.person(o.personId) : null;
+        var cycle = o.cycleId ? H.cycle(o.cycleId) : null;
+        var program = cycle ? H.program(cycle.programId) : (o.programId ? H.program(o.programId) : null);
+        var words = program ? applicationWords(program) : { one: 'application', many: 'applications' };
+        var article = words.one === 'application' ? 'an ' : 'a ';
+        var programs = peoplePrograms();
+        var body = program ? '<p>For <strong>' + esc(cycle ? cycle.name : program.name) + '</strong>.</p>' : '';
+        body += personField({ id: 'tm-f-applicant', label: 'Applicant', value: person ? person.id : '', required: 'Choose the applicant, or choose Add a new person.' });
+        if (!program) {
+            body += field({ id: 'tm-f-program', label: 'Program', type: 'select', value: programs[0].id, mark: false,
+                options: programs.map(function (row) { return [row.id, row.name]; }) });
+        }
+        body += field({ id: 'tm-f-title', label: 'Title', hint: 'Such as Text message check-ins after a clinic visit.', required: 'Type a title for the ' + words.one + '.' })
+            + '<div class="tm-field-row">'
+            + field({ id: 'tm-f-requested', label: 'Amount requested, in dollars', type: 'number', attrs: ' min="0" step="1" inputmode="numeric"' })
+            + field({ id: 'tm-f-status', label: 'Status', type: 'select', value: 'Inquiry', mark: false,
+                options: [['Inquiry', 'Inquiry'], ['Applied', 'Applied'], ['Accepted', program && program.type === 'Project' ? 'In progress' : 'Accepted']] })
+            + '</div>'
+            + personField({ id: 'tm-f-assignee', label: 'Assigned to', value: me.id, people: centerStaff(), mark: false });
+        openDialog(opener, 'Add ' + article + words.one, body, 'Add ' + words.one);
+    }
+
+    function dialogEditConsultation(opener, c) {
+        var body = '<div class="tm-field-row">'
+            + field({ id: 'tm-f-date', label: 'Date', type: 'date', value: c.date, required: 'Choose the date of the consultation.' })
+            + field({ id: 'tm-f-type', label: 'Consultation type', type: 'select', value: c.typeId, mark: false,
+                options: D.consultationTypes.map(function (t) { return [t.id, t.name]; }) })
+            + '</div>'
+            + personField({ id: 'tm-f-person', label: 'Lead researcher', value: c.piId, required: 'Choose the lead researcher, or choose Add a new person.' })
+            + field({ id: 'tm-f-attended', label: 'Who attended', value: c.attendeeIds.map(function (id) { return H.person(id).name; }).join(', '),
+                hint: 'Type the names with a comma between them.', required: 'Type the name of at least one person who attended.' })
+            + personField({ id: 'tm-f-assignee', label: 'Led by', value: c.assigneeId, people: centerStaff(), mark: false })
+            + '<div class="tm-field-row">'
+            + field({ id: 'tm-f-status', label: 'Status', type: 'select', value: c.status, mark: false, options: [['Open', 'Open'], ['Completed', 'Completed']] })
+            + field({ id: 'tm-f-follow', label: 'Follow-up date', type: 'date', value: c.followUpDate || '' })
+            + '</div>'
+            + field({ id: 'tm-f-notes', label: 'Summary', type: 'textarea', rows: 4, value: c.summary });
+        openDialog(opener, 'Edit this consultation', body, 'Save changes');
+    }
+
+    function dialogFollowUpTodo(opener, c) {
+        var type = H.consultationType(c.typeId).name;
+        var owners = [['me', 'Me']].concat(myTeams().map(function (t) { return [t.id, 'The ' + t.name + ' team']; }));
+        openDialog(opener, 'Add a follow-up to-do',
+            '<p>For the consultation <strong>' + esc(consultationName(c)) + '</strong> on ' + esc(H.formatDate(c.date)) + '.</p>'
+            + field({ id: 'tm-f-todo', label: 'To-do', value: 'Follow up with ' + H.person(c.piId).name + ' about ' + type.charAt(0).toLowerCase() + type.slice(1),
+                required: 'Type what you need to do.' })
+            + '<div class="tm-field-row">'
+            + field({ id: 'tm-f-due', label: 'Due date', type: 'date', value: c.followUpDate || D.today, required: 'Choose the date the to-do is due.' })
+            + field({ id: 'tm-f-owner', label: 'For', type: 'select', value: 'me', mark: false, options: owners })
+            + '</div>',
+            'Add to-do');
+    }
+
+    function dialogStartProject(opener, c) {
+        var programs = peoplePrograms();
+        var project = programs.filter(function (program) { return program.type === 'Project'; })[0] || programs[0];
+        openDialog(opener, 'Start a project from this consultation',
+            '<p>From the consultation <strong>' + esc(consultationName(c)) + '</strong> on ' + esc(H.formatDate(c.date)) + '. TrackMaster links the two.</p>'
+            + field({ id: 'tm-f-program', label: 'Program', type: 'select', value: project.id, mark: false, options: programs.map(function (row) { return [row.id, row.name]; }) })
+            + field({ id: 'tm-f-title', label: 'Title', hint: 'Such as Sleep diary data pipeline.', required: 'Type a title for the project.' })
+            + personField({ id: 'tm-f-assignee', label: 'Assigned to', value: c.assigneeId, people: centerStaff(), mark: false }),
+            'Start project');
+    }
+
+    function dialogAddEvent(opener) {
+        var programs = [['', 'No program']].concat(D.programs.map(function (program) { return [program.id, program.name]; }));
+        openDialog(opener, 'Add an event',
+            field({ id: 'tm-f-title', label: 'Title', required: 'Type a title for the event.' })
+            + field({ id: 'tm-f-date', label: 'Date', type: 'date', value: D.today, required: 'Choose the date of the event.' })
+            + '<div class="tm-field-row">'
+            + field({ id: 'tm-f-start', label: 'Start time', type: 'time' })
+            + field({ id: 'tm-f-end', label: 'End time', type: 'time' })
+            + '</div>'
+            + field({ id: 'tm-f-location', label: 'Location', hint: 'Such as Rachel Upjohn Building or Online (Zoom).' })
+            + '<div class="tm-field-row">'
+            + field({ id: 'tm-f-program', label: 'Program', type: 'select', value: '', mark: false, options: programs })
+            + field({ id: 'tm-f-team', label: 'Team', type: 'select', value: myTeams()[0].id, mark: false, options: D.teams.map(function (t) { return [t.id, t.name]; }) })
+            + '</div>',
+            'Add event');
+    }
+
+    function dialogAddParticipant(opener, e) {
+        openDialog(opener, 'Add a participant',
+            '<p>For <strong>' + esc(e.title) + '</strong> on ' + esc(H.formatDate(e.date)) + '.</p>'
+            + personField({ id: 'tm-f-participant', label: 'Person', required: 'Choose the person to add, or choose Add a new person.' })
+            + field({ id: 'tm-f-role', label: 'Role', type: 'select', value: 'Participant', mark: false,
+                options: [['Participant', 'Participant'], ['Speaker', 'Speaker'], ['Vendor', 'Vendor']] }),
+            'Add participant');
+    }
+
+    function dialogAddCycle(opener, program) {
+        var word = program.cycleWord || 'cycle';
+        var last = H.cyclesForProgram(program.id)[0];
+        openDialog(opener, 'Add a ' + word,
+            '<p>For <strong>' + esc(program.name) + '</strong>.</p>'
+            + field({ id: 'tm-f-name', label: 'Name', hint: last ? 'The last ' + word + ' is ' + last.name + '.' : '', required: 'Type a name for the ' + word + '.' })
+            + '<div class="tm-field-row">'
+            + field({ id: 'tm-f-opening', label: 'Opening date', type: 'date' })
+            + field({ id: 'tm-f-closing', label: 'Closing date', type: 'date' })
+            + '</div>'
+            + field({ id: 'tm-f-decision', label: 'Decision date', type: 'date' })
+            + '<div class="tm-checkrow"><input type="checkbox" id="tm-f-copy-steps" checked><label for="tm-f-copy-steps">Copy the steps from the last ' + esc(word) + '</label></div>',
+            'Add ' + word);
     }
 
     function dialogAddPerson(opener) {
@@ -1919,10 +2314,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             + esc(value === undefined || value === null ? '' : value) + '"></div>';
     }
 
-    function schoolStepsHtml(a) {
+    function schoolStepsHtml(a, label) {
         var rows = H.stepsForApplication(a.id);
         var next = H.nextStep(a.id);
-        var html = '<ol class="tm-steps" aria-label="Steps for this school year">';
+        var html = '<ol class="tm-steps" aria-label="' + esc(label || 'Steps for this school year') + '">';
         rows.forEach(function (row, i) {
             var id = row.step.id;
             html += '<li class="' + stepClass(row) + '" id="tm-step-' + id + '"><div class="tm-step-check">'
@@ -1970,7 +2365,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         });
         var html, facts;
 
-        state.schoolId = a.id;
+        state.stepsFor = a.id;
 
         facts = dlRow('District', path[1] ? esc(path[1]) : none('Not recorded'))
             + dlRow('Intermediate school district', path[2] ? esc(path[2]) : none('Not recorded'))
@@ -1990,7 +2385,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             + '<p class="tm-pills">' + statusPill(a.status) + (org.level ? pill(org.level + ' school', '') : '') + '</p></div></div>'
             + '<div class="tm-actions"><button type="button" class="tm-btn" id="tm-school-add-person" data-action="add-school-person">' + icon('addperson') + 'Add a person</button>'
             + '<button type="button" class="tm-btn" id="tm-school-add-file" data-action="add-file">' + icon('plus') + 'Add a file</button></div>'
-            + '<div class="tm-progress tm-record-wide" id="tm-school-progress">' + schoolProgressHtml(a) + '</div>'
+            + '<div class="tm-progress tm-record-wide" id="tm-steps-progress">' + schoolProgressHtml(a) + '</div>'
             + '<dl class="tm-facts">' + facts + '</dl></div>';
 
         html += tabsHtml('school', 'Sections for this school year', [
@@ -2001,7 +2396,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 '<button type="button" class="tm-btn" data-action="add-school-person">' + icon('addperson') + 'Add a person</button>')
                 + cardHtml(peopleRows.length ? tableHtml('People for ' + org.name + ' in ' + cycle.label, ['Name', 'Role this year', 'Job title', 'Email', 'Phone'], peopleRows)
                     : emptyHtml('No people yet for this school year. Choose Add a person to add the first one.')) },
-            { key: 'money', label: 'Money', count: moneyCountText(a), html: '<div class="tm-stack" id="tm-school-money">' + schoolMoneyHtml(a) + '</div>' },
+            { key: 'money', label: 'Money', count: moneyCountText(a), html: '<div class="tm-stack" id="tm-steps-money">' + schoolMoneyHtml(a) + '</div>' },
             { key: 'files', label: 'Files', count: files.length, html: panelHead('Files', addFileButton()) + cardHtml(filesHtml(files)) }
         ]);
 
@@ -2012,11 +2407,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         };
     }
 
-    // Updates the parts of the school year screen that depend on the steps, without drawing the checkboxes
-    // and number boxes again. That keeps the keyboard focus where the person left it.
-    function updateSchoolView(a) {
+    // Updates the parts of the school year or application screen that depend on the steps, without drawing
+    // the checkboxes and number boxes again. That keeps the keyboard focus where the person left it.
+    function updateStepsView(a) {
         var rows = H.stepsForApplication(a.id);
         var next = H.nextStep(a.id);
+        var group = a.programId === P2P_PROGRAM_ID ? 'school' : 'application';
         rows.forEach(function (row) {
             var id = row.step.id;
             if (!byId('tm-step-' + id)) { return; }
@@ -2024,10 +2420,15 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             byId('tm-step-when-' + id).textContent = stepWhenText(row);
             byId('tm-step-status-' + id).innerHTML = stepStatusHtml(row, !!next && next.step.id === id);
         });
-        byId('tm-school-progress').innerHTML = schoolProgressHtml(a);
-        byId('tm-tabcount-school-steps').textContent = stepsCountText(a);
-        byId('tm-tabcount-school-money').textContent = moneyCountText(a);
-        byId('tm-school-money').innerHTML = schoolMoneyHtml(a);
+        byId('tm-steps-progress').innerHTML = schoolProgressHtml(a);
+        setText('tm-tabcount-' + group + '-steps', stepsCountText(a));
+        setText('tm-tabcount-' + group + '-money', moneyCountText(a));
+        byId('tm-steps-money').innerHTML = group === 'school' ? schoolMoneyHtml(a) : applicationMoneyHtml(a);
+    }
+
+    // One step of the program that an application belongs to.
+    function stepFor(a, stepId) {
+        return H.stepsForProgram(a.programId).filter(function (s) { return s.id === stepId; })[0] || null;
     }
 
     // The saved row for one step of a school year. Makes the row when the school has none yet.
@@ -2042,8 +2443,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // Checks or unchecks a step. The app warns about an earlier open step and still checks this one.
     function toggleStep(stepId, checked) {
-        var a = H.application(state.schoolId);
-        var step = H.p2pStep(stepId);
+        var a = H.application(state.stepsFor);
+        var step = a ? stepFor(a, stepId) : null;
         var saved, row, earlier, message;
         var warning = '';
         if (!a || !step) { return; }
@@ -2059,7 +2460,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         } else {
             delete saved.done;
         }
-        updateSchoolView(a);
+        updateStepsView(a);
         byId('tm-steps-warning').innerHTML = warning
             ? '<div class="tm-callout tm-callout-warn">' + icon('warn') + '<p class="tm-callout-text">' + esc(warning) + '</p></div>' : '';
         row = stepRowFor(a.id, stepId);
@@ -2088,8 +2489,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // Records the number or the amount for a step. key is 'number' or 'amount'.
     function setStepValue(stepId, key, raw) {
-        var a = H.application(state.schoolId);
-        var step = H.p2pStep(stepId);
+        var a = H.application(state.stepsFor);
+        var step = a ? stepFor(a, stepId) : null;
         var text = String(raw).trim();
         var saved, value, left, message;
         if (!a || !step) { return; }
@@ -2105,7 +2506,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 : 'Recorded ' + value + ' for ' + step.numberLabel + ' in "' + step.name + '".';
         }
         if (key === 'amount') { syncExpense(a, step, saved); }
-        updateSchoolView(a);
+        updateStepsView(a);
         left = H.budgetFor(a.id).left;
         if (key === 'amount' && left < 0) {
             announce(message + ' The school has now spent ' + H.formatMoney(-left) + ' more than it was given. Check the amount, or add the money given on the Money tab.', 'warn');
@@ -2512,6 +2913,712 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return { title: 'Reports', crumbs: [{ label: 'Reports' }], html: html };
     }
 
+    // ### Consultations ###
+
+    function dateCell(iso) { return '<span class="tm-nowrap">' + esc(H.formatDate(iso)) + '</span>'; }
+
+    // The follow-up date, with its due label while the consultation is open.
+    function followUpHtml(c) {
+        if (!c.followUpDate) { return none('None'); }
+        return '<span class="tm-cell-title tm-nowrap">' + esc(H.formatDate(c.followUpDate)) + '</span>' + (c.status === 'Open' ? duePill(c.followUpDate) : '');
+    }
+
+    var CONSULTATION_COLS = [
+        { key: 'date', label: 'Date', words: 'date', value: function (c) { return c.date; }, cell: function (c) { return dateCell(c.date); } },
+        { key: 'type', label: 'Consultation type', head: true, value: function (c) { return H.consultationType(c.typeId).name; }, cell: consultationLink },
+        { key: 'team', label: 'Team', value: function (c) { return H.teamForConsultation(c.id).name; }, cell: function (c) { return esc(H.teamForConsultation(c.id).name); } },
+        { key: 'lead', label: 'Lead researcher', value: function (c) { return H.person(c.piId).name; }, cell: function (c) { return personLink(H.person(c.piId)); } },
+        { key: 'attended', label: 'Who attended', cell: function (c) { return peopleLinks(c.attendeeIds); } },
+        { key: 'ledBy', label: 'Led by', value: function (c) { return H.person(c.assigneeId).name; }, cell: function (c) { return personLink(H.person(c.assigneeId)); } },
+        { key: 'status', label: 'Status', value: function (c) { return c.status; }, cell: function (c) { return statusPill(c.status); } },
+        { key: 'follow', label: 'Follow-up', words: 'date', value: function (c) { return c.followUpDate || ''; }, cell: followUpHtml }
+    ];
+
+    // Grain: one row per consultation that matches the filters.
+    function filteredConsultations() {
+        var f = state.filters.consultations;
+        return D.consultations.filter(function (c) {
+            var type = H.consultationType(c.typeId);
+            if (f.team && String(type.teamId) !== f.team) { return false; }
+            if (f.type && String(c.typeId) !== f.type) { return false; }
+            if (f.status && c.status !== f.status) { return false; }
+            if (f.year && c.date.slice(0, 4) !== f.year) { return false; }
+            if (f.mine && c.assigneeId !== me.id) { return false; }
+            return true;
+        });
+    }
+
+    function screenConsultations() {
+        var f = state.filters.consultations;
+        var teams = D.teams.filter(function (t) { return D.consultationTypes.some(function (ct) { return ct.teamId === t.id; }); });
+        var html = headHtml('Consultations', 'Every consultation the center held, newest first. Filter the list, or sort it with the column headings.',
+            '<button type="button" class="tm-btn tm-btn-primary" id="tm-cons-add" data-action="add-consultation">' + icon('plus') + 'Add a consultation</button>');
+        html += '<div class="tm-card"><div class="tm-filterbar" role="group" aria-label="Filters">'
+            + filterField('tm-cons-team', 'Team', 'consultations', 'team', [['', 'Any team']].concat(teams.map(function (t) { return [String(t.id), t.name]; })))
+            + filterField('tm-cons-type', 'Consultation type', 'consultations', 'type',
+                [['', 'Any consultation type']].concat(D.consultationTypes.map(function (t) { return [String(t.id), t.name]; })))
+            + filterField('tm-cons-status', 'Status', 'consultations', 'status', [['', 'Open and completed'], ['Open', 'Open'], ['Completed', 'Completed']])
+            + filterField('tm-cons-year', 'Year', 'consultations', 'year', yearOptions(D.consultations))
+            + '<div class="tm-checkfield"><input type="checkbox" id="tm-cons-mine" data-lfilter="consultations.mine"' + (f.mine ? ' checked' : '') + '>'
+            + '<label for="tm-cons-mine">Led by me</label></div>'
+            + clearFiltersButton('consultations') + '</div>'
+            + '<div class="tm-listbar"><p class="tm-listcount" id="tm-cons-count" role="status"></p></div><div id="tm-cons-list"></div></div>';
+        return { title: 'Consultations', crumbs: [{ label: 'Consultations' }], html: html, after: renderConsultationsList };
+    }
+
+    function renderConsultationsList() {
+        var rows = filteredConsultations();
+        byId('tm-cons-list').innerHTML = rows.length
+            ? sortableTableHtml('consultations', 'Consultations that match the filters', CONSULTATION_COLS, rows)
+            : emptyHtml('No consultations match these filters. Change a filter, or choose Clear filters to see every consultation.');
+        setText('tm-cons-count', 'Showing ' + rows.length + ' of ' + H.plural(D.consultations.length, 'consultation', 'consultations') + '.'
+            + sortSentence('consultations', CONSULTATION_COLS, rows.length));
+    }
+
+    function screenConsultation(route) {
+        var c = route.id === null ? null : H.consultation(route.id);
+        if (!c) { return screenMissing('TrackMaster could not find that consultation', 'consultations', 'Consultations'); }
+
+        var lead = H.person(c.piId);
+        var team = H.teamForConsultation(c.id);
+        var application = c.applicationId ? H.application(c.applicationId) : null;
+        var program = application ? H.program(application.programId) : null;
+        var todos = H.todosFor('consultations', c.id);
+        var files = H.attachmentsFor('consultations', c.id);
+        var earlier = D.consultations.filter(function (x) { return x.piId === c.piId && x.id !== c.id && x.date < c.date; }).sort(byNewestDate);
+        var addTodo = '<button type="button" class="tm-btn" data-action="consultation-todo">' + icon('plus') + 'Add a follow-up to-do</button>';
+        var actions = '';
+        var html, linked;
+
+        state.consultationId = c.id;
+        if (c.status === 'Open') {
+            actions += '<button type="button" class="tm-btn tm-btn-primary" id="tm-cons-complete" data-action="consultation-complete">' + icon('check') + 'Mark as completed</button>';
+        }
+        actions += '<button type="button" class="tm-btn" id="tm-cons-todo" data-action="consultation-todo">' + icon('plus') + 'Add a follow-up to-do</button>'
+            + '<button type="button" class="tm-btn" id="tm-cons-edit" data-action="consultation-edit">' + icon('edit') + 'Edit</button>';
+        if (!application) {
+            actions += '<button type="button" class="tm-btn" id="tm-cons-project" data-action="consultation-project">Start a project from this consultation</button>';
+        }
+        linked = application
+            ? rowLink('applications', application.id, applicationTitle(application)) + '<span class="tm-cell-sub">' + esc(program.name + ', ' + H.statusLabel(application)) + '</span>'
+            : none('None');
+
+        html = '<div class="tm-card tm-record"><div class="tm-record-id"><span class="tm-avatar tm-avatar-lg" aria-hidden="true">' + icon('chat') + '</span><div>'
+            + '<h1 tabindex="-1">' + esc(consultationName(c)) + '</h1><p class="tm-record-sub">' + esc('Consultation on ' + H.formatDate(c.date) + ', ' + team.name + ' team') + '</p>'
+            + '<p class="tm-pills">' + statusPill(c.status) + (c.status === 'Open' && c.followUpDate ? duePill(c.followUpDate) : '') + '</p></div></div>'
+            + '<div class="tm-actions">' + actions + '</div>'
+            + '<dl class="tm-facts">' + dlRow('Date', esc(H.formatDate(c.date))) + dlRow('Team', esc(team.name))
+            + dlRow('Led by', personLink(H.person(c.assigneeId))) + dlRow('Lead researcher', personLink(lead))
+            + dlRow('Who attended', peopleLinks(c.attendeeIds)) + dlRow('Status', esc(c.status))
+            + dlRow('Follow-up date', c.followUpDate ? esc(H.formatDate(c.followUpDate)) + (c.status === 'Open' ? ' ' + duePill(c.followUpDate) : '') : none('None'))
+            + dlRow(program ? 'Linked ' + applicationWords(program).one : 'Linked application or project', linked) + '</dl>'
+            + '<div class="tm-summary tm-record-wide"><h2>Summary</h2><p>' + esc(c.summary) + '</p></div></div>';
+
+        html += tabsHtml('consultation', 'Sections about this consultation', [
+            { key: 'todos', label: 'Open to-dos', count: todos.length, html: panelHead('Open to-dos', addTodo)
+                + cardHtml(todosTableHtml(todos, 'Open to-dos for this consultation', 'No open to-dos for this consultation. Choose Add a follow-up to-do to add one.')) },
+            { key: 'files', label: 'Files', count: files.length, html: panelHead('Files', addFileButton()) + cardHtml(filesHtml(files)) },
+            { key: 'earlier', label: 'Earlier consultations', count: earlier.length, html: panelHead('Earlier consultations with ' + lead.name)
+                + cardHtml(earlier.length ? tableHtml('Earlier consultations with ' + lead.name, ['Date', 'Consultation type', 'Led by', 'Summary', 'Status'], earlier.map(function (x) {
+                    return [esc(H.formatDate(x.date)), consultationLink(x), personLink(H.person(x.assigneeId)), esc(x.summary), statusPill(x.status)];
+                }), { headCol: 1, wide: true }) : emptyHtml('This is the first consultation with ' + lead.name + '.')) }
+        ]);
+
+        return { title: consultationName(c), crumbs: [{ label: 'Consultations', hash: 'consultations' }, { label: consultationName(c) }], html: html };
+    }
+
+    // Changes the status in memory only, then moves the focus to the Edit button, because the button the
+    // person chose goes away.
+    function completeConsultation() {
+        var c = H.consultation(state.consultationId);
+        var target;
+        if (!c || c.status === 'Completed') { return; }
+        c.status = 'Completed';
+        renderScreen(false);
+        target = byId('tm-cons-edit');
+        if (target) { target.focus(); }
+        announce('Marked "' + consultationName(c) + '" as completed. This is a mockup, so TrackMaster does not keep it after you reload.', 'done');
+    }
+
+    // ### Events ###
+
+    function eventProgramHtml(e) { return e.programId ? rowLink('programs', e.programId, H.program(e.programId).name) : none('None'); }
+
+    // An event that has not happened yet has no number of attendees.
+    function attendedText(e) { return H.isUpcoming(e.id) || e.attendees === null ? 'Not yet' : formatCount(e.attendees); }
+
+    var EVENT_COLS = [
+        { key: 'date', label: 'Date', words: 'date', value: function (e) { return e.date; }, cell: function (e) { return dateCell(e.date); } },
+        { key: 'time', label: 'Time', cell: function (e) { return esc(e.time); } },
+        { key: 'title', label: 'Event', head: true, value: function (e) { return e.title; }, cell: function (e) { return rowLink('events', e.id, e.title); } },
+        { key: 'program', label: 'Program', value: function (e) { return e.programId ? H.program(e.programId).name : ''; }, cell: eventProgramHtml },
+        { key: 'team', label: 'Team', value: function (e) { return H.team(e.teamId).name; }, cell: function (e) { return esc(H.team(e.teamId).name); } },
+        { key: 'location', label: 'Location', value: function (e) { return e.location; }, cell: function (e) { return esc(e.location); } },
+        { key: 'registered', label: 'Registered', num: true, words: 'number', value: function (e) { return e.registrants; }, cell: function (e) { return esc(formatCount(e.registrants)); } },
+        { key: 'attended', label: 'Attended', num: true, words: 'number', value: function (e) { return H.isUpcoming(e.id) ? '' : e.attendees; }, cell: function (e) { return esc(attendedText(e)); } }
+    ];
+
+    // Grain: one row per event that matches the filters.
+    function filteredEvents() {
+        var f = state.filters.events;
+        return D.events.filter(function (e) {
+            if (f.program === 'none' && e.programId) { return false; }
+            if (f.program && f.program !== 'none' && String(e.programId) !== f.program) { return false; }
+            if (f.team && String(e.teamId) !== f.team) { return false; }
+            if (f.year && e.date.slice(0, 4) !== f.year) { return false; }
+            return true;
+        });
+    }
+
+    function screenEvents() {
+        var programs = D.programs.filter(function (p) { return D.events.some(function (e) { return e.programId === p.id; }); });
+        var teams = D.teams.filter(function (t) { return D.events.some(function (e) { return e.teamId === t.id; }); });
+        var html = headHtml('Events', 'Events that have not happened yet come first, then past events, newest first.',
+            '<button type="button" class="tm-btn tm-btn-primary" id="tm-events-add" data-action="add-event">' + icon('plus') + 'Add an event</button>');
+        html += '<div class="tm-card"><div class="tm-filterbar" role="group" aria-label="Filters">'
+            + filterField('tm-events-program', 'Program', 'events', 'program',
+                [['', 'Any program'], ['none', 'Not part of a program']].concat(programs.map(function (p) { return [String(p.id), p.name]; })))
+            + filterField('tm-events-team', 'Team', 'events', 'team', [['', 'Any team']].concat(teams.map(function (t) { return [String(t.id), t.name]; })))
+            + filterField('tm-events-year', 'Year', 'events', 'year', yearOptions(D.events))
+            + clearFiltersButton('events') + '</div>'
+            + '<div class="tm-listbar"><p class="tm-listcount" id="tm-events-count" role="status"></p></div></div>'
+            + '<div class="tm-stack" id="tm-events-lists"></div>';
+        return { title: 'Events', crumbs: [{ label: 'Events' }], html: html, after: renderEventsList };
+    }
+
+    function renderEventsList() {
+        var rows = filteredEvents();
+        var upcoming = rows.filter(function (e) { return H.isUpcoming(e.id); });
+        var past = rows.filter(function (e) { return !H.isUpcoming(e.id); });
+        byId('tm-events-lists').innerHTML = cardHtml('<div class="tm-card-head"><h2>Events that have not happened yet <span class="tm-count">' + upcoming.length + '</span></h2></div>'
+            + (upcoming.length ? sortableTableHtml('eventsUpcoming', 'Events that have not happened yet', EVENT_COLS, upcoming) : emptyHtml('No events that have not happened yet match these filters.')))
+            + cardHtml('<div class="tm-card-head"><h2>Past events <span class="tm-count">' + past.length + '</span></h2></div>'
+            + (past.length ? sortableTableHtml('eventsPast', 'Past events', EVENT_COLS, past) : emptyHtml('No past events match these filters.')));
+        setText('tm-events-count', 'Showing ' + rows.length + ' of ' + H.plural(D.events.length, 'event', 'events') + ': ' + upcoming.length + ' not happened yet and ' + past.length + ' past.');
+    }
+
+    function screenEvent(route) {
+        var e = route.id === null ? null : H.event(route.id);
+        if (!e) { return screenMissing('TrackMaster could not find that event', 'events', 'Events'); }
+
+        var upcoming = H.isUpcoming(e.id);
+        var participants = H.participantsForEvent(e.id);
+        var files = H.attachmentsFor('events', e.id);
+        var addPerson = '<button type="button" class="tm-btn" data-action="add-participant">' + icon('addperson') + 'Add a participant</button>';
+        var peopleRows = participants.map(function (row) {
+            var p = H.person(row.personId);
+            return ['<span class="tm-cell-person">' + avatar(p.name) + personLink(p) + (p.doNotContact ? dncPill() : '') + '</span>',
+                statusPill(row.role), statusPill(H.participantStatus(row)), esc(p.jobTitle), esc(orgName(p.orgId))];
+        });
+        var html;
+
+        state.eventId = e.id;
+        html = '<div class="tm-card tm-record"><div class="tm-record-id"><span class="tm-avatar tm-avatar-lg" aria-hidden="true">' + icon('calendar') + '</span><div>'
+            + '<h1 tabindex="-1">' + esc(e.title) + '</h1><p class="tm-record-sub">' + esc(H.formatDate(e.date) + ', ' + e.time) + '</p>'
+            + '<p class="tm-pills">' + (upcoming ? pill('Has not happened yet', 'blue', 'clock') : pill('Past event', '')) + '</p></div></div>'
+            + '<div class="tm-actions"><button type="button" class="tm-btn' + (upcoming ? '' : ' tm-btn-primary') + '" id="tm-event-zoom" data-action="zoom-open">' + icon('video') + 'Add attendance from Zoom</button>'
+            + '<button type="button" class="tm-btn' + (upcoming ? ' tm-btn-primary' : '') + '" id="tm-event-add-person" data-action="add-participant">' + icon('addperson') + 'Add a participant</button>'
+            + '<button type="button" class="tm-btn" id="tm-event-add-file" data-action="add-file">' + icon('plus') + 'Add a file</button></div>'
+            + '<dl class="tm-facts">' + dlRow('Date', esc(H.formatDate(e.date))) + dlRow('Time', esc(e.time)) + dlRow('Location', esc(e.location))
+            + dlRow('Program', eventProgramHtml(e)) + dlRow('Team', esc(H.team(e.teamId).name)) + '</dl>'
+            + '<div class="tm-summary tm-record-wide"><h2>Description</h2><p>' + esc(e.description) + '</p></div></div>';
+
+        html += '<dl class="tm-stats tm-stats-3">' + statHtml('Registered', formatCount(e.registrants), 'signed up for the event')
+            + statHtml('Attended', attendedText(e), upcoming ? 'the event has not happened yet' : 'came to the event')
+            + statHtml('People in TrackMaster', String(participants.length), 'listed on this event') + '</dl>';
+
+        html += tabsHtml('event', 'Sections about this event', [
+            { key: 'people', label: 'People', count: participants.length, html: panelHead('People on this event', addPerson)
+                + cardHtml(peopleRows.length ? tableHtml('People on ' + e.title, ['Name', 'Role', 'Status', 'Job title', 'Organization'], peopleRows, { wide: true })
+                    : emptyHtml('No one is listed on this event yet. Choose Add a participant or Add attendance from Zoom.')) },
+            { key: 'files', label: 'Files', count: files.length, html: panelHead('Files', addFileButton()) + cardHtml(filesHtml(files)) }
+        ]);
+
+        return { title: e.title, crumbs: [{ label: 'Events', hash: 'events' }, { label: e.title }], html: html };
+    }
+
+    // ### Add attendance from Zoom ###
+
+    // Every row with an email address starts checked, because the person took part in the event.
+    function resetZoom() {
+        var checked = {};
+        D.zoomImport.rows.forEach(function (r) { checked[r.row] = !!r.email; });
+        state.zoom = { checked: checked, names: {}, org: {} };
+    }
+
+    // A row counts when it is checked, has an email address, and, for an outside address, has a name.
+    function zoomRowReady(r) {
+        if (!r.email || !state.zoom.checked[r.row]) { return false; }
+        return r.status !== 'Outside address' || !!state.zoom.names[r.row];
+    }
+
+    function zoomReadyCount() { return D.zoomImport.rows.filter(zoomRowReady).length; }
+
+    function zoomButtonLabel() { return 'Add attendance for ' + H.plural(zoomReadyCount(), 'person', 'people'); }
+
+    function zoomReadyText() {
+        var needName = D.zoomImport.rows.filter(function (r) {
+            return r.status === 'Outside address' && state.zoom.checked[r.row] && !state.zoom.names[r.row];
+        }).length;
+        return H.plural(zoomReadyCount(), 'person is', 'people are') + ' ready to add.'
+            + (needName ? ' ' + H.plural(needName, 'checked row needs', 'checked rows need') + ' a name.' : '');
+    }
+
+    function zoomSummary() {
+        var rows = D.zoomImport.rows;
+        var n = { 'In TrackMaster': 0, 'New U-M address': 0, 'Outside address': 0, 'No email address': 0 };
+        var parts = [];
+        rows.forEach(function (r) { if (has(n, r.status)) { n[r.status] += 1; } });
+        if (n['In TrackMaster']) { parts.push(H.plural(n['In TrackMaster'], 'person', 'people') + ' already in TrackMaster'); }
+        if (n['New U-M address']) { parts.push(H.plural(n['New U-M address'], 'new person', 'new people') + ' with a U-M address'); }
+        if (n['Outside address']) {
+            parts.push(H.plural(n['Outside address'], 'person', 'people') + ' with an outside address who ' + (n['Outside address'] === 1 ? 'needs' : 'need') + ' a name');
+        }
+        if (n['No email address']) { parts.push(H.plural(n['No email address'], 'row', 'rows') + ' with no email address'); }
+        return H.plural(rows.length, 'row', 'rows') + ' in the report: ' + sentenceList(parts) + '.';
+    }
+
+    function zoomStateHtml(r) {
+        if (!state.zoom.checked[r.row]) { return pill('Not checked', ''); }
+        if (!state.zoom.names[r.row]) { return pill('Needs a name', 'warn', 'warn'); }
+        return pill('Ready to add', 'green', 'check');
+    }
+
+    // The suggested organization for a row, with Accept and Decline, or the choice the person made.
+    function zoomSuggestHtml(r) {
+        var org = orgName(r.suggestOrgId);
+        var choice = state.zoom.org[r.row];
+        if (choice) {
+            return '<span>' + esc(choice === 'accepted' ? 'TrackMaster will add this person to ' + org + '.' : 'TrackMaster will add this person with no organization.') + '</span>'
+                + '<button type="button" class="tm-btn tm-btn-small" id="tm-zoom-org-change-' + r.row + '" data-action="zoom-org-change" data-row="' + r.row
+                + '" aria-label="Change the organization for row ' + r.row + '">Change</button>';
+        }
+        return '<span>Suggested organization: <strong>' + esc(org) + '</strong></span>'
+            + '<button type="button" class="tm-btn tm-btn-small" id="tm-zoom-org-accept-' + r.row + '" data-action="zoom-org-accept" data-row="' + r.row
+            + '" aria-label="Accept ' + esc(org) + ' for row ' + r.row + '">Accept</button>'
+            + '<button type="button" class="tm-btn tm-btn-small" id="tm-zoom-org-decline-' + r.row + '" data-action="zoom-org-decline" data-row="' + r.row
+            + '" aria-label="Decline ' + esc(org) + ' for row ' + r.row + '">Decline</button>';
+    }
+
+    // Grain: one row per line of the Zoom report.
+    function zoomTableHtml() {
+        var rows = D.zoomImport.rows.map(function (r) {
+            var label = r.email ? 'Add row ' + r.row + ': ' + r.zoomName + ', ' + r.email : 'Row ' + r.row + ' cannot be added because it has no email address';
+            var match = r.matchPersonId ? H.person(r.matchPersonId) : null;
+            var status = statusPill(r.status);
+            if (r.status === 'In TrackMaster' && match) { status += '<span class="tm-cell-sub">Matched to ' + personLink(match) + '</span>'; }
+            if (r.status === 'New U-M address') { status += '<span class="tm-cell-sub">TrackMaster found: ' + esc(r.name) + '</span>'; }
+            if (r.status === 'Outside address') {
+                status += '<div class="tm-zoom-name"><label class="tm-label" for="tm-zoom-name-' + r.row + '">Name<span class="tm-vh"> for row ' + r.row + ', ' + esc(r.email) + '</span></label>'
+                    + '<input type="text" class="tm-input" id="tm-zoom-name-' + r.row + '" data-zoom-name="' + r.row + '" value="' + esc(state.zoom.names[r.row] || '')
+                    + '" autocomplete="off" aria-describedby="tm-zoom-hint-' + r.row + '"><p class="tm-hint" id="tm-zoom-hint-' + r.row + '">Zoom shows: ' + esc(r.zoomName) + '</p></div>'
+                    + '<div class="tm-rowmeta" id="tm-zoom-state-' + r.row + '">' + zoomStateHtml(r) + '</div>';
+                if (r.suggestOrgId) { status += '<div class="tm-suggest" id="tm-zoom-org-' + r.row + '">' + zoomSuggestHtml(r) + '</div>'; }
+            }
+            return [
+                '<span class="tm-checkrow"><input type="checkbox" id="tm-zoom-check-' + r.row + '" data-zoom-check="' + r.row + '"'
+                    + (state.zoom.checked[r.row] ? ' checked' : '') + (r.email ? '' : ' disabled') + '><label for="tm-zoom-check-' + r.row + '"><span class="tm-vh">' + esc(label) + '</span></label></span>',
+                esc(r.zoomName),
+                r.email ? esc(r.email) : none('None'),
+                esc(r.minutes) + (r.joins > 1 ? '<span class="tm-cell-sub">Joined ' + r.joins + ' times</span>' : ''),
+                status,
+                esc(r.note)
+            ];
+        });
+        return tableHtml('Rows in the Zoom report', ['Add', 'Name in Zoom', 'Email address', 'Minutes', 'Status', 'Note'], rows, { headCol: 1, numCols: [3], wide: true });
+    }
+
+    function dialogZoom(opener, e) {
+        var report = D.zoomImport;
+        resetZoom();
+        openDialog(opener, 'Add attendance from Zoom',
+            '<p>For <strong>' + esc(e.title) + '</strong> on ' + esc(H.formatDate(e.date)) + '. TrackMaster read the Zoom report <strong>' + esc(report.fileName) + '</strong>.'
+            + (e.id === report.eventId ? '' : ' The mockup shows the same made-up report on every event.') + '</p>'
+            + '<p>' + esc(zoomSummary()) + '</p>'
+            + '<p class="tm-hint">Every row with an email address starts checked, because the person took part in the event. TrackMaster cannot add a person with an outside address until you type a name.</p>'
+            + zoomTableHtml()
+            + '<p class="tm-zoom-ready" id="tm-zoom-count" role="status">' + esc(zoomReadyText()) + '</p>'
+            + '<p class="tm-error" id="tm-zoom-error" role="alert"></p>',
+            zoomButtonLabel(),
+            function () {
+                var count = zoomReadyCount();
+                if (!count) {
+                    byId('tm-zoom-error').textContent = 'No rows are ready to add. Check a row, or type a name for a row with an outside address.';
+                    return false;
+                }
+                return { text: MOCK_ONLY + ' The finished app would add attendance for ' + H.plural(count, 'person', 'people') + '.' };
+            },
+            { wide: true });
+    }
+
+    // Updates the count, the button, and the row labels after a checkbox or a name changes.
+    function updateZoom() {
+        D.zoomImport.rows.forEach(function (r) {
+            var box = byId('tm-zoom-state-' + r.row);
+            if (box) { box.innerHTML = zoomStateHtml(r); }
+        });
+        setText('tm-zoom-count', zoomReadyText());
+        setText('tm-dialog-submit', zoomButtonLabel());
+        setText('tm-zoom-error', '');
+    }
+
+    function zoomOrgChoice(rowNumber, choice) {
+        var r = D.zoomImport.rows.filter(function (row) { return row.row === rowNumber; })[0];
+        var target;
+        if (!r || !r.suggestOrgId) { return; }
+        if (choice) { state.zoom.org[rowNumber] = choice; } else { delete state.zoom.org[rowNumber]; }
+        byId('tm-zoom-org-' + rowNumber).innerHTML = zoomSuggestHtml(r);
+        target = byId(choice ? 'tm-zoom-org-change-' + rowNumber : 'tm-zoom-org-accept-' + rowNumber);
+        if (target) { target.focus(); }
+    }
+
+    // ### Programs ###
+
+    // A program that tracks organizations works with schools.
+    function tracksWord(program) { return program.tracks === 'Organizations' ? 'Schools' : 'People'; }
+
+    function cycleWord(program) { return program.cycleWord || 'cycle'; }
+
+    // "Applications close in 7 days", "Applications close tomorrow", or "Applications close today".
+    function closingText(cycle) {
+        var days = H.daysFromToday(cycle.closingDate);
+        if (days === 0) { return 'Applications close today'; }
+        if (days === 1) { return 'Applications close tomorrow'; }
+        if (days > 1) { return 'Applications close in ' + days + ' days'; }
+        return 'Applications closed ' + H.plural(-days, 'day', 'days') + ' ago';
+    }
+
+    // Amber when applications close within a week. The words always say how long is left.
+    function closingPill(cycle) {
+        var days = H.daysFromToday(cycle.closingDate);
+        return pill(closingText(cycle), days >= 0 && days <= 7 ? 'warn' : '', 'clock');
+    }
+
+    function currentCycleHtml(p) {
+        var c = H.currentCycle(p.id);
+        var planned = H.cyclesForProgram(p.id).filter(function (x) { return x.status === 'Planned'; })[0];
+        if (!p.hasCycles) { return none('No cycles'); }
+        if (!c) {
+            return none('No ' + cycleWord(p) + ' running now')
+                + (planned ? '<span class="tm-cell-sub">Next: ' + rowLink('cycles', planned.id, planned.name) + ', opens ' + esc(H.formatDate(planned.openingDate)) + '</span>' : '');
+        }
+        return '<span class="tm-cell-title">' + rowLink('cycles', c.id, c.name) + '</span><span class="tm-rowmeta">' + statusPill(c.status)
+            + (c.status === 'Applications open' ? closingPill(c) : '') + '</span>'
+            + (c.status === 'Applications open' ? '<span class="tm-cell-sub">Closes ' + esc(H.formatDate(c.closingDate)) + '</span>' : '');
+    }
+
+    function statusCountsHtml(apps, words) {
+        var counts = H.statusCounts(apps);
+        if (!counts.length) { return none('No ' + words.many + ' yet'); }
+        return '<span class="tm-pills">' + counts.map(function (c) {
+            return pill(c.count + ' ' + c.status, has(STATUS_KIND, c.status) ? STATUS_KIND[c.status] : '');
+        }).join('') + '</span>';
+    }
+
+    var PROGRAM_COLS = [
+        { key: 'name', label: 'Program', head: true, value: function (p) { return p.name; }, cell: function (p) {
+            return '<span class="tm-cell-title">' + rowLink('programs', p.id, p.name) + '</span><span class="tm-cell-sub">' + esc(p.description) + '</span>'
+                + (p.id === P2P_PROGRAM_ID ? '<a class="tm-btn tm-btn-small tm-cell-btn" href="#p2p">' + icon('school') + 'Open Peer-to-Peer schools</a>' : '');
+        } },
+        { key: 'type', label: 'Type', value: function (p) { return p.type; }, cell: function (p) { return esc(p.type); } },
+        { key: 'team', label: 'Team', value: function (p) { return H.team(p.teamId).name; }, cell: function (p) { return esc(H.team(p.teamId).name); } },
+        { key: 'tracks', label: 'Works with', value: tracksWord, cell: function (p) { return esc(tracksWord(p)); } },
+        { key: 'current', label: 'Current cycle', value: function (p) { var c = H.currentCycle(p.id); return c ? c.name : ''; }, cell: currentCycleHtml },
+        { key: 'apps', label: 'Applications by status', words: 'number', value: function (p) { return H.applicationsForProgram(p.id).length; },
+            cell: function (p) { return statusCountsHtml(H.applicationsForProgram(p.id), applicationWords(p)); } }
+    ];
+
+    // Grain: one row per program that matches the filters.
+    function filteredPrograms() {
+        var f = state.filters.programs;
+        return D.programs.filter(function (p) {
+            if (f.team && String(p.teamId) !== f.team) { return false; }
+            if (f.tracks && p.tracks !== f.tracks) { return false; }
+            return true;
+        });
+    }
+
+    function screenPrograms() {
+        var teams = D.teams.filter(function (t) { return D.programs.some(function (p) { return p.teamId === t.id; }); });
+        var html = headHtml('Programs', 'Every program the center runs, with the cycle each one is in now and its applications by status.', '');
+        html += '<div class="tm-card"><div class="tm-filterbar" role="group" aria-label="Filters">'
+            + filterField('tm-programs-team', 'Team', 'programs', 'team', [['', 'Any team']].concat(teams.map(function (t) { return [String(t.id), t.name]; })))
+            + filterField('tm-programs-tracks', 'Works with', 'programs', 'tracks', [['', 'People and schools'], ['People', 'People'], ['Organizations', 'Schools']])
+            + clearFiltersButton('programs') + '</div>'
+            + '<div class="tm-listbar"><p class="tm-listcount" id="tm-programs-count" role="status"></p></div><div id="tm-programs-list"></div></div>';
+        return { title: 'Programs', crumbs: [{ label: 'Programs' }], html: html, after: renderProgramsList };
+    }
+
+    function renderProgramsList() {
+        var rows = filteredPrograms();
+        byId('tm-programs-list').innerHTML = rows.length
+            ? sortableTableHtml('programs', 'Programs that match the filters', PROGRAM_COLS, rows)
+            : emptyHtml('No programs match these filters. Change a filter, or choose Clear filters to see every program.');
+        setText('tm-programs-count', 'Showing ' + rows.length + ' of ' + H.plural(D.programs.length, 'program', 'programs') + '.' + sortSentence('programs', PROGRAM_COLS, rows.length));
+    }
+
+    function stepsListHtml(steps) {
+        if (!steps.length) { return emptyHtml('This program has no steps yet.'); }
+        return '<div class="tm-card-body"><ol class="tm-ol">' + steps.map(function (s) {
+            var asks = [];
+            if (s.numberLabel) { asks.push('a number: ' + s.numberLabel); }
+            if (s.hasExpense) { asks.push('the amount spent'); }
+            return '<li><span class="tm-cell-title">' + esc(s.name) + '</span>' + (asks.length ? '<span class="tm-cell-sub">' + esc('Asks for ' + asks.join(' and ')) + '</span>' : '') + '</li>';
+        }).join('') + '</ol></div>';
+    }
+
+    function eventsTableHtml(events, caption) {
+        return tableHtml(caption, ['Date', 'Event', 'Location', 'Registered', 'Attended'], events.map(function (e) {
+            return [esc(H.formatDate(e.date)), rowLink('events', e.id, e.title), esc(e.location), esc(formatCount(e.registrants)), esc(attendedText(e))];
+        }), { headCol: 1, numCols: [3, 4] });
+    }
+
+    function screenProgram(route) {
+        var p = route.id === null ? null : H.program(route.id);
+        if (!p) { return screenMissing('TrackMaster could not find that program', 'programs', 'Programs'); }
+
+        var words = applicationWords(p);
+        var word = cycleWord(p);
+        var cycles = H.cyclesForProgram(p.id);
+        var current = H.currentCycle(p.id);
+        var steps = H.stepsForProgram(p.id);
+        var events = H.eventsForProgram(p.id);
+        var apps = H.applicationsForProgram(p.id);
+        var addCycle = '<button type="button" class="tm-btn" data-action="add-cycle" data-program="' + p.id + '">' + icon('plus') + 'Add ' + article(word) + esc(word) + '</button>';
+        var addApp = '<button type="button" class="tm-btn" data-action="add-application" data-program="' + p.id + '">' + icon('plus') + 'Add ' + article(words.one) + esc(words.one) + '</button>';
+        var actions = '';
+        var tabs = [];
+        var html;
+
+        if (p.id === P2P_PROGRAM_ID) { actions += '<a class="tm-btn tm-btn-primary" href="#p2p">' + icon('school') + 'Open Peer-to-Peer schools</a>'; }
+        if (p.hasCycles) {
+            actions += '<button type="button" class="tm-btn' + (p.id === P2P_PROGRAM_ID ? '' : ' tm-btn-primary') + '" id="tm-program-add-cycle" data-action="add-cycle" data-program="' + p.id + '">'
+                + icon('plus') + 'Add ' + article(word) + esc(word) + '</button>';
+        } else if (p.tracks === 'People') {
+            actions += '<button type="button" class="tm-btn tm-btn-primary" id="tm-program-add-app" data-action="add-application" data-program="' + p.id + '">'
+                + icon('plus') + 'Add ' + article(words.one) + esc(words.one) + '</button>';
+        }
+
+        html = '<div class="tm-card tm-record"><div class="tm-record-id"><span class="tm-avatar tm-avatar-lg" aria-hidden="true">' + icon('program') + '</span><div>'
+            + '<h1 tabindex="-1">' + esc(p.name) + '</h1><p class="tm-record-sub">' + esc(p.type + ', run by the ' + H.team(p.teamId).name + ' team') + '</p>'
+            + '<p class="tm-pills">' + pill('Works with ' + tracksWord(p).toLowerCase(), 'blue') + (p.hasCycles ? '' : pill('No cycles', '')) + '</p></div></div>'
+            + (actions ? '<div class="tm-actions">' + actions + '</div>' : '')
+            + '<dl class="tm-facts">' + dlRow('Type', esc(p.type)) + dlRow('Team', esc(H.team(p.teamId).name)) + dlRow('Works with', esc(tracksWord(p)))
+            + dlRow('Current ' + word, p.hasCycles ? (current ? rowLink('cycles', current.id, current.name) + ' ' + statusPill(current.status) : none('None running now')) : none('This program has no cycles'))
+            + dlRow(capitalize(words.many), esc(String(apps.length))) + '</dl>'
+            + '<div class="tm-summary tm-record-wide"><h2>Description</h2><p>' + esc(p.description) + '</p></div></div>';
+
+        if (p.hasCycles) {
+            tabs.push({ key: 'cycles', label: capitalize(word) + 's', count: cycles.length, html: panelHead(capitalize(word) + 's', addCycle)
+                + cardHtml(cycles.length ? tableHtml(capitalize(word) + 's of ' + p.name, [capitalize(word), 'Status', 'Opening date', 'Closing date', 'Decision date', capitalize(words.many), 'Money given'],
+                    cycles.map(function (c) {
+                        var money = H.moneyForCycle(c.id);
+                        return [rowLink('cycles', c.id, c.name), statusPill(c.status) + (c.status === 'Applications open' ? ' ' + closingPill(c) : ''),
+                            esc(H.formatDate(c.openingDate)), esc(H.formatDate(c.closingDate)), c.decisionDate ? esc(H.formatDate(c.decisionDate)) : none('None'),
+                            String(H.applicationsForCycle(c.id).length), money.given ? esc(H.formatMoney(money.given)) : none('None yet')];
+                    }), { numCols: [5, 6], wide: true }) : emptyHtml('No ' + word + 's yet. Choose Add ' + article(word) + word + ' to add the first one.')) });
+        } else {
+            tabs.push({ key: 'apps', label: capitalize(words.many), count: apps.length, html: panelHead(capitalize(words.many), p.tracks === 'People' ? addApp : '')
+                + cardHtml(apps.length ? tableHtml(capitalize(words.many) + ' in ' + p.name, ['Title', 'Lead researcher', 'Status', 'Date', 'Next step', 'Assigned to'], apps.map(function (a) {
+                    return [rowLink('applications', a.id, applicationTitle(a)), personLink(H.person(a.personId)), statusPill(H.statusLabel(a)), esc(H.formatDate(a.date)),
+                        nextStepHtml(a), personLink(H.person(a.assigneeId))];
+                }), { wide: true }) : emptyHtml('No ' + words.many + ' yet.')) });
+        }
+        tabs.push({ key: 'steps', label: 'Steps', count: steps.length, html: panelHead('Steps every ' + words.one + ' goes through') + cardHtml(stepsListHtml(steps)) });
+        tabs.push({ key: 'events', label: 'Events', count: events.length, html: panelHead('Events')
+            + cardHtml(events.length ? eventsTableHtml(events, 'Events of ' + p.name) : emptyHtml('No events for this program yet.')) });
+        html += tabsHtml('program', 'Sections about this program', tabs);
+
+        return { title: p.name, crumbs: [{ label: 'Programs', hash: 'programs' }, { label: p.name }], html: html };
+    }
+
+    // ### Cycle ###
+
+    var CYCLE_APP_COLS = [
+        { key: 'applicant', label: 'Applicant', value: function (a) { return H.applicantName(a); }, cell: function (a) { return personLink(H.person(a.personId)); } },
+        { key: 'title', label: 'Title', head: true, value: function (a) { return applicationTitle(a); }, cell: function (a) { return rowLink('applications', a.id, applicationTitle(a)); } },
+        { key: 'status', label: 'Status', value: function (a) { return H.statusLabel(a); }, cell: function (a) { return statusPill(H.statusLabel(a)); } },
+        { key: 'date', label: 'Date', words: 'date', value: function (a) { return a.date; }, cell: function (a) { return dateCell(a.date); } },
+        { key: 'requested', label: 'Requested', num: true, words: 'number', value: function (a) { return a.requested || ''; },
+            cell: function (a) { return a.requested ? esc(H.formatMoney(a.requested)) : none('None'); } },
+        { key: 'given', label: 'Given', num: true, words: 'number', value: function (a) { return H.budgetFor(a.id).given || ''; },
+            cell: function (a) { var given = H.budgetFor(a.id).given; return given ? esc(H.formatMoney(given)) : none('None yet'); } },
+        { key: 'next', label: 'Next step', cell: nextStepHtml },
+        { key: 'assigned', label: 'Assigned to', value: function (a) { return H.person(a.assigneeId).name; }, cell: function (a) { return personLink(H.person(a.assigneeId)); } }
+    ];
+
+    // Grain: one row per application in the cycle that matches the status filter.
+    function filteredCycleApplications() {
+        var f = state.filters.cycle;
+        return H.applicationsForCycle(state.cycleId).filter(function (a) { return !f.status || H.statusLabel(a) === f.status; });
+    }
+
+    function cycleNoteText(c) {
+        var days;
+        if (c.status === 'Applications open') {
+            return closingText(c) + ' (' + H.formatDate(c.closingDate) + ').' + (c.decisionDate ? ' Decisions are due ' + H.formatDate(c.decisionDate) + '.' : '');
+        }
+        if (c.status === 'Planned') {
+            days = H.daysFromToday(c.openingDate);
+            return 'Applications open ' + (days === 1 ? 'tomorrow' : 'in ' + days + ' days') + ' (' + H.formatDate(c.openingDate) + ').';
+        }
+        return '';
+    }
+
+    function screenCycle(route) {
+        var c = route.id === null ? null : H.cycle(route.id);
+        if (!c) { return screenMissing('TrackMaster could not find that cycle', 'programs', 'Programs'); }
+
+        var p = H.program(c.programId);
+        var words = applicationWords(p);
+        var word = cycleWord(p);
+        var apps = H.applicationsForCycle(c.id);
+        var counts = H.statusCounts(apps);
+        var money = H.moneyForCycle(c.id);
+        var note = cycleNoteText(c);
+        var html;
+
+        state.cycleId = c.id;
+        html = '<div class="tm-card tm-record"><div class="tm-record-id"><span class="tm-avatar tm-avatar-lg" aria-hidden="true">' + icon('calendar') + '</span><div>'
+            + '<h1 tabindex="-1">' + esc(c.name) + '</h1><p class="tm-record-sub">' + esc(capitalize(word)) + ' of ' + rowLink('programs', p.id, p.name) + '</p>'
+            + '<p class="tm-pills">' + statusPill(c.status) + '</p></div></div>'
+            + '<div class="tm-actions"><button type="button" class="tm-btn tm-btn-primary" id="tm-cycle-add" data-action="add-application" data-cycle="' + c.id + '">'
+            + icon('plus') + 'Add ' + article(words.one) + esc(words.one) + '</button></div>'
+            + (note ? '<div class="tm-callout tm-record-wide' + (c.status === 'Applications open' && H.daysFromToday(c.closingDate) <= 7 ? ' tm-callout-warn' : '') + '">'
+                + icon('clock') + '<p class="tm-callout-text">' + esc(note) + '</p></div>' : '')
+            + '<dl class="tm-facts">' + dlRow('Program', rowLink('programs', p.id, p.name)) + dlRow('Status', esc(c.status))
+            + dlRow('Opening date', esc(H.formatDate(c.openingDate))) + dlRow('Closing date', esc(H.formatDate(c.closingDate)))
+            + dlRow('Decision date', c.decisionDate ? esc(H.formatDate(c.decisionDate)) : none('None')) + '</dl></div>';
+
+        html += '<div class="tm-grid-2">'
+            + cardHtml('<div class="tm-card-head"><h2>' + esc(capitalize(words.many)) + ' by status</h2></div>'
+                + (counts.length ? '<dl class="tm-dl tm-dl-1">' + counts.map(function (row) { return dlRow(row.status, esc(String(row.count))); }).join('')
+                    + dlRow('All ' + words.many, esc(String(apps.length))) + '</dl>' : emptyHtml('No ' + words.many + ' yet.')))
+            + cardHtml('<div class="tm-card-head"><h2>Money for this ' + esc(word) + '</h2></div><dl class="tm-dl tm-dl-1">'
+                + dlRow('Requested', esc(H.formatMoney(money.requested))) + dlRow('Given', esc(H.formatMoney(money.given)))
+                + dlRow('Spent', esc(H.formatMoney(money.spent))) + dlRow('Left', esc(moneyLeftText(money.left))) + '</dl>')
+            + '</div>';
+
+        html += '<div class="tm-card"><div class="tm-card-head"><h2>' + esc(capitalize(words.many)) + '</h2></div>'
+            + '<div class="tm-filterbar" role="group" aria-label="Filters">'
+            + filterField('tm-cycle-status', 'Status', 'cycle', 'status', [['', 'Any status']].concat(APPLICATION_STATUSES.map(function (s) { return [s, s]; })))
+            + clearFiltersButton('cycle') + '</div>'
+            + '<div class="tm-listbar"><p class="tm-listcount" id="tm-cycle-count" role="status"></p></div><div id="tm-cycle-list"></div></div>';
+
+        return {
+            title: c.name,
+            crumbs: [{ label: 'Programs', hash: 'programs' }, { label: p.name, hash: 'program/' + p.id }, { label: c.name }],
+            html: html,
+            after: renderCycleApplications
+        };
+    }
+
+    function renderCycleApplications() {
+        var c = H.cycle(state.cycleId);
+        var words = applicationWords(H.program(c.programId));
+        var all = H.applicationsForCycle(c.id);
+        var rows = filteredCycleApplications();
+        byId('tm-cycle-list').innerHTML = rows.length
+            ? sortableTableHtml('cycleApplications', capitalize(words.many) + ' in ' + c.name, CYCLE_APP_COLS, rows)
+            : emptyHtml(all.length ? 'No ' + words.many + ' have this status. Choose Clear filters to see every ' + words.one + '.'
+                : 'No ' + words.many + ' yet. Choose Add ' + article(words.one) + words.one + ' to add the first one.');
+        setText('tm-cycle-count', 'Showing ' + rows.length + ' of ' + H.plural(all.length, words.one, words.many) + '.' + sortSentence('cycleApplications', CYCLE_APP_COLS, rows.length));
+    }
+
+    // ### Application ###
+
+    function applicationStatusOptions(p) {
+        return APPLICATION_STATUSES.map(function (s) { return [s, p.type === 'Project' && s === 'Accepted' ? 'In progress' : s]; });
+    }
+
+    // Grain: one row per line of money given or spent for this application.
+    function applicationMoneyHtml(a) {
+        var budget = H.budgetFor(a.id);
+        var words = applicationWords(H.program(a.programId));
+        var rows = budget.entries.slice().sort(function (x, y) { return x.date < y.date ? -1 : 1; }).map(function (entry) {
+            return [esc(H.formatDate(entry.date)), esc(entry.item), entry.type === 'Budget' ? 'Money given' : 'Money spent', esc(H.formatMoney(entry.amount))];
+        });
+        return panelHead('Money') + '<dl class="tm-stats">'
+            + statHtml('Requested', a.requested ? H.formatMoney(a.requested) : 'None', 'in the ' + words.one)
+            + statHtml('Given', H.formatMoney(budget.given), 'by the center')
+            + statHtml('Spent', H.formatMoney(budget.spent), 'so far')
+            + statHtml('Left', moneyLeftText(budget.left), budget.left < 0 ? 'more spent than given' : 'to spend') + '</dl>'
+            + cardHtml(rows.length ? tableHtml('Money given and spent', ['Date', 'For', 'Kind', 'Amount'], rows, { headCol: 1, numCols: [3] })
+                : emptyHtml('No money given or spent yet.'));
+    }
+
+    function screenApplication(route) {
+        var a = route.id === null ? null : H.application(route.id);
+        if (!a || a.programId === P2P_PROGRAM_ID || !a.personId) { return screenMissing('TrackMaster could not find that application', 'programs', 'Programs'); }
+
+        var p = H.program(a.programId);
+        var cycle = a.cycleId ? H.cycle(a.cycleId) : null;
+        var words = applicationWords(p);
+        var applicant = H.person(a.personId);
+        var consultations = H.consultationsForApplication(a.id);
+        var files = H.attachmentsFor('applications', a.id);
+        var todos = H.todosFor('applications', a.id);
+        var closed = CLOSED_STATUSES.indexOf(a.status) !== -1;
+        var crumbs = [{ label: 'Programs', hash: 'programs' }, { label: p.name, hash: 'program/' + p.id }];
+        var html;
+
+        state.stepsFor = a.id;
+        if (cycle) { crumbs.push({ label: cycle.name, hash: H.hashFor('cycles', cycle.id).slice(1) }); }
+        crumbs.push({ label: applicationTitle(a) });
+
+        html = '<div class="tm-card tm-record"><div class="tm-record-id"><span class="tm-avatar tm-avatar-lg" aria-hidden="true">' + icon('file') + '</span><div>'
+            + '<h1 tabindex="-1">' + esc(applicationTitle(a)) + '</h1><p class="tm-record-sub">' + esc(capitalize(words.one) + ' from ' + applicant.name + ' to ' + (cycle ? cycle.name : p.name)) + '</p>'
+            + '<p class="tm-pills">' + statusPill(H.statusLabel(a)) + '</p></div></div>'
+            + '<div class="tm-actions tm-actions-end">'
+            + field({ id: 'tm-application-status', label: 'Status', type: 'select', value: a.status, mark: false, cls: 'tm-year-field', options: applicationStatusOptions(p) })
+            + '<button type="button" class="tm-btn" id="tm-application-add-file" data-action="add-file">' + icon('plus') + 'Add a file</button></div>'
+            + '<div class="tm-progress tm-record-wide" id="tm-steps-progress">' + schoolProgressHtml(a) + '</div>'
+            + '<dl class="tm-facts">' + dlRow('Applicant', personLink(applicant)) + dlRow('Program', rowLink('programs', p.id, p.name))
+            + dlRow('Cycle', cycle ? rowLink('cycles', cycle.id, cycle.name) : none('None. This program has no cycles.'))
+            + dlRow('Status', esc(H.statusLabel(a))) + dlRow('Date', esc(H.formatDate(a.date)))
+            + (a.closedDate ? dlRow('Closed', esc(H.formatDate(a.closedDate))) : '')
+            + dlRow('Assigned to', personLink(H.person(a.assigneeId)))
+            + dlRow('Amount requested', a.requested ? esc(H.formatMoney(a.requested)) : none('None'))
+            + dlRow('Follow-up date', a.followUpDate ? esc(H.formatDate(a.followUpDate)) + (closed ? '' : ' ' + duePill(a.followUpDate)) : none('None')) + '</dl></div>';
+
+        html += tabsHtml('application', 'Sections about this ' + words.one, [
+            { key: 'steps', label: 'Steps', count: stepsCountText(a), html: panelHead('Steps')
+                + '<p>Check a step when it is done. TrackMaster tells you when a step is missing something, and it never stops you.</p>'
+                + '<div id="tm-steps-warning"></div>' + schoolStepsHtml(a, 'Steps for this ' + words.one) },
+            { key: 'money', label: 'Money', count: moneyCountText(a), html: '<div class="tm-stack" id="tm-steps-money">' + applicationMoneyHtml(a) + '</div>' },
+            { key: 'consultations', label: 'Consultations', count: consultations.length, html: panelHead('Related consultations')
+                + cardHtml(consultations.length ? tableHtml('Consultations about this ' + words.one, ['Date', 'Consultation type', 'Lead researcher', 'Led by', 'Status'], consultations.map(function (c) {
+                    return [esc(H.formatDate(c.date)), consultationLink(c), personLink(H.person(c.piId)), personLink(H.person(c.assigneeId)), statusPill(c.status)];
+                }), { headCol: 1 }) : emptyHtml('No consultations are linked to this ' + words.one + '.')) },
+            { key: 'todos', label: 'Open to-dos', count: todos.length, html: panelHead('Open to-dos')
+                + cardHtml(todosTableHtml(todos, 'Open to-dos for this ' + words.one, 'No open to-dos for this ' + words.one + '.')) },
+            { key: 'files', label: 'Files', count: files.length, html: panelHead('Files', addFileButton()) + cardHtml(filesHtml(files)) }
+        ]);
+
+        return { title: applicationTitle(a), crumbs: crumbs, html: html };
+    }
+
+    function changeApplicationStatus(value) {
+        var a = H.application(state.stepsFor);
+        var target;
+        if (!a || APPLICATION_STATUSES.indexOf(value) === -1 || a.status === value) { return; }
+        a.status = value;
+        renderScreen(false);
+        target = byId('tm-application-status');
+        if (target) { target.focus(); }
+        announce('Changed the status of "' + applicationTitle(a) + '" to ' + H.statusLabel(a) + '. This is a mockup, so TrackMaster does not keep it after you reload.', 'done');
+    }
+
+    LIST_REFRESH = {
+        consultations: renderConsultationsList,
+        events: renderEventsList,
+        eventsUpcoming: renderEventsList,
+        eventsPast: renderEventsList,
+        programs: renderProgramsList,
+        cycle: renderCycleApplications,
+        cycleApplications: renderCycleApplications
+    };
+
     // ### Clicks, changes, and keys ###
 
     function numberAttr(el, name) {
@@ -2538,7 +3645,26 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         },
         'dialog-close': function () { closeDialog(); },
         'add-consultation': function (el) { dialogAddConsultation(el, numberAttr(el, 'data-person')); },
-        'add-program': function (el) { dialogAddProgram(el, numberAttr(el, 'data-person')); },
+        'add-program': function (el) { dialogAddApplication(el, { personId: numberAttr(el, 'data-person') }); },
+        'add-application': function (el) {
+            dialogAddApplication(el, { cycleId: numberAttr(el, 'data-cycle'), programId: numberAttr(el, 'data-program'), personId: numberAttr(el, 'data-person') });
+        },
+        'add-cycle': function (el) {
+            var program = H.program(numberAttr(el, 'data-program'));
+            if (program) { dialogAddCycle(el, program); }
+        },
+        'add-event': function (el) { dialogAddEvent(el); },
+        'add-participant': function (el) { var e = H.event(state.eventId); if (e) { dialogAddParticipant(el, e); } },
+        'zoom-open': function (el) { var e = H.event(state.eventId); if (e) { dialogZoom(el, e); } },
+        'zoom-org-accept': function (el) { zoomOrgChoice(numberAttr(el, 'data-row'), 'accepted'); },
+        'zoom-org-decline': function (el) { zoomOrgChoice(numberAttr(el, 'data-row'), 'declined'); },
+        'zoom-org-change': function (el) { zoomOrgChoice(numberAttr(el, 'data-row'), ''); },
+        'consultation-complete': function () { completeConsultation(); },
+        'consultation-todo': function (el) { var c = H.consultation(state.consultationId); if (c) { dialogFollowUpTodo(el, c); } },
+        'consultation-edit': function (el) { var c = H.consultation(state.consultationId); if (c) { dialogEditConsultation(el, c); } },
+        'consultation-project': function (el) { var c = H.consultation(state.consultationId); if (c) { dialogStartProject(el, c); } },
+        'sort-list': function (el) { sortList(el.getAttribute('data-list'), el.getAttribute('data-key')); },
+        'clear-list-filters': function (el) { clearListFilters(el.getAttribute('data-list')); },
         'add-person': function (el) { dialogAddPerson(el); },
         'add-school': function (el) { dialogAddSchool(el); },
         'add-school-person': function (el) { dialogAddSchoolPerson(el); },
@@ -2592,8 +3718,22 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     function onChange(event) {
         var t = event.target;
         var filter = t.getAttribute('data-filter');
-        var row, cycleId;
-        if (t.id === 'tm-view') {
+        var row, cycleId, parts, box;
+        if (t.hasAttribute('data-person-pick')) {
+            // "Add a new person" shows one more box for a uniqname or an email address.
+            box = byId(t.getAttribute('data-person-pick'));
+            if (box) { box.hidden = t.value !== 'new'; }
+        } else if (t.hasAttribute('data-lfilter')) {
+            parts = t.getAttribute('data-lfilter').split('.');
+            if (!has(state.filters, parts[0]) || !has(state.filters[parts[0]], parts[1])) { return; }
+            state.filters[parts[0]][parts[1]] = t.type === 'checkbox' ? t.checked : t.value;
+            refreshList(parts[0]);
+        } else if (t.hasAttribute('data-zoom-check')) {
+            state.zoom.checked[numberAttr(t, 'data-zoom-check')] = t.checked;
+            updateZoom();
+        } else if (t.id === 'tm-application-status') {
+            changeApplicationStatus(t.value);
+        } else if (t.id === 'tm-view') {
             applyView(t.value);
             refreshPeople(true);
         } else if (filter === 'type' || filter === 'member' || filter === 'org') {
@@ -2645,6 +3785,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             renderGlobalResults();
         } else if (t.hasAttribute('data-paste-email')) {
             state.paste.emails[numberAttr(t, 'data-paste-email')] = t.value.trim();
+        } else if (t.hasAttribute('data-zoom-name')) {
+            state.zoom.names[numberAttr(t, 'data-zoom-name')] = t.value.trim();
+            updateZoom();
         }
     }
 
@@ -2687,9 +3830,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         'todos': screenTodos,
         'reports': screenReports,
         'organizations': screenNotBuilt('Organizations'),
-        'consultations': screenNotBuilt('Consultations'),
-        'events': screenNotBuilt('Events'),
-        'programs': screenNotBuilt('Programs')
+        'consultations': screenConsultations,
+        'consultation': screenConsultation,
+        'events': screenEvents,
+        'event': screenEvent,
+        'programs': screenPrograms,
+        'program': screenProgram,
+        'cycle': screenCycle,
+        'application': screenApplication
     };
     var wideScreen = window.matchMedia('(min-width: 48rem)');
 

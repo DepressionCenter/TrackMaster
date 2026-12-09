@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/app-mockups/README.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-08
-Last Modified: 2026-12-08
+Last Modified: 2026-12-09
 Summary: Index of the three design direction mockups for the TrackMaster app, with how to open and compare them.
 Notes: See README file for documentation and full license information.
 
@@ -46,8 +46,8 @@ to the site.
 
 ### Screens in each mockup
 
-Each mockup has the same eight screens. To go straight to one, add the
-text in the second column to the end of the address in your browser.
+Each mockup has the same 16 screens. To go straight to one, add the text
+in the second column to the end of the address in your browser.
 
 | Screen | Add to the address | Things to try |
 |---|---|---|
@@ -58,7 +58,15 @@ text in the second column to the end of the address in your browser.
 | School year | `#school/1` | Check off a step. `#school/5` is a finished year with money spent. |
 | Add people | `#add-people` | Check the pasted list, and accept or decline the suggested organization |
 | To-dos | `#todos` | Check off a to-do and add a new one |
-| Reports | `#reports` | Open the table of numbers under a chart |
+| Reports | `#reports` | Open the numbers under a chart |
+| Consultations | `#consultations` | Filter by team, and choose "Add a consultation". The lead researcher box offers "Add a new person". |
+| One consultation | `#consultation/1` | Read the summary, open a file, and choose "Mark as completed" |
+| Events | `#events` | See the event that has not happened yet, then the past events |
+| One event | `#event/2` | Choose "Add attendance from Zoom". Type a name for an outside address and watch the number on the button. `#event/7` has not happened yet. |
+| Programs | `#programs` | Compare a program with cycles and one without |
+| One program | `#program/2` | Read the steps and the cycles, and choose "Add a cycle". `#program/5` has no cycles. |
+| One cycle | `#cycle/4` | See how long applications stay open, and choose "Add an application". `#cycle/3` has ended and shows money. |
+| One application | `#application/8` | Check off a step, change the status, and read the money. `#application/13` is a project with no cycle. |
 
 ### Points to compare
 
@@ -79,7 +87,7 @@ each.
 ### Accessibility checks so far
 
 Each mockup was opened in a test browser at 1,280 pixels wide and at 320
-pixels wide, on all eight screens. A script checked these things on every
+pixels wide, on all 16 screens. A script checked these things on every
 screen:
 
 - No sideways scrolling of the page.
@@ -96,9 +104,9 @@ chosen direction gets those checks in phase 1.
 
 ### Screens that are not in the mockups
 
-The mockups leave out the calendar, the lists of consultations and
-events, organizations, imports, and the settings screens. Those follow
-the direction you choose.
+The mockups leave out the calendar, organizations, the import screen for
+files, grid entry, and the settings screens. Those follow the direction
+you choose.
 
 ### Conclusion
 

@@ -2,7 +2,7 @@
 // docs/app-mockups/mock-data.js
 // Author(s): Gabriel Mongefranco.
 // Created: 2026-12-08
-// Last Modified: 2026-12-08
+// Last Modified: 2026-12-09
 // Summary: Made-up people, schools, and activity that the three TrackMaster app mockups share.
 // Notes: See README file for documentation and full license information.
 //
@@ -103,20 +103,21 @@
 
     // --- Programs and their cycles. For Peer-to-Peer, a cycle is a school year. ---
     data.programs = [
-        { id: 1, name: 'Peer-to-Peer Depression Awareness Program', shortName: 'P2P', type: 'Peer to Peer', tracks: 'Organizations', teamId: 3 },
-        { id: 2, name: 'Impact Grants', shortName: 'Impact Grants', type: 'Grant', tracks: 'People', teamId: 4 },
-        { id: 3, name: 'Research Incubator', shortName: 'Research Incubator', type: 'Research incubator', tracks: 'People', teamId: 4 },
-        { id: 4, name: 'Research Support', shortName: 'Research Support', type: 'Ongoing program', tracks: 'People', teamId: 2 },
-        { id: 5, name: 'Automation Projects', shortName: 'Automation', type: 'Project', tracks: 'People', teamId: 1 },
-        { id: 6, name: 'Michigan Depression Education Network', shortName: 'MDEN', type: 'Presentation series', tracks: 'People', teamId: 5 }
+        { id: 1, name: 'Peer-to-Peer Depression Awareness Program', shortName: 'P2P', type: 'Peer to Peer', tracks: 'Organizations', teamId: 3, hasCycles: true, cycleWord: 'school year', description: 'Students and mentors at middle and high schools run a depression awareness campaign during the school year.' },
+        { id: 2, name: 'Impact Grants', shortName: 'Impact Grants', type: 'Grant', tracks: 'People', teamId: 4, hasCycles: true, cycleWord: 'cycle', description: 'One-year awards for center members who start a new study on depression or a related condition.' },
+        { id: 3, name: 'Research Incubator', shortName: 'Research Incubator', type: 'Research incubator', tracks: 'People', teamId: 4, hasCycles: true, cycleWord: 'cycle', description: 'A small group of researchers meets for a year to shape an early idea into a funded study.' },
+        { id: 4, name: 'Research Support', shortName: 'Research Support', type: 'Ongoing program', tracks: 'People', teamId: 2, hasCycles: false, cycleWord: '', description: 'Help with study design, data, and statistics for center members. It has no cycles.' },
+        { id: 5, name: 'Automation Projects', shortName: 'Automation', type: 'Project', tracks: 'People', teamId: 1, hasCycles: false, cycleWord: '', description: 'Projects that automate a research task, such as moving data from a phone app to a study database. It has no cycles.' },
+        { id: 6, name: 'Michigan Depression Education Network', shortName: 'MDEN', type: 'Presentation series', tracks: 'People', teamId: 5, hasCycles: false, cycleWord: '', description: 'Online seminars about depression research for a statewide audience. It has no cycles.' }
     ];
 
     data.cycles = [
-        { id: 1, programId: 1, name: 'P2P 2025-2026', label: '2025-2026', status: 'Ended' },
-        { id: 2, programId: 1, name: 'P2P 2026-2027', label: '2026-2027', status: 'In progress' },
-        { id: 3, programId: 2, name: 'Impact Grants 2026', label: '2026', status: 'Ended' },
-        { id: 4, programId: 2, name: 'Impact Grants 2027', label: '2027', status: 'Applications open', closingDate: '2026-12-15' },
-        { id: 5, programId: 3, name: 'Research Incubator 2025', label: '2025', status: 'Ended' }
+        { id: 1, programId: 1, name: 'P2P 2025-2026', label: '2025-2026', status: 'Ended', openingDate: '2025-08-18', closingDate: '2026-06-12' },
+        { id: 2, programId: 1, name: 'P2P 2026-2027', label: '2026-2027', status: 'In progress', openingDate: '2026-08-17', closingDate: '2027-06-11' },
+        { id: 3, programId: 2, name: 'Impact Grants 2026', label: '2026', status: 'Ended', openingDate: '2025-10-20', closingDate: '2026-01-15', decisionDate: '2026-03-10' },
+        { id: 4, programId: 2, name: 'Impact Grants 2027', label: '2027', status: 'Applications open', openingDate: '2026-10-27', closingDate: '2026-12-15', decisionDate: '2027-03-09' },
+        { id: 5, programId: 3, name: 'Research Incubator 2025', label: '2025', status: 'Ended', openingDate: '2024-12-02', closingDate: '2025-02-07', decisionDate: '2025-03-14' },
+        { id: 6, programId: 3, name: 'Research Incubator 2027', label: '2027', status: 'Planned', openingDate: '2027-01-11', closingDate: '2027-02-26', decisionDate: '2027-04-02' }
     ];
 
     // --- The Peer-to-Peer checklist. numberLabel says which number the step asks for. ---
@@ -137,6 +138,25 @@
         { id: 13, name: 'Post-test with the general school population', numberLabel: 'Surveys taken', hasExpense: false },
         { id: 14, name: 'Mentor end-of-year feedback', numberLabel: '', hasExpense: false },
         { id: 15, name: 'Closeout', numberLabel: '', hasExpense: false }
+    ];
+
+    // --- The steps of the other programs. Their ids start at 100 so they never match a Peer-to-Peer step. ---
+    data.programSteps = [
+        { id: 100, programId: 2, name: 'Letter of intent received', numberLabel: '', hasExpense: false },
+        { id: 101, programId: 2, name: 'Full proposal received', numberLabel: '', hasExpense: false },
+        { id: 102, programId: 2, name: 'Review completed', numberLabel: 'Reviewers', hasExpense: false },
+        { id: 103, programId: 2, name: 'Decision sent', numberLabel: '', hasExpense: false },
+        { id: 104, programId: 2, name: 'Award set up', numberLabel: '', hasExpense: false },
+        { id: 105, programId: 2, name: 'Progress report received', numberLabel: '', hasExpense: false },
+        { id: 106, programId: 2, name: 'Final report received', numberLabel: '', hasExpense: false },
+        { id: 110, programId: 3, name: 'Application received', numberLabel: '', hasExpense: false },
+        { id: 111, programId: 3, name: 'Interview held', numberLabel: '', hasExpense: false },
+        { id: 112, programId: 3, name: 'Decision sent', numberLabel: '', hasExpense: false },
+        { id: 113, programId: 3, name: 'Final presentation given', numberLabel: 'People who attended', hasExpense: false },
+        { id: 120, programId: 5, name: 'Request received', numberLabel: '', hasExpense: false },
+        { id: 121, programId: 5, name: 'Plan agreed with the researcher', numberLabel: '', hasExpense: false },
+        { id: 122, programId: 5, name: 'Built and tested', numberLabel: '', hasExpense: false },
+        { id: 123, programId: 5, name: 'Handed over to the study team', numberLabel: '', hasExpense: false }
     ];
 
     // --- Applications: one row each time a person or a school takes part in a program. ---
@@ -184,12 +204,18 @@
             contacts: [{ personId: 15, role: 'Principal' }], steps: [] },
         { id: 7, programId: 1, cycleId: 1, orgId: 7, status: 'Withdrawn', date: '2025-09-15', closedDate: '2025-11-03', assigneeId: 10,
             contacts: [{ personId: 14, role: 'Counselor' }], steps: [{ stepId: 0, done: '2025-09-15' }] },
-        { id: 8, programId: 2, cycleId: 3, personId: 2, status: 'Accepted', date: '2026-01-12', assigneeId: 11, title: 'Wearable sleep tracking in teens with depression' },
-        { id: 9, programId: 2, cycleId: 4, personId: 3, status: 'Applied', date: '2026-11-19', assigneeId: 11, title: 'Text message check-ins after a clinic visit' },
-        { id: 10, programId: 2, cycleId: 4, personId: 8, status: 'Inquiry', date: '2026-11-21', assigneeId: 11, title: 'Postpartum mood screening by phone' },
-        { id: 11, programId: 2, cycleId: 3, personId: 19, status: 'Declined', date: '2026-01-09', closedDate: '2026-03-15', assigneeId: 11, title: 'Low-cost motion sensors for activity tracking' },
-        { id: 12, programId: 3, cycleId: 5, personId: 4, status: 'Completed', date: '2025-02-03', closedDate: '2025-12-12', assigneeId: 11, title: 'Mindfulness course for first-year students' },
-        { id: 13, programId: 5, cycleId: null, personId: 2, status: 'Accepted', date: '2026-09-14', assigneeId: 1, projectName: 'Sleep diary data pipeline', title: 'Sleep diary data pipeline' }
+        { id: 8, programId: 2, cycleId: 3, personId: 2, status: 'Accepted', date: '2026-01-12', assigneeId: 11, title: 'Wearable sleep tracking in teens with depression', requested: 25000, followUpDate: '2026-12-18',
+            steps: [{ stepId: 100, done: '2025-12-05' }, { stepId: 101, done: '2026-01-12' }, { stepId: 102, done: '2026-02-20', number: 3 }, { stepId: 103, done: '2026-03-10' }, { stepId: 104, done: '2026-03-20' }, { stepId: 105, due: '2026-12-18' }] },
+        { id: 9, programId: 2, cycleId: 4, personId: 3, status: 'Applied', date: '2026-11-19', assigneeId: 11, title: 'Text message check-ins after a clinic visit', requested: 30000,
+            steps: [{ stepId: 100, done: '2026-11-02' }, { stepId: 101, done: '2026-11-19' }, { stepId: 102, due: '2027-01-15' }] },
+        { id: 10, programId: 2, cycleId: 4, personId: 8, status: 'Inquiry', date: '2026-11-21', assigneeId: 11, title: 'Postpartum mood screening by phone', requested: 18000, followUpDate: '2026-12-10',
+            steps: [{ stepId: 100, done: '2026-11-21' }, { stepId: 101, due: '2026-12-15' }] },
+        { id: 11, programId: 2, cycleId: 3, personId: 19, status: 'Declined', date: '2026-01-09', closedDate: '2026-03-15', assigneeId: 11, title: 'Low-cost motion sensors for activity tracking', requested: 22000,
+            steps: [{ stepId: 100, done: '2025-12-01' }, { stepId: 101, done: '2026-01-09' }, { stepId: 102, done: '2026-02-20', number: 3 }, { stepId: 103, done: '2026-03-15' }] },
+        { id: 12, programId: 3, cycleId: 5, personId: 4, status: 'Completed', date: '2025-02-03', closedDate: '2025-12-12', assigneeId: 11, title: 'Mindfulness course for first-year students', requested: 15000,
+            steps: [{ stepId: 110, done: '2025-02-03' }, { stepId: 111, done: '2025-02-21' }, { stepId: 112, done: '2025-03-14' }, { stepId: 113, done: '2025-12-12', number: 34 }] },
+        { id: 13, programId: 5, cycleId: null, personId: 2, status: 'Accepted', date: '2026-09-14', assigneeId: 1, projectName: 'Sleep diary data pipeline', title: 'Sleep diary data pipeline', followUpDate: '2027-01-29',
+            steps: [{ stepId: 120, done: '2026-09-14' }, { stepId: 121, done: '2026-10-21' }, { stepId: 122, due: '2027-01-29' }] }
     ];
 
     // --- Money given to a school (Budget) and money the school spent (Expense). ---
@@ -202,7 +228,9 @@
         { applicationId: 1, date: '2026-09-04', item: 'Budget allocation', type: 'Budget', amount: 1200, category: 'General' },
         { applicationId: 2, date: '2026-09-12', item: 'Budget allocation', type: 'Budget', amount: 1000, category: 'General' },
         { applicationId: 8, date: '2026-03-20', item: 'Award', type: 'Budget', amount: 25000, category: 'General' },
-        { applicationId: 8, date: '2026-07-08', item: 'Wearable devices', type: 'Expense', amount: 9800, category: 'General' }
+        { applicationId: 8, date: '2026-07-08', item: 'Wearable devices', type: 'Expense', amount: 9800, category: 'General' },
+        { applicationId: 12, date: '2025-03-28', item: 'Award', type: 'Budget', amount: 15000, category: 'General' },
+        { applicationId: 12, date: '2025-09-15', item: 'Course materials and instructor time', type: 'Expense', amount: 14200, category: 'General' }
     ];
 
     // --- Consultations: one meeting on one date. ---
@@ -231,12 +259,13 @@
 
     // --- Events the center hosted, and who registered, attended, or spoke. ---
     data.events = [
-        { id: 1, title: 'Mobile Technology in Mental Health Research Showcase', date: '2026-10-14', programId: null, teamId: 1, location: 'Rachel Upjohn Building', registrants: 96, attendees: 71 },
-        { id: 2, title: 'MDEN seminar: Sleep and mood in teens', date: '2026-11-05', programId: 6, teamId: 5, location: 'Online (Zoom)', registrants: 148, attendees: 103 },
-        { id: 3, title: 'P2P mentor training day', date: '2026-09-18', programId: 1, teamId: 3, location: 'Michigan League', registrants: 41, attendees: 38 },
-        { id: 4, title: 'Member town hall', date: '2026-06-02', programId: null, teamId: 4, location: 'Rachel Upjohn Building', registrants: 64, attendees: 52 },
-        { id: 5, title: 'Impact Grants information session', date: '2026-11-10', programId: 2, teamId: 4, location: 'Online (Zoom)', registrants: 37, attendees: 29 },
-        { id: 6, title: 'P2P end-of-year celebration', date: '2026-05-21', programId: 1, teamId: 3, location: 'Michigan Union', registrants: 120, attendees: 109 }
+        { id: 1, title: 'Mobile Technology in Mental Health Research Showcase', date: '2026-10-14', programId: null, teamId: 1, time: '1:00 PM to 4:30 PM', location: 'Rachel Upjohn Building', registrants: 96, attendees: 71, description: 'Posters and short talks from research teams that use phones and wearable devices in their studies.' },
+        { id: 2, title: 'MDEN seminar: Sleep and mood in teens', date: '2026-11-05', programId: 6, teamId: 5, time: '12:00 PM to 1:00 PM', location: 'Online (Zoom)', registrants: 148, attendees: 103, description: 'A one-hour online seminar with questions at the end.' },
+        { id: 3, title: 'P2P mentor training day', date: '2026-09-18', programId: 1, teamId: 3, time: '9:00 AM to 3:00 PM', location: 'Michigan League', registrants: 41, attendees: 38, description: 'Training for the adults who guide each school team.' },
+        { id: 4, title: 'Member town hall', date: '2026-06-02', programId: null, teamId: 4, time: '4:00 PM to 5:30 PM', location: 'Rachel Upjohn Building', registrants: 64, attendees: 52, description: 'Yearly meeting for center members.' },
+        { id: 5, title: 'Impact Grants information session', date: '2026-11-10', programId: 2, teamId: 4, time: '12:00 PM to 12:45 PM', location: 'Online (Zoom)', registrants: 37, attendees: 29, description: 'How to apply for an Impact Grant, with time for questions.' },
+        { id: 6, title: 'P2P end-of-year celebration', date: '2026-05-21', programId: 1, teamId: 3, time: '10:00 AM to 1:00 PM', location: 'Michigan Union', registrants: 120, attendees: 109, description: 'School teams share what they did during the year.' },
+        { id: 7, title: 'Impact Grants 2027 proposal workshop', date: '2026-12-10', programId: 2, teamId: 4, time: '12:00 PM to 1:00 PM', location: 'Online (Zoom)', registrants: 22, attendees: null, description: 'A working session for people who are writing a full proposal.' }
     ];
 
     data.eventParticipants = [
@@ -261,8 +290,28 @@
         { eventId: 5, personId: 8, role: 'Participant', registered: true, attended: true },
         { eventId: 6, personId: 12, role: 'Participant', registered: true, attended: true },
         { eventId: 6, personId: 13, role: 'Participant', registered: true, attended: true },
-        { eventId: 6, personId: 15, role: 'Participant', registered: true, attended: true }
+        { eventId: 6, personId: 15, role: 'Participant', registered: true, attended: true },
+        { eventId: 7, personId: 3, role: 'Participant', registered: true, attended: false },
+        { eventId: 7, personId: 8, role: 'Participant', registered: true, attended: false },
+        { eventId: 7, personId: 11, role: 'Speaker', registered: true, attended: false }
     ];
+
+    // --- The "Add attendance from Zoom" step on an event: the rows of a Zoom report, and what the app found. ---
+    // status is one of: In TrackMaster, New U-M address, Outside address, No email address.
+    // Every row with an email address starts checked. A row with an outside address also needs a name.
+    data.zoomImport = {
+        eventId: 2,
+        fileName: 'participants_83412.csv',
+        rows: [
+            { row: 1, zoomName: 'Priya Raman', email: 'praman@example.edu', minutes: 58, joins: 2, status: 'In TrackMaster', matchPersonId: 2, note: 'Already marked as attended. Joined 2 times, 58 minutes in all.' },
+            { row: 2, zoomName: 'Hannah K', email: 'hkessler@example.edu', minutes: 55, joins: 1, status: 'In TrackMaster', matchPersonId: 6, note: 'Already marked as attended.' },
+            { row: 3, zoomName: 'Grace Nakamura', email: 'gnakamur@example.edu', minutes: 41, joins: 1, status: 'In TrackMaster', matchPersonId: 8, note: 'Registered. TrackMaster marks her as attended.' },
+            { row: 4, zoomName: 'Leona Abernathy', email: 'labernat@example.edu', minutes: 60, joins: 1, status: 'New U-M address', name: 'Leona Abernathy', note: 'Not in TrackMaster. Found in the Michigan Medicine directory: Psychiatry.' },
+            { row: 5, zoomName: 'Rosa D', email: 'rdelacroix@larkmoor.example.org', minutes: 52, joins: 1, status: 'Outside address', name: '', suggestOrgId: 4, note: 'Not in TrackMaster. Type a name to add this person.' },
+            { row: 6, zoomName: 'iPhone', email: 'jt.rivers@mailbox.example.com', minutes: 37, joins: 1, status: 'Outside address', name: '', note: 'Not in TrackMaster. Type a name to add this person.' },
+            { row: 7, zoomName: 'Call-in user 1', email: '', minutes: 44, joins: 1, status: 'No email address', note: 'TrackMaster cannot add a row with no email address. It still counts in the number of attendees.' }
+        ]
+    };
 
     // --- Emails that a team recorded, and who received them. ---
     data.emails = [
@@ -478,7 +527,8 @@
         data.eventParticipants.forEach(function (p) {
             if (p.personId === personId) {
                 var ev = helpers.event(p.eventId);
-                var what = p.role === 'Participant' ? (p.attended ? 'Attended' : 'Registered, did not attend') : p.role;
+                var upcoming = helpers.daysFromToday(ev.date) > 0;
+                var what = p.role === 'Participant' ? (p.attended ? 'Attended' : (upcoming ? 'Registered' : 'Registered, did not attend')) : p.role;
                 rows.push({ kind: 'Event', date: ev.date, title: ev.title, detail: what + '. ' + ev.location + '.', status: what, list: 'events', itemId: ev.id });
             }
         });
@@ -516,13 +566,19 @@
         return application.status;
     };
 
-    // The Peer-to-Peer checklist for one school year. Each row has: step, done, due, number, amount,
+    // The steps of one program. Peer-to-Peer has its own list.
+    helpers.stepsForProgram = function (programId) {
+        if (programId === 1) { return data.p2pSteps; }
+        return data.programSteps.filter(function (step) { return step.programId === programId; });
+    };
+
+    // The steps of one application, such as the Peer-to-Peer checklist for one school year. Each row has: step, done, due, number, amount,
     // isDone, and needs (what is still missing, such as "Needs a number").
     helpers.stepsForApplication = function (applicationId) {
         var application = helpers.application(applicationId);
         var saved = {};
         (application.steps || []).forEach(function (s) { saved[s.stepId] = s; });
-        return data.p2pSteps.map(function (step) {
+        return helpers.stepsForProgram(application.programId).map(function (step) {
             var s = saved[step.id] || {};
             var needs = '';
             if (s.done && step.numberLabel && (s.number === undefined || s.number === null)) { needs = 'Needs a number'; }
@@ -583,6 +639,118 @@
             var haystack = [p.name, p.uniqname, p.email, p.jobTitle, p.department, p.umSchool, org ? org.name : ''].join(' ').toLowerCase();
             return haystack.indexOf(needle) !== -1;
         });
+    };
+
+    // --- Helpers for the consultation, event, and program screens ---
+
+    // The team that held a consultation. It comes from the consultation type.
+    helpers.teamForConsultation = function (consultationId) {
+        return helpers.team(helpers.consultationType(helpers.consultation(consultationId).typeId).teamId);
+    };
+
+    // The consultations that are linked to one application or project, newest first.
+    helpers.consultationsForApplication = function (applicationId) {
+        var rows = data.consultations.filter(function (c) { return c.applicationId === applicationId; });
+        rows.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+        return rows;
+    };
+
+    // Open to-dos that point at one row, such as todosFor('consultations', 1).
+    helpers.todosFor = function (list, itemId) {
+        return data.todos.filter(function (t) { return t.status === 'Open' && t.link && t.link.list === list && t.link.itemId === itemId; });
+    };
+
+    // True when the event's date is after today.
+    helpers.isUpcoming = function (eventId) {
+        return helpers.daysFromToday(helpers.event(eventId).date) > 0;
+    };
+
+    // The people listed on one event, speakers first, then by name.
+    helpers.participantsForEvent = function (eventId) {
+        var rows = data.eventParticipants.filter(function (p) { return p.eventId === eventId; });
+        rows.sort(function (a, b) {
+            var aFirst = a.role === 'Speaker' ? 0 : 1;
+            var bFirst = b.role === 'Speaker' ? 0 : 1;
+            if (aFirst !== bFirst) { return aFirst - bFirst; }
+            return helpers.person(a.personId).name < helpers.person(b.personId).name ? -1 : 1;
+        });
+        return rows;
+    };
+
+    // 'Attended', 'Registered', or 'Registered, did not attend' for one row of eventParticipants.
+    helpers.participantStatus = function (row) {
+        if (row.attended) { return 'Attended'; }
+        return helpers.isUpcoming(row.eventId) ? 'Registered' : 'Registered, did not attend';
+    };
+
+    // The events of one program, newest first.
+    helpers.eventsForProgram = function (programId) {
+        var rows = data.events.filter(function (e) { return e.programId === programId; });
+        rows.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+        return rows;
+    };
+
+    // The cycles of one program, newest first.
+    helpers.cyclesForProgram = function (programId) {
+        var rows = data.cycles.filter(function (c) { return c.programId === programId; });
+        rows.sort(function (a, b) { return a.label < b.label ? 1 : -1; });
+        return rows;
+    };
+
+    // The cycle a program is working in now: the newest one that has not ended and is not only planned, or null.
+    helpers.currentCycle = function (programId) {
+        var rows = helpers.cyclesForProgram(programId).filter(function (c) { return c.status !== 'Ended' && c.status !== 'Planned'; });
+        return rows.length ? rows[0] : null;
+    };
+
+    helpers.applicationsForCycle = function (cycleId) {
+        return data.applications.filter(function (a) { return a.cycleId === cycleId; });
+    };
+
+    helpers.applicationsForProgram = function (programId) {
+        return data.applications.filter(function (a) { return a.programId === programId; });
+    };
+
+    // The school or the person an application is for.
+    helpers.applicantName = function (application) {
+        return application.orgId ? helpers.org(application.orgId).name : helpers.person(application.personId).name;
+    };
+
+    // Counts by status, in a fixed order, leaving out a status with no applications:
+    // [{ status: 'Applied', count: 1 }, { status: 'Inquiry', count: 1 }].
+    helpers.statusCounts = function (applications) {
+        var order = ['Inquiry', 'Applied', 'Accepted', 'In progress', 'Completed', 'Declined', 'Withdrawn'];
+        var counts = {};
+        applications.forEach(function (a) {
+            var label = helpers.statusLabel(a);
+            counts[label] = (counts[label] || 0) + 1;
+        });
+        return order.filter(function (label) { return counts[label]; }).map(function (label) { return { status: label, count: counts[label] }; });
+    };
+
+    // Money for a whole cycle: { requested, given, spent, left }.
+    helpers.moneyForCycle = function (cycleId) {
+        var total = { requested: 0, given: 0, spent: 0, left: 0 };
+        helpers.applicationsForCycle(cycleId).forEach(function (a) {
+            var b = helpers.budgetFor(a.id);
+            total.requested += a.requested || 0;
+            total.given += b.given;
+            total.spent += b.spent;
+        });
+        total.left = total.given - total.spent;
+        return total;
+    };
+
+    // The address of the screen for one row, such as '#consultation/1'. A Peer-to-Peer application opens its
+    // school year screen. Returns '' for a list that has no screen in the mockups.
+    helpers.hashFor = function (list, itemId) {
+        if (list === 'people') { return '#person/' + itemId; }
+        if (list === 'consultations') { return '#consultation/' + itemId; }
+        if (list === 'events') { return '#event/' + itemId; }
+        if (list === 'programs') { return '#program/' + itemId; }
+        if (list === 'cycles') { return helpers.cycle(itemId).programId === 1 ? '#p2p' : '#cycle/' + itemId; }
+        if (list === 'applications') { return helpers.application(itemId).programId === 1 ? '#school/' + itemId : '#application/' + itemId; }
+        return '';
     };
 
     data.helpers = helpers;
