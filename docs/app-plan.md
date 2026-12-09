@@ -30,8 +30,8 @@ work.
 
 | Item | State |
 |---|---|
-| Design direction | Direction B is the likely choice. The administrator is showing the three [mockups](app-mockups/README.md) to the managers first. |
-| This plan | Waiting for approval. The administrator answered the first six open questions on 2026-12-09. |
+| Design direction | The administrator and the managers are choosing between the three [mockups](app-mockups/README.md). Direction B is the likely choice. |
+| This plan | Waiting for approval. The administrator answered every open question on 2026-12-09 except one, which is decided before phase 3. |
 | Code | Not started. The only files so far are this plan and the mockups. |
 
 Work happens on the branch `feature/trackmaster-app`, with one commit for
@@ -60,7 +60,8 @@ copies them into that page and updates the data model page.
 
 ### Decisions confirmed on 2026-12-09
 
-The administrator confirmed these after trying the mockups.
+The administrator confirmed these after trying the mockups, and after the
+tests of MCommunity and the group calendar.
 
 64. The migration scripts are built second, right after the foundation.
 65. The repository gets a local test page, with developer-only tools for
@@ -75,15 +76,33 @@ The administrator confirmed these after trying the mockups.
     outside address, a person must type a name before the app adds them.
 68. The screens that are in the redesign overview but were not in the
     request stay in the plan.
-69. Calendar 2 is left out until a test on the real site shows that a page
-    can read the group calendar. The administrator ran the test on
-    2026-12-09: a page can read the group calendar, but it cannot add,
-    change, or remove events. See [calendar 2](#calendar-and-calendar-2).
+69. There is no separate Calendar 2 screen. The test on the real site
+    showed that a page can read the group calendar but cannot add, change,
+    or remove its events. Decision 71 uses that result.
 70. The app also suggests an organization from a list of email address
     endings that the administrator supplies. The first list covers
     Michigan schools and school districts, Michigan universities that do
     research, and companies that make wearable devices. See
     [email address endings](#email-address-endings).
+71. The calendar shows the events from the site's Events list and the
+    events from the group calendar together, in one month, week, and year
+    view. Group calendar events are read only. Each one has a link that
+    opens it in Outlook, and a Teams meeting also has its join link. Not
+    every site has a group calendar. On a site without one, the calendar
+    shows the Events list only. See [calendar](#calendar).
+72. The list of email address endings is kept in a new list,
+    `tmEmailDomains`. The administrator can change its rows, and the import
+    screen fills it from the CSV file.
+73. Each library stays its own file, and the app loads it the first time a
+    screen needs it. The page itself refers to one script only: the entry
+    point. See [files](#files).
+74. The app reads and writes Excel files with SheetJS Community Edition
+    0.20.3, the same file that Sitenalyzer and DataLaVista use. Formatting
+    is not required, but it is wanted where possible, especially in lists
+    of people. See [Excel files](#excel-files).
+75. Whether list screens use Tabulator is decided before building phase 3,
+    the first phase with list screens. Tabulator's accessibility counts in
+    its favor.
 
 ### Findings that change the request
 
@@ -118,8 +137,14 @@ how part of the request is built.
 - **Group calendar.** A page on the site can read the calendar of the
   Microsoft 365 group, but it cannot change it. The test on 2026-12-09
   found 2 events in the next 30 days, and the page's Microsoft Graph
-  permissions include `Group.Read.All` but not `Group.ReadWrite.All`. See
-  [calendar 2](#calendar-and-calendar-2).
+  permissions include `Group.Read.All` but not `Group.ReadWrite.All`. So
+  the calendar shows group calendar events as read only. See
+  [calendar](#calendar).
+- **Formatted Excel files.** Sitenalyzer and DataLaVista have only one
+  Excel library, SheetJS Community Edition. Sitenalyzer's data dictionary
+  is formatted only with column widths and filter buttons on the heading
+  row, because that edition does not write bold text or colors. See
+  [Excel files](#excel-files).
 - **Excel files.** Reading an `.xlsx` file needs a library, and the
   project rule was no outside libraries. Decision 66 changes that rule.
   Phase 1 updates the rule in
@@ -155,7 +180,7 @@ how part of the request is built.
 | Read the latest version before editing | 1 | And warn when someone else saved first |
 | Spreadsheet-style entry | 6 | New rows only, with review (decision 63) |
 | Calendar in month, week, and year views with program and team filters | 10 | The Events calendar list |
-| Group calendar, experimental | 10 | Built as Calendar 2. Reading works on the site. Changes are an open question. |
+| Group calendar | 10 | Its events show in the same calendar, read only, with a link to open each one in Outlook (decision 71) |
 | Notices about pending to-dos, and a way to manage them | 8 | Count in the navigation and a to-dos screen |
 | Script that reads the current data, and script that fills the new lists | 2 | See [migration scripts](#migration-scripts) |
 
@@ -190,10 +215,27 @@ The app's code is written as several source files. A build step joins
 them into one script and puts everything the site needs into a `dist`
 folder.
 
+The page and the scripts are in different folders of the same site. For
+a site at `/sites/example-site`:
+
+| What | Address |
+|---|---|
+| The page with the Modern Script Editor web part | `/sites/example-site/SitePages/trackmaster.aspx` |
+| The entry point and the libraries | `/sites/example-site/SiteAssets/scripts/` |
+| The style sheets | `/sites/example-site/SiteAssets/styles/` |
+
+The web part has one `script` tag with the address
+`../SiteAssets/scripts/trackmaster.js`. From a page in `SitePages`, the
+browser reads that as `/sites/example-site/SiteAssets/scripts/trackmaster.js`,
+so the same tag works on every site with no site name in it. The entry
+point then finds its own folder from its own address and loads the
+libraries from that folder and the style sheets from the `styles` folder
+next to it. The page never refers to any other script (decision 73).
+
 | Source file in this repository | Purpose |
 |---|---|
 | `src/app/trackmaster.html.txt` | One `div` and one `script` tag that points to `../SiteAssets/scripts/trackmaster.js`. Pasted into the web part. |
-| `src/app/trackmaster.js` | Starts the app. Adds the style sheet, and says which file is missing when one does not load. The build puts the files below inside it. |
+| `src/app/trackmaster.js` | The entry point. Starts the app, adds the style sheets, loads each library when a screen first needs it, and says which file is missing when one does not load. The build puts the files below inside it. |
 | `src/app/parts/core.js` | Site address, requests to SharePoint, waiting and trying again when SharePoint is busy, dates, and safe text |
 | `src/app/parts/data.js` | Lists and columns, reading and saving rows, field settings, saved views, and the saved data in the browser |
 | `src/app/parts/ui.js` | Shared parts: tables, filters, forms, the person picker, dialogs, messages, and charts |
@@ -203,7 +245,7 @@ folder.
 | `src/app/parts/import.js` | Pasted rows and files, adding people in bulk, imports, Zoom reports, and grid entry |
 | `src/app/parts/todos.js` | To-dos and reminder rules |
 | `src/app/parts/reports.js` | Reports |
-| `src/app/parts/calendar.js` | Calendar and Calendar 2 |
+| `src/app/parts/calendar.js` | The calendar, with events from the Events list and the group calendar |
 | `src/app/parts/admin.js` | Other lists, groups, teams, tags, field settings, and the site check |
 | `src/app/trackmaster.css` | All of the app's own styles |
 | `src/lib/` | The library files, their license texts, and `sha256sums.txt` |
@@ -245,8 +287,28 @@ that reason.
   published security problems, and lists them in a new
   `THIRD-PARTY-NOTICES.md`. SheetJS comes from the SheetJS site, because
   the copy on npm is an old version.
-- **Formatted Excel files.** SheetJS writes Excel files without cell
-  colors or fonts. See the [open questions](#open-questions).
+- **Excel files.** What SheetJS can and cannot format is under
+  [Excel files](#excel-files).
+
+#### Excel files
+
+SheetJS Community Edition 0.20.3 reads and writes the Excel files
+(decision 74). It is the file that Sitenalyzer and DataLaVista already
+use, with the same checksum.
+
+Every Excel file the app writes gets the formatting that this edition can
+write, which is what Sitenalyzer's data dictionary has:
+
+- Column widths that fit the contents.
+- Filter buttons on the heading row.
+- A second sheet that says what the file holds, such as the saved view,
+  the filters, the date, and how many people marked Do not contact were
+  left out.
+
+This edition does not write bold text, colors, or a frozen heading row.
+Those are wanted for lists of people, but not required. A library that
+writes them would be a fourth library. See the
+[open questions](#open-questions).
 
 The app's own code keeps the project's rules for browser scripts: plain
 JavaScript, no template literals, no inline event handlers, no `eval`,
@@ -300,7 +362,7 @@ person's computer, so search and person pickers answer at once.
   anywhere except as rows in the lists. The app reads only the cell
   values of an Excel file, not its formulas or macros.
 - The app sends requests only to the site it runs on, and to Microsoft
-  Graph for Calendar 2.
+  Graph to read the group calendar. It never changes the group calendar.
 - The browser console gets list names, row numbers, and error text. It
   never gets names, email addresses, or notes.
 - The app hides buttons a person cannot use, but SharePoint is what
@@ -397,8 +459,16 @@ columns:
 
 The list was researched and not checked row by row, so the app shows a
 Medium row as "possibly" and never fills in an organization without the
-person's choice. Where the list is kept is an
-[open question](#open-questions).
+person's choice.
+
+The rows are kept in a new list, `tmEmailDomains` (decision 72). It has
+one row for each ending, with the columns above. `Domain` is in the
+`Title` column and is unique. One more column, `Organization`, is a
+lookup to `tmOrganizations`. It is empty until a person accepts a
+suggestion that adds the organization, so the next suggestion for that
+ending points at the same row. The administrator can change rows in the
+app or in SharePoint. The import screen adds rows from the CSV file and
+updates rows whose `Domain` is already there.
 
 #### Adding people in bulk
 
@@ -519,21 +589,36 @@ on, so no chart depends on color alone.
 | Open and overdue to-dos by team | | `tmTodos` |
 | Records to fix: people with no email address or no organization, and likely duplicates | | `tmPeople`, `tmPersonEmails` |
 
-#### Calendar and Calendar 2
+#### Calendar
 
-**Calendar** shows the Events calendar list in a month view, with week
-and year views, and filters for program and for team. Repeating events
-appear on each of their dates. A list view of the same events is there
-for small screens and screen readers. A person can add and change a
-single event in the app. A repeating series opens in the SharePoint form.
+The calendar has a month view, a week view, and a year view, and filters
+for program and for team. A list view of the same events is there for
+small screens and screen readers. It shows events from two places
+together (decision 71):
 
-**Calendar 2** is experimental. It would show the calendar of the
-Microsoft 365 group that is connected to the site, and add, change, and
-remove its events. That needs the Microsoft Graph permission
-`Group.Read.All` to read and `Group.ReadWrite.All` to change, approved
-for SharePoint pages by a tenant administrator. Microsoft's page for
-reading a group calendar also lists `Calendars.Read` as enough to read.
+| | Events list on the site | Group calendar |
+|---|---|---|
+| Where the events are | The site's Events calendar list | The calendar of the Microsoft 365 group connected to the site, the one people see in Outlook and Teams |
+| Change in the app | Yes. A person can add and change a single event. A repeating series opens in the SharePoint form. | No. Each event has "Open in Outlook", and a Teams meeting also has "Join in Teams". |
+| Program and team | From the event's columns | None. The program and team filters leave these events out, and a "Group calendar" choice shows or hides them. |
+| How it looks | The usual event style | Labeled "Group calendar" in text, with a different border, so color is not the only difference |
 
+- **Repeating events.** Both kinds appear on each of their dates.
+- **The same event in both places.** When an event in the Events list and
+  a group calendar event have the same title and start time, the calendar
+  shows the Events list one and says it is also on the group calendar.
+- **A site with no group calendar.** Not every site is connected to a
+  Microsoft 365 group. The calendar then shows the Events list only, with
+  no message. When the site has a group but the page cannot read its
+  calendar, the calendar shows the Events list and one line: "The group
+  calendar could not be read, so only events from the Events list are
+  shown." That line stays until the person closes it, and the site check
+  says why.
+- **Reading only.** The app never adds, changes, or removes a group
+  calendar event, so it cannot send invitations to the group's members.
+
+Reading the group calendar needs the Microsoft Graph permission
+`Group.Read.All`, approved for SharePoint pages by a tenant administrator.
 The administrator tested this on 2026-12-09 with a short script pasted
 into the browser console on a page of the site. The script asked the page
 for a Microsoft Graph token, listed the permissions on the token, and read
@@ -547,17 +632,13 @@ the next 30 days of the group calendar. It changed nothing.
 | The page can read the group calendar | Yes, 2 events in the next 30 days |
 | The token has `Group.ReadWrite.All` | No |
 
-So Calendar 2 can show the group calendar, with the same month, week, and
-year views and filters as Calendar. It cannot add, change, or remove
-events. The choices for changes are in the
-[open questions](#open-questions). The site check in phase 1 runs the same
-test, so the app finds out if the permissions change later.
+The site check in phase 1 runs the same test, so the administrator can
+see when the permissions change.
 
-Two more limits apply. A script in a web part has no supported way to ask
-for a Microsoft Graph token, so Calendar 2 depends on parts of SharePoint
-that Microsoft can change without notice. And adding an event to a group
-calendar can send an invitation to the group's members, so whatever adds
-events must say that before it saves one.
+A script in a web part has no supported way to ask for a Microsoft Graph
+token. Reading the group calendar depends on parts of SharePoint that
+Microsoft can change without notice. When that stops working, the
+calendar still shows the Events list.
 
 ### Migration scripts
 
@@ -596,7 +677,7 @@ a short list for the administrator to try on the test site.
 | Phase | Name | What it adds | Done when |
 |---|---|---|---|
 | 0 | Plan and mockups | This page and the three mockups | A direction is chosen and the plan is approved |
-| 1 | Foundation | The entry point, the scripts that start the app, the style sheet in the chosen direction, requests to SharePoint, the saved data in the browser, navigation, the search box, and the shared parts. The build scripts, the three libraries with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. `tmSavedViews` in `create-lists.js` and the data model. A site check screen that reports which lists exist and whether directory lookups, attachments, and Microsoft Graph work. A local test page. | The app opens on the test site and finds a person by typing |
+| 1 | Foundation | The entry point, the scripts that start the app, the style sheet in the chosen direction, requests to SharePoint, the saved data in the browser, navigation, the search box, and the shared parts. The build scripts, the three libraries with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. `tmSavedViews` and `tmEmailDomains` in `create-lists.js` and the data model. A site check screen that reports which lists exist and whether directory lookups, attachments, and reading the group calendar work. A local test page. | The app opens on the test site and finds a person by typing |
 | 2 | Migration scripts | `extract.js` and `import.js`, the updated migration plan, and the counts that prove nothing was lost | A test site has the migrated data and the counts match |
 | 3 | People and organizations | The People list with filters and saved views, the person screen with history, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role | A person can be found, read, added, and edited |
 | 4 | Consultations and events | Their lists and forms, "Add a person" in every person picker, starting a project from a consultation, event participants, and attachments on every record | A consultation and an event with participants can be entered from start to finish |
@@ -605,7 +686,7 @@ a short list for the administrator to try on the test site.
 | 7 | Lists, groups, and mailing lists | List screens for the remaining lists, groups and communities, tags and research terms, and mailing lists | A mailing list can be built from a group, a tag, and a filter |
 | 8 | To-dos and reminders | The to-do count and screen, to-dos built from rules, the reminder rules screen, and form review | A follow-up date produces a to-do for the right person |
 | 9 | Reports | The reports listed above | Each report matches a hand count on the test site |
-| 10 | Calendar | Calendar, and Calendar 2 for reading the group calendar | The month, week, and year views match the SharePoint calendar and the group calendar in Outlook |
+| 10 | Calendar | The calendar with events from the Events list and, where the site has one, the group calendar | The month, week, and year views match the Events list and the group calendar in Outlook, and a site with no group calendar shows its Events list only |
 | 11 | Remaining screens and review | The email tracker, teams, field settings, usage and architecture pages, a full accessibility review, and removing the old People search pages | Every screen in the redesign overview exists and the review is clean |
 | 12 | Go-live | The live migration on the current site and the cutover steps in the migration plan | The team works in the app on the current site |
 
@@ -662,49 +743,37 @@ is the part with the most risk.
 - **Researched list of email address endings.** Some rows will be wrong
   or out of date. The app only suggests from it, and a person accepts or
   declines every suggestion.
-- **Calendar 2.** It reads the group calendar with a way of getting a
-  token that Microsoft does not document for scripts, so it can stop
-  working after a SharePoint update. Calendar 2 is labeled experimental
-  for that reason, and nothing else in the app depends on it.
+- **Group calendar.** The app reads the group calendar with a way of
+  getting a token that Microsoft does not document for scripts, so it can
+  stop working after a SharePoint update. Nothing else in the app depends
+  on it, and the calendar then shows the Events list only.
+- **Broad permissions for SharePoint pages.** The token in the test also
+  had permissions such as `Sites.FullControl.All` and
+  `Files.ReadWrite.All`, which the tenant approved for SharePoint pages
+  before this project. The app does not use them. Any script on any
+  SharePoint page in the tenant can, with the signed-in person's access.
+  That is a question for the tenant administrators, not for this app.
 
 ### Open questions
 
-The first six open questions are now decisions 64 to 69. These came up
-from the answers. They do not block the choice of a direction. Each has a
-recommended answer that the plan uses unless the administrator says
-otherwise.
+Every earlier open question is now a decision, from 64 to 75. Two
+remain. Neither blocks the choice of a direction.
 
-1. **Where the list of email address endings is kept.** A new list,
-   `tmEmailDomains`, that the administrator can change and that the
-   import screen can fill from the CSV file. Or a file in Site Assets
-   that is replaced as a whole. Recommended: the new list.
-2. **One file or several for the libraries.** Keep each library as its own
-   file that the app loads when a screen first needs it, as Sitenalyzer
-   and DataLaVista do. Or join the libraries and the app into one file of
-   about 3 MB that loads every time the app opens. Recommended: separate
-   files.
-3. **Formatted Excel files.** SheetJS is enough to read Excel files and to
-   write plain ones. Cell colors, bold headings, and column widths in a
-   downloaded file need a second library. Recommended: start with plain
-   files, and add the second library only if a report needs formatting.
-   Name the library the center already uses, so the plan can record it.
-4. **Tabulator on list screens.** Use Tabulator only for grid entry and
+1. **Tabulator on list screens.** Use Tabulator only for grid entry and
    the import review, or for every list screen as Sitenalyzer does.
-   Recommended: decide after the keyboard and screen reader check in
-   phase 1.
-5. **Changes to the group calendar.** Calendar 2 can read the group
-   calendar but not change it. The choices are: read only, with an "Open
-   in Outlook" link on each event; a flow that adds, changes, and removes
-   events for the app; or asking a tenant administrator to approve
-   `Group.ReadWrite.All`, which would let every SharePoint page in the
-   tenant change every group the signed-in person can reach.
-   Recommended: read only with the Outlook link first, and a flow later
-   if people ask for it.
+   Decided before building phase 3 (decision 75), after the keyboard and
+   screen reader check in phase 1.
+2. **Bold text and colors in Excel files.** SheetJS Community Edition
+   writes column widths and filter buttons, but not bold text, colors, or
+   a frozen heading row. Recommended: start with SheetJS alone. If the
+   administrator wants that formatting for lists of people, phase 1 checks
+   an open-source library that writes it, such as ExcelJS, for its
+   license, size, and security notices before adding it as a fourth
+   library.
 
 ### Conclusion
 
-Show the three mockups to the managers, choose a direction, answer any
-open question you disagree with, and approve the plan. Phase 1 then
+Choose a direction with the managers and approve the plan. Phase 1 then
 starts with the entry point, the build scripts, the style sheet in the
 chosen direction, and the site check. Read the
 [mockups page](app-mockups/README.md) next.
@@ -723,7 +792,6 @@ chosen direction, and the site check. Read the
 - [Work with user profiles in SharePoint](https://learn.microsoft.com/sharepoint/dev/general-development/work-with-user-profiles-in-sharepoint)
 - [Microsoft Graph: list the events of a group calendar](https://learn.microsoft.com/graph/api/group-list-calendarview?view=graph-rest-1.0)
 - [Manage access to Microsoft Entra ID-secured APIs in SharePoint](https://learn.microsoft.com/sharepoint/api-access)
-- [Microsoft Graph: create an event in a group calendar](https://learn.microsoft.com/graph/api/group-post-events?view=graph-rest-1.0)
 - [SheetJS Community Edition](https://docs.sheetjs.com/)
 - [Tabulator](https://tabulator.info/)
 - [Apache ECharts](https://echarts.apache.org/)
