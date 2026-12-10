@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/app-plan.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-08
-Last Modified: 2026-12-09
+Last Modified: 2026-12-10
 Summary: Plan for building the TrackMaster app and the two migration scripts, in phases, with the decisions, risks, and open questions.
 Notes: See README file for documentation and full license information.
 
@@ -31,7 +31,7 @@ work.
 | Item | State |
 |---|---|
 | Design direction | The administrator and the managers are choosing between the three [mockups](app-mockups/README.md). Direction B is the likely choice. |
-| This plan | Waiting for approval. The administrator answered every open question on 2026-12-09 except one, which is decided before phase 3. |
+| This plan | Waiting for approval. Decisions 60 to 95 are confirmed. Three questions are still open, and none of them blocks the choice of a direction. |
 | Code | Not started. The only files so far are this plan and the mockups. |
 
 Work happens on the branch `feature/trackmaster-app`, with one commit for
@@ -104,6 +104,77 @@ tests of MCommunity and the group calendar.
     the first phase with list screens. Tabulator's accessibility counts in
     its favor.
 
+### Decisions confirmed on 2026-12-10
+
+The administrator confirmed these after a test that read their own Outlook
+calendar from a page of the site. Decisions 76 to 85 add interactions:
+records of meetings, phone calls, emails, chats, and notes, with the
+people involved. See [interactions](#interactions). Decisions 86 to 93 add
+features that CRM systems usually have, and the rules for cleanup and
+deleting. Decisions 94 and 95 decide how people tell a colleague about an
+interaction.
+
+76. One button, "Add interaction", replaces "Add a consultation" on the
+    person, organization, and application screens. It offers Consultation,
+    Chat, Email, Meeting, Note, Phone call, and Other. Consultation opens
+    the consultation form and saves to `tmConsultations`, as before. The
+    other types save to a new list, `tmInteractions`.
+77. A second new list, `tmInteractionPeople`, has one row for each person
+    on an interaction. One interaction can then be about several people and
+    shows in the history of each of them.
+78. Every interaction form takes an email dragged from Outlook. The app
+    fills in the people it can find and puts the email in the interaction.
+    Meetings, phone calls, and consultations also take a calendar item or an
+    `.ics` file. Notes and consultations also take Word, text, and PDF
+    files: the app reads their text, or attaches the file when it cannot.
+    Chats take text dragged or pasted from Teams or Slack, where those
+    programs allow it.
+79. A meeting has a Calendar button that lists the person's own past and
+    upcoming Outlook meetings. Picking one fills in the meeting.
+80. An email is saved with its subject and its current message. The earlier
+    messages quoted below it are left out.
+81. Everyone who has access to the site can read every interaction and
+    every note, so teams can see each other's work.
+82. A note can be pinned. Pinned notes show at the top of the person's
+    screen.
+83. A flow may later add emails that people send or forward to a shared
+    mailbox, the way flows add form submissions today. The two lists have
+    the columns that flow needs from the start.
+84. The app does not use Outlook tasks or Microsoft To Do. Follow-ups are
+    TrackMaster to-dos.
+85. Consultations keep their Notes column for notes. A closer link with
+    OneNote is a possible later feature. See
+    [OneNote for consultations](#onenote-for-consultations).
+86. Site owners and team leaders can merge two people who turn out to be
+    the same person. See [merging people](#merging-people).
+87. Each person screen shows the person's last contact, and the People
+    list and mailing lists can filter on it, such as center members with
+    no contact in the last 6 months. See [last contact](#last-contact).
+88. The search box can also search the text of interactions and the notes
+    of consultations. See [searching notes](#searching-notes).
+89. A My meetings screen lists the person's past and upcoming Outlook
+    meetings. An upcoming meeting has a meeting brief about each attendee.
+    See [meeting briefs](#meeting-briefs).
+90. The consultation form has the same Calendar button as a meeting.
+91. Interactions are kept for 2 years by default. Site owners set cleanup
+    rules on an admin screen, and both the app and a monthly flow remove
+    the rows those rules find. See
+    [cleanup and deleted rows](#cleanup-and-deleted-rows).
+92. Every delete, in the app and in the cleanup, puts the row in the
+    site's recycle bin, where it can be restored. No list gets a column for
+    deleted rows.
+93. When a person asks to be removed, TrackMaster keeps their data,
+    because it is the center's internal record. Do not contact is still
+    the way to stop contacting them.
+94. Typing `@` in the details of an interaction, or in a consultation's
+    Notes, mentions a staff member or a team. Saving adds a to-do for each
+    one, with a link to the interaction or consultation, and the daily
+    summary sends it. See [mentions](#mentions).
+95. An interaction and a consultation have a "Message in Teams" button. It
+    opens a Teams chat with the people mentioned and a draft message with a
+    link to the record, for the person to send. See
+    [Message in Teams](#message-in-teams).
+
 ### Findings that change the request
 
 These came up while reading the current code and flows. Each one changes
@@ -153,6 +224,16 @@ how part of the request is built.
   each library as its own file, with a checksum that the build checks,
   and they do not join the libraries into one file. This plan does the
   same. See [libraries](#libraries-and-the-build-step).
+- **A person's own calendar.** A page on the site can read the Outlook
+  calendar of the person who is signed in. A test on 2026-12-10 found 29
+  meetings in the last 14 days, 27 of them with attendee addresses. So the
+  Calendar button can fill in a meeting's people from its attendees. See
+  [the Calendar button](#the-calendar-button).
+- **Email, chats, and OneNote.** The page's Microsoft Graph token has
+  `Calendars.Read`, but not the permissions that read email, Teams chats,
+  or OneNote (`Mail.Read`, `Chat.Read`, and `Notes.Read`). So emails and
+  chats come into the app when a person drops or pastes them, or later
+  through a flow, and a consultation's OneNote notebook stays a link.
 
 ### Coverage of the request
 
@@ -171,7 +252,20 @@ how part of the request is built.
 | Add a person while entering a consultation, event, or program | 4 | Every person picker has "Add a person" |
 | Add a person with only a uniqname, then fill in details | 3 | See [adding one person](#adding-one-person) |
 | Lists of people for mass email, from groups, tags, and filters | 7 | Copy addresses, download, or save as a group |
-| Add a consultation or a program application from a person | 4, 5 | Buttons on the person screen |
+| Add a consultation or a program application from a person | 4, 5 | Buttons on the person screen. A consultation is one of the choices under "Add interaction" (decision 76). |
+| Record meetings, phone calls, emails, chats, and notes about one or more people | 4 | See [interactions](#interactions) |
+| Drop an email, a calendar item, a document, or a chat into an interaction | 6 | See [dropping files and messages](#dropping-files-and-messages) |
+| Fill in a meeting from your own Outlook calendar | 4 | Tested on 2026-12-10. See [the Calendar button](#the-calendar-button). |
+| Pin notes to the top of a person | 4 | See [pinned notes](#pinned-notes) |
+| Add emails sent to a shared mailbox | Later | A flow built later. The lists are ready for it (decision 83). |
+| A closer link between consultations and OneNote | Later | See [OneNote for consultations](#onenote-for-consultations) |
+| Merge two people who are the same person | 7 | See [merging people](#merging-people) |
+| See each person's last contact, and find people nobody has contacted lately | 4, 7 | See [last contact](#last-contact) |
+| Search the text of notes | 7 | See [searching notes](#searching-notes) |
+| A brief about the attendees of an upcoming meeting | 4 | See [meeting briefs](#meeting-briefs) |
+| Fill in a consultation from your own Outlook calendar | 4 | The same Calendar button as a meeting (decision 90) |
+| Remove old interactions after 2 years, with a way to restore them | 8 | See [cleanup and deleted rows](#cleanup-and-deleted-rows) |
+| Tell a colleague about an interaction | 8 | Mentions make to-dos, and "Message in Teams" opens a chat (decisions 94 and 95) |
 | Add a Peer-to-Peer school year from a school | 5 | Button on the school's organization screen |
 | Suggest a school or organization from an outside email address | 3 | The person can decline any or all |
 | Very easy Peer-to-Peer screens | 5 | Tested with the people who use them |
@@ -240,13 +334,13 @@ next to it. The page never refers to any other script (decision 73).
 | `src/app/parts/data.js` | Lists and columns, reading and saving rows, field settings, saved views, and the saved data in the browser |
 | `src/app/parts/ui.js` | Shared parts: tables, filters, forms, the person picker, dialogs, messages, and charts |
 | `src/app/parts/people.js` | Home, People, the person screen, adding a person, and organizations |
-| `src/app/parts/activity.js` | Consultations, events, the email tracker, and form review |
+| `src/app/parts/activity.js` | Consultations, interactions, events, the email tracker, and form review |
 | `src/app/parts/programs.js` | Program tracking, Peer-to-Peer, and program setup |
-| `src/app/parts/import.js` | Pasted rows and files, adding people in bulk, imports, Zoom reports, and grid entry |
+| `src/app/parts/import.js` | Pasted rows and files, adding people in bulk, imports, Zoom reports, grid entry, and reading dropped emails, calendar items, documents, and chats |
 | `src/app/parts/todos.js` | To-dos and reminder rules |
 | `src/app/parts/reports.js` | Reports |
 | `src/app/parts/calendar.js` | The calendar, with events from the Events list and the group calendar |
-| `src/app/parts/admin.js` | Other lists, groups, teams, tags, field settings, and the site check |
+| `src/app/parts/admin.js` | Other lists, groups, teams, tags, field settings, merging people, cleanup rules, and the site check |
 | `src/app/trackmaster.css` | All of the app's own styles |
 | `src/lib/` | The library files, their license texts, and `sha256sums.txt` |
 
@@ -289,6 +383,19 @@ that reason.
   the copy on npm is an old version.
 - **Excel files.** What SheetJS can and cannot format is under
   [Excel files](#excel-files).
+- **Libraries for dropped files.** Reading a dropped email, calendar item,
+  Word file, or PDF file needs more libraries. Phase 6 checks each
+  candidate below for its license, size, and security notices before
+  adding it, and the app attaches the file instead of reading it when a
+  candidate is left out.
+
+| File | Candidate library | Notes |
+|---|---|---|
+| Email or calendar item from classic Outlook, `.msg` | msgreader | Dragging from classic Outlook to Edge or Chrome is expected to give this kind of file. Phase 6 checks it. |
+| Saved email, `.eml` | postal-mime | |
+| Calendar file, `.ics` | ical.js | Reads the time zones in the file |
+| Word file, `.docx` | mammoth.js | The app asks it for the text only |
+| PDF file | PDF.js | The app asks it for the text only, with its use of `eval` turned off |
 
 #### Excel files
 
@@ -358,11 +465,24 @@ person's computer, so search and person pickers answer at once.
 - A downloaded CSV file starts any cell that begins with `=`, `+`, `-`, or
   `@` with an apostrophe, so a spreadsheet does not run it as a formula.
   A downloaded Excel file stores every such cell as text.
-- A file that a person picks is read in the browser and is never uploaded
-  anywhere except as rows in the lists. The app reads only the cell
-  values of an Excel file, not its formulas or macros.
+- A file that a person picks or drops is read in the browser. It is never
+  uploaded anywhere except as rows in the lists or as a file attached to a
+  row. The app reads only the cell values of an Excel file, not its
+  formulas or macros.
+- Text from a dropped email, chat, or document is saved as plain text and
+  shown as text. The app never shows an email's own formatting or
+  pictures, and never opens its links.
+- Search results from SharePoint come with their own markup around the
+  matching words. The app takes out that markup, shows the text as text,
+  and marks the matching words itself.
+- The "Message in Teams" draft has the subject and a link only, never the
+  details, so the text of a note is not copied into Teams.
+- Merging people and the Cleanup screen are hidden from everyone except
+  site owners, and team leaders for merging. SharePoint permissions still
+  decide what each person can change.
 - The app sends requests only to the site it runs on, and to Microsoft
-  Graph to read the group calendar. It never changes the group calendar.
+  Graph to read the group calendar and the signed-in person's own
+  calendar. It never changes either calendar.
 - The browser console gets list names, row numbers, and error text. It
   never gets names, email addresses, or notes.
 - The app hides buttons a person cannot use, but SharePoint is what
@@ -399,6 +519,26 @@ email address, job title, department, organization, and school. Results
 appear as you type, with names that start with the typed text first.
 Organizations and schools appear in the same results under their own
 heading. The arrow keys move through the results and Enter opens one.
+
+#### Searching notes
+
+The last line of the search results is "Search notes for" and the typed
+words, such as "Search notes for IRB delay" (decision 88). It opens a
+results screen that searches:
+
+- The subject and details of every interaction.
+- The title and the Notes column of every consultation.
+
+Each result shows the type, the date, the people, who logged it, and the
+words around the match. Filters narrow the results by type, team, and
+date.
+
+Notes are not in the saved data on the person's computer, so this search
+asks SharePoint's search service each time, limited to those two lists.
+SharePoint adds a new or changed row to its search results within a few
+minutes, and sometimes longer. The results screen says that a note saved
+in the last few minutes may not appear yet. SharePoint returns only the
+rows the person is allowed to read.
 
 #### Adding one person
 
@@ -486,6 +626,48 @@ updates rows whose `Domain` is already there.
    that fails stays on the screen with the reason, so the person can fix
    it and try again.
 
+#### Merging people
+
+Site owners and team leaders can merge two people who are the same person
+(decision 86). The app hides the merge from everyone else.
+
+1. **Pick the two people.** Start from the list of likely duplicates in
+   the Records to fix report, or from "Merge with another person" on a
+   person screen. When the two people have different U-M uniqnames, the
+   app warns that they are probably two different people.
+2. **Choose what to keep.** The app shows the two people side by side.
+   The person merging picks which one to keep, usually the older one, and
+   which value to keep for each detail that differs. An empty detail takes
+   the other person's value.
+3. **Move the rows.** The app finds every lookup to `tmPeople` in every
+   `tm` list from the lists' own column settings, so a lookup column added
+   later is included. It moves each row that points to the other person
+   to the kept person: email addresses, organization roles, group
+   memberships, event participants, email recipients, people on
+   interactions, applications and their contacts, consultations,
+   publications, referrals, to-dos, and the leaders of teams, groups, and
+   programs. It also moves the rows that name a record by list and item
+   ID, such as tags, research terms, and to-dos. In a column that holds
+   several people, such as Attendees, the app puts the kept person in
+   place of the other one and lists nobody twice.
+4. **Repeated rows.** When both people were in the same group or at the
+   same event, the app keeps one row. For an event, the kept row is marked
+   registered or attended when either row was.
+5. **Finish.** The app removes the other person, which puts that row in
+   the recycle bin, and then saves the kept person's details. The order
+   matters because a uniqname can belong to one person only, so the kept
+   person can take the other person's uniqname only after the other row
+   is gone.
+6. **Record the merge.** The app adds a note to the kept person, such as
+   "Merged with Jordan Example, person 512, on 2026-12-10 by Sam Example."
+   The note lists every row the merge moved, by list and item ID, so a
+   site owner can undo the merge by hand.
+
+A merge saves many rows and can stop partway. Running it again finishes
+the job, because the app moves only the rows that still point to the other
+person. Flows that run when a row changes run for each moved row, and
+phase 7 lists which flows those are.
+
 #### Imports and Zoom reports
 
 One import screen handles events, consultations, program applications,
@@ -554,6 +736,353 @@ remove files. PDF files and pictures open in a new browser tab. Word,
 Excel, and PowerPoint files should open in Office for the web. Phase 1
 checks that on the real site.
 
+#### Interactions
+
+An interaction is a record of a meeting, a phone call, an email, a chat,
+or a note, with its date, the people involved, and who logged it
+(decisions 76 to 85). It answers the question "who at the center talked
+to this person, when, and about what". The mockups were made before
+interactions were decided, so they still show "Add a consultation". Phase
+4 adds the interaction form to the chosen direction.
+
+##### Adding an interaction
+
+The person, organization, and application screens have one "Add
+interaction" button. It offers these types:
+
+| Type | Saved in | Use it for |
+|---|---|---|
+| Consultation | `tmConsultations` | A service the center provided. Reports count it. The consultation form opens. |
+| Chat | `tmInteractions` | A conversation in Teams or Slack |
+| Email | `tmInteractions` | One email worth keeping. For an email sent to many people, use the email tracker. |
+| Meeting | `tmInteractions` | A meeting that is not a consultation, such as a planning meeting |
+| Note | `tmInteractions` | Something to remember about the person or the record |
+| Phone call | `tmInteractions` | A call |
+| Other | `tmInteractions` | Anything else, such as a visit to a school |
+
+The interaction form has the type, the subject, the date and time, the
+details, the people, the Tags box, a follow-up date, and a Files section.
+
+- When someone starts it from a person, the form already has that person
+  on it. When someone starts it from an organization or an application,
+  the interaction is about that record, and the form offers the record's
+  contacts.
+- The hint above the details says "Everyone with access to this site can
+  read this." (decision 81).
+- Logged By starts as the signed-in person.
+- A follow-up date makes a to-do for the person who logged it, through a
+  reminder rule that phase 8 adds: Interaction follow-up, on
+  `tmInteractions` and `FollowUpDate`, on the date, sent to the person in
+  `LoggedBy`.
+- Each person's history shows their interactions, newest first, together
+  with their consultations, events, applications, and tracked emails. The
+  screen of the record an interaction is about shows it too.
+
+##### The two lists
+
+Phase 1 adds both lists to `create-lists.js` and to the
+[data model](data-model.md).
+
+`tmInteractions` has one row for each interaction:
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Subject | `Title` | Text | Yes | Such as "Planning meeting for the spring symposium". Filled from a dropped email or meeting, or typed. |
+| Interaction Type | `InteractionType` | Choice: Chat, Email, Meeting, Note, Phone call, Other; indexed | Yes | |
+| Interaction Date | `InteractionDate` | Date and time, indexed | Yes | When it happened, or when the note was written. Starts as now. |
+| End Date | `EndDate` | Date and time | | When a meeting or a call ended. Filled from the calendar. |
+| Details | `Details` | Note, plain text, unlimited length | | The notes, the email's current message, or the text of a dropped file. It holds about 64,000 characters. |
+| Logged By | `LoggedBy` | Lookup to tmPeople, indexed | Yes | Starts as the signed-in person |
+| Team | `Team` | Lookup to tmTeams | | Starts as the team of the person who logged it, when they are on one team |
+| List | `ListName` | Text | | The list of the record this interaction is about, such as `tmOrganizations`. Empty when it is about people only. |
+| Item ID | `ItemId` | Number, indexed | | The record's item ID in that list |
+| Pinned | `IsPinned` | Yes/No | | Only a note can be pinned. See [pinned notes](#pinned-notes). |
+| Follow Up Date | `FollowUpDate` | Date | | |
+| Source | `Source` | Choice: TrackMaster app, Shared mailbox, Migration; default TrackMaster app | Yes | How the row was added |
+| Match Key | `MatchKey` | Text, indexed | | `Email:` and the email's message ID, or `Meeting:` and the meeting's Outlook ID. The app and the flow use it to find an email or a meeting that was already logged. An ID longer than the column allows is saved as its SHA-256 hash. |
+| Tags, LegacyKey | | | | |
+
+`tmInteractionPeople` has one row for each person on an interaction:
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Title | `Title` | Text | | Filled by the app |
+| Interaction | `Interaction` | Lookup to tmInteractions, indexed | Yes | |
+| Person | `Person` | Lookup to tmPeople, indexed | | Empty when the address matched nobody |
+| Address | `Address` | Text, indexed | | The email address found for this person in a dropped email or meeting, or by the flow. Empty when someone picked the person by name. |
+| Contact Date | `ContactDate` | Date, indexed | | The interaction's date, copied here so the app can find recent contacts with one filter. Empty for a note. See [last contact](#last-contact). |
+| LegacyKey | | | | |
+
+- **One row for each person.** A single column that holds several people
+  would be simpler, but SharePoint cannot index it. Once the list passed
+  5,000 rows, the app could no longer find a person's interactions.
+  Events and tracked emails use one row for each person for the same
+  reason.
+- **Reading.** For a person's history, the app filters
+  `tmInteractionPeople` on `Person`, then reads those interactions. For a
+  record's screen, it filters `tmInteractions` on `ListName` and `ItemId`.
+- **Deleting.** When someone deletes an interaction in the app, the app
+  deletes its rows in `tmInteractionPeople` first. When someone deletes the
+  record an interaction is about, the app keeps the interaction and clears
+  its List and Item ID, so it stays in the history of the people on it.
+- **Lookups.** `tmInteractions` has two lookup columns, four with Created
+  By and Modified By.
+
+##### People on an interaction
+
+When an email or a meeting brings in addresses, the app lists each one,
+as the Zoom step does:
+
+- An address of someone in TrackMaster starts checked.
+- A U-M address that nobody in TrackMaster has starts checked. Saving adds
+  the person, as described under [adding one person](#adding-one-person).
+- An outside address that nobody has needs a name, as in decision 67. It
+  stays unchecked until a name is typed.
+- The address of a group or a team in TrackMaster starts unchecked. The
+  app does not add its members.
+- The signed-in person is left out, because they are Logged By.
+- A row that stays unchecked is not saved.
+
+A person can also add people by name with the person picker, which offers
+"Add a person". When an email has more than 25 addresses, the app says so
+and suggests the email tracker instead.
+
+##### Dropping files and messages
+
+Each interaction form has a drop area with a "Choose a file" button and a
+box to paste into, so a person who cannot drag can add the same things.
+
+| Type | Takes | What the app fills in |
+|---|---|---|
+| Every type | An email from Outlook, or a saved `.msg` or `.eml` file | The subject, the date sent, the people from the From, To, and CC lines, and the current message in the details |
+| Meeting, Phone call, and Consultation | A calendar item from Outlook, or an `.ics` file | The subject, the start and end, and the people from the organizer and the attendees |
+| Note and Consultation | A Word `.docx` file, a `.txt` file, or a PDF file | The file's text in the details |
+| Chat | Text dragged or pasted from Teams or Slack | The text in the details. Email addresses in the text, and names that match a person in TrackMaster exactly, are offered unchecked. |
+
+- **Files without text.** When the app cannot read any text from a file,
+  such as a scanned PDF or an old `.doc` file, it attaches the file
+  instead. A file of any other kind is attached too.
+- **Keeping the file.** An "Also attach the file" box keeps the original
+  file as well as its text. It starts unchecked.
+- **Long text.** When the text is longer than the details column holds,
+  the app saves the first 60,000 characters and attaches the file.
+- **Files in an email.** The app lists the files attached to a dropped
+  email, and the person checks the ones to attach to the interaction.
+- **Meeting invitations.** The app leaves out an invitation's own text,
+  because it is often joining details and passcodes. An "Add the
+  invitation text" button adds it.
+- **Consultations.** Text from an email or a document goes into the
+  consultation's Notes column, after a line that says where it came from,
+  such as "From an email on 2026-12-03: Budget questions". The people are
+  offered as attendees, with the usual warning for members of the team
+  that provides the consultation.
+- **What a drag gives the page.** This depends on the program and its
+  version. Dragging from classic Outlook to Edge or Chrome is expected to
+  give a `.msg` file. The new Outlook, Outlook on the web, Teams, and Slack
+  may give only text, or nothing. Phase 6 tests each one on the center's
+  computers. When a drag does not work, the person saves the email as a
+  file and drops that, or copies and pastes. In Teams, "Share to Outlook"
+  sends a message as an email, which can then be dropped.
+
+##### The current message of an email
+
+The app keeps the message the sender wrote and leaves out the earlier
+messages quoted below it (decision 80). It cuts the text at the first line
+that starts a quoted message, such as these:
+
+```text
+From: Jordan Example <jordan@example.org>
+Sent: Tuesday, December 1, 2026 3:14 PM
+```
+
+```text
+-----Original Message-----
+```
+
+```text
+On Tue, Dec 1, 2026 at 3:14 PM Jordan Example <jordan@example.org> wrote:
+```
+
+The person sees the result before saving and can choose "Keep the whole
+email" when the cut is in the wrong place. A formatted email becomes plain
+text, and its pictures are left out.
+
+##### The Calendar button
+
+A meeting and a consultation each have a Calendar button (decisions 79
+and 90). It lists the signed-in person's own Outlook meetings two weeks at
+a time, starting with last week and this week, with Earlier and Later
+buttons. Each meeting shows its date, time, subject, and number of
+attendees, and "Logged" when an interaction or a consultation already has
+it. Picking a meeting fills in the subject, the start and end, and the
+people, as for a dropped calendar item. On a consultation, it fills in the
+consultation date and offers the people as attendees. When someone else
+already logged the same meeting, the app says who and offers to open it.
+
+To find a meeting that was logged as a consultation, `tmConsultations`
+gets a Match Key column, the same as the one on `tmInteractions`. Phase 1
+adds it.
+
+The app reads the calendar through Microsoft Graph with the same token as
+the group calendar, so the same risk applies. The administrator tested it
+on 2026-12-10 with a short script pasted into the browser console on a
+page of the site. The script read the last 14 days of their calendar and
+printed counts only. It changed nothing.
+
+| Check | Result |
+|---|---|
+| The page can read the signed-in person's own calendar | Yes, 29 meetings in the last 14 days |
+| Meetings with attendee addresses | 27 |
+| Teams meetings among them | 0 |
+
+The site check in phase 1 runs the same test.
+
+##### Meeting briefs
+
+The My meetings screen lists the signed-in person's past and upcoming
+meetings, the same list the Calendar button shows (decision 89). Home has
+a link to it.
+
+- A past meeting has "Log", which starts a meeting, a phone call, or a
+  consultation with the meeting filled in.
+- An upcoming meeting has "Prepare", which opens a meeting brief.
+
+A meeting brief has a short section for each attendee who is in
+TrackMaster:
+
+- Name, job title, and organization.
+- Last contact, and the pinned notes.
+- Open applications, with their status and next step.
+- Open to-dos about the person.
+- Upcoming events the person registered for.
+
+Attendees who are not in TrackMaster are listed with "Add a person". The
+brief is only shown on the screen. It saves nothing. After the meeting,
+"Log this meeting" starts the interaction with the meeting filled in.
+
+##### Pinned notes
+
+A note has a Pin button (decision 82). A pinned note shows above the
+history on the screen of each person on it, and on the screen of the
+record it is about. When there are more than three, the screen shows the
+three newest and a "Show all pinned notes" link. The chosen direction
+decides whether pinned notes are a section at the top or a pin button with
+the number of notes that opens them. Anyone can pin or unpin a note.
+
+##### Mentions
+
+Typing `@` in the details of an interaction, or in a consultation's Notes,
+opens a picker of staff and teams (decision 94). Staff are the people who
+lead or belong to a team, as in the other staff pickers. The text keeps
+the name, such as "@Sam Example".
+
+When the person saves, the app adds a to-do for each person or team
+mentioned:
+
+- **What it says.** Who mentioned them and where, such as "Sam Example
+  mentioned you: Planning meeting for the spring symposium". It is due
+  that day.
+- **The link.** The to-do points to the interaction or the consultation
+  with the columns every to-do already has: List, Item ID, and Item Link.
+  Item Link opens the record in the app, so the to-dos screen and the
+  daily summary both have a link to click.
+- **Teams.** A team mention makes one team to-do, which any member can
+  check off.
+- **No repeats.** The match key is `Mention:` followed by the list, the
+  item ID, and the person or team, such as
+  `Mention:tmInteractions:4120:Person:214`. Saving again adds no second
+  to-do for someone already mentioned. Taking a name out of the text does
+  not remove a to-do that was already added.
+- **When it arrives.** The to-do count shows it at once. The daily summary
+  sends it the next morning, by email or in Teams as the person's
+  Notification Preference says. Checking it off means the person read it.
+- **Yourself.** A person who mentions themselves gets no to-do.
+
+##### Message in Teams
+
+The interaction and consultation screens have a "Message in Teams" button
+(decision 95). It opens Microsoft Teams with a chat with those people, or
+with the chat they already have, and a draft message with the subject and
+a link to the record. The person reads the draft and sends it. The app
+sends nothing itself. The button uses the link format that Microsoft
+documents for starting a chat.
+
+- The chat includes each person mentioned in the record, and the leader
+  and members of each team mentioned. When nobody is mentioned, the button
+  first asks who to include.
+- Teams needs each person's Teams account, which is `TeamsAccount` on
+  `tmPeople`. A person without one is left out, and the app says so, such
+  as "Left out 1 person who has no Teams account." or "Left out 3 people
+  who have no Teams account."
+- The draft has the subject and the link only, not the details.
+
+##### Emails from a shared mailbox
+
+A flow may later add emails that people send or forward to a shared
+mailbox (decision 83). The lists already have what it needs. The flow
+would:
+
+1. Read each email that arrives in the shared mailbox, and skip it when
+   an interaction already has the same Match Key.
+2. Set Logged By to the person who sent or forwarded it, and save the
+   subject and the current message. For a forwarded email, it saves the
+   message that was forwarded, with that message's sender and recipients.
+3. Add a row in `tmInteractionPeople` for each From, To, and CC address,
+   leaving out the shared mailbox's own address. A row gets the person
+   when the address is in `tmPersonEmails`, and only the address when it
+   matches nobody. The flow does not add people.
+4. Set Source to Shared mailbox. When an address matched nobody, add a
+   to-do for the person in Logged By to review the interaction. The
+   interaction screen lists those addresses with "Add a person".
+
+##### OneNote for consultations
+
+A consultation has a link to its OneNote notebook in Notebook Link, and
+that stays as it is (decision 85). Possible later features:
+
+- **A page for each consultation.** A flow adds a page to the team's
+  notebook when a consultation is added. Every page has the same headings,
+  with the date, the PI, the attendees, and a link back to the
+  consultation. The flow saves the page's link in Notebook Link. Power Automate's OneNote
+  connector can add pages, so the app needs no new permission.
+- **The page's text on the consultation screen,** or picking a page from
+  the team's notebook instead of pasting a link. These need a Microsoft
+  Graph permission to read OneNote, which the page's token does not have.
+  A tenant administrator would have to approve it for SharePoint pages,
+  or a flow would have to copy the text.
+- **Opening the notebook in the OneNote app** as well as in the browser.
+
+#### Last contact
+
+A person's last contact is the newest of these (decision 87):
+
+- An interaction of any type except Note.
+- A consultation where the person is an attendee or the PI.
+- An event the person attended.
+
+An email in the email tracker does not count, because it went to many
+people at once.
+
+- **Person screen.** It shows a line such as "Last contact: 3 weeks ago.
+  Meeting, logged by Sam Example." with a link to that record, or "No
+  contact recorded."
+- **Filters.** The People list and mailing lists have "Contacted in the
+  last" and "Not contacted in the last" filters with a number of months.
+  A saved view can keep them, such as center members not contacted in the
+  last 6 months.
+- **How the app finds it.** To find the people contacted since a date, the
+  app reads `tmInteractionPeople` on `ContactDate`, `tmConsultations` on
+  `ConsultationDate`, and the participants of the events since that date.
+  Each is one filter on an indexed column. Phase 1 indexes
+  `ConsultationDate` and `EventDate`, which are not indexed yet.
+- **Nothing stored on the person.** The app does not save a last contact
+  date on `tmPeople`. Saving one there would start the flows that run when
+  a person changes, every time someone logs an interaction.
+- **Contact Date.** The app sets `ContactDate` on each row in
+  `tmInteractionPeople` when it saves an interaction, and changes it when
+  the interaction's date or type changes. The shared mailbox flow sets it
+  too.
+
 #### To-dos
 
 The navigation shows the number of open to-dos as text on every screen.
@@ -567,6 +1096,60 @@ It adds a to-do only when no to-do has the same match key. If two people
 on a team open the app at the same moment, both could add the same team
 to-do, so the app reads the match key again after adding and removes the
 later copy.
+
+#### Cleanup and deleted rows
+
+- **Deleting.** Every delete in the app and in the cleanup uses
+  SharePoint's normal delete, which puts the row in the site's recycle bin
+  (decision 92). The row can be restored from there for 93 days from the
+  day it was removed. After that, SharePoint deletes it for good. A site
+  collection administrator can restore any removed row. No list has a
+  column that marks rows as deleted.
+- **Child rows.** When the app removes a row, it also removes the rows
+  that belong only to it, such as the people on an interaction and the
+  row's tags and research terms. Restore them together.
+- **Removal requests.** When a person asks to be removed, TrackMaster keeps
+  their data (decision 93). Do not contact keeps them out of mailing
+  lists.
+
+The cleanup removes rows that are older than a set number of months
+(decision 91). A new list, `tmCleanupRules`, has one row for each rule.
+Phase 1 adds it to `create-lists.js` and to the data model.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Rule Name | `Title` | Text | Yes | Such as "Interactions older than 2 years" |
+| List | `ListName` | Choice: the `tm` list internal names | Yes | |
+| Date Column | `DateColumn` | Text | Yes | Internal name of a date column on that list, such as `InteractionDate` |
+| Keep For (Months) | `KeepForMonths` | Number, default 24 | Yes | Rows whose date is older than this are removed |
+| Condition Column, Condition, Condition Value | same as on `tmReminderRules` | | | Only rows that meet the condition are removed |
+| Active | `Active` | Yes/No | | |
+| Last Run Date | `LastRunDate` | Date and time | | Set by the app or the flow |
+| Rows Removed | `RowsRemoved` | Number | | How many rows the last run removed |
+| Notes, LegacyKey | | | | |
+
+The migration adds two rules:
+
+| Rule | List and date | Keep for | Condition |
+|---|---|---|---|
+| Interactions older than 2 years | `tmInteractions`, `InteractionDate` | 24 months | `IsPinned` does not equal Yes |
+| Finished to-dos older than 2 years | `tmTodos`, `DueDate` | 24 months | `Status` is one of Done; Dismissed |
+
+The second rule replaces the yearly to-do cleanup in the data model.
+Pinned notes are kept until someone unpins them. People, consultations,
+events, and applications get no rule, because the reports count them
+across years. A site owner can add a rule for another list.
+
+- **Cleanup screen.** In the admin section, for site owners only. It lists
+  each rule with the number of rows it would remove today. "Remove now"
+  asks first, such as "Remove 312 interactions older than 2 years? You can
+  restore them from the site's recycle bin for 93 days." When it is done,
+  the rule shows the date and the number of rows removed.
+- **Monthly flow.** A flow runs the active rules once a month and removes
+  rows the same way, with their child rows. It must put the rows in the
+  recycle bin, as the app does. Phase 8 describes the flow on the
+  [flow impact page](flow-impact.md) and checks that its delete step uses
+  the recycle bin.
 
 #### Reports
 
@@ -587,7 +1170,8 @@ on, so no chart depends on color alone.
 | Peer-to-Peer by school year: schools, mentors, students, surveys, money given and spent | | `tmProgramApplications`, `tmApplicationSteps`, `tmProgramBudgetEntries` |
 | People reached each year, new and returning, by contact type | | Consultations, events, and applications |
 | Open and overdue to-dos by team | | `tmTodos` |
-| Records to fix: people with no email address or no organization, and likely duplicates | | `tmPeople`, `tmPersonEmails` |
+| Interactions by type, by team, and by month | | `tmInteractions` |
+| Records to fix: people with no email address or no organization, and likely duplicates with a link to [merge them](#merging-people) | | `tmPeople`, `tmPersonEmails` |
 
 #### Calendar
 
@@ -677,14 +1261,14 @@ a short list for the administrator to try on the test site.
 | Phase | Name | What it adds | Done when |
 |---|---|---|---|
 | 0 | Plan and mockups | This page and the three mockups | A direction is chosen and the plan is approved |
-| 1 | Foundation | The entry point, the scripts that start the app, the style sheet in the chosen direction, requests to SharePoint, the saved data in the browser, navigation, the search box, and the shared parts. The build scripts, the three libraries with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. `tmSavedViews` and `tmEmailDomains` in `create-lists.js` and the data model. A site check screen that reports which lists exist and whether directory lookups, attachments, and reading the group calendar work. A local test page. | The app opens on the test site and finds a person by typing |
+| 1 | Foundation | The entry point, the scripts that start the app, the style sheet in the chosen direction, requests to SharePoint, the saved data in the browser, navigation, the search box, and the shared parts. The build scripts, the three libraries with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. `tmSavedViews`, `tmEmailDomains`, `tmInteractions`, `tmInteractionPeople`, and `tmCleanupRules` in `create-lists.js` and the data model, with Match Key on `tmConsultations` and indexes on `ConsultationDate` and `EventDate`. A site check screen that reports which lists exist and whether directory lookups, attachments, reading the group calendar, and reading the person's own calendar work. A local test page. | The app opens on the test site and finds a person by typing |
 | 2 | Migration scripts | `extract.js` and `import.js`, the updated migration plan, and the counts that prove nothing was lost | A test site has the migrated data and the counts match |
 | 3 | People and organizations | The People list with filters and saved views, the person screen with history, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role | A person can be found, read, added, and edited |
-| 4 | Consultations and events | Their lists and forms, "Add a person" in every person picker, starting a project from a consultation, event participants, and attachments on every record | A consultation and an event with participants can be entered from start to finish |
+| 4 | Consultations, interactions, and events | Their lists and forms, the "Add interaction" button with its seven types, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and attachments on every record | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
 | 5 | Programs and Peer-to-Peer | Program tracking, steps, money, contacts by role, the Peer-to-Peer schools screen and school year screen, adding an application from a person and a school year from a school, and program setup | The Peer-to-Peer team can run a school year in the app |
-| 6 | Bulk entry and imports | Adding people in bulk, the import screen for pasted rows, CSV files, and Excel files, Zoom reports, grid entry, and the list of email address endings | A pasted list, an Excel file, and a Zoom report are added with no duplicates |
-| 7 | Lists, groups, and mailing lists | List screens for the remaining lists, groups and communities, tags and research terms, and mailing lists | A mailing list can be built from a group, a tag, and a filter |
-| 8 | To-dos and reminders | The to-do count and screen, to-dos built from rules, the reminder rules screen, and form review | A follow-up date produces a to-do for the right person |
+| 6 | Bulk entry, imports, and dropped files | Adding people in bulk, the import screen for pasted rows, CSV files, and Excel files, Zoom reports, grid entry, the list of email address endings, and dropping emails, calendar items, documents, and chats into an interaction, with the libraries this needs | A pasted list, an Excel file, and a Zoom report are added with no duplicates, and a dropped email becomes an interaction with the right people |
+| 7 | Lists, groups, mailing lists, and merging | List screens for the remaining lists, groups and communities, tags and research terms, mailing lists, the last contact filters, searching notes, and merging people | A mailing list can be built from a group, a tag, and a filter, and two made-up duplicates are merged with every row moved |
+| 8 | To-dos, reminders, and cleanup | The to-do count and screen, to-dos built from rules, the reminder rules screen, the Interaction follow-up rule, mentions that make to-dos, "Message in Teams", form review, the Cleanup screen, and the monthly cleanup flow's description | A follow-up date produces a to-do for the right person, and the cleanup puts old rows in the recycle bin |
 | 9 | Reports | The reports listed above | Each report matches a hand count on the test site |
 | 10 | Calendar | The calendar with events from the Events list and, where the site has one, the group calendar | The month, week, and year views match the Events list and the group calendar in Outlook, and a site with no group calendar shows its Events list only |
 | 11 | Remaining screens and review | The email tracker, teams, field settings, usage and architecture pages, a full accessibility review, and removing the old People search pages | Every screen in the redesign overview exists and the review is clean |
@@ -706,6 +1290,15 @@ is the part with the most risk.
 - **Parsers.** Pasted rows, CSV files, Excel files, and Zoom reports are
   tested with made-up files, including empty input, a missing header row,
   quoted cells, repeated people, and a Zoom row with no email address.
+- **Dropped files.** Emails, calendar files, and documents are tested
+  with made-up files, including an email with a long thread, an email
+  with 30 addresses, an `.ics` file with a time zone, a scanned PDF with
+  no text, and an empty Word file.
+- **Merging and cleanup.** On the test site, two made-up people who share
+  a group, an event, a consultation, and an interaction are merged. The
+  number of rows for each person is counted before and after. A cleanup
+  rule is run on made-up interactions with dates on both sides of the
+  limit, and the removed rows are restored from the recycle bin.
 - **Test site.** The administrator tries each phase on the test site with
   the list in that phase's commit. Anything that needs the real tenant,
   such as directory lookups and Microsoft Graph, can only be checked
@@ -745,8 +1338,26 @@ is the part with the most risk.
   declines every suggestion.
 - **Group calendar.** The app reads the group calendar with a way of
   getting a token that Microsoft does not document for scripts, so it can
-  stop working after a SharePoint update. Nothing else in the app depends
-  on it, and the calendar then shows the Events list only.
+  stop working after a SharePoint update. The calendar then shows the
+  Events list only, and the Calendar button on a meeting says it cannot
+  read Outlook, so the person types the meeting.
+- **Dragging from other programs.** What a page receives when someone
+  drags from Outlook, Teams, or Slack depends on the program and its
+  version, and an update can change it. Every drop area also has a file
+  button and a box to paste into, and phase 6 tests each program on the
+  center's computers.
+- **A wrong merge.** After a merge, the moved rows belong to the kept
+  person. A site collection administrator can restore the other person
+  from the recycle bin, but the moved rows have to be moved back by hand,
+  using the list of moved rows in the merge note. The warning about two
+  different uniqnames and the side-by-side review make a wrong merge
+  less likely.
+- **Student and health information in interactions.** Emails, chats, and
+  notes can mention students, patients, or a person's health. Everyone
+  with access to the site can read every interaction (decision 81), and
+  the text is copied into SharePoint, outside the mailbox or chat it came
+  from. The hint above the details says who can read them. Ask the privacy
+  office whether teams need a rule about what not to save.
 - **Broad permissions for SharePoint pages.** The token in the test also
   had permissions such as `Sites.FullControl.All` and
   `Files.ReadWrite.All`, which the tenant approved for SharePoint pages
@@ -756,8 +1367,8 @@ is the part with the most risk.
 
 ### Open questions
 
-Every earlier open question is now a decision, from 64 to 75. Two
-remain. Neither blocks the choice of a direction.
+Every earlier open question is now a decision, from 64 to 95. Three
+remain. None of them blocks the choice of a direction.
 
 1. **Tabulator on list screens.** Use Tabulator only for grid entry and
    the import review, or for every list screen as Sitenalyzer does.
@@ -770,6 +1381,17 @@ remain. Neither blocks the choice of a direction.
    an open-source library that writes it, such as ExcelJS, for its
    license, size, and security notices before adding it as a fourth
    library.
+3. **Comments on the current lists.** Teams have used comments for the
+   notes that interactions now hold. Recommended: the migration turns
+   each old comment into a Note interaction, with the comment's own date,
+   Logged By set to its author, and the interaction about the new row. A
+   comment on a person also puts that person on the interaction. Comments
+   are then turned off on the new lists, so all notes are in one list
+   that can be filtered, exported, and imported. Otherwise the migration
+   posts the old comments again as comments, as the
+   [migration plan](migration-plan.md) says today. Decided in phase 2,
+   once `extract.js` reports how many comments each list has. Mentions in
+   the app (decision 94) mean nobody needs comments for @mentions.
 
 ### Conclusion
 
@@ -791,6 +1413,10 @@ chosen direction, and the site check. Read the
 - [Working with files attached to list items](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/working-with-folders-and-files-with-rest#working-with-files-attached-to-list-items-by-using-rest)
 - [Work with user profiles in SharePoint](https://learn.microsoft.com/sharepoint/dev/general-development/work-with-user-profiles-in-sharepoint)
 - [Microsoft Graph: list the events of a group calendar](https://learn.microsoft.com/graph/api/group-list-calendarview?view=graph-rest-1.0)
+- [Microsoft Graph: list the events of a person's calendar](https://learn.microsoft.com/graph/api/user-list-calendarview?view=graph-rest-1.0)
+- [OneNote (Business) connector for Power Automate](https://learn.microsoft.com/connectors/onenote/)
+- [Teams link that starts a chat with a draft message](https://learn.microsoft.com/microsoftteams/platform/concepts/build-and-test/deep-link-teams#deep-link-to-start-a-new-chat)
+- [Restore deleted items from the site collection recycle bin](https://learn.microsoft.com/sharepoint/restore-deleted-items-from-site-collection-recycle-bin)
 - [Manage access to Microsoft Entra ID-secured APIs in SharePoint](https://learn.microsoft.com/sharepoint/api-access)
 - [SheetJS Community Edition](https://docs.sheetjs.com/)
 - [Tabulator](https://tabulator.info/)
