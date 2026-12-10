@@ -31,7 +31,7 @@ work.
 | Item | State |
 |---|---|
 | Design direction | The administrator and the managers are choosing between the three [mockups](app-mockups/README.md). Direction B is the likely choice. |
-| This plan | Waiting for approval. Decisions 60 to 95 are confirmed. Three questions are still open, and none of them blocks the choice of a direction. |
+| This plan | Waiting for approval. Decisions 60 to 97 are confirmed. Three questions are still open, and none of them blocks the choice of a direction. |
 | Code | Not started. The only files so far are this plan and the mockups. |
 
 Work happens on the branch `feature/trackmaster-app`, with one commit for
@@ -112,7 +112,7 @@ records of meetings, phone calls, emails, chats, and notes, with the
 people involved. See [interactions](#interactions). Decisions 86 to 93 add
 features that CRM systems usually have, and the rules for cleanup and
 deleting. Decisions 94 and 95 decide how people tell a colleague about an
-interaction.
+interaction. Decisions 96 and 97 change how referrals work.
 
 76. One button, "Add interaction", replaces "Add a consultation" on the
     person, organization, and application screens. It offers Consultation,
@@ -174,6 +174,13 @@ interaction.
     opens a Teams chat with the people mentioned and a draft message with a
     link to the record, for the person to send. See
     [Message in Teams](#message-in-teams).
+96. Referrals between teams stay, for reporting. Referral is also a choice
+    under "Add interaction". Saving a referral adds a to-do for the team or
+    person it is sent to, and the app closes the referral at once, so
+    nobody has to update it again. See [referrals](#referrals).
+97. Form submissions no longer create referrals. Flow 305, which only
+    creates a referral for each form that asks for membership, retires. A
+    membership request reaches the team through the form's review to-do.
 
 ### Findings that change the request
 
@@ -266,6 +273,8 @@ how part of the request is built.
 | Fill in a consultation from your own Outlook calendar | 4 | The same Calendar button as a meeting (decision 90) |
 | Remove old interactions after 2 years, with a way to restore them | 8 | See [cleanup and deleted rows](#cleanup-and-deleted-rows) |
 | Tell a colleague about an interaction | 8 | Mentions make to-dos, and "Message in Teams" opens a chat (decisions 94 and 95) |
+| Refer a person to another team, and report on referrals | 4, 9 | The referral closes itself and leaves a to-do for the other team. See [referrals](#referrals). |
+| Stop form submissions from creating referrals | 12 | Flow 305 retires at the cutover (decision 97) |
 | Add a Peer-to-Peer school year from a school | 5 | Button on the school's organization screen |
 | Suggest a school or organization from an outside email address | 3 | The person can decline any or all |
 | Very easy Peer-to-Peer screens | 5 | Tested with the people who use them |
@@ -759,6 +768,7 @@ interaction" button. It offers these types:
 | Note | `tmInteractions` | Something to remember about the person or the record |
 | Phone call | `tmInteractions` | A call |
 | Other | `tmInteractions` | Anything else, such as a visit to a school |
+| Referral | `tmReferrals` | Sending the person to another team. The referral form opens. See [referrals](#referrals). |
 
 The interaction form has the type, the subject, the date and time, the
 details, the people, the Tags box, a follow-up date, and a Files section.
@@ -1016,6 +1026,51 @@ documents for starting a chat.
   who have no Teams account."
 - The draft has the subject and the link only, not the details.
 
+##### Referrals
+
+A referral records that one team sent a person to another team (decision
+96). It stays in `tmReferrals` for reporting. Referral is a choice under
+"Add interaction", like Consultation. The referral form has the person,
+the team they are sent to, an optional assignee on that team, the reason,
+and a follow-up date that starts one week out. The sending team starts as
+the team of the person who logs it.
+
+When the person saves, the app does two things:
+
+1. It adds one to-do for the assignee, or for the receiving team when
+   nobody is assigned, such as "Referral from Outreach and Education:
+   Jordan Example, membership". The to-do is due on the referral's
+   follow-up date, and its List, Item ID, and Item Link point to the
+   referral. Its match key is `Referral:` and the referral's ID.
+2. It sets the referral's status to Completed. Here Completed means the
+   referral reached the other team. The to-do holds the work from then on,
+   and nobody has to open the referral again.
+
+- **Notices.** The daily summary sends the to-do like any other. Flow 253,
+  which sends referral notifications today, retires.
+- **No reminder rule.** The Referral follow-up rule in the data model is
+  not created, because the to-do already has the follow-up date as its
+  due date.
+- **Reports.** A report counts referrals by sending and receiving team and
+  by year. The referral screen and the report also show what happened
+  next where the app can see it, such as the person becoming a center
+  member, having a consultation with the receiving team, or attending one
+  of its events.
+- **Migrated referrals.** They keep their status, and the migration adds no
+  to-dos for them. The 23 that are open today stay open until someone
+  closes them.
+
+Form submissions no longer create referrals (decision 97). Flow 305 only
+creates a referral for each form submission that asks for membership, so it
+retires. Every submission already gets a review to-do for the team that
+runs the form's program, and the form review screen shows Membership
+Requested. Phase 8 checks that the membership form's program belongs to
+the team that handles membership, so a request reaches the same people as
+before.
+
+Phase 1 updates the data model and the [flow impact page](flow-impact.md)
+for both decisions.
+
 ##### Emails from a shared mailbox
 
 A flow may later add emails that people send or forward to a shared
@@ -1137,8 +1192,8 @@ The migration adds two rules:
 
 The second rule replaces the yearly to-do cleanup in the data model.
 Pinned notes are kept until someone unpins them. People, consultations,
-events, and applications get no rule, because the reports count them
-across years. A site owner can add a rule for another list.
+events, applications, and referrals get no rule, because the reports count
+them across years. A site owner can add a rule for another list.
 
 - **Cleanup screen.** In the admin section, for site owners only. It lists
   each rule with the number of rows it would remove today. "Remove now"
@@ -1171,6 +1226,7 @@ on, so no chart depends on color alone.
 | People reached each year, new and returning, by contact type | | Consultations, events, and applications |
 | Open and overdue to-dos by team | | `tmTodos` |
 | Interactions by type, by team, and by month | | `tmInteractions` |
+| Referrals by sending and receiving team, by year, with what happened next | Yes | `tmReferrals`, `tmGroupMemberships`, `tmConsultations`, `tmEventParticipants` |
 | Records to fix: people with no email address or no organization, and likely duplicates with a link to [merge them](#merging-people) | | `tmPeople`, `tmPersonEmails` |
 
 #### Calendar
@@ -1264,7 +1320,7 @@ a short list for the administrator to try on the test site.
 | 1 | Foundation | The entry point, the scripts that start the app, the style sheet in the chosen direction, requests to SharePoint, the saved data in the browser, navigation, the search box, and the shared parts. The build scripts, the three libraries with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. `tmSavedViews`, `tmEmailDomains`, `tmInteractions`, `tmInteractionPeople`, and `tmCleanupRules` in `create-lists.js` and the data model, with Match Key on `tmConsultations` and indexes on `ConsultationDate` and `EventDate`. A site check screen that reports which lists exist and whether directory lookups, attachments, reading the group calendar, and reading the person's own calendar work. A local test page. | The app opens on the test site and finds a person by typing |
 | 2 | Migration scripts | `extract.js` and `import.js`, the updated migration plan, and the counts that prove nothing was lost | A test site has the migrated data and the counts match |
 | 3 | People and organizations | The People list with filters and saved views, the person screen with history, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role | A person can be found, read, added, and edited |
-| 4 | Consultations, interactions, and events | Their lists and forms, the "Add interaction" button with its seven types, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and attachments on every record | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
+| 4 | Consultations, interactions, and events | Their lists and forms, the "Add interaction" button with its eight types, referrals that close themselves and add a to-do, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and attachments on every record | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
 | 5 | Programs and Peer-to-Peer | Program tracking, steps, money, contacts by role, the Peer-to-Peer schools screen and school year screen, adding an application from a person and a school year from a school, and program setup | The Peer-to-Peer team can run a school year in the app |
 | 6 | Bulk entry, imports, and dropped files | Adding people in bulk, the import screen for pasted rows, CSV files, and Excel files, Zoom reports, grid entry, the list of email address endings, and dropping emails, calendar items, documents, and chats into an interaction, with the libraries this needs | A pasted list, an Excel file, and a Zoom report are added with no duplicates, and a dropped email becomes an interaction with the right people |
 | 7 | Lists, groups, mailing lists, and merging | List screens for the remaining lists, groups and communities, tags and research terms, mailing lists, the last contact filters, searching notes, and merging people | A mailing list can be built from a group, a tag, and a filter, and two made-up duplicates are merged with every row moved |
@@ -1367,7 +1423,7 @@ is the part with the most risk.
 
 ### Open questions
 
-Every earlier open question is now a decision, from 64 to 95. Three
+Every earlier open question is now a decision, from 64 to 97. Three
 remain. None of them blocks the choice of a direction.
 
 1. **Tabulator on list screens.** Use Tabulator only for grid entry and
