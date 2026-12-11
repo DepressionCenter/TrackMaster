@@ -32,13 +32,13 @@ phase. Nothing on this page is built yet.
 | Item | State |
 |---|---|
 | This page | Waiting for approval |
-| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11 with decisions 60 to 125. This page adds decisions 126 to 132. |
+| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11 with decisions 60 to 125. This page adds decisions 126 to 138. |
 | Code | The app is not started. The script that creates the lists, [create-lists.js](../migration/README.md), is the only part that exists. |
 
 ### Changes from the app plan
 
-The administrator asked for these on 2026-12-11. They are decisions 126
-to 132 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
+The administrator decided these on 2026-12-11. They are decisions 126
+to 138 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
 
 | Decision | The change | What it replaces |
 |---|---|---|
@@ -49,6 +49,12 @@ to 132 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
 | 130 | `create-lists.js` is removed once List setup works. It was only for trying the lists out. | Keeping the console script next to the app |
 | 131 | Every list and column is created under its internal name, which has no spaces or symbols, such as `FollowUpDate`. It then gets its display name, which has the spaces and capital letters a person expects, such as "Follow Up Date". The internal names of the current columns, with their encoded spaces and symbols, are one reason for the redesign. | Nothing. It confirms the naming rules of the data model and says how List setup keeps them. |
 | 132 | The migration screen can copy the events of the Events calendar. That is off to start with, because a copy inside one site would add every event a second time. The destination already has the calendar. | The Events calendar was left out of the migration |
+| 133 | List setup does not add the starting rows on its own. A check box, "Add the starting rows", is off to start with. | An earlier version of this page, in which every run of List setup added them |
+| 134 | On the migration screen, the source site address starts with the site the app is open on. The destination site address starts empty and has a "Use this site" button. | Nothing. It confirms what this page proposed. |
+| 135 | A file with the internal names and types of the current site's columns is kept in `tests/`, for checking the migration's rules. It has no rows and no names of people. | Nothing. It confirms what this page proposed. |
+| 136 | The app uses Tabulator for a table where it fits, such as a long list that people sort and filter. | Open question 1 of the app plan, and the wait in decision 75 |
+| 137 | Excel files need no bold text or colors. The app writes them with SheetJS alone, the library that Sitenalyzer uses. | Open question 2 of the app plan |
+| 138 | Icons come from Bootstrap Icons wherever it has one that fits. The SVG code of each icon is written into the app's source, not kept as `.svg` files. | Nothing. No page said where the icons come from. |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -95,7 +101,11 @@ See the [risks of this order](#risks-of-this-order).
    template literals, no inline event handlers, no `eval`, and no tenant
    or site name in the code. The app keeps its names inside one
    `TrackMaster` object. Every source file starts with the file header
-   from [AGENTS.md](../AGENTS.md).
+   from [AGENTS.md](../AGENTS.md). The
+   [project preferences](../skills/project-preferences/SKILL.md#project-constraints)
+   have the full list. It includes the rules that Sitenalyzer follows
+   on SharePoint, such as a name that starts with `trackmaster:` for
+   everything the app keeps in the browser.
 7. **The app finds a list by its address.** It uses the address, such as
    `/Lists/tmPeople`, and never the display name. On the current site an
    old list has the same display name as a new one until the cutover.
@@ -118,6 +128,14 @@ See the [risks of this order](#risks-of-this-order).
     before phase 12.
 12. **Documentation is part of the phase.** The pages in `docs/` that a
     phase makes wrong are corrected in the same pull request.
+13. **Icons come from Bootstrap Icons.** The app uses an icon from
+    [Bootstrap Icons](https://icons.getbootstrap.com/) wherever it has
+    one that fits (decision 138). The icon's SVG code is copied into
+    `src/app/parts/icons.js`, under the icon's own name, such as
+    `person-plus`. The app has no `.svg` files and no icon font, so a
+    site owner has no icon files to upload. An icon next to its label
+    is hidden from screen readers. A button that shows only an icon has
+    its name as text for screen readers.
 
 Each checkpoint that adds or changes a screen ends with these checks: an
 automated accessibility scan, a pass with the keyboard only, and a pass
@@ -140,15 +158,16 @@ has the full [list of source files](app-plan.md#files).
 | `src/app/parts/core.js` | The site address, requests to SharePoint, the signed-in person, a person's choices kept in the browser, dates, and safe text | 1 |
 | `src/app/parts/screens.js` | The table of screens, the address of each screen, and the browser's Back button | 1 |
 | `src/app/parts/ui.js` | The shared parts | 1 |
+| `src/app/parts/icons.js` | The table of icons: the SVG code of each Bootstrap Icons icon the app uses, under the icon's name | 1 |
 | `src/app/parts/data.js` | Reading and saving rows. From phase 2, the saved data in the browser. | 1 |
 | `src/app/parts/lists.js` | The table of lists: every list, its columns, and its starting rows. Moved from `create-lists.js`. | 2 |
 | `src/app/parts/setup.js` | The List setup and Site check screens | 2 |
 | `src/app/parts/home.js` | Home, the search box, the menu under the person's picture, and Profile settings | 2 |
 | `src/app/migration/` | The migration: its rules, the part that reads the source site, the part that saves to the destination, the verification, and the screen | 2 |
-| `src/lib/` | The library files, their license texts, and `sha256sums.txt` | 1 |
+| `src/lib/` | The library files, their license texts, the license text of Bootstrap Icons, and `sha256sums.txt` | 1 |
 | `tests/` | The local test page, the stand-in for SharePoint, and the automated checks. Needs Node.js on the developer's computer only. | 1 |
 | `dist/` | What the build writes and a site owner uploads. Kept in the repository, so installing needs no build. | 1 |
-| `THIRD-PARTY-NOTICES.md` | The libraries, their versions, and their licenses | 1 |
+| `THIRD-PARTY-NOTICES.md` | The libraries and Bootstrap Icons, with their versions and their licenses | 1 |
 
 The build writes two script files for the app's own code:
 
@@ -179,7 +198,7 @@ means changing every screen that uses it, so they are fixed here.
 | `TrackMaster.data.rows(list, query)`, `row(list, id)`, `add(list, values)`, `save(list, id, values, version)`, `recycle(list, id)` | Read and save rows of a list. `save` sends the version the person started from, so the app can tell when someone else saved first. `recycle` puts a row in the site's recycle bin. | 1.2 |
 | `TrackMaster.screens.add(screen)` | Adds one screen to the table of screens: its address, its title, where its button goes, who sees it, the file it needs, and the function that shows it | 1.3 |
 | `TrackMaster.screens.open(address)` | Opens a screen by its address, such as `#tm/person/214` | 1.3 |
-| `TrackMaster.ui` | The shared parts. Phase 1 has `el`, which builds a part of the page and puts every value in as text, and `dialog`, `sidePanel`, `message`, `table`, `field`, `menu`, `tabs`, and `progress`. | 1.3 and 1.4 |
+| `TrackMaster.ui` | The shared parts. Phase 1 has `el`, which builds a part of the page and puts every value in as text, `icon`, which draws one icon from the table of icons by its name, and `dialog`, `sidePanel`, `message`, `table`, `field`, `menu`, `tabs`, and `progress`. | 1.3 and 1.4 |
 | `TrackMaster.lists` | The table of lists | 2.1 |
 | `TrackMaster.setup.check(site)` and `TrackMaster.setup.run(site)` | Report what a site is missing, and create it | 2.1 |
 | `TrackMaster.saved` | The saved data in the browser: refresh it, search it, and clear it | 2.5 |
@@ -226,9 +245,9 @@ it can be tried on any site.
 |---|---|---|
 | 1.1 Build, entry point, and local test page | `build.ps1`, `build.sh`, and `build-files.txt`. The entry point, which finds its own folder, adds the style sheet, and loads a file when it is first needed. The style sheet with the colors, type, and spacing of direction A. SheetJS 0.20.3 and Tabulator 6.6.1 in `src/lib/`, copied from Sitenalyzer, with their checksums and license texts. `THIRD-PARTY-NOTICES.md`. The `tests/` folder with the local test page and the stand-in for SharePoint. | Run the build. Upload `dist` to the test site and paste the web part. The page shows the name TrackMaster and the version of the build. |
 | 1.2 Requests to SharePoint | `core.js` and `data.js`, with the names in the table above | On the test site, the page shows your name and picture. |
-| 1.3 Sidebar, top bar, and addresses | `screens.js` and the layout in `ui.js`. The sidebar with Home, People, Peer-to-Peer, Consultations, Events, Programs, Calendar, Files, Reports, and More, and Settings for site owners. The top bar with the person's picture and name. A screen for each button that says it is not built yet. | Choose each button. Use the browser's Back button. Bookmark a screen and open the bookmark. Do all of it with the keyboard only, and again in a window 320 pixels wide. |
+| 1.3 Sidebar, top bar, and addresses | `screens.js`, `icons.js`, and the layout in `ui.js`. The sidebar with Home, People, Peer-to-Peer, Consultations, Events, Programs, Calendar, Files, Reports, and More, and Settings for site owners. The top bar with the person's picture and name. A screen for each button that says it is not built yet. | Choose each button. Use the browser's Back button. Bookmark a screen and open the bookmark. Do all of it with the keyboard only, and again in a window 320 pixels wide. |
 | 1.4 First shared parts | In `ui.js`: the dialog, the side panel, messages, a table, the boxes of a form, the menu button, tabs, and the progress list for a long job. A parts page, on the local test page only, that shows each part with made-up data. | Open the parts page. Open and close the dialog and the side panel with the keyboard. Read the page with a screen reader. |
-| 1.5 Documentation | Decisions 60 to 128 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. A short architecture page and a how-to page for building and installing the app. The rule about libraries in the project preferences. | Read the pages. |
+| 1.5 Documentation | Decisions 60 to 138 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. A short architecture page and a how-to page for building and installing the app. The build and test steps in the project preferences, which already have the rules for the app. | Read the pages. |
 
 More about this phase:
 
@@ -238,16 +257,25 @@ More about this phase:
   browser loads the new files after an upgrade. Sitenalyzer's build is
   the model.
 - **The libraries.** SheetJS and Tabulator come in phase 1, because
-  phase 2 writes Excel files and decision 75 needs the Tabulator check.
+  phase 2 writes Excel files and the Tabulator check is at checkpoint
+  1.4.
   Apache ECharts comes in phase 9 with the first chart, so its version
   is checked for security notices when it is first used. Before a
   library file is added, its version is checked for published security
   problems.
-- **The Tabulator check.** At checkpoint 1.4, the parts page shows a
+- **The Tabulator check.** The app uses Tabulator for a table where it
+  fits (decision 136). At checkpoint 1.4, the parts page shows a
   Tabulator grid next to the app's own table. Both are tried with the
-  keyboard and a screen reader. The result goes in the pull request, and
-  the administrator then answers the open question about Tabulator on
-  list screens before phase 3.
+  keyboard and a screen reader, because a part from a library has to
+  pass the same checks as the app's own parts. The result goes in the
+  pull request. A problem the check finds is corrected in the app's own
+  code before a screen uses Tabulator, as Sitenalyzer did for the
+  column headings.
+- **Icons.** Checkpoint 1.3 adds `icons.js` with the icons of the
+  sidebar and the top bar. `THIRD-PARTY-NOTICES.md` names the version
+  of Bootstrap Icons they were copied from. A later phase adds the
+  icons its screens need to the same table. The parts page shows every
+  icon with its name.
 - **The other parts of the top bar.** Phase 1 shows the picture and the
   name. The search box and the menu under the picture come at checkpoint
   2.5, the "Add" button in phase 3, My meetings in phase 4, and the
@@ -271,6 +299,8 @@ Automated checks added in this phase:
   unknown address shows "TrackMaster has no screen at this address."
 - A person who is not a site owner sees no Settings button and cannot
   open a Settings address.
+- An icon name that is not in the table of icons fails a check. The
+  app's source has no `.svg` file and no address of an icon file.
 - The accessibility scan passes on the shell and on the parts page.
 
 ### Phase 2: Home and Settings
@@ -300,7 +330,7 @@ List setup is the first screen in Settings. It does what
 |---|---|
 | Check | Reads the site and says what it would create or correct, such as "List setup would create 5 lists and 1 document library and add 53 columns." It changes nothing. |
 | Create or update lists | Available after a check. It asks the person to confirm, and the question names the site's address. It creates what is missing and corrects a column whose display name, required setting, or choices differ. It adds a missing index, unique setting, or validation rule and never removes one. |
-| Starting rows | The same run adds the rows that every site needs, when they are missing: the shared "Inquired" step, the reminder rules, the field settings for projects, and the cleanup rules, as the [data model](data-model.md) lists them. It never changes a starting row that is already there. |
+| Add the starting rows | A check box that is off to start with (decision 133). When it is checked, the run also adds the starting rows: the shared "Inquired" step, the four reminder rules, the five field settings for projects, and the two cleanup rules. It adds only the ones that are missing, and it never changes one that is already there. |
 | Report | One row for each list: Created, Up to date, Changed, or Problem. Each problem says what to do. The report can be downloaded. |
 | Remove empty lists | Moves the TrackMaster lists that have no rows to the recycle bin, for starting over on a test site. It never touches a list that has rows. |
 
@@ -316,6 +346,14 @@ List setup is the first screen in Settings. It does what
   does this for lists and calculated columns. For the other columns it
   sends both names in one request, and List setup changes those to the
   same two steps.
+- **Starting rows and the migration.** The check box is for a site
+  that migrates nothing. With the check box off, List setup adds no row
+  to any list. The migration adds the starting rows itself, as the
+  [migration plan](migration-plan.md) says. List setup and the
+  migration give a starting row the same Legacy Key, which starts with
+  `Default:`, such as `Default:Inquired`. So a site never gets a
+  starting row twice, and a site owner can check the box later to add
+  the ones that are missing.
 - **A column added by hand.** A column that someone adds in SharePoint
   with the name "Favorite Color" gets the internal name
   `Favorite_x0020_Color`. Check reports such a column on a TrackMaster
@@ -357,7 +395,7 @@ built.
 | Part of the screen | What it does |
 |---|---|
 | Source site address | The site with the TrackMaster 1.0 lists. It starts with the address of the site the app is open on. |
-| Destination site address | The site with the new lists. It starts empty and has a "Use this site" button. |
+| Destination site address | The site with the new lists. It starts empty and has a "Use this site" button (decision 134). |
 | Check the two sites | Reads both sites and reports what it found. See the table below. |
 | Organization crosswalk | "Download draft" writes an Excel file with each Company and School Affiliation value and how many people have it. The administrator fills in what each value becomes, and then chooses the reviewed file here. Step 1 saves nothing until every value in that file has an answer. |
 | Copy the events of the Events calendar | A check box that is off to start with. It turns on step 9. It is unavailable when the two addresses are the same site. See [the Events calendar](#the-events-calendar). |
@@ -375,7 +413,7 @@ The check of the two sites reports these things:
 | The person can read every source list and is a site owner of the destination | The message names the list or the site |
 | Every source list that the rules need is there | The message names the missing list |
 | Every column of those lists has a rule | The message names each column with no rule. Copy stays unavailable for that list, so no column is lost without a decision. |
-| Every TrackMaster list and starting row is on the destination | "The destination is missing 3 lists. Open List setup on that site first." |
+| Every TrackMaster list is on the destination | "The destination is missing 3 lists. Open List setup on that site first." |
 | With the events option on, the destination has an Events calendar | "The destination has no Events calendar. Add the calendar to that site first, or turn the option off." |
 
 The source and the destination can be the same site. That is how the
@@ -419,7 +457,7 @@ from the current site on 2026-10-23. It lists 38 lists and libraries
 and 761 columns. The administrator keeps that workbook outside the
 repository. Checkpoint 2.3 writes a small file for the automated checks
 from it, with the internal names of the lists and columns and their
-types, and nothing else. A check then fails when a column of a migrated
+types, and nothing else (decision 135). A check then fails when a column of a migrated
 list has no rule. That file is only for checking the rules. On the real
 site, "Check the two sites" reads the columns as they are that day, so a
 column added after 2026-10-23 is reported too.
@@ -428,7 +466,7 @@ column added after 2026-10-23 is reported too.
 
 | Step | What it fills on the destination | Checkpoint |
 |---|---|---|
-| 1. Reference lists | U-M schools, U-M departments, organizations from the reviewed crosswalk, teams, programs, program steps, groups, community rules, consultation types, research terms, and tags | 2.4 |
+| 1. Reference lists | U-M schools, U-M departments, organizations from the reviewed crosswalk, teams, programs, program steps, groups, community rules, consultation types, research terms, and tags. Then the starting rows that the destination does not have yet. | 2.4 |
 | 2. People | People, except the ones that the [migration plan](migration-plan.md#people-who-are-not-migrated) leaves out. Then the leaders and members of teams, groups, and programs, each person's Primary Team, and Do not contact. | 2.4 |
 | 3. People's links | Email addresses, group memberships, organization contacts, and the research terms and tags of people | 2.4 |
 | 4. Activity lists | The email tracker and its recipients. Program cycles, applications, their contacts, steps, and budget lines. Consultations, events and their participants, publications, citations, referrals, form submissions, automations, and digital assets. | 2.6 |
@@ -525,6 +563,9 @@ Automated checks added in this phase:
 - After a run, every column has the internal name and the display name
   of its definition. A column that SharePoint named differently is
   reported.
+- With "Add the starting rows" off, List setup adds no row. With it on,
+  a second run adds no row twice, and neither does a migration that
+  runs afterward.
 - The part that reads the source site sends only requests that read.
 - "Check only" saves nothing, and reports the same counts as Copy.
 - A copy that is stopped after some rows and started again ends with the
@@ -548,8 +589,9 @@ Automated checks added in this phase:
 
 ### Phase 3: people and organizations
 
-Before this phase starts, the administrator answers the open question
-about Tabulator on list screens (decision 75).
+The People list is the first list screen. It is a long list that
+people sort and filter, so it uses Tabulator (decision 136), with what
+the check at checkpoint 1.4 found corrected first.
 
 | Checkpoint | What it adds | Try it |
 |---|---|---|
@@ -676,6 +718,7 @@ checkpoint that adds the code.
 | A value looks like markup or like a spreadsheet formula | It shows as text on the screen and in a downloaded file | 1.2 and 2.3 |
 | An old list and a new list have the same display name | Each is found by its address | 2.3 |
 | A column on a TrackMaster list has an internal name with encoded characters, such as `Favorite_x0020_Color` | List setup's check reports it | 2.1 |
+| List setup runs with "Add the starting rows" off | No row is added to any list | 2.1 |
 | The events option, with the source and the destination on the same site | The check box is unavailable, and the screen says the events are already there | 2.8 |
 
 ### Risks of this order
@@ -708,16 +751,12 @@ come from the order of the work.
 
 ### Open questions
 
-None of these blocks phase 1. Each has a recommended answer.
+One question is still open, and it does not block phase 1. Decisions
+133 to 137 answer the others.
 
 | Question | Recommended | Needed by |
 |---|---|---|
-| Does List setup add the starting rows? The migration plan has the migration add them. | Yes, so a site that migrates nothing also gets them | Checkpoint 2.1 |
-| Is a file with the names and types of the current site's columns allowed in `tests/`? It has no rows and no names of people, and it is only for checking the migration's rules. | Yes. The definitions of the current lists are already in `src/lists/`. | Checkpoint 2.3 |
-| Does the migration screen start with the right addresses? The source starts with the site the app is open on, and the destination starts empty. | Yes | Checkpoint 2.3 |
-| Do old comments become Note interactions? This is open question 3 of the app plan. | Yes | Checkpoint 2.7, after "Check only" reports how many comments each list has |
-| Do list screens use Tabulator? This is open question 1 of the app plan. | Decide after the check at checkpoint 1.4 | Phase 3 |
-| Do Excel files need bold text and colors? This is open question 2 of the app plan. | Start with SheetJS alone | The first phase that downloads a list of people |
+| Do old comments become Note interactions? This is the open question of the app plan. | Yes | Checkpoint 2.7, after "Check only" reports how many comments each list has |
 
 ### Conclusion
 
@@ -738,6 +777,8 @@ every column.
 - [Power Automate flow impact](flow-impact.md)
 - [Migration scripts](../migration/README.md)
 - [Project instructions](../AGENTS.md)
+- [Project preferences](../skills/project-preferences/SKILL.md)
+- [Bootstrap Icons](https://icons.getbootstrap.com/)
 - [WCAG 2.2 quick reference](https://www.w3.org/WAI/WCAG22/quickref/)
 - [SharePoint REST service](https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/get-to-know-the-sharepoint-rest-service)
 - [Avoid getting throttled in SharePoint Online](https://learn.microsoft.com/en-us/sharepoint/dev/general-development/how-to-avoid-getting-throttled-or-blocked-in-sharepoint-online)

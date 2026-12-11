@@ -32,7 +32,7 @@ into phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 125. Decisions 126 to 132 came the same day. Three questions are still open, and none of them blocks phase 1. |
+| This plan | Merged on 2026-12-11 with decisions 60 to 125. Decisions 126 to 138 came the same day. One question is still open, and it does not block phase 1. |
 | Implementation plan | Waiting for approval. See the [implementation plan](implementation-plan.md). |
 | Code | The app is not started. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
@@ -102,10 +102,11 @@ tests of MCommunity and the group calendar.
 74. The app reads and writes Excel files with SheetJS Community Edition
     0.20.3, the same file that Sitenalyzer and DataLaVista use. Formatting
     is not required, but it is wanted where possible, especially in lists
-    of people. See [Excel files](#excel-files).
+    of people. See [Excel files](#excel-files). Decision 137 says that
+    bold text and colors are not needed.
 75. Whether list screens use Tabulator is decided before building phase 3,
     the first phase with list screens. Tabulator's accessibility counts in
-    its favor.
+    its favor. Decision 136 answers it.
 
 ### Decisions confirmed on 2026-12-10
 
@@ -196,8 +197,9 @@ that this plan had left open. Decisions 114 to 118 came later the same
 day, with the layouts of the current forms and the formatting of the
 current People columns. Decisions 119 to 125 answer the questions that
 came up with them. Decisions 126 to 128 came with the request for the
-[implementation plan](implementation-plan.md), and decisions 129 to 132
-answer questions that page asked.
+[implementation plan](implementation-plan.md), and decisions 129 to 137
+answer questions that page and this one asked. Decision 138 says where
+the app's icons come from.
 
 98. The migration sets every referral to Completed, including the ones
     that are open today, and adds no to-dos for them.
@@ -334,6 +336,33 @@ answer questions that page asked.
      inside one site would add every event a second time. The
      destination already has the calendar. See
      [list setup and migration](#list-setup-and-migration).
+133. List setup does not add the starting rows on its own. A check box
+     on the screen, "Add the starting rows", is off to start with. The
+     starting rows are the shared "Inquired" step, the four reminder
+     rules, the five field settings for projects, and the two cleanup
+     rules. The migration adds them itself, so a site that gets
+     migrated data does not need the check box. See
+     [list setup and migration](#list-setup-and-migration).
+134. On the migration screen, the source site address starts with the
+     site the app is open on. The destination site address starts empty
+     and has a "Use this site" button.
+135. A file with the internal names and types of the current site's
+     columns is kept in `tests/`, so that an automated check can compare
+     the migration's rules with them. It has no rows and no names of
+     people.
+136. The app uses Tabulator for a table where it fits, such as a long
+     list that people sort and filter. This answers decision 75. A
+     table from Tabulator still has to pass the keyboard and screen
+     reader checks before a screen uses it. See
+     [accessibility](#accessibility).
+137. The app's Excel files need no bold text or colors. The app writes
+     them with SheetJS alone, the library that Sitenalyzer uses, with
+     column widths and filter buttons. See [Excel files](#excel-files).
+138. Icons come from [Bootstrap Icons](https://icons.getbootstrap.com/)
+     wherever it has one that fits. The SVG code of each icon is written
+     into the app's source. The app has no `.svg` files and no icon
+     font, so a site owner has no icon files to upload. See
+     [icons](#icons).
 
 ### Findings that change the request
 
@@ -564,6 +593,8 @@ look through menus for it (decision 100).
 - **Collapsing the sidebar.** A button makes the sidebar narrow, with the
   icons only. Each icon keeps its name for screen readers and shows it
   when the pointer or the keyboard focus is on it.
+- **Icons.** The icons come from Bootstrap Icons (decision 138). See
+  [icons](#icons).
 - **Reports.** In full width, the Reports button opens a menu that lists
   every report, so a person goes straight to the one they want
   (decision 103).
@@ -649,6 +680,7 @@ next to it. The page never refers to any other script (decision 73).
 | `src/app/parts/lists.js` | The table of lists: every list, its columns, and its starting rows |
 | `src/app/parts/setup.js` | The List setup and Site check screens |
 | `src/app/parts/ui.js` | Shared parts: the sidebar, the side panel, the split view, tables, filters, forms, the person picker, dialogs, messages, and charts |
+| `src/app/parts/icons.js` | The table of icons: the SVG code of each Bootstrap Icons icon the app uses, under the icon's name |
 | `src/app/parts/home.js` | Home, the search box, the menu under the person's picture, and Profile settings |
 | `src/app/parts/people.js` | People, the person screen, adding a person, and organizations |
 | `src/app/parts/activity.js` | Consultations, interactions, events, the email tracker, and form review |
@@ -661,7 +693,7 @@ next to it. The page never refers to any other script (decision 73).
 | `src/app/parts/admin.js` | Other lists, groups, teams, tags, field settings, merging people, and cleanup rules |
 | `src/app/migration/` | The migration from TrackMaster 1.0. The build writes it to its own file, which the app loads only when a site owner opens the migration screen. |
 | `src/app/trackmaster.css` | All of the app's own styles |
-| `src/lib/` | The library files, their license texts, and `sha256sums.txt` |
+| `src/lib/` | The library files, their license texts, the license text of Bootstrap Icons, and `sha256sums.txt` |
 
 | File the build writes | Place on the site |
 |---|---|
@@ -681,7 +713,7 @@ that reason.
 | Library | Version in other center projects | License | Used for |
 |---|---|---|---|
 | SheetJS Community Edition | 0.20.3 | Apache 2.0 | Reading and writing Excel and CSV files |
-| Tabulator | 6.6.1 | MIT | Grid entry and the review step of an import |
+| Tabulator | 6.6.1 | MIT | Grid entry, the review step of an import, and other tables where it fits (decision 136) |
 | Apache ECharts | 6.0.0 | Apache 2.0 | Charts in the reports |
 
 - **Build.** Two scripts do the same work and must write identical files:
@@ -734,15 +766,45 @@ write, which is what Sitenalyzer's data dictionary has:
   left out.
 
 This edition does not write bold text, colors, or a frozen heading row.
-Those are wanted for lists of people, but not required. A library that
-writes them would be a fourth library. See the
-[open questions](#open-questions).
+The administrator decided that the app's Excel files do not need them
+(decision 137), so the app adds no library for them.
 
 The app's own code keeps the project's rules for browser scripts: plain
 JavaScript, no template literals, no inline event handlers, no `eval`,
 and no tenant or site name in the code. It keeps its names inside one
 `TrackMaster` object, so the app adds one name to the page besides the
-libraries' own names.
+libraries' own names. The
+[project preferences](../skills/project-preferences/SKILL.md#project-constraints)
+have the full list of rules.
+
+#### Icons
+
+The app uses an icon from
+[Bootstrap Icons](https://icons.getbootstrap.com/) wherever it has one
+that fits (decision 138). Bootstrap Icons is an open-source set of
+icons with the MIT license.
+
+- **SVG code in the source.** The SVG code of each icon is copied into
+  one file, `src/app/parts/icons.js`, under the icon's own name, such
+  as `person-plus`. The app has no `.svg` files, no icon font, and no
+  style sheet from Bootstrap Icons. A site owner has no icon files to
+  upload, and an icon is copied to another project by copying its
+  line.
+- **One table.** Each icon is in the table once. Every screen draws an
+  icon by its name through one shared part.
+- **Color.** An icon is drawn in the color of the text next to it.
+- **Screen readers.** An icon next to its label is hidden from screen
+  readers, because the label says the same thing. A button that shows
+  only an icon has its name as text for screen readers, and shows it
+  when the pointer or the keyboard focus is on it.
+- **Never the only sign.** No screen uses an icon or its color as the
+  only sign of a meaning.
+- **A missing icon.** When Bootstrap Icons has no icon for a meaning,
+  the app's own drawing goes in the same table, with a comment that
+  says so.
+- **Credit.** `THIRD-PARTY-NOTICES.md` names Bootstrap Icons, the
+  version the icons were copied from, and its license. The license
+  text is in `src/lib/`.
 
 #### Screens and addresses
 
@@ -1010,8 +1072,8 @@ The target is WCAG 2.2 AA on every screen.
   app's own parts. Sitenalyzer found that Tabulator's column headings
   cannot be reached with the keyboard and added that itself. Phase 1
   checks the Tabulator grid with the keyboard and a screen reader before
-  any screen uses it. Ordinary list screens use the app's own tables
-  unless that check passes.
+  any screen uses it. A screen uses Tabulator only for a table that
+  passes that check, and the app's own table otherwise (decision 136).
 - Every screen works at 320 pixels wide and at 200% text size.
 - Each phase ends with the same checks: an automated scan, a pass with
   the keyboard only, a pass at 320 pixels and at 200%, and a screen reader
@@ -2332,12 +2394,17 @@ nothing.
 
 | Screen | Purpose |
 |---|---|
-| List setup | Creates TrackMaster's lists, the Record Files library, and the starting rows on the site, and corrects a list that differs from the data model. It replaces pasting `create-lists.js` into the browser console. |
+| List setup | Creates TrackMaster's lists and the Record Files library on the site, and corrects a list that differs from the data model. It adds the starting rows only when the site owner checks "Add the starting rows", which is off to start with (decision 133). It replaces pasting `create-lists.js` into the browser console. |
 | Migration from TrackMaster 1.0 | Reads the current lists on the source site and fills the new lists on the destination site by the rules in the [migration plan](migration-plan.md) |
 
 - The migration screen takes two addresses. The source starts with the
-  address of the site the app is open on. The test run uses a separate
-  site as the destination. The live run uses the current site for both.
+  address of the site the app is open on, and the destination starts
+  empty (decision 134). The test run uses a separate site as the
+  destination. The live run uses the current site for both.
+- The migration adds the starting rows that the destination does not
+  have yet. List setup and the migration give a starting row the same
+  `LegacyKey`, such as `Default:Inquired`, so a site never gets one
+  twice.
 - The lists must be on the destination first. The screen checks that and
   names a list that is missing.
 - Both sites must be in the same tenant. The screen then reads the
@@ -2403,7 +2470,7 @@ added.
 | Phase | Name | What it adds | Done when |
 |---|---|---|---|
 | 0 | Plan and mockups | This page and the three mockups | A direction is chosen and the plan is approved |
-| 1 | App shell and build | The build scripts, SheetJS and Tabulator with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. The entry point, the style sheet in direction A, requests to SharePoint, the sidebar and top bar, the table of screens by the rules under [adding another process later](#adding-another-process-later), and the first shared parts, including the side panel. A local test page and the automated checks. Decisions 60 to 128 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. | The app opens on the test site, every sidebar button opens its screen, and both builds write the same files |
+| 1 | App shell and build | The build scripts, SheetJS and Tabulator with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the build and test steps in the project preferences. The entry point, the style sheet in direction A, requests to SharePoint, the sidebar and top bar with their icons from Bootstrap Icons, the table of screens by the rules under [adding another process later](#adding-another-process-later), and the first shared parts, including the side panel. A local test page and the automated checks. Decisions 60 to 138 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. | The app opens on the test site, every sidebar button opens its screen, and both builds write the same files |
 | 2 | Home and Settings | Settings, with List setup, which does what `create-lists.js` does, and the table of lists. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, reading the person's own calendar, and reading a flow run from Power Automate work. The migration from TrackMaster 1.0, with the updated migration plan, attached files copied into the Record Files library, Primary Team for each person on a team, the counts that prove nothing was lost, and an optional copy of the events of the Events calendar. The Home screen, the search box, the saved data in the browser, and the menu under the person's picture, with the current team and Profile settings. | The test site has the migrated data, the counts match, and Home finds a migrated person by typing |
 | 3 | People and organizations | The parts of a list screen, with the split view and remembered filters. The People list with its nine starting columns, filters, and saved views. The person menu, with "Update now". The person screen with history, the person form in its starting sections, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role. | A person can be found, read, added, and edited, and "Update now" adds its request row |
 | 4 | Consultations, interactions, and events | Their lists, and their forms in the starting sections, with the preview of an event recording. The "Add interaction" button with its eight types, referrals that close themselves and add a to-do, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and the files of every record in the Record Files library | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
@@ -2592,21 +2659,12 @@ and the migration is the part with the most risk.
 
 ### Open questions
 
-Every earlier open question is now a decision, from 64 to 125. Three
-remain. None of them blocks phase 1.
+Every earlier open question is now a decision, from 64 to 138. One
+remains, and it does not block phase 1. Decision 136 answers the earlier
+question about Tabulator on list screens, and decision 137 answers the
+one about bold text and colors in Excel files.
 
-1. **Tabulator on list screens.** Use Tabulator only for grid entry and
-   the import review, or for every list screen as Sitenalyzer does.
-   Decided before building phase 3 (decision 75), after the keyboard and
-   screen reader check in phase 1.
-2. **Bold text and colors in Excel files.** SheetJS Community Edition
-   writes column widths and filter buttons, but not bold text, colors, or
-   a frozen heading row. Recommended: start with SheetJS alone. If the
-   administrator wants that formatting for lists of people, phase 1 checks
-   an open-source library that writes it, such as ExcelJS, for its
-   license, size, and security notices before adding it as a fourth
-   library.
-3. **Comments on the current lists.** Teams have used comments for the
+1. **Comments on the current lists.** Teams have used comments for the
    notes that interactions now hold. Recommended: the migration turns
    each old comment into a Note interaction, with the comment's own date,
    Logged By set to its author, and the interaction about the new row. A
@@ -2658,6 +2716,7 @@ the test site. Read the implementation plan next.
 - [ShareDialog, the open-source control that shows SharePoint's Share dialog in a frame](https://pnp.github.io/sp-dev-fx-controls-react/controls/ShareDialog)
 - [SheetJS Community Edition](https://docs.sheetjs.com/)
 - [Tabulator](https://tabulator.info/)
+- [Bootstrap Icons](https://icons.getbootstrap.com/)
 - [Apache ECharts](https://echarts.apache.org/)
 
 [Back to project README](../README.md)
