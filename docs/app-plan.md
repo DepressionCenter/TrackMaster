@@ -31,8 +31,8 @@ work.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Waiting for approval. Decisions 60 to 111 are confirmed. Five questions are still open, and none of them blocks phase 1. |
-| Code | Not started. The only files so far are this plan and the mockups. |
+| This plan | Waiting for approval. Decisions 60 to 113 are confirmed. Three questions are still open, and none of them blocks phase 1. |
+| Code | The app is not started. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 113. Nobody has run that version on a real site yet. |
 
 Work happens on the branch `feature/trackmaster-app`, with one commit for
 each phase below.
@@ -188,7 +188,8 @@ The administrator confirmed these after showing the mockups to their
 manager. Decisions 99 to 103 and 111 choose the design. Decisions 104 to
 106 are
 about teams and filters. Decisions 107 to 109 add a Files screen for the
-site's document libraries.
+site's document libraries. Decisions 112 and 113 answer two questions
+that this plan had left open.
 
 98. The migration sets every referral to Completed, including the ones
     that are open today, and adds no to-dos for them.
@@ -236,6 +237,15 @@ site's document libraries.
 111. The Home screen is the one from direction B: a greeting, a large
      search box, the person's to-dos, the people they worked with
      recently, and shortcuts. See [home](#home).
+112. The files of a record are kept in a document library, Record Files,
+     and not attached to the row. Each record that has files has its own
+     folder. The files show on the record and on the Files screen, and a
+     person can share them from either place. Managers asked for this in
+     the current TrackMaster. See [files of a record](#files-of-a-record).
+113. The daily summary lists a team to-do only for the people on that
+     team whose Primary Team it is, and always for the team leader. The
+     to-dos screen still shows the to-dos of every team a person is on.
+     See [to-dos](#to-dos).
 
 ### Findings that change the request
 
@@ -356,7 +366,7 @@ how part of the request is built.
 | Add a Peer-to-Peer school year from a school | 5 | Button on the school's organization screen |
 | Suggest a school or organization from an outside email address | 3 | The person can decline any or all |
 | Very easy Peer-to-Peer screens | 5 | Tested with the people who use them |
-| Add, open, and download attachments | 4 | On every record screen |
+| Add, open, and download the files of a record | 4 | On every record screen. The files are in the Record Files library (decision 112). See [files of a record](#files-of-a-record). |
 | Browse, manage, open, edit, delete, and share the files and folders of the site's document libraries | 10 | See [files screen](#files-screen) |
 | Sync the library you are looking at to your computer | 10 | The same link as SharePoint's own Sync button (decision 109) |
 | Saved copy of Teams and People, refreshed at least twice a day | 1 | See [saved data in the browser](#saved-data-in-the-browser) |
@@ -648,10 +658,14 @@ person's computer, so search and person pickers answer at once.
   `@` with an apostrophe, so a spreadsheet does not run it as a formula.
   A downloaded Excel file stores every such cell as text.
 - A file that a person picks or drops is read in the browser. It is never
-  uploaded anywhere except as rows in the lists, as a file attached to a
-  row, or, on the Files screen, as a file in the library the person is
-  looking at. The app reads only the cell values of an Excel file, not
-  its formulas or macros.
+  uploaded anywhere except as rows in the lists, as a file in the
+  record's folder in the Record Files library, or, on the Files screen,
+  as a file in the library the person is looking at. The app reads only
+  the cell values of an Excel file, not its formulas or macros.
+- The app builds the address of a record's folder from the list's
+  internal name and the record's item ID only. A file name that a person
+  typed or dropped is sent to SharePoint as a name, never as part of a
+  folder's address.
 - The Files screen shows file and folder names as text. It never shows
   what is inside a file. Opening a file hands it to Office or to a new
   browser tab.
@@ -802,9 +816,14 @@ one row for each ending, with the columns above. `Domain` is in the
 `Title` column and is unique. One more column, `Organization`, is a
 lookup to `tmOrganizations`. It is empty until a person accepts a
 suggestion that adds the organization, so the next suggestion for that
-ending points at the same row. The administrator can change rows in the
-app or in SharePoint. The import screen adds rows from the CSV file and
-updates rows whose `Domain` is already there.
+ending points at the same row. In the list, `StateProvince` and
+`CountryRegion` are plain text, so a value from the file such as `MI` is
+kept as it is. The list is in `create-lists.js` and in the
+[data model](data-model.md#tmemaildomains-email-address-endings).
+
+The administrator can change rows in the app or in SharePoint. The import
+screen adds rows from the CSV file and updates rows whose `Domain` is
+already there.
 
 #### Adding people in bulk
 
@@ -843,7 +862,8 @@ Site owners and team leaders can merge two people who are the same person
    interactions, applications and their contacts, consultations,
    publications, referrals, to-dos, and the leaders of teams, groups, and
    programs. It also moves the rows that name a record by list and item
-   ID, such as tags, research terms, and to-dos. In a column that holds
+   ID, such as tags, research terms, and to-dos, and the
+   [files of the person](#files-of-a-record). In a column that holds
    several people, such as Attendees, the app puts the kept person in
    place of the other one and lists nobody twice.
 4. **Repeated rows.** When both people were in the same group or at the
@@ -899,7 +919,8 @@ the rows and confirms, and the grid never opens rows that already exist.
 
 #### Saved views
 
-`tmSavedViews` has one row for each saved view.
+`tmSavedViews` has one row for each saved view. The list is in
+`create-lists.js` and in the [data model](data-model.md#tmsavedviews-saved-views).
 
 | Display name | Internal name | Type | Notes |
 |---|---|---|---|
@@ -987,8 +1008,8 @@ team of a person who is on a team.
 - **What it decides.** Who gets notifications and assignments. When
   TrackMaster has to pick one team for a staff member, it picks this one:
   the team that a new consultation or interaction starts on, and the team
-  that flow 260 returns as the person's main team. The
-  [open questions](#open-questions) ask how it applies to team to-dos.
+  that flow 260 returns as the person's main team. It also decides whose
+  daily summary lists a team to-do (decision 113). See [to-dos](#to-dos).
 - **When a person joins a team.** Saving a team in the app sets Primary
   Team for each new member who has none. Flow 285 does the same when
   someone changes a team directly in the list.
@@ -1003,10 +1024,10 @@ team of a person who is on a team.
 - **Not the default team.** A person's default team starts from their
   Primary Team, but changing one never changes the other.
 
-Phase 1 adds the column to `create-lists.js`, moves it from the dropped
-columns to the kept ones in the [data model](data-model.md), and updates
-the [migration plan](migration-plan.md), the rows for flows 260 and 285
-on the [flow impact page](flow-impact.md), and the decision about dropped
+The column is in `create-lists.js` and in the
+[data model](data-model.md). Phase 1 updates the
+[migration plan](migration-plan.md), the rows for flows 260 and 285 on
+the [flow impact page](flow-impact.md), and the decision about dropped
 People columns in the [redesign overview](redesign-overview.md).
 
 #### Mailing lists
@@ -1018,17 +1039,47 @@ and activity, such as "attended an event for this program in the last 12
 months". Every one of these actions leaves out people marked Do not
 contact and says how many.
 
-#### Attachments
+#### Files of a record
 
-Every record screen has a Files section to add, open, download, and
-remove files. PDF files and pictures open in a new browser tab. Word,
-Excel, and PowerPoint files should open in Office for the web. Phase 1
-checks that on the real site.
+Every record screen has a Files section to add, open, download, rename,
+share, and remove files. The files are kept in a document library named
+Record Files, and not attached to the row (decision 112). Where this page
+says the app attaches a file to a record, it adds the file to that
+record's folder.
 
-These files are attached to the row, so they are not in a document
-library and do not show on the [Files screen](#files-screen). The
-[open questions](#open-questions) ask whether to keep them in a library
-instead.
+- **One folder for each record.** A record's files are in a folder named
+  with the list and the record's number, such as
+  `tmRecordFiles/tmConsultations/412`. The app adds the folder when
+  someone adds the record's first file. A record with no files has no
+  folder.
+- **No names in addresses.** The folder name has only the list and the
+  number, so no person's name is part of a file's address.
+- **Opening.** A Word, Excel, or PowerPoint file opens in Office for the
+  web, and a PDF file or a picture opens in a new browser tab, the same
+  as on the [Files screen](#files-screen).
+- **Sharing.** "Share" on a file opens SharePoint's own Share dialog
+  (decision 108), with the same reminder about health and participant
+  information.
+- **On the Files screen.** Record Files is one of the libraries in the
+  Library menu. There the app shows the list's name and the record's
+  name next to each folder, such as "Consultations" and "412, Budget
+  questions", and each folder has an "Open the record" link.
+- **Who can see them.** Everyone with access to the site, the same as the
+  record itself.
+- **Deleting a record.** The app removes the record's folder with it.
+  Both go to the site's recycle bin (decision 92). The cleanup does the
+  same for the rows it removes.
+- **Merging people.** The files of the person who is removed move to the
+  folder of the person who is kept. When both have a file with the same
+  name, the moved file gets a number added to its name.
+- **Lists have no attached files.** `create-lists.js` turns that setting
+  off on the new lists, so nobody adds a file in a SharePoint form where
+  the app would not show it.
+- **Migration.** `import.js` copies each file that is attached to a row
+  today into the new record's folder.
+
+`create-lists.js` creates the library. See
+[record files](data-model.md#record-files) in the data model.
 
 #### Files screen
 
@@ -1042,7 +1093,9 @@ what each person sees and can do. It does not use Microsoft Graph.
   the other document libraries on the site. SharePoint only returns the
   libraries the person has permission to open. The menu leaves out hidden
   libraries, and Site Assets and Site Pages, which hold the app itself.
-  Libraries on other sites are not in this version.
+  Libraries on other sites are not in this version. Record Files, the
+  library with the [files of records](#files-of-a-record), is in the
+  menu too.
 - **Browsing.** The folders and files of the current folder, with the
   path above them, such as Documents > Grants > 2026. Each part of the
   path is a link. The list can be sorted and filtered by name, and a
@@ -1144,8 +1197,8 @@ details, the people, the Tags box, a follow-up date, and a Files section.
 
 ##### The two lists
 
-Phase 1 adds both lists to `create-lists.js` and to the
-[data model](data-model.md).
+Both lists are in `create-lists.js` and in the
+[data model](data-model.md#tminteractions-interactions).
 
 `tmInteractions` has one row for each interaction:
 
@@ -1186,7 +1239,8 @@ Phase 1 adds both lists to `create-lists.js` and to the
   `tmInteractionPeople` on `Person`, then reads those interactions. For a
   record's screen, it filters `tmInteractions` on `ListName` and `ItemId`.
 - **Deleting.** When someone deletes an interaction in the app, the app
-  deletes its rows in `tmInteractionPeople` first. When someone deletes the
+  deletes its rows in `tmInteractionPeople` first, and its folder in the
+  Record Files library with it. When someone deletes the
   record an interaction is about, the app keeps the interaction and clears
   its List and Item ID, so it stays in the history of the people on it.
 - **Lookups.** `tmInteractions` has two lookup columns, four with Created
@@ -1284,8 +1338,7 @@ consultation date and offers the people as attendees. When someone else
 already logged the same meeting, the app says who and offers to open it.
 
 To find a meeting that was logged as a consultation, `tmConsultations`
-gets a Match Key column, the same as the one on `tmInteractions`. Phase 1
-adds it.
+has a Match Key column, the same as the one on `tmInteractions`.
 
 The app reads the calendar through Microsoft Graph with the same token as
 the group calendar, so the same risk applies. The administrator tested it
@@ -1481,8 +1534,8 @@ people at once.
 - **How the app finds it.** To find the people contacted since a date, the
   app reads `tmInteractionPeople` on `ContactDate`, `tmConsultations` on
   `ConsultationDate`, and the participants of the events since that date.
-  Each is one filter on an indexed column. Phase 1 indexes
-  `ConsultationDate` and `EventDate`, which are not indexed yet.
+  Each is one filter on an indexed column. `create-lists.js` indexes
+  `ConsultationDate` and `EventDate` for this.
 - **Nothing stored on the person.** The app does not save a last contact
   date on `tmPeople`. Saving one there would start the flows that run when
   a person changes, every time someone logs an interaction.
@@ -1505,6 +1558,20 @@ on a team open the app at the same moment, both could add the same team
 to-do, so the app reads the match key again after adding and removes the
 later copy.
 
+The daily summary lists a team to-do for fewer people than the to-dos
+screen does (decision 113):
+
+| Where | Who sees a team to-do |
+|---|---|
+| The to-dos screen and the count at the top of every screen | Everyone on the team, as before |
+| The daily summary, by email or in Teams | The people on the team whose [Primary Team](#primary-team) it is, and always the team leader |
+
+A person on two teams then gets the daily to-dos of their main team only,
+and still sees the other team's to-dos in the app. Any person on the team
+can check a team to-do off. The to-dos list does not change for this. The
+flow that sends the daily summary reads Primary Team from `tmPeople`, and
+phase 8 describes that on the [flow impact page](flow-impact.md).
+
 #### Cleanup and deleted rows
 
 - **Deleting.** Every delete in the app and in the cleanup uses
@@ -1515,14 +1582,18 @@ later copy.
   column that marks rows as deleted.
 - **Child rows.** When the app removes a row, it also removes the rows
   that belong only to it, such as the people on an interaction and the
-  row's tags and research terms. Restore them together.
+  row's tags and research terms, and the record's folder in the Record
+  Files library. Restore them together.
 - **Removal requests.** When a person asks to be removed, TrackMaster keeps
   their data (decision 93). Do not contact keeps them out of mailing
   lists.
 
 The cleanup removes rows that are older than a set number of months
 (decision 91). A new list, `tmCleanupRules`, has one row for each rule.
-Phase 1 adds it to `create-lists.js` and to the data model.
+It is in `create-lists.js` and in the
+[data model](data-model.md#tmcleanuprules-cleanup-rules). Site members
+can read the list and only site owners can change it, so SharePoint
+itself refuses a rule from anyone else.
 
 | Display name | Internal name | Type | Required | Notes |
 |---|---|---|---|---|
@@ -1674,7 +1745,9 @@ both only report what they would do unless they are told to save.
   open, and it never goes into this repository.
 - Attached files are not in the file. The import script reads each one
   from the current site when it needs it, which works because both sites
-  are in the same tenant.
+  are in the same tenant. It puts the file in the new record's folder in
+  the Record Files library (decision 112), and it skips a file that is
+  already there, so it can run again.
 - The import script finds each target row by its `LegacyKey`, so it can
   run again after a failure without adding rows twice.
 - On another site, the people who created and changed each row are
@@ -1684,6 +1757,25 @@ both only report what they would do unless they are told to save.
 - The scripts replace the migration console screen in the redesign
   overview. Phase 2 updates the migration plan to match.
 
+`create-lists.js` was updated on 2026-12-11 for decisions 60 to 113. It
+now creates 42 lists and the Record Files library. Since the version the
+administrator ran on 2026-12-08, it adds:
+
+| What | Why |
+|---|---|
+| `tmInteractions` and `tmInteractionPeople` | Decisions 76 and 77 |
+| `tmSavedViews` | Decision 61 |
+| `tmEmailDomains` | Decision 72 |
+| `tmCleanupRules`, which site members can only read | Decision 91 |
+| The Record Files library, `tmRecordFiles`, with attached files turned off on the lists | Decision 112 |
+| `PrimaryTeam` on `tmPeople` | Decision 106 |
+| `MatchKey` on `tmConsultations` | Decisions 79 and 90 |
+| Indexes on `ConsultationDate` and `EventDate` | Decision 87 |
+
+Run on a site that has the earlier lists, it adds only what is missing.
+The [migration scripts page](../migration/README.md) says how, and what
+is still unchecked on a real site.
+
 ### Phases
 
 Each phase ends with one commit, the documentation for what it added, and
@@ -1692,14 +1784,14 @@ a short list for the administrator to try on the test site.
 | Phase | Name | What it adds | Done when |
 |---|---|---|---|
 | 0 | Plan and mockups | This page and the three mockups | A direction is chosen and the plan is approved |
-| 1 | Foundation | The entry point, the scripts that start the app, the style sheet in direction A, requests to SharePoint, the saved data in the browser, the sidebar and top bar, the Home screen, the search box, and the shared parts, including the side panel and the split view. Profile settings with the default team, and remembered filters. `PrimaryTeam` on `tmPeople`. The build scripts, the three libraries with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. `tmSavedViews`, `tmEmailDomains`, `tmInteractions`, `tmInteractionPeople`, and `tmCleanupRules` in `create-lists.js` and the data model, with Match Key on `tmConsultations` and indexes on `ConsultationDate` and `EventDate`. A site check screen that reports which lists exist and whether directory lookups, attachments, reading the group calendar, and reading the person's own calendar work. A local test page. | The app opens on the test site and finds a person by typing |
-| 2 | Migration scripts | `extract.js` and `import.js`, the updated migration plan, Primary Team for each person on a team, and the counts that prove nothing was lost | A test site has the migrated data and the counts match |
+| 1 | Foundation | The entry point, the scripts that start the app, the style sheet in direction A, requests to SharePoint, the saved data in the browser, the sidebar and top bar, the Home screen, the search box, and the shared parts, including the side panel and the split view. Profile settings with the default team, and remembered filters. The build scripts, the three libraries with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. A run of the updated `create-lists.js` on the test site. Decisions 60 to 113 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, and reading the person's own calendar work. A local test page. | The app opens on the test site and finds a person by typing |
+| 2 | Migration scripts | `extract.js` and `import.js`, the updated migration plan, attached files copied into the Record Files library, Primary Team for each person on a team, and the counts that prove nothing was lost | A test site has the migrated data and the counts match |
 | 3 | People and organizations | The People list with filters and saved views, the person screen with history, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role | A person can be found, read, added, and edited |
-| 4 | Consultations, interactions, and events | Their lists and forms, the "Add interaction" button with its eight types, referrals that close themselves and add a to-do, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and attachments on every record | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
+| 4 | Consultations, interactions, and events | Their lists and forms, the "Add interaction" button with its eight types, referrals that close themselves and add a to-do, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and the files of every record in the Record Files library | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
 | 5 | Programs and Peer-to-Peer | Program tracking, steps, money, contacts by role, the Peer-to-Peer schools screen and school year screen, adding an application from a person and a school year from a school, and program setup | The Peer-to-Peer team can run a school year in the app |
 | 6 | Bulk entry, imports, and dropped files | Adding people in bulk, the import screen for pasted rows, CSV files, and Excel files, Zoom reports, grid entry, the list of email address endings, and dropping emails, calendar items, documents, and chats into an interaction, with the libraries this needs | A pasted list, an Excel file, and a Zoom report are added with no duplicates, and a dropped email becomes an interaction with the right people |
 | 7 | Lists, groups, mailing lists, and merging | List screens for the remaining lists, groups and communities, tags and research terms, mailing lists, the last contact filters, searching notes, and merging people | A mailing list can be built from a group, a tag, and a filter, and two made-up duplicates are merged with every row moved |
-| 8 | To-dos, reminders, and cleanup | The to-do count and screen, to-dos built from rules, the reminder rules screen, the Interaction follow-up rule, mentions that make to-dos, "Message in Teams", form review, the Cleanup screen, and the monthly cleanup flow's description | A follow-up date produces a to-do for the right person, and the cleanup puts old rows in the recycle bin |
+| 8 | To-dos, reminders, and cleanup | The to-do count and screen, to-dos built from rules, the reminder rules screen, the Interaction follow-up rule, mentions that make to-dos, "Message in Teams", form review, the Cleanup screen, the monthly cleanup flow's description, and the daily summary's rule for team to-dos (decision 113) | A follow-up date produces a to-do for the right person, and the cleanup puts old rows in the recycle bin |
 | 9 | Reports | The reports listed above, and the Reports menu | Each report matches a hand count on the test site |
 | 10 | Calendar and files | The calendar with events from the Events list and, where the site has one, the group calendar, and the "Connect to Outlook" button. The Files screen, with the Share dialog and the Sync button. | The month, week, and year views match the Events list and the group calendar in Outlook, and a site with no group calendar shows its Events list only. A file is uploaded, renamed, shared, deleted, and restored, and the library syncs to a computer. |
 | 11 | Remaining screens and review | The email tracker, teams with Primary Team set for new members, field settings, usage and architecture pages, a full accessibility review, and removing the old People search pages | Every screen in the redesign overview exists and the review is clean |
@@ -1740,6 +1832,12 @@ is the part with the most risk.
   who can only read the library sees no Upload or Delete button, and
   SharePoint refuses the same request when it is sent anyway. Sync is
   tried on a computer with OneDrive and on one without it.
+- **Files of a record.** A made-up file is added to a made-up
+  consultation and to a made-up person. Each shows on its record and on
+  the Files screen. Deleting the consultation puts its folder in the
+  recycle bin, and restoring both brings the file back on the record. A
+  file name with characters that SharePoint does not allow is refused
+  with a message that says which characters to remove.
 - **Test site.** The administrator tries each phase on the test site with
   the list in that phase's commit. Anything that needs the real tenant,
   such as directory lookups and Microsoft Graph, can only be checked
@@ -1809,6 +1907,12 @@ is the part with the most risk.
   app's only control. The site's sharing settings are the real one. Ask
   the privacy office and the SharePoint administrators which setting this
   site should have.
+- **Record files outside the app.** Record Files is an ordinary library,
+  so a person can also open it in SharePoint or sync it to a computer.
+  Someone who renames or moves a record's folder there takes those files
+  off the record in the app. A synced library also puts copies of the
+  files on that computer. The Files screen shows which record each
+  folder belongs to, and says when a folder matches no record.
 - **Deleting from a library.** A person who can change the library can
   delete a whole folder from the Files screen. It can be restored from
   the recycle bin for 93 days, as in SharePoint itself.
@@ -1828,7 +1932,7 @@ is the part with the most risk.
 
 ### Open questions
 
-Every earlier open question is now a decision, from 64 to 111. Five
+Every earlier open question is now a decision, from 64 to 113. Three
 remain. None of them blocks phase 1.
 
 1. **Tabulator on list screens.** Use Tabulator only for grid entry and
@@ -1853,27 +1957,15 @@ remain. None of them blocks phase 1.
    [migration plan](migration-plan.md) says today. Decided in phase 2,
    once `extract.js` reports how many comments each list has. Mentions in
    the app (decision 94) mean nobody needs comments for @mentions.
-4. **Files of a record.** A record's files are attached to its row today.
-   An attached file cannot be shared on its own, has no version history
-   of its own, and does not show on the Files screen. The other choice is
-   to keep each record's files in a document library, linked to the
-   record. They would then show on the record and on the Files screen,
-   and could be shared from either place. That changes how the migration
-   moves attached files, so it is decided before phase 2. Recommended:
-   keep them in a library.
-5. **Team to-dos for a person on two teams.** Today's plan lists a team
-   to-do in the daily summary of every member of that team. With a
-   primary team (decision 106), the daily summary could list a team to-do
-   only for the members whose primary team it is. The to-dos screen would
-   still show the to-dos of every team the person is on. Recommended:
-   do that, and always include the team leader. Decided before phase 8.
 
 ### Conclusion
 
-The direction is chosen. Approve the plan and answer the open questions
-about the files of a record and team to-dos. Phase 1 then starts with the
-entry point, the build scripts, the style sheet in direction A, and the
-site check. Read the [mockups page](app-mockups/README.md) next.
+The direction is chosen, and the two questions about the files of a
+record and team to-dos are answered. The next step is to approve the
+plan. Phase 1 then starts with the entry point, the build scripts, the
+style sheet in direction A, and the site check. Before that, the
+administrator can run the updated `create-lists.js` on the test site.
+Read the [mockups page](app-mockups/README.md) next.
 
 ### Additional resources
 
@@ -1885,7 +1977,7 @@ site check. Read the [mockups page](app-mockups/README.md) next.
 - [Power Automate flow impact](flow-impact.md)
 - [WCAG 2.2 quick reference](https://www.w3.org/WAI/WCAG22/quickref/)
 - [SharePoint REST service](https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/get-to-know-the-sharepoint-rest-service)
-- [Working with files attached to list items](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/working-with-folders-and-files-with-rest#working-with-files-attached-to-list-items-by-using-rest)
+- [Working with folders and files with REST](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/working-with-folders-and-files-with-rest)
 - [Work with user profiles in SharePoint](https://learn.microsoft.com/sharepoint/dev/general-development/work-with-user-profiles-in-sharepoint)
 - [Microsoft Graph: list the events of a group calendar](https://learn.microsoft.com/graph/api/group-list-calendarview?view=graph-rest-1.0)
 - [Microsoft Graph: list the events of a person's calendar](https://learn.microsoft.com/graph/api/user-list-calendarview?view=graph-rest-1.0)

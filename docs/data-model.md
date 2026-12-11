@@ -3,8 +3,8 @@ This file is part of TrackMaster
 docs/data-model.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-08
-Summary: Target SharePoint list structure for TrackMaster, with every list, column, lookup, and the rename map from the current lists.
+Last Modified: 2026-12-11
+Summary: Target SharePoint list structure for TrackMaster, with every list, column, lookup, the Record Files library, and the rename map from the current lists.
 Notes: See README file for documentation and full license information.
 
 Copyright © 2026 The Regents of the University of Michigan
@@ -25,6 +25,13 @@ lists. It is the specification for creating the lists and the reference for
 the [migration plan](migration-plan.md). Read the
 [redesign overview](redesign-overview.md) first for the reasons behind the
 structure.
+
+The lists and columns on this page are current, and
+[create-lists.js](../migration/create-lists.js) creates exactly these.
+Decisions 60 to 113 in the [app plan](app-plan.md) also change some rules
+that this page describes, such as the starting reminder rules and who
+gets a team to-do in the daily summary. Phase 1 of the app plan updates
+those paragraphs.
 
 ### Naming rules
 
@@ -57,6 +64,10 @@ a row in its own list. Community rules fill community groups, and reminder
 rules create to-dos. Research terms and tags are rows in their own lists,
 and link rows put them on any record.
 
+The diagrams do not show what was added on 2026-12-11 yet: interactions
+and the people on them, saved views, email address endings, cleanup
+rules, the Record Files library, and Primary Team on People.
+
 ### List rename map
 
 | Current display name | Current internal name | New internal name | New display name | Change |
@@ -88,14 +99,20 @@ and link rows put them on any record.
 | Referrals | `Referrals` | `tmReferrals` | Referrals | Rename only |
 | Email Tracker | `EmailTracker` | `tmEmailTracker` | Email Tracker | Projected columns, stored counts, and open and click rates dropped; a status and To, CC, and BCC lines added; recipients move to a bridge list |
 | (new) | | `tmEmailRecipients` | Email Recipients | New bridge list; one row per recipient of a tracked email |
+| (new) | | `tmInteractions` | Interactions | New list; one row per meeting, phone call, email, chat, or note that is not a consultation |
+| (new) | | `tmInteractionPeople` | Interaction People | New bridge list; one row per person on an interaction |
 | Forms and Surveys | `FormSubmissions` | `tmFormSubmissions` | Forms and Surveys | Organization lookup and review columns added. Every submission gets a to-do for the program's team, and an unknown outside sender waits for review instead of becoming a person |
 | Do Not Contact List | `DoNotContact` | (not migrated) | | Replaced by the Do Not Contact checkbox on People. The list has 1 row, and that person's box is already checked. |
 | Automations List | `AutomationFlows` | `tmAutomations` | Automations | Rename only |
 | Automation Requests | `AutomationRequests` | `tmAutomationRequests` | Automation Requests | Created empty with lookups re-pointed; past rows stay in the archive |
 | Shared Digital Assets Tracker | `Shared Digital Assets Tracker` | `tmDigitalAssets` | Digital Assets | Rename only |
 | (new) | | `tmFieldSettings` | Field Settings | New list; see [app settings, reminders, and to-dos](#app-settings-reminders-and-to-dos) |
+| (new) | | `tmSavedViews` | Saved Views | New list; one row per view a person saved for a list screen in the app |
+| (new) | | `tmEmailDomains` | Email Address Endings | New list; one row per email address ending and the organization that uses it |
 | (new) | | `tmReminderRules` | Reminder Rules | New list; replaces the reminder logic in flows 286, 300, and 301 |
 | (new) | | `tmTodos` | To-dos | New list; one row per follow-up a person or team needs to do |
+| (new) | | `tmCleanupRules` | Cleanup Rules | New list; one row per rule that removes old rows from a list |
+| (attached files) | | `tmRecordFiles` | Record Files | New document library; the files of records, which are attached to rows today. See [record files](#record-files). |
 | (new) | | `tmTaxonomy` | Taxonomy | New list; the terms of the three research term sets, which are in the term store today |
 | (new) | | `tmTags` | Tags | New list; the tags, which are Enterprise Keywords in the term store today |
 | (new) | | `tmTaxonomyLinks` | Taxonomy Links | New list; one row per research term on a record |
@@ -104,8 +121,9 @@ and link rows put them on any record.
 | Team Members | `Team Members` | (not migrated) | | Not in use |
 | TestList | `TestList` | (not migrated) | | Test data |
 
-Document libraries (Automation Files, Shared Documents, the team document
-libraries, Site Assets, Site Pages) are out of scope and keep their names.
+The existing document libraries (Automation Files, Shared Documents, the
+team document libraries, Site Assets, Site Pages) are out of scope and
+keep their names. Record Files is the only library the new model adds.
 
 ### Columns on every list
 
@@ -118,8 +136,13 @@ libraries, Site Assets, Site Pages) are out of scope and keep their names.
 | System Version | `SysVersion` | Number | Loop guard for flows. Replaces `_SysVersion` on the same lists. |
 | System Flow | `SysFlow` | Text | Loop guard for flows. Replaces `_SysFlow` on the same lists. |
 
-`LegacyKey` is on every new list, including bridge and child lists. The
-tables below repeat some of these names as reminders.
+`LegacyKey` is on every new list, including bridge and child lists, and
+on the Record Files library. The tables below repeat some of these names
+as reminders.
+
+Rows on the new lists have no attached files. The files of a record are
+in the [Record Files library](#record-files), so attached files are
+turned off on every new list.
 
 No new list has a term store column. Tags, Research Areas, Research
 Methodologies and Applications, and Population Focus are not columns any
@@ -376,6 +399,7 @@ keep their current internal name and type.
 | Country/Region | `CountryRegion` | Choice | | `Country_x002f_Region` | |
 | Assistant | `Assistant` | Lookup to tmPeople | | new | The person to contact when scheduling with this person, such as a PI's administrative assistant |
 | Manager | `Manager` | Lookup to tmPeople | | new | Staff only. The person this staff member reports to, entered by hand on the person screen because the U-M directory does not list managers. When a reminder rule says to tell the manager, this person's overdue to-dos are added to the manager's daily summary. For a person who works on two teams, this is whoever they report to, even when that is the other team's leader. |
+| Primary Team | `PrimaryTeam` | Lookup to tmTeams | | `PrimaryTeamEngagement`, for people on a team only | Only for a person who is a member, leader, or faculty lead of a team. The team that gets this person's notifications and assignments. Empty for everyone else. See [primary team](app-plan.md#primary-team) in the app plan. |
 | Locked Fields | `LockedFields` | Choice, multi: Name, Contact Type, Job Title, Job Rank, Department, Organization, U-M School, Phone Numbers, Website and Profiles | | new | Fields the MCommunity and Office 365 sync flows must not change. The app checks the field here when someone edits it by hand, so a corrected job title stays corrected. |
 | Notification Preference (Staff Only) | `StaffNotificationPreference` | Choice: Email, Microsoft Teams, Off; default Email | | new | Staff only. How this person gets the daily message that lists their to-dos. |
 | Center Member | `IsCenterMember` | Yes/No | | `CenterMember` (calculated) | Set by the group sync from the center membership group |
@@ -413,11 +437,11 @@ Dropped:
   They hold values for 17 and 4 people today.
 - `PrimaryInvestigator` and `StudyTeamMember`, the two Yes/No columns
   that go with them. They are Yes for 4 and 3 people today.
-- `PrimaryTeamEngagement`, because people receive services from every core.
-  858 people have a value today. For staff, `TeamMembers` on `tmTeams`
-  records which teams they belong to, including a person on two teams. For
-  everyone else, community groups show which cores work with them, based on
-  their consultations, events, and applications.
+- The values of `PrimaryTeamEngagement` for people who are not on a team,
+  because people receive services from every core. 858 people have a value
+  today. The column itself stays as `PrimaryTeam`, only for people who are
+  on a team. For everyone else, community groups show which cores work
+  with them, based on their consultations, events, and applications.
 - `HomePhone`, `FaxNumber`, and `Address` (shown as Mailing Address), which
   TrackMaster does not need. They hold values for 0, 3, and 1,458 people
   today. Most mailing addresses are office addresses copied from the
@@ -449,10 +473,10 @@ person with a second X account or Scopus Author ID keeps it in `Notes`. No
 cell in the current data holds more than one account. The app shows each
 value as a link.
 
-Lookup budget: `tmPeople` has five lookup columns (`Organization`,
-`UmSchool`, `AppointingDepartment`, `Assistant`, `Manager`). With
-`TeamsAccount`, Created By, and Modified By, that is 8 of the 12
-lookup-type columns SharePoint allows per query.
+Lookup budget: `tmPeople` has six lookup columns (`Organization`,
+`UmSchool`, `AppointingDepartment`, `Assistant`, `Manager`,
+`PrimaryTeam`). With `TeamsAccount`, Created By, and Modified By, that is
+9 of the 12 lookup-type columns SharePoint allows per query.
 
 #### Pictures and Teams chat
 
@@ -1010,7 +1034,7 @@ Source: `Engagement History` (265 rows).
 | Title (Optional) | `Title` | Text | | `Title` | |
 | Attendees | `Attendees` | Lookup to tmPeople, multi | Yes | `Recipient` | The people who received the consultation. Staff from the providing team are not listed here. |
 | Project PI or Main Contact | `PI` | Lookup to tmPeople, indexed | Yes | `PI` | |
-| Consultation Date | `ConsultationDate` | Date | Yes | `Date` | |
+| Consultation Date | `ConsultationDate` | Date, indexed | Yes | `Date` | Indexed so the app can find the people contacted since a date |
 | Consultation Type | `ConsultationType` | Lookup to tmConsultationTypes, indexed | Yes | `ServicesReceived` | |
 | Team | `Team` | Lookup to tmTeams | | projected `Service_x0020_Type_x003a_hiddenP` | Written by the app from the consultation type |
 | Program | `Program` | Lookup to tmPrograms | | projected `Service_x0020_Type_x003a_hiddenP0` | Same |
@@ -1030,6 +1054,7 @@ Source: `Engagement History` (265 rows).
 | Assignee | `Assignee` | Lookup to tmPeople | | same | The staff member leading the consultation. Today a Person column. |
 | Related Email Outreach | `RelatedEmails` | Lookup to tmEmailTracker, multi | | `RelatedEmail` | |
 | Referral Source | `ReferralSource` | Text | | same | |
+| Match Key | `MatchKey` | Text, indexed | | new | `Meeting:` and the meeting's Outlook ID, when the consultation was filled in from a calendar. The app uses it to find a meeting that was already logged. Not shown on forms. |
 | Research taxonomy, Tags, Notes, SysVersion, SysFlow, LegacyKey | | | | | |
 
 Dropped: the seven projected columns.
@@ -1064,7 +1089,7 @@ registered and attended.
 | Display name | Internal name | Type | Required | Source | Notes |
 |---|---|---|---|---|---|
 | Event Title | `Title` | Text, unique | Yes | `Title` | |
-| Event Date | `EventDate` | Date | Yes | same | |
+| Event Date | `EventDate` | Date, indexed | Yes | same | Indexed so the app can find the people contacted since a date |
 | Program | `Program` | Lookup to tmPrograms, indexed | | `Program` | |
 | Overall Rating | `OverallRating` | Number | | same | |
 | Calculate Totals Automatically | `AutoCalculateCounts` | Yes/No | | same | Decides whether the app sets the two counts or a person types them. See [event counts](#event-counts). |
@@ -1325,6 +1350,47 @@ that person, as described in the
 submissions keep the name, email, and organization as typed, with
 `Submitter` empty. That is 60 people and 60 submissions today.
 
+#### tmInteractions (Interactions)
+
+One row per meeting, phone call, email, chat, or note that is not a
+consultation. New list. The [app plan](app-plan.md#interactions) describes
+how the app fills it. Everyone with access to the site can read every
+row.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Subject | `Title` | Text | Yes | Such as "Planning meeting for the spring symposium" |
+| Interaction Type | `InteractionType` | Choice: Chat, Email, Meeting, Note, Phone call, Other; indexed | Yes | |
+| Interaction Date | `InteractionDate` | Date and time, indexed; default now | Yes | When it happened, or when the note was written |
+| End Date | `EndDate` | Date and time | | When a meeting or a call ended |
+| Details | `Details` | Note, plain text | | The notes, the current message of an email, or the text of a file. It holds about 64,000 characters. |
+| Logged By | `LoggedBy` | Lookup to tmPeople, indexed | Yes | The staff member who logged it |
+| Team | `Team` | Lookup to tmTeams | | The team of the person who logged it |
+| List | `ListName` | Text | | The list of the record this interaction is about, such as `tmOrganizations`. Empty when it is about people only. |
+| Item ID | `ItemId` | Number, indexed | | The record's item ID in that list |
+| Pinned | `IsPinned` | Yes/No | | Only a note can be pinned |
+| Follow Up Date | `FollowUpDate` | Date | | |
+| Source | `Source` | Choice: TrackMaster app, Shared mailbox, Migration; default TrackMaster app | Yes | How the row was added |
+| Match Key | `MatchKey` | Text, indexed | | `Email:` and the email's message ID, or `Meeting:` and the meeting's Outlook ID. The app and the flow use it to find an email or a meeting that was already logged. An ID longer than the column allows is saved as its SHA-256 hash. Not shown on forms. |
+| Tags, LegacyKey | | | | |
+
+Lookup budget: two lookup columns, four with Created By and Modified By.
+
+#### tmInteractionPeople (Interaction People)
+
+One row per person on an interaction, so one interaction can be about
+several people. A column that holds several people cannot be indexed,
+which is why this is a bridge list, like `tmEventParticipants`.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Title | `Title` | Text | | Filled by code |
+| Interaction | `Interaction` | Lookup to tmInteractions, indexed | Yes | |
+| Person | `Person` | Lookup to tmPeople, indexed | | Empty when the address matched nobody |
+| Address | `Address` | Text, indexed | | The email address found for this person in an email or a meeting. Empty when someone picked the person by name. |
+| Contact Date | `ContactDate` | Date, indexed | | The date of the interaction, copied here so the app can find recent contacts with one filter. Empty for a note. |
+| LegacyKey | | | | |
+
 ### Administration lists
 
 | List | Source | Changes |
@@ -1511,6 +1577,9 @@ type from the program.
 Program steps are not columns, so they have no rows here. They are rows in
 [tmProgramSteps](#tmprogramsteps-program-steps).
 
+The List column offers the internal names of the 42 lists. The Record
+Files library is not one of them, because it has no form in the app.
+
 Example: the Data and Design team wants an IRB number on consultations. The
 administrator adds a text column `IrbNumber` to `tmConsultations`, then adds
 one row here with List = `tmConsultations`, Column = `IrbNumber`,
@@ -1529,6 +1598,49 @@ The migration adds these five rows, all with List =
 | `ApplicationDate` | Project | Start Date | The more specific row gives projects their own label |
 | `ClosedDate` | empty | Closed Date | Keeps the column showing for every other type |
 | `ClosedDate` | Project | End Date | The more specific row gives projects their own label |
+
+#### tmSavedViews (Saved Views)
+
+One row per view that a person saved for a list screen in the app: the
+columns, the filters, the sort order, and the grouping. New list.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| View Name | `Title` | Text | Yes | |
+| List | `ListName` | Text | Yes | The internal name of the list the view shows, such as `tmPeople` |
+| Owner | `Owner` | Lookup to tmPeople | Yes | The person who saved it |
+| Shared With | `SharedWith` | Choice: Only me, A team, Everyone; default Only me | Yes | |
+| Team | `Team` | Lookup to tmTeams | | For a view that is shared with a team |
+| View Settings | `ViewSettings` | Note | | Written by the app. Not shown on forms. |
+| Notes, LegacyKey | | | | |
+
+The app hides an "Only me" view from other people. It is not a secret,
+because anyone who can open the list in SharePoint can read its rows.
+
+#### tmEmailDomains (Email Address Endings)
+
+One row per email address ending and the organization that uses it, such
+as `larkmoor.example.org` for Larkmoor Community Schools. The app uses
+the list only to suggest an organization for a new person. New list,
+filled from a file the administrator supplies. See
+[email address endings](app-plan.md#email-address-endings) in the app
+plan.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Domain | `Title` | Text, unique | Yes | Lower case, with no `@` and no `www.` |
+| Organization Name | `OrganizationName` | Text | Yes | The official name |
+| Organization Type | `OrganizationType` | Choice: the Organization Type options in tmOrganizations | | |
+| Parent Organization Name | `ParentOrganizationName` | Text | | Empty when there is none |
+| City | `City` | Text | | |
+| State/Province | `StateProvince` | Text | | As in the file, such as `MI` |
+| Country/Region | `CountryRegion` | Text | | |
+| Website | `Website` | URL | | |
+| NCES ID | `NcesId` | Text | | The national school or district number, when known |
+| Confidence | `Confidence` | Choice: High, Medium | | High when the source shows an email address with this ending. Medium when only the website has it. |
+| Source | `Source` | Note | | The page where the ending was found |
+| Organization | `Organization` | Lookup to tmOrganizations | | Empty until a person accepts a suggestion that adds the organization |
+| LegacyKey | | | | |
 
 #### tmReminderRules (Reminder Rules)
 
@@ -1638,8 +1750,61 @@ Two daily flows use these lists:
 
 Done and dismissed to-dos stay on the list for reporting. The flows and
 the app filter on the indexed `Status` column, so the list can grow past
-5,000 rows without reaching the view threshold. A yearly cleanup can delete
-done and dismissed to-dos older than two years.
+5,000 rows without reaching the view threshold. A
+[cleanup rule](#tmcleanuprules-cleanup-rules) removes done and dismissed
+to-dos older than two years.
+
+#### tmCleanupRules (Cleanup Rules)
+
+One row per rule that removes rows older than a number of months from a
+list. New list. The app's Cleanup screen and a monthly flow run the
+active rules, and every row they remove goes to the site's recycle bin.
+See [cleanup and deleted rows](app-plan.md#cleanup-and-deleted-rows) in
+the app plan.
+
+Site members can read this list and only site owners can change it,
+because a rule removes rows.
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Rule Name | `Title` | Text | Yes | Such as "Interactions older than 2 years" |
+| List | `ListName` | Choice: the `tm` list internal names | Yes | |
+| Date Column | `DateColumn` | Text | Yes | Internal name of a date column on that list, such as `InteractionDate` |
+| Keep For (Months) | `KeepForMonths` | Number, default 24 | Yes | Rows whose date is older than this are removed. At least 1. |
+| Condition Column | `ConditionColumn` | Text | | Internal name, such as `IsPinned` |
+| Condition | `Condition` | Choice: the same options as on tmReminderRules | | Only rows that meet the condition are removed |
+| Condition Value | `ConditionValue` | Text | | Separate several values with semicolons |
+| Active | `Active` | Yes/No | | |
+| Last Run Date | `LastRunDate` | Date and time | | Set by the app or the flow |
+| Rows Removed | `RowsRemoved` | Number | | How many rows the last run removed |
+| Notes, LegacyKey | | | | |
+
+### Record files
+
+#### tmRecordFiles (Record Files)
+
+A document library that holds the files of records, such as the agenda
+of a consultation or the application a school sent. Today those files are
+attached to rows. In the new model no row has attached files, so each
+file has its own version history, can be shared on its own, and shows on
+the app's Files screen.
+
+- **Address.** `/tmRecordFiles`, next to the site's other libraries.
+- **Folders.** Each record that has files has one folder, named with the
+  list's internal name and the record's item ID, such as
+  `tmRecordFiles/tmConsultations/412`. The app adds the folder when
+  someone adds the record's first file.
+- **No names in addresses.** A folder name has only the list and the
+  number, so no person's name is part of a file's address.
+- **Finding a record's files.** The app reads the record's folder. The
+  library needs no column that points to the record.
+- **Permissions.** The site's own. Sharing a file or a folder gives that
+  person access to that file or folder only.
+
+| Display name | Internal name | Type | Notes |
+|---|---|---|---|
+| Name | `FileLeafRef` | File | Built in. The file's name. |
+| Legacy Key | `LegacyKey` | Text, indexed | For a file the migration copied: the old list and row it was attached to, such as `Engagement History:124` |
 
 ### Indexes and uniqueness
 
@@ -1663,8 +1828,11 @@ done and dismissed to-dos older than two years.
 | tmTagLinks | | `Tag`, `ItemId`, `LegacyKey` |
 | tmFormSubmissions | | `Submitter`, `SubmitterEmail`, `Program`, `LegacyKey` |
 | tmTodos | | `AssignedTo`, `Team`, `Status`, `NextReminderDate`, `MatchKey`, `LegacyKey` |
-| tmConsultations | | `PI`, `ConsultationType`, `Application`, `LegacyKey` |
-| tmEvents | `Title` | `Program`, `LegacyKey` |
+| tmConsultations | | `PI`, `ConsultationDate`, `ConsultationType`, `Application`, `MatchKey`, `LegacyKey` |
+| tmEvents | `Title` | `EventDate`, `Program`, `LegacyKey` |
+| tmInteractions | | `InteractionType`, `InteractionDate`, `LoggedBy`, `ItemId`, `MatchKey`, `LegacyKey` |
+| tmInteractionPeople | | `Interaction`, `Person`, `Address`, `ContactDate`, `LegacyKey` |
+| tmEmailDomains | `Title` | `Title`, `LegacyKey` |
 | tmPublications | `DOI`, `DimensionsID` | `LegacyKey` |
 | tmGroups | `Title`, `McommunityGroup` | `LegacyKey` |
 | tmTeams, tmPrograms, tmConsultationTypes, tmUmSchools | `Title` | `LegacyKey` |
@@ -1681,6 +1849,7 @@ transforms.
 ### Additional resources
 
 - [Redesign overview](redesign-overview.md)
+- [TrackMaster app plan](app-plan.md)
 - [Entity relationship diagrams](erd.md)
 - [Organizations, schools, and Peer-to-Peer](organizations-and-schools.md)
 - [Data migration plan](migration-plan.md)
