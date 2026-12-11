@@ -32,19 +32,23 @@ phase. Nothing on this page is built yet.
 | Item | State |
 |---|---|
 | This page | Waiting for approval |
-| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11 with decisions 60 to 125. This page adds decisions 126 to 128. |
+| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11 with decisions 60 to 125. This page adds decisions 126 to 132. |
 | Code | The app is not started. The script that creates the lists, [create-lists.js](../migration/README.md), is the only part that exists. |
 
 ### Changes from the app plan
 
 The administrator asked for these on 2026-12-11. They are decisions 126
-to 128 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
+to 132 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
 
 | Decision | The change | What it replaces |
 |---|---|---|
 | 126 | Phase 1 is the shell of the app and the build scripts. Phase 2 is Home and Settings. Phase 3 is People. | Phase 1 of the app plan also had Home, the search box, the saved data, and the site check. Those move to phase 2. |
 | 127 | A List setup screen in Settings creates the lists and brings them up to date. It does what `create-lists.js` does. | Pasting `create-lists.js` into the browser console |
 | 128 | A screen in Settings, "Migration from TrackMaster 1.0", copies the data. It takes the address of the source site and the address of the destination site. The lists must be on the destination first. It is built in phase 2, so that staff try every later screen with the center's real data. | The two console scripts of decision 60, `extract.js` and `import.js`, and the file that the first one saved |
+| 129 | Each phase has one branch and one pull request. A phase can have more than one commit. | One commit for each phase |
+| 130 | `create-lists.js` is removed once List setup works. It was only for trying the lists out. | Keeping the console script next to the app |
+| 131 | Every list and column is created under its internal name, which has no spaces or symbols, such as `FollowUpDate`. It then gets its display name, which has the spaces and capital letters a person expects, such as "Follow Up Date". The internal names of the current columns, with their encoded spaces and symbols, are one reason for the redesign. | Nothing. It confirms the naming rules of the data model and says how List setup keeps them. |
+| 132 | The migration screen can copy the events of the Events calendar. That is off to start with, because a copy inside one site would add every event a second time. The destination already has the calendar. | The Events calendar was left out of the migration |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -75,7 +79,8 @@ See the [risks of this order](#risks-of-this-order).
 1. **One branch and one pull request for each phase.** The branch starts
    from `main`. Nothing is pushed to `main`. The administrator merges the
    pull request after trying the phase.
-2. **One commit for each checkpoint.** The commit message says which
+2. **As many commits as the work needs.** A phase can have several
+   commits (decision 129). The last commit of a checkpoint says which
    checks ran and what a person still has to check by hand.
 3. **A checkpoint leaves a working app.** Both build scripts run, the
    automated checks pass, and the app opens on the test site with every
@@ -94,15 +99,24 @@ See the [risks of this order](#risks-of-this-order).
 7. **The app finds a list by its address.** It uses the address, such as
    `/Lists/tmPeople`, and never the display name. On the current site an
    old list has the same display name as a new one until the cutover.
-8. **Values are text.** The app shows every value from SharePoint as
+8. **Internal names have no spaces or symbols.** The
+   [naming rules](data-model.md#naming-rules) of the data model apply. A
+   column's internal name is in Pascal case, such as `FollowUpDate`. A
+   list's internal name starts with `tm`, such as `tmPeople`. The app
+   creates the list or column under that name and then gives it its
+   display name, which is plain English with spaces and capital letters,
+   such as "Follow Up Date" (decision 131). SharePoint then never builds
+   an internal name from a display name, which is how the current lists
+   got names such as `Group_x0020_Membership`.
+9. **Values are text.** The app shows every value from SharePoint as
    text, never as markup. The browser console and every report get list
    names, row numbers, counts, and error text. They never get names,
    email addresses, or notes.
-9. **Made-up data only in the repository.** Tests and documentation use
-   made-up people and schools.
-10. **The test site comes first.** Nothing changes the current site
+10. **Made-up data only in the repository.** Tests and documentation use
+    made-up people and schools.
+11. **The test site comes first.** Nothing changes the current site
     before phase 12.
-11. **Documentation is part of the phase.** The pages in `docs/` that a
+12. **Documentation is part of the phase.** The pages in `docs/` that a
     phase makes wrong are corrected in the same pull request.
 
 Each checkpoint that adds or changes a screen ends with these checks: an
@@ -274,7 +288,8 @@ tried with it.
 | 2.5 Home, search, and the current team | `home.js`. The saved data in the browser. The search box on Home and at the top of every screen. The menu under the picture, with the current team and Profile settings. | Type part of a name, a uniqname, and a department. The right people show as you type. Change your current team. |
 | 2.6 Migration: activity lists | Steps 4 and 5 | Check the count of each list against the report. Open a few consultations and applications in the lists on the test site. |
 | 2.7 Migration: files, comments, and dates | Steps 6 to 8 | A row that had two attached files has a folder with both in Record Files. A migrated row shows who created it and when, as on the current site. |
-| 2.8 Migration: verification and a full run | Step 9, and the updated [data migration plan](migration-plan.md) | Run the whole migration again on the test site from the start. The verification report has no failure. |
+| 2.8 Migration: the Events calendar | Step 9, which is optional and off to start with | With the test site as the destination, turn the option on and copy. The calendar on the test site has the same events, and a repeating event repeats the same way. Copy again. No event is added twice. |
+| 2.9 Migration: verification and a full run | Step 10, and the updated [data migration plan](migration-plan.md) | Run the whole migration again on the test site from the start. The verification report has no failure. |
 
 #### List setup
 
@@ -293,15 +308,28 @@ List setup is the first screen in Settings. It does what
   `create-lists.js` to `lists.js` without a change: 42 lists, 1 document
   library, and 504 columns. List setup, the forms, and the migration all
   read them from there.
+- **Internal name first, display name second.** List setup creates each
+  list and each column under its internal name, such as `FollowUpDate`,
+  and then gives it its display name, such as "Follow Up Date"
+  (decision 131). It reads the column back and reports a problem when
+  SharePoint gave it any other internal name. `create-lists.js` already
+  does this for lists and calculated columns. For the other columns it
+  sends both names in one request, and List setup changes those to the
+  same two steps.
+- **A column added by hand.** A column that someone adds in SharePoint
+  with the name "Favorite Color" gets the internal name
+  `Favorite_x0020_Color`. Check reports such a column on a TrackMaster
+  list. The how-to page for site owners says how to add a column:
+  create it as `FavoriteColor`, then rename it.
 - **A site with no lists.** The app opens on a site that has none of
   TrackMaster's lists. A site owner sees "TrackMaster's lists are not on
   this site yet." and a button that opens List setup. Anyone else sees
   "TrackMaster is not set up on this site yet. Ask a site owner to
   finish the setup."
 - **The console script.** The last commit of checkpoint 2.1 removes
-  `migration/create-lists.js`, after the administrator has tried List
-  setup on the test site. Its instructions move to a how-to page in
-  `docs/`. See the [open questions](#open-questions).
+  `migration/create-lists.js` (decision 130), after the administrator
+  has tried List setup on the test site. Its instructions move to a
+  how-to page in `docs/`.
 - **Checks carried over.** The checks that `create-lists.js` passes
   against the stand-in today become automated checks of List setup. The
   [migration scripts page](../migration/README.md#what-has-been-tested)
@@ -332,7 +360,8 @@ built.
 | Destination site address | The site with the new lists. It starts empty and has a "Use this site" button. |
 | Check the two sites | Reads both sites and reports what it found. See the table below. |
 | Organization crosswalk | "Download draft" writes an Excel file with each Company and School Affiliation value and how many people have it. The administrator fills in what each value becomes, and then chooses the reviewed file here. Step 1 saves nothing until every value in that file has an answer. |
-| Steps | The nine steps below, each with its source rows, the rows already on the destination, and its status |
+| Copy the events of the Events calendar | A check box that is off to start with. It turns on step 9. It is unavailable when the two addresses are the same site. See [the Events calendar](#the-events-calendar). |
+| Steps | The ten steps below, each with its source rows, the rows already on the destination, and its status |
 | Check only | Reads the source, works out every row, and reports the counts and the problems. It saves nothing. |
 | Copy | Available for a step after "Check only" found nothing that stops it. It asks the person to confirm, and the question names both sites. |
 | Stop | Finishes the row it is on and stops. The step can be started again. |
@@ -347,6 +376,7 @@ The check of the two sites reports these things:
 | Every source list that the rules need is there | The message names the missing list |
 | Every column of those lists has a rule | The message names each column with no rule. Copy stays unavailable for that list, so no column is lost without a decision. |
 | Every TrackMaster list and starting row is on the destination | "The destination is missing 3 lists. Open List setup on that site first." |
+| With the events option on, the destination has an Events calendar | "The destination has no Events calendar. Add the calendar to that site first, or turn the option off." |
 
 The source and the destination can be the same site. That is how the
 live run in phase 12 works. The check then says that both addresses are
@@ -362,7 +392,8 @@ Rules that the migration code follows:
    key and updates it, so stopping and starting again adds no row twice.
    The migration builds its tables of old and new row numbers from the
    Legacy Key column each time it starts. It saves no such table
-   anywhere.
+   anywhere. The events of the Events calendar are the one exception.
+   See [the Events calendar](#the-events-calendar).
 3. **The rules are data.** Each destination list has one entry that
    names its source list, its Legacy Key, the columns that copy as they
    are, the renamed columns, the lookups, and the columns that are left
@@ -378,6 +409,10 @@ Rules that the migration code follows:
 6. **A long run.** A full run takes a few hours. The screen shows the
    step, the list, and the row count. The browser asks before the page
    closes while a step runs.
+7. **Old names stay in the rules.** The names of the current columns,
+   such as `Group_x0020_Membership`, appear only in the migration's
+   rules, where the migration reads the source. No new list or column
+   gets its name from them.
 
 The rules are checked against the data dictionary that Sitenalyzer made
 from the current site on 2026-10-23. It lists 38 lists and libraries
@@ -385,9 +420,9 @@ and 761 columns. The administrator keeps that workbook outside the
 repository. Checkpoint 2.3 writes a small file for the automated checks
 from it, with the internal names of the lists and columns and their
 types, and nothing else. A check then fails when a column of a migrated
-list has no rule. On the real site, "Check the two sites" reads the
-columns as they are that day, so a column added after 2026-10-23 is
-reported too.
+list has no rule. That file is only for checking the rules. On the real
+site, "Check the two sites" reads the columns as they are that day, so a
+column added after 2026-10-23 is reported too.
 
 #### Migration steps
 
@@ -401,11 +436,12 @@ reported too.
 | 6. Files | The attached files of each old row, in the new row's folder in Record Files. A file that is already there is skipped. | 2.7 |
 | 7. Comments | The comments of each old row. See the [open questions](#open-questions). | 2.7 |
 | 8. Created and modified details | Created, Created By, Modified, and Modified By of each row, set last | 2.7 |
-| 9. Verification | Nothing. It reads both sites and runs the 13 checks of the migration plan. | 2.8 |
+| 9. Events calendar, optional | The events of the source's Events calendar, with their attached files. Only when the administrator turned the option on. | 2.8 |
+| 10. Verification | Nothing. It reads both sites and runs the 13 checks of the migration plan. When step 9 ran, it also compares the number of events. | 2.9 |
 
 - **After step 3, phase 3 has what it needs.** The People screens can be
   tried with real people as soon as checkpoint 2.5 is done. Checkpoints
-  2.6 to 2.8 finish the migration for the later phases.
+  2.6 to 2.9 finish the migration for the later phases.
 - **Checks before the first copy.** "Check only" on step 2 lists the row
   numbers of the people it leaves out and of people who share an email
   address. On step 4 it shows how many applications get each new status
@@ -416,12 +452,43 @@ reported too.
   screen says so.
 - **Referrals.** Every referral becomes Completed, and the migration
   adds no to-do for one (decision 98).
-- **The Events calendar is not migrated.** It stays as it is on the
-  current site. A separate test site needs its own Events calendar
-  before phase 10. Sitenalyzer's site copy tools can create the list
-  there, without its events. See the [open questions](#open-questions).
 - **Flows.** No flow runs on the test site. The migration does not turn
   a flow on or off.
+
+#### The Events calendar
+
+The Events calendar keeps its name and its columns, as the
+[data model](data-model.md#lists-kept-as-they-are) says. In a migration
+inside one site, nothing about it has to move. Step 9 is for a migration
+to another site (decision 132).
+
+- **Off to start with.** The check box "Copy the events of the Events
+  calendar" is not checked when the screen opens.
+- **Never inside one site.** When the source and the destination are the
+  same site, the events are already there, and a copy would add each one
+  a second time. The check box is then unavailable, and the screen says
+  why.
+- **The calendar must be there.** The destination already has its Events
+  calendar. List setup does not create it. The check of the two sites
+  names it when it is missing.
+- **What is copied.** Each event with the columns that both calendars
+  have, its attached files, and who created and changed it and when. A
+  repeating event is copied with its pattern and with the occurrences
+  that someone changed or removed. "Check only" lists a column the
+  destination does not have, and a Program or Category value that is
+  not among the destination's choices.
+- **Running it again.** The calendar has no Legacy Key column, and this
+  plan adds none. The step matches events by title, start, and end, and
+  counts them. A second run adds only what the destination does not
+  have, and two real events with the same title and time are each copied
+  once.
+- **A changed event.** When someone changes the title or the time of an
+  event on the source after a copy, the next run adds it as a new event,
+  and the earlier copy stays. The report says how many events the
+  destination has that the source does not.
+- **Tags.** The tags of calendar events are in the term store. They are
+  copied when the destination calendar has the same Tags column, and
+  counted in the report when it does not.
 
 #### Home
 
@@ -453,6 +520,11 @@ Automated checks added in this phase:
   on a complete site, with the results the migration scripts page lists.
 - A wrong column type and a wrong lookup target are reported and left
   alone.
+- A definition whose internal name has a space or a symbol stops List
+  setup before it changes anything.
+- After a run, every column has the internal name and the display name
+  of its definition. A column that SharePoint named differently is
+  reported.
 - The part that reads the source site sends only requests that read.
 - "Check only" saves nothing, and reports the same counts as Copy.
 - A copy that is stopped after some rows and started again ends with the
@@ -464,6 +536,11 @@ Automated checks added in this phase:
   list with the same display name are each found by their address.
 - A value that starts with `=` is stored as text in the downloaded
   report.
+- The events option cannot be turned on when both addresses are the
+  same site.
+- A copy of the events that runs twice adds no event twice. A repeating
+  event with one changed and one removed occurrence is the same on the
+  destination.
 - Search finds a made-up person by name, uniqname, second email address,
   and department. A person marked inactive shows as inactive.
 - A person on two teams changes their current team with the keyboard
@@ -551,8 +628,8 @@ and checks off their to-dos on Home.
 
 ### Phase 10: calendar and files
 
-Before this phase, the test site needs an Events calendar with a few
-events in it.
+Before this phase, the test site needs its Events calendar with its
+events. Step 9 of the migration copies the events.
 
 | Checkpoint | What it adds | Try it |
 |---|---|---|
@@ -576,7 +653,7 @@ events in it.
 |---|---|---|
 | 12.1 Rehearsal | A full migration to the test site with the final rules | The verification report has no failure |
 | 12.2 The current site gets the app and the lists | The administrator uploads `dist` to the current site and runs List setup there. A new list keeps its internal name as its display name while an old list has the name. | Site check reports no problem on the current site |
-| 12.3 Live migration | With the flows off, the migration runs with the current site as both source and destination | The verification report has no failure |
+| 12.3 Live migration | With the flows off, the migration runs with the current site as both source and destination. The events option is unavailable, because both are the same site. | The verification report has no failure |
 | 12.4 Cutover | The cutover steps of the [data migration plan](migration-plan.md#phase-7-cutover), with the flows changed as the [flow impact page](flow-impact.md) says | The team works in the app on the current site |
 
 After the old lists are removed, which the migration plan sets at 12
@@ -598,6 +675,8 @@ checkpoint that adds the code.
 | The current site has a column the rules do not know | The check names it, and that list is not copied until it has a rule | 2.3 |
 | A value looks like markup or like a spreadsheet formula | It shows as text on the screen and in a downloaded file | 1.2 and 2.3 |
 | An old list and a new list have the same display name | Each is found by its address | 2.3 |
+| A column on a TrackMaster list has an internal name with encoded characters, such as `Favorite_x0020_Color` | List setup's check reports it | 2.1 |
+| The events option, with the source and the destination on the same site | The check box is unavailable, and the screen says the events are already there | 2.8 |
 
 ### Risks of this order
 
@@ -633,12 +712,9 @@ None of these blocks phase 1. Each has a recommended answer.
 
 | Question | Recommended | Needed by |
 |---|---|---|
-| Is one commit for each checkpoint right? The app plan said one commit for each phase. | Yes, with one pull request for each phase | Phase 1 |
-| Is `migration/create-lists.js` removed once List setup works? | Yes. Two copies of the list definitions would stop matching. The other choice is that the build writes the console script from `lists.js`. | Checkpoint 2.1 |
 | Does List setup add the starting rows? The migration plan has the migration add them. | Yes, so a site that migrates nothing also gets them | Checkpoint 2.1 |
-| Is a file with the names and types of the current site's columns allowed in `tests/`? It has no rows and no names of people. | Yes. The definitions of the current lists are already in `src/lists/`. | Checkpoint 2.3 |
+| Is a file with the names and types of the current site's columns allowed in `tests/`? It has no rows and no names of people, and it is only for checking the migration's rules. | Yes. The definitions of the current lists are already in `src/lists/`. | Checkpoint 2.3 |
 | Does the migration screen start with the right addresses? The source starts with the site the app is open on, and the destination starts empty. | Yes | Checkpoint 2.3 |
-| Does the migration copy the events of the Events calendar to a separate test site? | No. The calendar is not migrated on the current site, and repeating events need code that only the test would use. Phase 10 is tried with a few events added by hand. | Phase 10 |
 | Do old comments become Note interactions? This is open question 3 of the app plan. | Yes | Checkpoint 2.7, after "Check only" reports how many comments each list has |
 | Do list screens use Tabulator? This is open question 1 of the app plan. | Decide after the check at checkpoint 1.4 | Phase 3 |
 | Do Excel files need bold text and colors? This is open question 2 of the app plan. | Start with SheetJS alone | The first phase that downloads a list of people |

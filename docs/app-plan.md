@@ -32,7 +32,7 @@ into phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 125. Decisions 126 to 128 came the same day. Three questions are still open, and none of them blocks phase 1. |
+| This plan | Merged on 2026-12-11 with decisions 60 to 125. Decisions 126 to 132 came the same day. Three questions are still open, and none of them blocks phase 1. |
 | Implementation plan | Waiting for approval. See the [implementation plan](implementation-plan.md). |
 | Code | The app is not started. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
@@ -196,7 +196,8 @@ that this plan had left open. Decisions 114 to 118 came later the same
 day, with the layouts of the current forms and the formatting of the
 current People columns. Decisions 119 to 125 answer the questions that
 came up with them. Decisions 126 to 128 came with the request for the
-[implementation plan](implementation-plan.md).
+[implementation plan](implementation-plan.md), and decisions 129 to 132
+answer questions that page asked.
 
 98. The migration sets every referral to Completed, including the ones
     that are open today, and adds no to-dos for them.
@@ -316,6 +317,23 @@ came up with them. Decisions 126 to 128 came with the request for the
      screen is built in phase 2, so that staff try the later screens
      with the center's real data. It replaces the two scripts of
      decision 60.
+129. Each phase is built on one branch and ends in one pull request. A
+     phase can have more than one commit.
+130. `create-lists.js` is removed once List setup works. The script was
+     only for trying the lists out.
+131. Every list and column is created under its internal name, which
+     has no spaces or symbols, such as `FollowUpDate`. It then gets its
+     display name, which has the spaces and capital letters a person
+     expects, such as "Follow Up Date". The internal names of the
+     current columns, such as `Group_x0020_Membership`, are one reason
+     for the redesign. List setup keeps this rule for every list and
+     column it creates. The [data model](data-model.md#naming-rules) has
+     the naming rules.
+132. The migration screen can copy the events of the Events calendar to
+     the destination site. That is off to start with, because a copy
+     inside one site would add every event a second time. The
+     destination already has the calendar. See
+     [list setup and migration](#list-setup-and-migration).
 
 ### Findings that change the request
 
@@ -2338,15 +2356,25 @@ nothing.
   matched by their sign-in name.
 - The administrator still reviews the organization crosswalk before the
   migration will save anything.
+- The Events calendar keeps its name and columns. The screen has a check
+  box, "Copy the events of the Events calendar", for a migration to
+  another site (decision 132). It is off to start with, and it is
+  unavailable when the source and the destination are the same site,
+  where the events are already there.
+- List setup creates each list and column under its internal name,
+  which has no spaces or symbols, and gives it its display name
+  afterward (decision 131). The internal names of the current columns
+  appear only in the migration's rules.
 - The screen is the migration console of the redesign overview. Phase 2
   updates the migration plan to match.
 
 The [implementation plan](implementation-plan.md#migration-from-trackmaster-10)
 has the parts of both screens and the order of the migration's steps.
 
-Until List setup is built, `create-lists.js` creates the lists. It was
-updated on 2026-12-11 for decisions 60 to 125. It now creates 42 lists
-and the Record Files library. Since the version the administrator ran on
+Until List setup is built, `create-lists.js` creates the lists. It is
+removed once List setup works (decision 130). It was updated on
+2026-12-11 for decisions 60 to 125. It now creates 42 lists and the
+Record Files library. Since the version the administrator ran on
 2026-12-08, it adds:
 
 | What | Why |
@@ -2376,7 +2404,7 @@ added.
 |---|---|---|---|
 | 0 | Plan and mockups | This page and the three mockups | A direction is chosen and the plan is approved |
 | 1 | App shell and build | The build scripts, SheetJS and Tabulator with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. The entry point, the style sheet in direction A, requests to SharePoint, the sidebar and top bar, the table of screens by the rules under [adding another process later](#adding-another-process-later), and the first shared parts, including the side panel. A local test page and the automated checks. Decisions 60 to 128 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. | The app opens on the test site, every sidebar button opens its screen, and both builds write the same files |
-| 2 | Home and Settings | Settings, with List setup, which does what `create-lists.js` does, and the table of lists. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, reading the person's own calendar, and reading a flow run from Power Automate work. The migration from TrackMaster 1.0, with the updated migration plan, attached files copied into the Record Files library, Primary Team for each person on a team, and the counts that prove nothing was lost. The Home screen, the search box, the saved data in the browser, and the menu under the person's picture, with the current team and Profile settings. | The test site has the migrated data, the counts match, and Home finds a migrated person by typing |
+| 2 | Home and Settings | Settings, with List setup, which does what `create-lists.js` does, and the table of lists. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, reading the person's own calendar, and reading a flow run from Power Automate work. The migration from TrackMaster 1.0, with the updated migration plan, attached files copied into the Record Files library, Primary Team for each person on a team, the counts that prove nothing was lost, and an optional copy of the events of the Events calendar. The Home screen, the search box, the saved data in the browser, and the menu under the person's picture, with the current team and Profile settings. | The test site has the migrated data, the counts match, and Home finds a migrated person by typing |
 | 3 | People and organizations | The parts of a list screen, with the split view and remembered filters. The People list with its nine starting columns, filters, and saved views. The person menu, with "Update now". The person screen with history, the person form in its starting sections, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role. | A person can be found, read, added, and edited, and "Update now" adds its request row |
 | 4 | Consultations, interactions, and events | Their lists, and their forms in the starting sections, with the preview of an event recording. The "Add interaction" button with its eight types, referrals that close themselves and add a to-do, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and the files of every record in the Record Files library | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
 | 5 | Programs and Peer-to-Peer | Program tracking, steps, money, contacts by role, the Peer-to-Peer schools screen and school year screen, adding an application from a person and a school year from a school, and program setup. The steps as a shared part, and the table of program types. | The Peer-to-Peer team can run a school year in the app. A made-up program type with its own steps, labels, and sidebar button works with no change to the shared files. |
