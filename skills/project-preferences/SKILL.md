@@ -5,7 +5,7 @@ description: Apply repository-specific preferences when planning, implementing, 
 
 <!--
 This file is part of TrackMaster
-Last Modified: 2026-12-08
+Last Modified: 2026-12-11
 Copyright © 2023-2026 The Regents of the University of Michigan
 Licensed under the GNU Free Documentation License v1.3 or later.
 See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license information.
@@ -62,6 +62,17 @@ This repository has no build step and no automated tests. Check a change to a
 browser script on a test SharePoint site, never first on the site that the center
 uses every day. If you could not test a change on SharePoint, say so.
 
+When you test on SharePoint, add `?csp=enforce` to the page address, such as
+`https://your-tenant.sharepoint.com/sites/your-site/SitePages/trackmaster.aspx?csp=enforce`.
+SharePoint then blocks scripts the way it does when it enforces the Content
+Security Policy (CSP), which is the browser setting that decides which scripts a
+page is allowed to run. Check the browser console for messages about blocked
+scripts.
+
+Before calling a change to a browser script done, search the markup and the
+scripts for what the rules below forbid, such as `<script>` tags with code in
+them, `onclick="..."`, `javascript:` links, and `document.write(`.
+
 [migration/README.md](../../migration/README.md) says how to run the migration
 scripts and what has been tested.
 
@@ -72,24 +83,106 @@ commit or push to `main`.
 
 **Browser scripts.** These rules apply to every new or changed script that runs in
 the browser. They keep the scripts working under the SharePoint Online Content
-Security Policy (CSP), which is the browser setting that decides which scripts a
-page is allowed to run.
+Security Policy.
 
-- Write plain JavaScript with no outside libraries, and do not load code from a
-  content delivery network (CDN).
+- Put all JavaScript in `.js` files that a site owner uploads to the site's Site
+  Assets library. Do not put code inside `<script>` tags in the markup that goes
+  into the web part.
+- Write plain JavaScript, and do not load code from a content delivery network
+  (CDN). Only the TrackMaster app uses outside libraries, under the rules below.
 - Build text with string concatenation, such as `'Created ' + count + ' lists'`.
   Do not use template literals, which are the strings written between backticks.
 - Attach event handlers with `addEventListener`. Do not use inline handler
-  attributes such as `onclick="..."`.
-- Do not use `eval`, `new Function`, or `document.write`.
+  attributes such as `onclick="..."`, and do not set one from code, such as
+  `element.setAttribute('onclick', ...)`.
+- Do not use `eval`, `new Function`, `document.write`, or `javascript:` links.
+- Do not build `<script>` elements from text. Do not add markup that has scripts
+  or event handler attributes with `innerHTML` or `insertAdjacentHTML`.
+- Show every value that comes from SharePoint, a file, or a person as text, never
+  as markup. A list name such as `<img src=x>` then shows as those characters.
 - Do not hard-code a tenant or site name. Read the site address from the page.
+
+**The TrackMaster app.** These rules apply to the app that the
+[implementation plan](../../docs/implementation-plan.md) builds. Most of them come
+from Sitenalyzer, the center's other tool that runs in the Modern Script Editor
+web part. The app is not started yet. Phase 1 adds the files named here.
+
+- Edit the files in `src/`. Never edit `dist/` by hand, because each build
+  replaces it.
+- `build.ps1` and `build.sh` must write identical files, so a change to one needs
+  the same change in the other.
+- Use lowercase names for every file the app ships, such as `trackmaster.js`. Only
+  the SharePoint folder names `SitePages` and `SiteAssets` keep their capitals.
+- Keep the markup and the scripts as separate files, so that a site owner can
+  paste the markup into the web part and upload the scripts to Site Assets.
+- Use only the open-source libraries that the
+  [app plan](../../docs/app-plan.md#libraries-and-the-build-step) lists. Load each
+  one from a copy in Site Assets. A library must work without inline scripts,
+  because SharePoint does not allow them.
+- A library's license must be compatible with the GNU General Public License
+  v3.0 or later. MIT, BSD, Apache License 2.0, ISC, and the GNU Lesser General
+  Public License are. If a license is missing or unclear, do not add the
+  library. Ask the project maintainers first.
+- In the change that adds a library, save its license text next to it in
+  `src/lib`, such as `src/lib/tabulator.license.txt`, add its checksum to
+  `src/lib/sha256sums.txt`, and add its name, version, and license text to
+  `THIRD-PARTY-NOTICES.md`. Check the version for published security problems
+  first, and say what you checked.
+- In the same change, credit the library in the "This work is based in part on
+  the following projects, libraries and/or studies" list in `README.md`, as
+  Sitenalyzer does. Include its name and link, what it does, what TrackMaster
+  uses it for, the version that is included, and its license. For example:
+  `[SheetJS](https://sheetjs.com/) - Reads and writes spreadsheet files.
+  TrackMaster uses it to read and write Excel files. License: Apache License 2.0.`
+- When you remove a library, remove its file, its license text, its checksum,
+  its notice, and its credit.
+- Start the name of every database, storage key, and cookie that the app keeps
+  in the browser with `trackmaster:`, or with `trackmaster-` where a colon is not
+  allowed. Other apps on the same SharePoint address share that storage.
+  Sitenalyzer does the same, with names such as `sitenalyzer:sites-cache`.
+- Send every request that changes SharePoint through the app's one shared
+  function for requests. It gets the request digest of the site it saves to,
+  which is a short-lived code that SharePoint requires, and it waits and tries
+  again when SharePoint says it is busy.
+- Write a value that starts with `=`, `+`, `-`, or `@` to a downloaded file as
+  text, so that a spreadsheet does not run it as a formula.
+- When a change adds, renames, or removes a file that a site owner uploads,
+  update the installing steps in `docs/` in the same change.
+
+**Icons.** These rules apply to the TrackMaster app and to any other page in this
+repository that shows an icon.
+
+- Use an icon from [Bootstrap Icons](https://icons.getbootstrap.com/) wherever it
+  has one that fits. Draw your own only when it has none for the meaning, and
+  say so in a comment next to the drawing.
+- Write the icon's SVG code into the source. In the app, copy it into the table
+  of icons in `src/app/parts/icons.js`, under the icon's Bootstrap Icons name,
+  such as `person-plus`. Do not add `.svg` files, an icon font, or a style sheet
+  from Bootstrap Icons, and do not link to an icon on another site. A site owner
+  then has no icon files to upload, and an icon is copied to another project by
+  copying its line.
+- Copy the code as Bootstrap Icons publishes it: the `<path>` elements, drawn in
+  a box of 16 by 16 (`viewBox="0 0 16 16"`) and filled with `currentColor`, which
+  is the color of the text next to the icon.
+- Keep each icon once, and draw it by its name through the app's shared function,
+  `TrackMaster.ui.icon(name)`.
+- An icon next to a label that says the same thing gets `aria-hidden="true"` and
+  `focusable="false"`, so that a screen reader skips it. A button that shows only
+  an icon has its name as text for screen readers.
+- Never use an icon, or the color of an icon, as the only sign of a meaning.
+- Bootstrap Icons has the MIT license. Keep its license text in `src/lib`, name
+  the version the icons were copied from in `THIRD-PARTY-NOTICES.md`, and credit
+  it in the same list in `README.md`, as Agentprise does.
 
 **Information about people.** The TrackMaster lists hold information about real
 people. Do not add list rows, site exports, or screenshots that show them to this
 repository. Use made-up examples in code, tests, and documentation.
 
 **The README.** Keep `README.md` short, as section 15 of `AGENTS.md` says. New
-detail belongs in `docs/` or the knowledge base.
+detail belongs in `docs/` or the knowledge base. Do not change its Description
+section for now, because it still has to match the version of TrackMaster that
+the center uses today. Credit lines for libraries and icons are the exception:
+add them as the rules above say.
 
 **The redesign.** The pages in `docs/` describe lists that are being built and are
 not all in use yet. Before changing a list, a column, or a flow, read the
@@ -114,6 +207,9 @@ messages, help, and documentation. For example, "participant", not "subject" or
 - **To-do:** something a person still has to do, which the app shows on their
   to-do list.
 - **Flow:** a Power Automate automation.
+- **Phase and checkpoint:** a phase is one part of the build of the app, with
+  its own pull request. A checkpoint is a place inside a phase where the work can
+  stop and the app can be tried. Not "milestone", "sprint", or "stage".
 
 ### Project skills
 
@@ -123,7 +219,8 @@ None yet. The constraints above apply to every change.
 
 Test browser scripts on a test site, keep information about real people out of the
 repository, do not change the files in `archive/`, and open a pull request for
-every change.
+every change. In the app, keep every script in Site Assets, and take icons from
+Bootstrap Icons with their SVG code in the source.
 
 ### Additional resources
 
@@ -131,3 +228,6 @@ every change.
 - [TrackMaster knowledge base](https://teamdynamix.umich.edu/TDClient/210/DepressionCenter/KB/?CategoryID=846)
 - [SharePoint REST service](https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/get-to-know-the-sharepoint-rest-service)
 - [Support for Content Security Policy (CSP) in SharePoint Online](https://learn.microsoft.com/en-us/sharepoint/dev/spfx/content-securty-policy-trusted-script-sources)
+- [Modern Script Editor web part](https://github.com/pnp/sp-dev-fx-webparts/tree/main/samples/react-script-editor)
+- [Bootstrap Icons](https://icons.getbootstrap.com/)
+- [GNU license list, with GPL compatibility notes](https://www.gnu.org/licenses/license-list.html)

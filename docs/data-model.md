@@ -28,7 +28,7 @@ structure.
 
 The lists and columns on this page are current, and
 [create-lists.js](../migration/create-lists.js) creates exactly these.
-Decisions 60 to 125 in the [app plan](app-plan.md) also change some rules
+Decisions 60 to 140 in the [app plan](app-plan.md) also change some rules
 that this page describes, such as the starting reminder rules and who
 gets a team to-do in the daily summary. Phase 1 of the app plan updates
 those paragraphs.
@@ -47,6 +47,11 @@ those paragraphs.
   `Program`, `Person`), not after the target list.
 - Yes/No columns that answer a question start with `Is` or `Has`
   (`IsCenterMember`, `HasAttendedEvents`).
+- A list or a column is created under its internal name and gets its
+  display name afterward. SharePoint then never builds an internal name
+  from a display name, which is how the current lists got names such as
+  `Group_x0020_Membership`. This is decision 131 in the
+  [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
 
 ### Diagram
 
@@ -1577,6 +1582,12 @@ The Events calendar (`Events`, template 106) is not changed at all. It is
 the SharePoint events list, synced with Outlook, and its columns cannot be
 customized. Its name, columns, and data stay as they are, and no other list
 looks it up.
+
+When the migration goes to another site, the migration screen can copy
+the calendar's events there. That copy is off unless the administrator
+turns it on, and it is unavailable when the source and the destination
+are the same site. This is decision 132 in the
+[app plan](app-plan.md#list-setup-and-migration).
 
 Two of its columns hold the names of programs and teams as fixed choices:
 
