@@ -39,8 +39,8 @@ It adds no rows and no files. This is phase 1 of the
 |---|---|
 | Lists | 42 |
 | Document libraries | 1 |
-| Columns, besides the Title column of each list | 502 |
-| Lookup columns | 102 |
+| Columns, besides the Title column of each list | 504 |
+| Lookup columns | 103 |
 | Calculated columns | 18 |
 
 Every list gets the internal name from the data model as the last part of
@@ -83,7 +83,7 @@ says:
    `allow pasting` first.
 4. Press Enter. The script runs a check that changes nothing. It prints
    the site it is working on and what it would create, such as "The script
-   would create 42 lists and 1 document library and add 502 columns."
+   would create 42 lists and 1 document library and add 504 columns."
 5. Check that the site address in that message is the right site.
 6. To create the lists, type this in the console and press Enter:
 
@@ -119,11 +119,15 @@ settings before you run the script again.
 A site where the earlier version of the script ran has 37 lists and no
 Record Files library. Run this version there the same way. The check
 reports what it would do, such as "The script would create 5 lists and 1
-document library and add 51 columns." A run with `dryRun: false` then:
+document library and add 53 columns." A run with `dryRun: false` then:
 
 - Creates Interactions, Interaction People, Saved Views, Email Address
   Endings, Cleanup Rules, and the Record Files library.
 - Adds Primary Team to People and Match Key to Consultations.
+- Adds Person and Result to Automation Requests. It also adds two
+  request types, "Update one person" and "Refresh publications for a
+  contact type", and the status Failed. The app uses this list to ask a
+  flow for work.
 - Indexes Consultation Date on Consultations and Event Date on Event
   Summary.
 - Turns off attached files on each earlier list that has no rows.
@@ -248,27 +252,30 @@ Since that run, the script changed. Two People columns were removed and
 one was renamed, and the report now says when a calculated column was
 created the second way. On 2026-12-11 the script got five more lists, the
 Record Files library, Primary Team on People, Match Key on Consultations,
-two more indexes, and the setting that turns off attached files. Nobody
-has run this version on a real site yet.
+two more indexes, and the setting that turns off attached files. The
+same day, Automation Requests got two columns, two request types, and
+the status Failed. Nobody has run this version on a real site yet.
 
 The script is also run against a local stand-in for the SharePoint REST
 service. These checks pass there:
 
 - A check on an empty site makes no changes and reports 42 lists, 1
-  document library, and 502 columns to create.
+  document library, and 504 columns to create.
 - A run creates all of them, and the result matches the list definitions,
   including the library's address and attached files turned off on every
   list.
 - A second run changes nothing.
 - On a site with the 37 earlier lists, a run creates the 5 new lists and
-  the library, adds the 51 missing columns, adds the two indexes, and
-  turns off attached files only on the lists that have no rows.
+  the library, adds the 53 missing columns, adds the two indexes, and
+  turns off attached files only on the lists that have no rows. It also
+  adds the new request types and the status Failed to the two choice
+  columns of Automation Requests.
 - A deleted column, changed choices, a dropped index, and a renamed title
   are found and corrected.
 - A wrong column type and a wrong lookup target are reported and left
   alone.
 - A name that is already taken is reported, and applied on a later run.
-- All 502 column definitions are well-formed XML.
+- All 504 column definitions are well-formed XML.
 
 The definitions of the 37 earlier lists were compared with the tables in
 the data model on 2026-12-08: display names, types, required settings,

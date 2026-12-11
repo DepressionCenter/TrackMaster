@@ -28,7 +28,7 @@ structure.
 
 The lists and columns on this page are current, and
 [create-lists.js](../migration/create-lists.js) creates exactly these.
-Decisions 60 to 113 in the [app plan](app-plan.md) also change some rules
+Decisions 60 to 125 in the [app plan](app-plan.md) also change some rules
 that this page describes, such as the starting reminder rules and who
 gets a team to-do in the daily summary. Phase 1 of the app plan updates
 those paragraphs.
@@ -1365,7 +1365,7 @@ row.
 | End Date | `EndDate` | Date and time | | When a meeting or a call ended |
 | Details | `Details` | Note, plain text | | The notes, the current message of an email, or the text of a file. It holds about 64,000 characters. |
 | Logged By | `LoggedBy` | Lookup to tmPeople, indexed | Yes | The staff member who logged it |
-| Team | `Team` | Lookup to tmTeams | | The team of the person who logged it |
+| Team | `Team` | Lookup to tmTeams | | The [current team](app-plan.md#current-team-and-remembered-filters) of the person who logged it |
 | List | `ListName` | Text | | The list of the record this interaction is about, such as `tmOrganizations`. Empty when it is about people only. |
 | Item ID | `ItemId` | Number, indexed | | The record's item ID in that list |
 | Pinned | `IsPinned` | Yes/No | | Only a note can be pinned |
@@ -1396,8 +1396,65 @@ which is why this is a bridge list, like `tmEventParticipants`.
 | List | Source | Changes |
 |---|---|---|
 | tmAutomations | `AutomationFlows` (66 rows) | Rename only. Same columns. |
-| tmAutomationRequests | `AutomationRequests` (152 rows, not migrated) | Created empty. `PI` points to tmPeople, `Event` to tmEvents, `Group` to tmGroups, `Flow` to tmAutomations. Projected columns dropped. The 152 past requests are logs and stay in the archive. When a JavaScript import page replaces the spreadsheet import flows, this list and flow 162 can be retired. |
+| tmAutomationRequests | `AutomationRequests` (152 rows, not migrated) | Created empty. `PI` points to tmPeople, `Event` to tmEvents, `Group` to tmGroups, `Flow` to tmAutomations. Projected columns dropped. The 152 past requests are logs and stay in the archive. The list and flow 162 stay, because the app asks a flow for work by adding a row here. Two columns, two request types, and one status are new. See [tmAutomationRequests](#tmautomationrequests-automation-requests). |
 | tmDigitalAssets | `Shared Digital Assets Tracker` (76 rows) | `AssetID` to `AssetId`, `Team` display name stays "Owner". `Assignee` is a Person column today and becomes a lookup to tmPeople. |
+
+#### tmAutomationRequests (Automation Requests)
+
+One row per request for a flow to do some work. The app adds the row,
+flow 162 reads it, and the flow writes the status and the result on the
+same row. The app plan describes how the app
+[asks for an update](app-plan.md#update-now) and the
+[screen that shows the requests](app-plan.md#automation-requests).
+
+| Display name | Internal name | Type | Required | Notes |
+|---|---|---|---|---|
+| Submission | `Title` | Text; the default is a formula that gives the date and time | Yes | When the request was added. The formula is the one on the current list. |
+| Automation Type | `AutomationType` | Choice | | The work that is asked for. The choices are listed below. |
+| Status | `Status` | Choice: Submitted, Running, Finished, Failed, Canceled; default Submitted | Yes | The flow sets it. The app sets Canceled when a site owner cancels a request that is still Submitted. Failed is new. |
+| Person | `Person` | Lookup to tmPeople, indexed | | New. The person to update, for "Update one person". |
+| Result | `Result` | Note, plain text | | New. What the flow reports when it stops, such as how many people it updated or why it failed. |
+| Default Contact Type | `ContactType` | Choice: the contact types | | For "Refresh publications for a contact type", the contact type whose people the flow refreshes |
+| Group | `Group` | Lookup to tmGroups | | For "Sync Group members for a specific group" |
+| List of Users | `UserList` | Note | | The people a request is for, when it is for several |
+| Flow Name | `Flow` | Lookup to tmAutomations | | The flow that worked on the request |
+| Flow Instance Link | `FlowInstanceLink` | Link | | The flow's run in Power Automate, when the flow saves it |
+| PI | `PI` | Lookup to tmPeople | | Kept from the current list, for the import requests |
+| Event | `Event` | Lookup to tmEvents | | Kept from the current list, for the import requests |
+| Override Participants | `OverrideParticipants` | Yes/No, default Yes | | Kept from the current list, for the import requests |
+| Template | `Template` | Note, rich text | | Kept from the current list, for the import requests |
+| Submission Form | `SubmissionForm` | Calculated, text | | Kept from the current list. It names the form from the four Confirm columns. |
+| ConfirmPeopleUpload, ConfirmPIAssignment, ConfirmEventAttendanceUpload, ConfirmEventRegistrationUpload | The same | Yes/No | | Kept from the current list. Not in the All Items view. |
+| LegacyKey | | | | |
+
+The choices of Automation Type:
+
+| Choice | Notes |
+|---|---|
+| Update one person | New. The app adds it for "Update now" on a person. |
+| Refresh publications for a contact type | New. A site owner adds it in the app. |
+| Update multiple People using MCommunity and Office 365 | On the current list |
+| Sync Group members for a specific group | On the current list |
+| Sync Programs to Events Calendar | On the current list |
+| Add People in bulk by copying and pasting UniqNames | An import request |
+| Add or update People in bulk using a spreadsheet | An import request |
+| Assign a Primary Investigator to multiple people | An import request |
+| Add event registrants to existing event | An import request |
+| Add event attendees to existing event | An import request |
+| Add event speakers to existing event | An import request |
+| Add event summaries in bulk using a spreadsheet | An import request |
+
+The app's own import screens replace the seven import requests. Phase 6
+of the [app plan](app-plan.md#phases) then lists the choices and columns
+that nothing uses any longer, the administrator confirms the list, and
+`create-lists.js` leaves them out. Until then the list keeps them.
+
+A site member can add a row to this list directly in SharePoint, because
+the list has the site's permissions. So a flow that should run only for
+a site owner checks who added the row.
+
+Lookup budget: five lookup columns, seven with Created By and Modified
+By.
 
 ### Research terms and tags
 

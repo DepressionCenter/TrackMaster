@@ -31,8 +31,8 @@ work.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Waiting for approval. Decisions 60 to 113 are confirmed. Three questions are still open, and none of them blocks phase 1. |
-| Code | The app is not started. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 113. Nobody has run that version on a real site yet. |
+| This plan | Waiting for approval. Decisions 60 to 125 are confirmed. Three questions are still open, and none of them blocks phase 1. |
+| Code | The app is not started. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
 Work happens on the branch `feature/trackmaster-app`, with one commit for
 each phase below.
@@ -189,7 +189,10 @@ manager. Decisions 99 to 103 and 111 choose the design. Decisions 104 to
 106 are
 about teams and filters. Decisions 107 to 109 add a Files screen for the
 site's document libraries. Decisions 112 and 113 answer two questions
-that this plan had left open.
+that this plan had left open. Decisions 114 to 118 came later the same
+day, with the layouts of the current forms and the formatting of the
+current People columns. Decisions 119 to 125 answer the questions that
+came up with them.
 
 98. The migration sets every referral to Completed, including the ones
     that are open today, and adds no to-dos for them.
@@ -213,8 +216,9 @@ that this plan had left open.
 104. Each staff member chooses a default team in Profile settings, from
      the teams they are a member, leader, or faculty lead of. Every team
      filter starts on that team, and the person can change it or show all
-     teams. The choice is kept in the browser. See
-     [default team and remembered filters](#default-team-and-remembered-filters).
+     teams. The choice is kept in the browser. Decision 124 replaces
+     the default team with a current team. See
+     [current team and remembered filters](#current-team-and-remembered-filters).
 105. Each screen remembers the filters a person used last, and applies
      them again when the person comes back, until they reset them or
      close the browser. This also works with TrackMaster open in several
@@ -222,7 +226,7 @@ that this plan had left open.
 106. People keeps the Primary Team Engagement column, renamed Primary
      Team. It is filled only for people who are on a team, and it decides
      who gets notifications and assignments. It can be a different team
-     from the person's default team. See [primary team](#primary-team).
+     from the person's current team. See [primary team](#primary-team).
 107. A Files screen shows the site's Documents library, to browse, add,
      open, edit, rename, move, and delete files and folders. A person can
      switch to any other document library on the site that they have
@@ -246,6 +250,52 @@ that this plan had left open.
      team whose Primary Team it is, and always for the team leader. The
      to-dos screen still shows the to-dos of every team a person is on.
      See [to-dos](#to-dos).
+114. Every screen that lists people starts with nine columns: Contact
+     Name, Contact Type, Job Title, Department, School or Organization,
+     Job Rank, Groups, Tags, and Preferred Email. The center's director
+     asked for this short set. A person's other fields show when the
+     person is opened. See [people list](#people-list).
+115. A person has one "Update now" action. It asks the flows to update
+     the person's directory details and publications, which are two
+     separate actions today. See [update now](#update-now).
+116. A site owner can refresh the publications of every person of one
+     contact type, such as every Member, from the app. See
+     [update now](#update-now).
+117. The app's forms start from the sections of the current SharePoint
+     forms, and the person menu starts from the actions of the current
+     Contact Name column. The administrator supplied both. See
+     [forms](#forms) and [the person menu](#the-person-menu).
+118. The app is built so that a screen for another process with its own
+     steps and status, such as tracking studies, can be added later
+     without rebuilding the shared parts. New lists are allowed for it.
+     Nothing for it is built in these phases. See
+     [adding another process later](#adding-another-process-later).
+119. The app asks a flow for work by adding a row to Automation Requests,
+     which flow 162 reads. "Update now" asks for what two flows do today.
+     Flow 249 fills in a person's details from Microsoft 365, when the
+     person has an account, and from MCommunity. Flow 303 fills in their
+     publications. See [update now](#update-now).
+120. An Automation requests screen shows every request that a flow works
+     on, with who asked, when, and its status. It reads the status that
+     the flow writes on the row. See
+     [automation requests](#automation-requests).
+121. The app's own import screens do the three bulk imports that flows
+     do today: people, events, and consultations. Automation Requests
+     then needs fewer columns, and phase 6 takes out the ones that only
+     the import flows used.
+122. Every field shows to every team to start with. The managers decide
+     later whether a team hides any. A site owner then shows or hides a
+     field or a whole section for a team on the Field settings screen,
+     with no code change. See [field settings](#field-settings).
+123. System Version and System Flow stay on the lists, because the flows
+     use them. The app never shows them.
+124. Each staff member has a current team, which replaces the default
+     team of decision 104. They choose it in the menu under their picture
+     at the top right, from the teams they are on. The whole app follows
+     it, so a person on two teams can switch between their two roles. See
+     [current team and remembered filters](#current-team-and-remembered-filters).
+125. The app has no "Alert me". Nobody uses it today, and Microsoft's
+     schedule removes SharePoint Alerts in July 2026.
 
 ### Findings that change the request
 
@@ -324,6 +374,33 @@ how part of the request is built.
   it tried to say which one team works with each of 858 people. Decision
   106 keeps the column for a narrower purpose: the main team of a staff
   member. See [primary team](#primary-team).
+- **Starting a flow.** The "Auto-Update Contact Info" action in the
+  current Contact Name column starts flow 249 with a button that belongs
+  to SharePoint's list view. Microsoft documents that button for column
+  formatting only, so the app cannot use it. The current TrackMaster
+  already has another way to ask a flow for work: a row in Automation
+  Requests, which flow 162 reads. The app uses that. See
+  [update now](#update-now).
+- **The publications action.** The column formatting that the
+  administrator supplied starts one flow, 249. It has no button for
+  publications. The administrator confirmed that the publications action
+  is flow 303, "TM: Refresh Publications" (decision 119).
+- **Alert Me.** The current person menu has "Alert Me", which opens
+  SharePoint's alert page for that person. Microsoft's published schedule
+  removes SharePoint Alerts in July 2026 and recommends rules or Power
+  Automate instead. Nobody uses it, so the app has no "Alert me"
+  (decision 125). See [the person menu](#the-person-menu).
+- **Microsoft's profile card.** The current Contact Name column shows a
+  person's Microsoft 365 profile card when the pointer is on their
+  picture. The card is part of SharePoint's list view, and Microsoft
+  documents no way for a page to show it. The app shows its own small
+  card instead.
+- **The state of a flow run.** Power Automate keeps its own record of
+  each run. Reading it needs a token for Power Automate, and nobody has
+  checked whether a page on the site can get one. The site check in
+  phase 1 tries. The status that the flow writes on the request row
+  needs no token, so the app always has that. See
+  [automation requests](#automation-requests).
 
 ### Coverage of the request
 
@@ -335,7 +412,7 @@ how part of the request is built.
 | Professional, CRM-like, lighter U-M look, easy to use | 0, 1 | Direction A was chosen from three mockups (decision 99) |
 | The main sections as buttons that are always visible, with Peer-to-Peer as one of them | 1 | See [navigation](#navigation) |
 | Split view or full width, chosen by each person | 1, 3 | See [split view](#split-view) |
-| A default team that every team filter starts on, and filters that are remembered | 1 | See [default team and remembered filters](#default-team-and-remembered-filters) |
+| A current team that the whole app follows, chosen under the person's picture, and filters that are remembered | 1 | Decision 124. See [current team and remembered filters](#current-team-and-remembered-filters). |
 | A primary team for each staff member | 1, 2, 11 | See [primary team](#primary-team) |
 | Accessible | Every phase | See [accessibility](#accessibility) |
 | Add people in bulk from a pasted spreadsheet, with no duplicates | 6 | Compares uniqnames and every email address |
@@ -346,6 +423,15 @@ how part of the request is built.
 | Reports that people build themselves | Later | Probably by connecting DataLaVista (decision 110) |
 | Add a person while entering a consultation, event, or program | 4 | Every person picker has "Add a person" |
 | Add a person with only a uniqname, then fill in details | 3 | See [adding one person](#adding-one-person) |
+| A short set of columns wherever the app lists people | 3 | Nine columns to start with (decision 114). See [people list](#people-list). |
+| The buttons and menu of the current Contact Name column | 3 | See [the person menu](#the-person-menu) |
+| Update a person's directory details and publications with one action | 3 | "Update now" (decision 115). See [update now](#update-now). |
+| Refresh publications for every person of one contact type | 11 | For site owners (decision 116) |
+| Forms with the sections of the current forms | 3, 4, 5 | No field of the current forms is missing. See [forms](#forms). |
+| Show or hide a field or a section for a team, with no code change | 11 | Every field shows to start with (decision 122). See [field settings](#field-settings). |
+| See the requests that flows are working on, and their status | 11 | See [automation requests](#automation-requests) |
+| Preview of an event recording on YouTube | 4 | See [forms](#forms) |
+| Other processes with their own steps and status | Later | The shared parts are built so that this needs no rebuild (decision 118). See [adding another process later](#adding-another-process-later). |
 | Lists of people for mass email, from groups, tags, and filters | 7 | Copy addresses, download, or save as a group |
 | Add a consultation or a program application from a person | 4, 5 | Buttons on the person screen. A consultation is one of the choices under "Add interaction" (decision 76). |
 | Record meetings, phone calls, emails, chats, and notes about one or more people | 4 | See [interactions](#interactions) |
@@ -425,11 +511,12 @@ look through menus for it (decision 100).
 |---|---|
 | Sidebar on the left | Home, People, Peer-to-Peer, Consultations, Events, Programs, Calendar, Files, Reports, and More. Each one is a button with an icon and its name. |
 | Bottom of the sidebar | Settings, for site owners only. It replaces "Add people". |
-| Top of every screen | The search box, an "Add" button, To-dos with the number that are open, My meetings, and the person's name, which opens Profile settings |
+| Top of every screen | The search box, an "Add" button, To-dos with the number that are open, My meetings, and at the right the person's picture, their name, and the name of their current team |
+| Menu under the person's picture | Current team, which opens the list of the person's teams, and Profile settings |
 | "Add" button | A person, an interaction, an event, or people in bulk |
 | More | Records: Organizations, Referrals, Publications, Email tracker, Form review, and Groups and communities. Bulk entry: Add people in bulk, Import, and Grid entry. |
-| Settings | Teams, Field settings, Reminder rules, Cleanup, Research terms and tags, Email address endings, and Site check |
-| Profile settings | The person's default team, split view or full width, and "Clear saved data" |
+| Settings | Teams, Field settings, Reminder rules, Cleanup, Research terms and tags, Email address endings, Automation requests, and Site check |
+| Profile settings | Split view or full width, and "Clear saved data" |
 
 - **Two kinds of settings.** Settings is for the people who run the site.
   Profile settings is each person's own choices. The app hides Settings
@@ -466,7 +553,7 @@ look through menus for it (decision 100).
 A list screen can show in two ways (decision 102). A button on every list
 screen switches between them, and so does Profile settings. The choice is
 kept in the browser with the person's other
-[settings](#default-team-and-remembered-filters).
+[settings](#current-team-and-remembered-filters).
 
 | | Full width | Split view |
 |---|---|---|
@@ -623,14 +710,162 @@ The app builds each form from the list's own columns and the rows in
 `tmFieldSettings`, as the redesign overview requires. A column that the
 administrator adds later appears on the form without a code change.
 
+Each form starts from the sections of the current SharePoint form
+(decision 117). The administrator supplied the layouts of five forms on
+2026-12-11: People, Consultations, Event Summary, Program Cycle Summary,
+and Program Participant Tracking. A check that day compared their 222
+fields with `create-lists.js`. No field is missing.
+
+| What happens to a field | Fields | Examples |
+|---|---|---|
+| It is a column on the new list | 126 | Job Title, Consultation Date, Event Recording |
+| It becomes rows in another list | 67 | Email addresses, groups, research terms, tags, event participants, steps, budget lines |
+| The app calculates it each time | 18 | A cycle's applicants and acceptance rate, an application's balances |
+| The data model leaves it out on purpose | 11 | Home Phone, Fax Number, Mailing Address, Primary PI, Primary Lab, Is Primary Investigator, Is Study Team Member, and four hidden columns |
+
+The [data model](data-model.md) gives the reason for each field that is
+left out.
+
+How the app decides what a form shows:
+
+1. The app has a starting layout for each list: the sections in order,
+   and the columns in each section. The table below has the five
+   starting layouts.
+2. A row in `tmFieldSettings` changes one column: its section, its
+   place, its label, or whether it shows. So a site owner can rearrange
+   a form on the [Field settings](#field-settings) screen, without a
+   code change.
+3. A column that is in no layout and has no row shows in the last
+   section, Other.
+
+| Form | Section | What is in it |
+|---|---|---|
+| Person | Required information | Full Name, UniqName, Contact Type |
+| | Name | Honorific, First Name, Last Name, Credentials |
+| | Contact information | The person's email addresses, with the preferred one marked. Teams Account, Business Phone, Mobile Phone, City, State/Province, Country/Region, Assistant. |
+| | Department | Organization, U-M School, Appointing Department, Department, Job Title, Job Rank |
+| | Websites | Website, Depression Center Profile, External Profile, Michigan Experts, ORCID iD, Scopus Author ID, LinkedIn, Bluesky, X (Twitter), GitHub, Facebook |
+| | Membership details | The person's groups, Center Membership Join Date, Referral Source. Read only: Center Member. |
+| | Service details | Read only: Has Received Services, Last Service Date, Has Attended Events, Last Event Attendance Date |
+| | Research terms and tags | Research Areas, Research Methodologies and Applications, Population Focus, Tags, Internal Speaker, External Speaker, Earned Media |
+| | Staff | Manager, Primary Team, Notification Preference. Only for a person who is on a team. |
+| | Other | Notes, Biography, Profile Picture, MCommunity Role, Do Not Contact, Active, Locked Fields |
+| Consultation | Required information | Consultation Type, Consultation Date, Project PI or Main Contact, Attendees |
+| | Details | Status, Assignee, Follow Up Deadline, Project or Application, Notes, Notebook Link |
+| | Grant and publication information | Submission Date, Resubmission Date, Publications, Funding, Grant Features, Amount Requested, Amount Awarded, Term of Funding (Months), Grant Start Date |
+| | Research terms and tags | The three sets of research terms, and Tags |
+| | Other | Title (Optional), Related Email Outreach, Referral Source. Read only: Team, Program, Active, Calendar Year, Fiscal Year. |
+| Event | Event basics | Event Title, Event Date, Overall Rating |
+| | Registrations and attendance | Calculate Totals Automatically, # Registrants, # Attendees, and the lists of registrants and attendees |
+| | Event details | Event Description, Program, the speakers and vendors, Event Location, Event Webpage, Shared Folder, Event Recording, Center Expenses, Total Cost, Notes |
+| | Research terms and tags | The three sets of research terms, and Tags. Read only: Fiscal Year, Calendar Year, Event Year-Month. |
+| Program cycle | Required information | Program, Cycle, Status |
+| | Details | Application Link, Notes. Calculated by the app: applicants, recipients, total award amount, average award amount, acceptance rate. |
+| | Workflow | Pre-Launch Date, Application Opening Date, Application Closing Date, Final Decision Date, Award or Presentation Date, Feedback Survey Date |
+| | Research terms and tags | The three sets of research terms, and Tags |
+| | Other | Related Email Outreach. Read only: Title, Cycle Start Date, Cycle End Date. |
+| Program application | Required information | Program, Program Cycle, Applicant or Organization, Status. Project Name for a project. |
+| | Details | Primary Contact, Assignee, Sponsor Organization, the contacts by role, Publications, External Grants, Notes |
+| | Workflow | The steps, Application Date, Next Follow Up Date, Closed Date |
+| | Research terms and tags | The three sets of research terms, and Tags |
+| | Budget tracking | The budget lines, with no limit on their number. Calculated by the app: total awarded, total spent, the balance, and the balance in each category. |
+| | Other | Referred By, Related Email Outreach. Read only: Title. |
+
+- **Section names.** The sections keep their current names. The one
+  change is "Research terms and tags", which the current forms call
+  "Taxonomy, Tags and Search Terms" and, on an event, "Topics".
+- **What changed from the current forms.** The person form has a new
+  section, Staff. The email columns become the list of the person's
+  addresses. The Milestones table becomes the steps. The nine groups of
+  budget columns, L1 to L9, become the budget lines.
+- **Read only.** A column that a flow or the app fills in shows on the
+  form and cannot be typed into. On the person form these are Center
+  Member and the four Service details columns, which the group and
+  activity flows set. The administrator can change that for any column
+  in Field settings.
+- **Never shown.** System Version and System Flow stay on the lists,
+  because the flows use them, and the app never shows them (decision
+  123): not on a form, not as a column or a filter of a list screen,
+  and not in a download. The same goes for Display Name, Contact Name,
+  Legacy Status, Match Key, and LegacyKey, which the flows and the app
+  fill in.
+- **Headings.** A consultation with no title shows its consultation type
+  and date as its heading, as the current form shows the type.
+- **Event recording.** On the event screen, a recording on YouTube shows
+  its preview picture. Choosing the picture plays the video on the
+  screen, as the current Event Recording column does. A recording at any
+  other address is a link that opens in a new tab. The list of events
+  shows a link only, so opening the list sends nothing to YouTube.
+- **Fields by team.** Every team sees every field to start with, as on
+  the current forms (decision 122). The managers decide later whether a
+  team hides any. A site owner then does that on the
+  [Field settings](#field-settings) screen, with no code change.
+- **Which team decides.** A record that has a team uses that team, such
+  as a consultation, whose type belongs to a team. A person and an
+  organization have no team of their own, so the
+  [current team](#current-team-and-remembered-filters) of the person who
+  is looking decides (decision 124).
+
+#### Adding another process later
+
+A process here means a kind of record that goes through steps in order,
+with a status that follows from the steps. Peer-to-Peer is one. Each
+school year is a record, the program's steps are its checklist, and
+completing a step can set the status. The center may want the same for
+other work later, such as tracking studies (decision 118). None of that
+is built in these phases. The rules below keep it possible without
+rebuilding the shared parts of the app.
+
+There are two ways to add a process:
+
+| Way | When it fits | What it needs |
+|---|---|---|
+| A new program type | The record is about a person or an organization, and the seven statuses of an application fit | No new list. One more Program Type option, the program's steps in Program Steps, rows in Field settings for its labels and columns, and one entry in the app's table of program types. Projects were added to the data model this way. |
+| Its own lists | The record is about something else, such as a study, or it needs statuses of its own | New lists in `create-lists.js`, and one new source file with its screens. The shared parts do the rest. |
+
+The shared parts follow these rules, so that both ways stay open:
+
+1. **One table of lists.** `data.js` describes each list once: its
+   internal name, its columns, the word for one row, and the screen that
+   opens a row. Forms, list screens, filters, saved views, imports, and
+   downloads work for every list in that table.
+2. **One table of screens.** Each source file adds its own screens to
+   it: the address, the title, where its button goes, and who sees it.
+   The app builds the sidebar, the More menu, and the addresses from
+   that table. A new process adds entries and changes no shared file.
+3. **A record is named by its list and item ID.** To-dos, tags, research
+   terms, files, and interactions already name a record this way. They
+   work for a record in a new list as soon as the list is in the table.
+   Field settings, reminder rules, and cleanup rules take the list from
+   a choice column, and `create-lists.js` adds the new list's name to
+   those choices.
+4. **The steps are a shared part.** The checklist has an order, optional
+   steps, due and completed dates, a number, an amount spent, and a
+   status that a step can set. Program tracking tells it which two lists
+   hold the checklist and the step rows. Another process can give it two
+   other lists.
+5. **What differs between program types is in one table.** The word for
+   a row, the labels of the statuses, whether rows are about people or
+   organizations, and whether the type has its own button in the
+   sidebar. No screen checks for a program type by name. Peer-to-Peer is
+   the first entry in that table.
+6. **A status is read from its column.** The app reads the choices of a
+   Status column from the list. A process with its own lists has its own
+   choices.
+
+Phase 5 checks this on the test site with a made-up program type that
+has its own steps, labels, and sidebar button. See [phases](#phases).
+
 #### Saved data in the browser
 
 The app keeps a copy of some lists in the browser's own storage on each
 person's computer, so search and person pickers answer at once.
 
 - **Contents.** People, with only the columns that search and pickers use:
-  name, uniqname, email addresses, job title, department, organization,
-  school, contact type, center member, Do not contact, and active. Also
+  name, uniqname, email addresses, job title, job rank, department,
+  appointing department, organization, school, contact type, center
+  member, Do not contact, and active. These cover seven of the nine
+  starting columns of the [people list](#people-list). Also
   Teams, and the small reference lists such as programs, consultation
   types, organizations, groups, and tags. Notes and phone numbers are not
   kept.
@@ -646,10 +881,10 @@ person's computer, so search and person pickers answer at once.
 - **Limits.** The copy is removed after 14 days without use, and Profile
   settings has a "Clear saved data" button. See the privacy risk under
   [risks](#risks).
-- **Settings and filters.** The same storage holds each person's default
+- **Settings and filters.** The same storage holds each person's current
   team, their choice of split view or full width, and the filters they
   used last. These hold no information about other people. See
-  [default team and remembered filters](#default-team-and-remembered-filters).
+  [current team and remembered filters](#current-team-and-remembered-filters).
 
 #### Security
 
@@ -688,9 +923,26 @@ person's computer, so search and person pickers answer at once.
   SharePoint permissions still decide what each person can change.
 - The app sends requests only to the site it runs on, and to Microsoft
   Graph to read the group calendar and the signed-in person's own
-  calendar. It never changes either calendar.
+  calendar. It never changes either calendar. The one exception is an
+  event recording on YouTube, on the event screen only.
+- An event recording gets a preview only when its address is on
+  `youtube.com`, `youtu.be`, or `youtube-nocookie.com`. The app reads
+  the video's ID out of the address, checks that it has only letters,
+  digits, hyphens, and underscores, and builds the address of the
+  picture and of the player from that ID. It never puts the saved
+  address into the page as a frame. The player runs in a frame from
+  `youtube-nocookie.com`. The frame is limited so that it can play the
+  video and cannot open other pages or change the TrackMaster page.
+- "Update now" and "Refresh publications" add a row to a list. The app
+  never calls a flow, so no address or key of a flow is in the app's
+  code. The flow checks that a site owner created a request for a whole
+  contact type. See [update now](#update-now).
 - The browser console gets list names, row numbers, and error text. It
   never gets names, email addresses, or notes.
+- Hiding a field for a team tidies a form. It does not keep a value from
+  anyone, because SharePoint permissions are for a whole list. A form
+  with hidden fields has a "Show all fields" link. The current team
+  also changes no permission.
 - The app hides buttons a person cannot use, but SharePoint is what
   enforces permissions. A private saved view is hidden by the app only.
   See [saved views](#saved-views).
@@ -749,6 +1001,192 @@ SharePoint adds a new or changed row to its search results within a few
 minutes, and sometimes longer. The results screen says that a note saved
 in the last few minutes may not appear yet. SharePoint returns only the
 rows the person is allowed to read.
+
+#### People list
+
+The People list, the members of a group, and a mailing list start with
+the same nine columns (decision 114). The center's director asked for
+this short set. Every other field shows when the person is opened.
+
+| Column | What it shows | Comes from |
+|---|---|---|
+| Contact Name | The picture, the name, and the buttons of [the person menu](#the-person-menu) | `Title`, `ProfilePictureURL`, `TeamsAccount` |
+| Contact Type | The type's name in a colored label | `ContactType` |
+| Job Title | | `JobTitle` |
+| Department | The appointing department when the person has one, and otherwise the department | `AppointingDepartment`, `Department` |
+| School or Organization | The U-M school when the person has one, and otherwise the organization | `UmSchool`, `Organization` |
+| Job Rank | | `JobRank` |
+| Groups | The groups the person is in today | `tmGroupMemberships` |
+| Tags | | `tmTagLinks` |
+| Preferred Email | The address, as a link that starts an email | `PreferredEmail` |
+
+- **One column for two fields.** The current list has School Affiliation
+  and Company. The new lists have U-M School and Organization. In the
+  School or Organization column, a U-M person shows their school, such
+  as Medical School, and everyone else shows their organization, such as
+  a school district. The Department column works the same way, as the
+  current Contact Name column already does when the pointer is on a
+  picture.
+- **Other columns.** A Columns button adds and removes columns, and a
+  [saved view](#saved-views) keeps the choice. "Reset columns" brings
+  back the nine.
+- **Narrow windows.** When the window is too narrow for nine columns,
+  the list leaves columns out in this order: Tags, Groups, Job Rank,
+  School or Organization, Department, Preferred Email, Job Title. At 320
+  pixels wide, each person is a block with the name, the contact type,
+  and the job title. The narrow list of the [split view](#split-view)
+  shows the same three.
+- **Groups and Tags.** These are rows in other lists. The app reads them
+  for the people on the screen, with one request to each list for each
+  page of people. The list cannot be sorted by these two columns.
+  Filters on a group or a tag work as they do for
+  [mailing lists](#mailing-lists).
+- **Lists of people inside a record.** The participants of an event, the
+  contacts of an organization, and similar lists show Contact Name and
+  Contact Type with that list's own columns, such as Role, Registered,
+  and Attended.
+- **Organizations.** The Organizations list starts with Name,
+  Organization Type, Parent Organization, City, State/Province, and
+  Tags.
+- **Contact type colors.** The current Contact Type column gives each of
+  the 14 types a color. The app keeps them: Member with its icon, the
+  four U-M types in one color, and Other with its warning icon. Other is
+  the type a new person starts with. The label always has the type's
+  name as text, so color is never the only sign, and each color meets
+  the contrast rule under [accessibility](#accessibility).
+- **Inactive people.** An inactive person's name is gray and has the
+  word "Inactive" next to it. The current column crosses the name out,
+  which a screen reader does not announce.
+- **Pictures.** The saved picture, then the picture of the Teams
+  account, then the person's initials, by the rules in the
+  [data model](data-model.md#pictures-and-teams-chat).
+
+#### The person menu
+
+The current Contact Name column has buttons and a menu on every row. The
+app has them on every row of a list of people and at the top of the
+person screen (decision 117).
+
+| Today | In the app |
+|---|---|
+| Mail button | "Email". Starts an email to the Preferred Email. Grayed out, with the reason, when the person has no address. |
+| Teams button | "Chat in Teams". Grayed out when the person has no Teams account. |
+| Search button, which looks for the person's name in every list | Not needed. The person screen shows the person's consultations, events, emails, applications, and interactions in one place. |
+| Open | Choosing the row opens the person |
+| Edit | "Edit" |
+| Consultations, Email Tracker, and Events | The same three. Each one opens the person screen on that part of the person's history. The menu shows the dates of the last consultation and the last event, as today. |
+| Speaker's History, for speakers only | "Speaker history". Opens the person's events where their role is Speaker. |
+| Auto-Update Contact Info, which starts a flow | "Update now" (decision 115). See [update now](#update-now). |
+| Alert Me | Not kept (decision 125). Nobody uses it, and Microsoft's schedule removes SharePoint Alerts in July 2026. |
+| Version History | "Version history". Opens the side panel with who changed the person and when. |
+| Inactivate (Archive) | "Make inactive". The app asks first. Today one click changes the person. An inactive person has "Make active" instead. |
+| Microsoft 365 profile card, when the pointer is on the picture | The app's own small card with the name, the job rank or job title, and the department |
+
+- **Opening the menu.** A "More" button opens the menu, with the mouse,
+  the keyboard, or a touch. Today the menu opens when the pointer is on
+  it, which does not work with a keyboard or a touch screen.
+- **Other records.** Edit and Version history are in the same menu on
+  every other main record. Make inactive is there for a record whose
+  list has an Active box.
+
+#### Update now
+
+Today a person's row has "Auto-Update Contact Info". It starts flow 249,
+"TM: Update Contact Info Now", which fills in the person's details from
+Microsoft 365, when the person has an account, and from MCommunity. Flow
+303, "TM: Refresh Publications", is a second action, which fills in the
+person's publications from Michigan Experts. The app has one action for
+both, "Update now" (decision 115).
+
+The app cannot start a flow itself. See
+[findings](#findings-that-change-the-request). It adds one row to
+`tmAutomationRequests`, the list that the current TrackMaster already
+uses to ask a flow for work (decision 119). Flow 162 reads each new row.
+
+1. A person chooses "Update now" on a person. The app adds a request row
+   with that person and the type "Update one person".
+2. Within a few minutes, the flow does for that person what flows 249
+   and 303 do today: the details from Microsoft 365 and MCommunity
+   first, then the publications.
+   It leaves alone every field that is checked in the person's Locked
+   Fields.
+3. The flow sets the request's status to Running when it starts, and to
+   Finished or Failed when it stops. It writes what happened in Result,
+   such as "No Michigan Experts profile found."
+4. Until then, the person screen says when the update was asked for,
+   such as "Update requested at 2:14 PM". It checks the request again
+   while the screen is open, and reads the person again when the request
+   is finished.
+5. When a request for the same person is still waiting, the app says so
+   and adds no second one.
+6. When the status is Failed, the person screen shows the text in
+   Result.
+7. When a request is not finished after 30 minutes, the app says "This
+   update has not finished. Ask the TrackMaster administrator to check
+   the flow."
+
+**Publications for a contact type (decision 116).** The Publications
+screen has a "Refresh publications" button, for site owners only. The
+site owner picks a contact type, such as Member. The app says how many
+active people have that type and asks first, such as "Refresh
+publications for 312 members?" It then adds one request row with the
+type "Refresh publications for a contact type". The flow goes through
+those people. The request then shows on the
+[Automation requests](#automation-requests) screen.
+
+**Who can ask.** Anyone who can edit a person can choose "Update now",
+as today. The app shows "Refresh publications" to site owners only. A
+site member could still add such a row directly in SharePoint, so the
+flow checks that a site owner created the row before it works on a whole
+contact type.
+
+**What the list and the flows need.** The list changes are in
+`create-lists.js` and in the
+[data model](data-model.md#tmautomationrequests-automation-requests).
+Phase 1 puts the flow changes on the [flow impact page](flow-impact.md).
+
+| Where | Change |
+|---|---|
+| `tmAutomationRequests` | Two more options in Automation Type: "Update one person" and "Refresh publications for a contact type". One more status, Failed. Two new columns: Person, a lookup to tmPeople, and Result, where the flow writes what happened. The contact type goes in the Default Contact Type column the list already has. |
+| Flow 162 | Handles the two new types. Sets the status, and writes Result and the link to its run. Leaves a request alone when its status is Canceled. |
+| Flows 249 and 303 | Flow 162 calls their work. Neither needs a button on a row any longer. |
+| Columns that only the import flows used | The app's import screens replace those flows (decision 121). Phase 6 lists the request types and columns that nothing uses any longer. The administrator confirms the list, and the script then leaves them out. |
+
+Until the flows read the new lists, a request stays at Submitted. On the
+test site, phase 3 checks only that the app adds the right row.
+
+#### Automation requests
+
+The Automation requests screen, in Settings, shows the work that flows
+were asked to do (decision 120). It is for site owners.
+
+| Column | What it shows |
+|---|---|
+| Request | The type, such as "Update one person" |
+| About | The person, the contact type, or the group that the request is for |
+| Asked by, Asked at | Who added the request, and when |
+| Status | Submitted, Running, Finished, Failed, or Canceled, as text |
+| Result | What the flow wrote when it stopped |
+| Run | A link that opens the flow's run in Power Automate, when the flow saved one |
+
+- **Where the status comes from.** The flow writes it on the request
+  row, and the screen reads the row. The newest requests are first.
+- **While it is open.** The screen reads the list again every 30 seconds
+  while a request is Submitted or Running, and it has a Refresh button.
+  It tells a screen reader only when a status changes.
+- **Filters.** By status, by type, and by who asked.
+- **Canceling.** A site owner can cancel a request that is still
+  Submitted. The app sets its status to Canceled, and the flow leaves a
+  canceled request alone.
+- **A request that takes long.** A request that is Submitted or Running
+  for more than 30 minutes is marked "Taking longer than usual".
+- **The run in Power Automate.** When the site check in phase 1 finds
+  that the page can read a run from Power Automate, the screen also
+  shows the run's own state. Otherwise it shows the status on the row
+  only.
+- **Other flows later.** The screen lists every row of the list,
+  whatever its type. A flow that is asked through this list later shows
+  here with no change to the screen.
 
 #### Adding one person
 
@@ -937,26 +1375,91 @@ people. It is not a secret, because anyone who can open the list in
 SharePoint can read its rows. A saved view on People is also a mailing
 list: it always shows the people who match today.
 
-#### Default team and remembered filters
+#### Field settings
 
-**Default team (decision 104).** Profile settings has a Default team box.
+Every field of a form shows to every team to start with (decision 122).
+The Field settings screen, in Settings, is where a site owner changes
+that. It needs no code change, and nobody has to edit the
+`tmFieldSettings` list by hand.
 
+1. The site owner picks a form, such as Consultation.
+2. They pick who the change is for: every team, one team, one program
+   type, or one program.
+3. The screen lists the form's sections and fields in order, as they
+   show for that choice.
+4. For each field they choose Show, Hide, or Read only. A section has
+   the same three choices, which set every field in it at once.
+5. They can also change a field's label, its help text, its section, and
+   its place in the section, and mark it as required.
+6. "Preview" shows the form as that team sees it. Nothing is saved until
+   they choose Save.
+
+- **The app writes the rows.** It adds, changes, and removes the rows in
+  `tmFieldSettings`. Hiding a field from one team takes two rows in that
+  list: one that shows it to everyone and one that hides it from the
+  team. The screen writes both.
+- **Back to the start.** "Reset" removes the rows for the chosen form
+  and team, after asking, so every field shows again.
+- **Show all fields.** A form that has hidden fields has a "Show all
+  fields" link, so no value is out of reach. Hiding a field tidies a
+  form. It does not keep a value from a team.
+- **Fields that cannot be hidden.** A field that SharePoint requires,
+  such as the UniqName of a person, can be Show or Read only, not Hide.
+- **Fields that are never listed.** System Version, System Flow, and the
+  other columns that the app never shows (decision 123).
+- **New columns.** A column that the administrator adds to a list shows
+  on this screen in the section Other, and can be moved from there.
+- **Who can use it.** Site owners. The app hides the screen from
+  everyone else. A site member can still change the rows of
+  `tmFieldSettings` directly in SharePoint, because the list has the
+  site's permissions.
+
+#### Current team and remembered filters
+
+**Current team (decision 124).** A staff member who is on a team has a
+current team: the team they are working as at the moment. It replaces
+the default team of decision 104, which was a box in Profile settings.
+
+- **Where it is chosen.** The top right of every screen shows the
+  person's picture, their name, and the name of their current team.
+  Choosing the picture opens a menu. Its first entry, "Current team",
+  opens the list of the person's teams, with the current one marked.
+  Profile settings is the next entry. The menu works with the mouse,
+  the keyboard, and a touch.
 - **Choices.** Only the teams the person is a member, leader, or faculty
-  lead of. A person who is on no team has no default team.
-- **What it does.** Every team filter in the app starts on the default
-  team: on list screens, reports, to-dos, and the calendar. The person can
-  pick another team or "All teams" at any time. A person with no default
-  team starts on "All teams".
+  lead of. A person on one team sees that team and has nothing to
+  choose. A person on no team has no current team. A site owner can
+  choose any team, to see the app as that team sees it.
+- **What follows it.** The whole app:
+  - Every team filter starts on the current team: on list screens,
+    reports, to-dos, and the calendar. The person can still pick
+    another team or "All teams" on any screen. A person with no current
+    team starts on "All teams".
+  - A new consultation, interaction, or referral starts on the current
+    team.
+  - On a person and an organization, the current team decides which
+    fields show, once the managers have hidden any for a team. See
+    [field settings](#field-settings).
+- **Changing it.** The screen the person is on shows again for the new
+  team, and the team filter of every screen moves to the new team. The
+  other remembered filters stay. When a form has changes that are not
+  saved, the app asks before it changes the team.
 - **Where it is kept.** In the browser, in the same storage as the
   [saved data](#saved-data-in-the-browser), for the person who is signed
   in. It is not saved to SharePoint. The 14-day limit does not remove it.
-  "Clear saved data" does.
+  "Clear saved data" does. So the app opens on the team the person
+  chose last on that computer.
 - **When it is empty.** The app sets it to the person's
   [primary team](#primary-team) from their row in People. That happens
-  the first time the person opens the app on a computer, and again after
-  "Clear saved data".
-- **It only starts filters.** The default team does not change who gets
-  to-dos or messages. The primary team does that.
+  the first time the person opens the app on a computer, after "Clear
+  saved data", and when the person is no longer on the team they chose.
+- **Several windows.** The current team is one choice for the person,
+  not one for each window. Another open window shows the new team's
+  name at once, and follows it from the next screen the person opens
+  there.
+- **What it does not change.** Who gets to-dos, assignments, and the
+  daily summary. The primary team decides those. It also does not limit
+  what a person can open. SharePoint permissions decide that.
 
 **Remembered filters (decision 105).** Each screen that has filters
 remembers the ones the person used last, including a saved view they
@@ -968,7 +1471,7 @@ When a screen opens, the app uses the first of these that exists:
 1. The filters this window used on the screen before.
 2. The filters used last on the screen in any window, since the browser
    was opened.
-3. The screen's usual filters, with the team filter on the default team.
+3. The screen's usual filters, with the team filter on the current team.
 
 - **Reset.** Every screen with filters has a Reset button. It goes back
   to number 3 and removes what was remembered for that screen.
@@ -1005,11 +1508,12 @@ team of a person who is on a team.
   of at least one team. For everyone else the column is empty, and the
   person screen does not show it.
 - **Choices.** Only the teams that person is on.
-- **What it decides.** Who gets notifications and assignments. When
-  TrackMaster has to pick one team for a staff member, it picks this one:
-  the team that a new consultation or interaction starts on, and the team
-  that flow 260 returns as the person's main team. It also decides whose
-  daily summary lists a team to-do (decision 113). See [to-dos](#to-dos).
+- **What it decides.** Who gets notifications and assignments. When a
+  flow has to pick one team for a staff member, it picks this one, such
+  as the team that flow 260 returns as the person's main team. It also
+  decides whose daily summary lists a team to-do (decision 113). See
+  [to-dos](#to-dos). In the app, a new consultation or interaction
+  starts on the person's current team instead (decision 124).
 - **When a person joins a team.** Saving a team in the app sets Primary
   Team for each new member who has none. Flow 285 does the same when
   someone changes a team directly in the list.
@@ -1021,8 +1525,9 @@ team of a person who is on a team.
   and for a person on two teams the active team that comes first by
   name. The migration report lists every person on two teams, so the
   administrator can check them.
-- **Not the default team.** A person's default team starts from their
-  Primary Team, but changing one never changes the other.
+- **Not the current team.** A person's
+  [current team](#current-team-and-remembered-filters) starts from
+  their Primary Team, but changing one never changes the other.
 
 The column is in `create-lists.js` and in the
 [data model](data-model.md). Phase 1 updates the
@@ -1210,7 +1715,7 @@ Both lists are in `create-lists.js` and in the
 | End Date | `EndDate` | Date and time | | When a meeting or a call ended. Filled from the calendar. |
 | Details | `Details` | Note, plain text, unlimited length | | The notes, the email's current message, or the text of a dropped file. It holds about 64,000 characters. |
 | Logged By | `LoggedBy` | Lookup to tmPeople, indexed | Yes | Starts as the signed-in person |
-| Team | `Team` | Lookup to tmTeams | | Starts as the team of the person who logged it, when they are on one team |
+| Team | `Team` | Lookup to tmTeams | | Starts as the current team of the person who logged it |
 | List | `ListName` | Text | | The list of the record this interaction is about, such as `tmOrganizations`. Empty when it is about people only. |
 | Item ID | `ItemId` | Number, indexed | | The record's item ID in that list |
 | Pinned | `IsPinned` | Yes/No | | Only a note can be pinned. See [pinned notes](#pinned-notes). |
@@ -1440,7 +1945,7 @@ A referral records that one team sent a person to another team (decision
 "Add interaction", like Consultation. The referral form has the person,
 the team they are sent to, an optional assignee on that team, the reason,
 and a follow-up date that starts one week out. The sending team starts as
-the team of the person who logs it.
+the current team of the person who logs it.
 
 When the person saves, the app does two things:
 
@@ -1636,7 +2141,7 @@ Each report has a chart, a table with the same numbers, filters for year
 and team, and a download as an Excel file. The charts use the Apache
 ECharts library, with its screen reader descriptions and patterns turned
 on, so no chart depends on color alone. The team filter starts on the
-person's [default team](#default-team-and-remembered-filters).
+person's [current team](#current-team-and-remembered-filters).
 
 In full width, the Reports button in the sidebar opens a menu that lists
 the reports below. In split view, they are the list on the left
@@ -1757,7 +2262,7 @@ both only report what they would do unless they are told to save.
 - The scripts replace the migration console screen in the redesign
   overview. Phase 2 updates the migration plan to match.
 
-`create-lists.js` was updated on 2026-12-11 for decisions 60 to 113. It
+`create-lists.js` was updated on 2026-12-11 for decisions 60 to 125. It
 now creates 42 lists and the Record Files library. Since the version the
 administrator ran on 2026-12-08, it adds:
 
@@ -1771,6 +2276,7 @@ administrator ran on 2026-12-08, it adds:
 | `PrimaryTeam` on `tmPeople` | Decision 106 |
 | `MatchKey` on `tmConsultations` | Decisions 79 and 90 |
 | Indexes on `ConsultationDate` and `EventDate` | Decision 87 |
+| Person and Result on `tmAutomationRequests`, with two more request types and the status Failed | Decisions 119 and 120 |
 
 Run on a site that has the earlier lists, it adds only what is missing.
 The [migration scripts page](../migration/README.md) says how, and what
@@ -1784,17 +2290,17 @@ a short list for the administrator to try on the test site.
 | Phase | Name | What it adds | Done when |
 |---|---|---|---|
 | 0 | Plan and mockups | This page and the three mockups | A direction is chosen and the plan is approved |
-| 1 | Foundation | The entry point, the scripts that start the app, the style sheet in direction A, requests to SharePoint, the saved data in the browser, the sidebar and top bar, the Home screen, the search box, and the shared parts, including the side panel and the split view. Profile settings with the default team, and remembered filters. The build scripts, the three libraries with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. A run of the updated `create-lists.js` on the test site. Decisions 60 to 113 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, and reading the person's own calendar work. A local test page. | The app opens on the test site and finds a person by typing |
+| 1 | Foundation | The entry point, the scripts that start the app, the style sheet in direction A, requests to SharePoint, the saved data in the browser, the sidebar and top bar, the Home screen, the search box, and the shared parts, including the side panel and the split view. The table of lists and the table of screens, by the rules under [adding another process later](#adding-another-process-later). The menu under the person's picture, with the current team and Profile settings, and remembered filters. The build scripts, the three libraries with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. A run of the updated `create-lists.js` on the test site. Decisions 60 to 125 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, reading the person's own calendar, and reading a flow run from Power Automate work. A local test page. | The app opens on the test site and finds a person by typing |
 | 2 | Migration scripts | `extract.js` and `import.js`, the updated migration plan, attached files copied into the Record Files library, Primary Team for each person on a team, and the counts that prove nothing was lost | A test site has the migrated data and the counts match |
-| 3 | People and organizations | The People list with filters and saved views, the person screen with history, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role | A person can be found, read, added, and edited |
-| 4 | Consultations, interactions, and events | Their lists and forms, the "Add interaction" button with its eight types, referrals that close themselves and add a to-do, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and the files of every record in the Record Files library | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
-| 5 | Programs and Peer-to-Peer | Program tracking, steps, money, contacts by role, the Peer-to-Peer schools screen and school year screen, adding an application from a person and a school year from a school, and program setup | The Peer-to-Peer team can run a school year in the app |
-| 6 | Bulk entry, imports, and dropped files | Adding people in bulk, the import screen for pasted rows, CSV files, and Excel files, Zoom reports, grid entry, the list of email address endings, and dropping emails, calendar items, documents, and chats into an interaction, with the libraries this needs | A pasted list, an Excel file, and a Zoom report are added with no duplicates, and a dropped email becomes an interaction with the right people |
+| 3 | People and organizations | The People list with its nine starting columns, filters, and saved views. The person menu, with "Update now". The person screen with history, the person form in its starting sections, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role. | A person can be found, read, added, and edited, and "Update now" adds its request row |
+| 4 | Consultations, interactions, and events | Their lists, and their forms in the starting sections, with the preview of an event recording. The "Add interaction" button with its eight types, referrals that close themselves and add a to-do, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and the files of every record in the Record Files library | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
+| 5 | Programs and Peer-to-Peer | Program tracking, steps, money, contacts by role, the Peer-to-Peer schools screen and school year screen, adding an application from a person and a school year from a school, and program setup. The steps as a shared part, and the table of program types. | The Peer-to-Peer team can run a school year in the app. A made-up program type with its own steps, labels, and sidebar button works with no change to the shared files. |
+| 6 | Bulk entry, imports, and dropped files | Adding people in bulk, and the import screen for pasted rows, CSV files, and Excel files. These replace the flows that import people, events, and consultations (decision 121), and the Automation Requests columns that only those flows used leave `create-lists.js`. Zoom reports, grid entry, the list of email address endings, and dropping emails, calendar items, documents, and chats into an interaction, with the libraries this needs | A pasted list, an Excel file, and a Zoom report are added with no duplicates, and a dropped email becomes an interaction with the right people |
 | 7 | Lists, groups, mailing lists, and merging | List screens for the remaining lists, groups and communities, tags and research terms, mailing lists, the last contact filters, searching notes, and merging people | A mailing list can be built from a group, a tag, and a filter, and two made-up duplicates are merged with every row moved |
 | 8 | To-dos, reminders, and cleanup | The to-do count and screen, to-dos built from rules, the reminder rules screen, the Interaction follow-up rule, mentions that make to-dos, "Message in Teams", form review, the Cleanup screen, the monthly cleanup flow's description, and the daily summary's rule for team to-dos (decision 113) | A follow-up date produces a to-do for the right person, and the cleanup puts old rows in the recycle bin |
 | 9 | Reports | The reports listed above, and the Reports menu | Each report matches a hand count on the test site |
 | 10 | Calendar and files | The calendar with events from the Events list and, where the site has one, the group calendar, and the "Connect to Outlook" button. The Files screen, with the Share dialog and the Sync button. | The month, week, and year views match the Events list and the group calendar in Outlook, and a site with no group calendar shows its Events list only. A file is uploaded, renamed, shared, deleted, and restored, and the library syncs to a computer. |
-| 11 | Remaining screens and review | The email tracker, teams with Primary Team set for new members, field settings, usage and architecture pages, a full accessibility review, and removing the old People search pages | Every screen in the redesign overview exists and the review is clean |
+| 11 | Remaining screens and review | The email tracker, teams with Primary Team set for new members, the Field settings screen, "Refresh publications" for a contact type, the Automation requests screen, usage and architecture pages, a full accessibility review, and removing the old People search pages | Every screen in the redesign overview exists and the review is clean |
 | 12 | Go-live | The live migration on the current site and the cutover steps in the migration plan | The team works in the app on the current site |
 
 Phase 2 comes early on purpose (decision 64). Every later phase is easier
@@ -1825,7 +2331,7 @@ is the part with the most risk.
 - **Filters and windows.** With TrackMaster open in two windows, a filter
   changed in one window does not change the other. A new window starts
   with the filters used last. After the browser is closed and opened
-  again, every screen is back on the default team.
+  again, every screen is back on the current team.
 - **Files.** On the test site, a made-up file and folder are uploaded,
   renamed, moved, shared with a person inside U-M and with a made-up
   outside address, deleted, and restored from the recycle bin. A person
@@ -1838,6 +2344,32 @@ is the part with the most risk.
   recycle bin, and restoring both brings the file back on the record. A
   file name with characters that SharePoint does not allow is refused
   with a message that says which characters to remove.
+- **Current team.** A made-up person on two teams changes team in the
+  menu under their picture. The top bar shows the new team, every team
+  filter moves to it, and a new interaction starts on it. A person on one
+  team has nothing to choose. The menu works with the keyboard alone.
+- **Field settings.** A site owner hides a made-up section for one team.
+  A person whose current team is that team does not see the section, and
+  a person on another team does. "Show all fields" shows it again, and
+  Reset removes the rows. System Version and System Flow show nowhere.
+- **Automation requests.** A made-up request shows on the screen. When
+  its status is changed by hand in the list, as a flow would change it,
+  the screen shows the new status within a minute.
+- **Update now.** On the test site, "Update now" on a made-up person adds
+  one request row with that person. Choosing it again while the first
+  request is waiting adds no second row. A person who is not a site
+  owner sees no "Refresh publications" button.
+- **People list.** The nine starting columns show for a made-up U-M
+  person and a made-up school counselor, each with the right school or
+  organization. At 320 pixels wide, each person shows as a block. The
+  person menu opens and closes with the keyboard alone.
+- **Event recording.** A YouTube address shows a preview that plays. An
+  address on another site, and a YouTube address with other text where
+  the video's ID belongs, each show as a link only.
+- **Another program type.** A made-up program type with three steps is
+  added on the test site with a Program Type option, rows in Program
+  Steps and Field settings, and one entry in the table of program types.
+  Its screen, steps, and status work, and no shared file changed.
 - **Test site.** The administrator tries each phase on the test site with
   the list in that phase's commit. Anything that needs the real tenant,
   such as directory lookups and Microsoft Graph, can only be checked
@@ -1858,6 +2390,15 @@ is the part with the most risk.
 - **Flows.** Directory details from MCommunity, the daily message, and
   group updates still depend on the flows in the
   [flow impact page](flow-impact.md). The app does not replace them.
+- **Update now needs its flow.** "Update now" and "Refresh publications"
+  only add a request. When the flow is off or fails, nothing is updated.
+  The app says so after 30 minutes and names who to ask. A request takes
+  a few minutes, so "now" is not at once.
+- **Recordings on YouTube.** Showing a recording's preview asks YouTube
+  for a picture, and playing it loads YouTube's player in a frame. This
+  is the app's only request to a site outside Microsoft. It happens on
+  the event screen only, as it does in the current list. Ask the privacy
+  office if that needs review.
 - **Edits outside the app.** A change made directly in a SharePoint list
   skips the app's rules, as the redesign overview already says.
 - **Several rows in one save.** SharePoint saves one row at a time. A save
@@ -1920,6 +2461,9 @@ is the part with the most risk.
   Microsoft is moving people to the new Outlook, which is reported not to
   accept the link. The button then does nothing useful for those people,
   and the calendar in the app is how they see the events.
+- **Current team.** A person on two teams can forget which team they
+  chose and think rows or fields are missing. The top bar always shows
+  the team's name, and a form with hidden fields has "Show all fields".
 - **Remembered filters.** A person can forget that a filter is still on
   and think rows are missing. Every screen says in text which filters are
   on, next to the Reset button.
@@ -1932,7 +2476,7 @@ is the part with the most risk.
 
 ### Open questions
 
-Every earlier open question is now a decision, from 64 to 113. Three
+Every earlier open question is now a decision, from 64 to 125. Three
 remain. None of them blocks phase 1.
 
 1. **Tabulator on list screens.** Use Tabulator only for grid entry and
@@ -1961,10 +2505,12 @@ remain. None of them blocks phase 1.
 ### Conclusion
 
 The direction is chosen, and the two questions about the files of a
-record and team to-dos are answered. The next step is to approve the
-plan. Phase 1 then starts with the entry point, the build scripts, the
-style sheet in direction A, and the site check. Before that, the
-administrator can run the updated `create-lists.js` on the test site.
+record and team to-dos are answered. The current forms and column
+formatting are checked against the new lists, and no field is missing.
+The next step is to approve the plan.
+Phase 1 then starts with the entry point, the build scripts, the style
+sheet in direction A, and the site check. Before that, the administrator
+can run the updated `create-lists.js` on the test site.
 Read the [mockups page](app-mockups/README.md) next.
 
 ### Additional resources
@@ -1976,6 +2522,8 @@ Read the [mockups page](app-mockups/README.md) next.
 - [Migration scripts](../migration/README.md)
 - [Power Automate flow impact](flow-impact.md)
 - [WCAG 2.2 quick reference](https://www.w3.org/WAI/WCAG22/quickref/)
+- [Column formatting: a button that starts a flow](https://learn.microsoft.com/sharepoint/dev/declarative-customization/formatting-advanced#create-a-button-to-launch-a-flow)
+- [Microsoft's notice that SharePoint Alerts are removed in July 2026](https://learn.microsoft.com/troubleshoot/sharepoint/sites/no-alert-notifications)
 - [SharePoint REST service](https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/get-to-know-the-sharepoint-rest-service)
 - [Working with folders and files with REST](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/working-with-folders-and-files-with-rest)
 - [Work with user profiles in SharePoint](https://learn.microsoft.com/sharepoint/dev/general-development/work-with-user-profiles-in-sharepoint)
