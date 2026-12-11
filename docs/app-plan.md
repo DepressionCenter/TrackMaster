@@ -1292,9 +1292,24 @@ Site owners and team leaders can merge two people who are the same person
    The person merging picks which one to keep, usually the older one, and
    which value to keep for each detail that differs. An empty detail takes
    the other person's value.
-3. **Move the rows.** The app finds every lookup to `tmPeople` in every
+3. **Find the rows.** The app finds every lookup to `tmPeople` in every
    `tm` list from the lists' own column settings, so a lookup column added
-   later is included. It moves each row that points to the other person
+   later is included. It lists each row that points to the other person,
+   and each repeated row of step 6, and changes nothing yet.
+4. **Save the merge record.** Before it changes anything, the app adds
+   a note to the kept person that says "Merge with Jordan Example,
+   person 512, in progress." The note holds what the merge needs to
+   finish and what a site owner needs to undo it:
+   - every detail of the other person, as it was
+   - the value chosen for each detail
+   - every row the merge is going to move or remove, by list and item ID
+
+   The note's Match Key is `Merge:` and the item IDs of the two people,
+   so the app can find it again. When the list of rows is longer than a
+   note holds, the app saves it as a text file in the
+   [files of the kept person](#files-of-a-record), and the note links to
+   the file.
+5. **Move the rows.** The app moves each listed row
    to the kept person: email addresses, organization roles, group
    memberships, event participants, email recipients, people on
    interactions, applications and their contacts, consultations,
@@ -1304,23 +1319,39 @@ Site owners and team leaders can merge two people who are the same person
    [files of the person](#files-of-a-record). In a column that holds
    several people, such as Attendees, the app puts the kept person in
    place of the other one and lists nobody twice.
-4. **Repeated rows.** When both people were in the same group or at the
+6. **Repeated rows.** When both people were in the same group or at the
    same event, the app keeps one row. For an event, the kept row is marked
    registered or attended when either row was.
-5. **Finish.** The app removes the other person, which puts that row in
-   the recycle bin, and then saves the kept person's details. The order
+7. **Finish.** The app removes the other person, which puts that row in
+   the recycle bin, and then saves the kept person's details from the
+   merge record. The order
    matters because a uniqname can belong to one person only, so the kept
    person can take the other person's uniqname only after the other row
    is gone.
-6. **Record the merge.** The app adds a note to the kept person, such as
-   "Merged with Jordan Example, person 512, on 2026-12-10 by Sam Example."
-   The note lists every row the merge moved, by list and item ID, so a
-   site owner can undo the merge by hand.
+8. **Close the merge record.** The app changes the note to say that the
+   merge is done, such as "Merged with Jordan Example, person 512, on
+   2026-12-10 by Sam Example." The note keeps the list of rows and the
+   other person's details, so a site owner can undo the merge by hand.
 
-A merge saves many rows and can stop partway. Running it again finishes
-the job, because the app moves only the rows that still point to the other
-person. Flows that run when a row changes run for each moved row, and
-phase 7 lists which flows those are.
+A merge saves many rows and can stop partway, for example when the
+browser closes.
+
+- **What the person sees.** The note still says "in progress". The kept
+  person's screen then says "A merge with Jordan Example did not
+  finish" and has a "Finish merge" button, for site owners and team
+  leaders. The Records to fix report lists every merge that did not
+  finish.
+- **Finishing.** The app reads the merge record. It moves the listed
+  rows that still point to the other person, and any row that came to
+  point to that person since, which it adds to the record. It then does
+  steps 6 to 8. It needs neither the other person's row nor the choices
+  again, so it can finish even when the other person was already
+  removed.
+- **One merge at a time.** The app starts no second merge for a person
+  who has one in progress.
+
+Flows that run when a row changes run for each moved row, and phase 7
+lists which flows those are.
 
 #### Imports and Zoom reports
 
@@ -1721,7 +1752,7 @@ Both lists are in `create-lists.js` and in the
 | Pinned | `IsPinned` | Yes/No | | Only a note can be pinned. See [pinned notes](#pinned-notes). |
 | Follow Up Date | `FollowUpDate` | Date | | |
 | Source | `Source` | Choice: TrackMaster app, Shared mailbox, Migration; default TrackMaster app | Yes | How the row was added |
-| Match Key | `MatchKey` | Text, indexed | | `Email:` and the email's message ID, or `Meeting:` and the meeting's Outlook ID. The app and the flow use it to find an email or a meeting that was already logged. An ID longer than the column allows is saved as its SHA-256 hash. |
+| Match Key | `MatchKey` | Text, indexed | | `Email:` and the email's message ID, `Meeting:` and the meeting's [shared meeting ID](#the-calendar-button), or `Merge:` and the item IDs of the [two people merged](#merging-people). The app and the flow use it to find an email, a meeting, or a merge that was already logged. An ID longer than the column allows is saved as its SHA-256 hash. |
 | Tags, LegacyKey | | | | |
 
 `tmInteractionPeople` has one row for each person on an interaction:
@@ -1844,6 +1875,22 @@ already logged the same meeting, the app says who and offers to open it.
 
 To find a meeting that was logged as a consultation, `tmConsultations`
 has a Match Key column, the same as the one on `tmInteractions`.
+
+- **Which ID the match key holds.** `Meeting:` and the meeting's
+  `iCalUId`, which this plan calls the shared meeting ID. Microsoft
+  Graph gives every meeting two IDs. The `id` is different on each
+  attendee's calendar, so it cannot show that someone else logged the
+  meeting. The `iCalUId` is the same on every attendee's calendar, and
+  each meeting of a repeating series has its own.
+- **A dropped calendar item.** An `.ics` file of a single meeting has
+  the shared meeting ID in its `UID` line, and the app uses it. For one
+  meeting of a repeating series, the file has the ID of the whole
+  series. So the app looks for a meeting with that start time in the
+  person's own calendar and uses the ID from there. It does the same
+  for a `.msg` file. When it finds no such meeting, it saves no match
+  key and tells the person "TrackMaster could not check whether
+  someone already logged this meeting." Phase 6 tests both kinds of
+  file.
 
 The app reads the calendar through Microsoft Graph with the same token as
 the group calendar, so the same risk applies. The administrator tested it
@@ -2165,7 +2212,7 @@ feature, probably by connecting DataLaVista, another center project
 | Open and overdue to-dos by team | | `tmTodos` |
 | Interactions by type, by team, and by month | | `tmInteractions` |
 | Referrals by sending and receiving team, by year, with what happened next | Yes | `tmReferrals`, `tmGroupMemberships`, `tmConsultations`, `tmEventParticipants` |
-| Records to fix: people with no email address or no organization, and likely duplicates with a link to [merge them](#merging-people) | | `tmPeople`, `tmPersonEmails` |
+| Records to fix: people with no email address or no organization, likely duplicates with a link to [merge them](#merging-people), and merges that did not finish | | `tmPeople`, `tmPersonEmails`, `tmInteractions` |
 
 #### Calendar
 
@@ -2325,7 +2372,10 @@ is the part with the most risk.
   no text, and an empty Word file.
 - **Merging and cleanup.** On the test site, two made-up people who share
   a group, an event, a consultation, and an interaction are merged. The
-  number of rows for each person is counted before and after. A cleanup
+  number of rows for each person is counted before and after. A second
+  merge is stopped on purpose after some rows moved, and again after
+  the other person was removed. "Finish merge" completes it each time,
+  and the note lists every row that moved. A cleanup
   rule is run on made-up interactions with dates on both sides of the
   limit, and the removed rows are restored from the recycle bin.
 - **Filters and windows.** With TrackMaster open in two windows, a filter
@@ -2529,6 +2579,7 @@ Read the [mockups page](app-mockups/README.md) next.
 - [Work with user profiles in SharePoint](https://learn.microsoft.com/sharepoint/dev/general-development/work-with-user-profiles-in-sharepoint)
 - [Microsoft Graph: list the events of a group calendar](https://learn.microsoft.com/graph/api/group-list-calendarview?view=graph-rest-1.0)
 - [Microsoft Graph: list the events of a person's calendar](https://learn.microsoft.com/graph/api/user-list-calendarview?view=graph-rest-1.0)
+- [Microsoft Graph: the two IDs of a meeting, `id` and `iCalUId`](https://learn.microsoft.com/graph/api/resources/event?view=graph-rest-1.0#properties)
 - [OneNote (Business) connector for Power Automate](https://learn.microsoft.com/connectors/onenote/)
 - [Teams link that starts a chat with a draft message](https://learn.microsoft.com/microsoftteams/platform/concepts/build-and-test/deep-link-teams#deep-link-to-start-a-new-chat)
 - [Restore deleted items from the site collection recycle bin](https://learn.microsoft.com/sharepoint/restore-deleted-items-from-site-collection-recycle-bin)

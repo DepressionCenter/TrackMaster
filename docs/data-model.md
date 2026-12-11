@@ -1054,7 +1054,7 @@ Source: `Engagement History` (265 rows).
 | Assignee | `Assignee` | Lookup to tmPeople | | same | The staff member leading the consultation. Today a Person column. |
 | Related Email Outreach | `RelatedEmails` | Lookup to tmEmailTracker, multi | | `RelatedEmail` | |
 | Referral Source | `ReferralSource` | Text | | same | |
-| Match Key | `MatchKey` | Text, indexed | | new | `Meeting:` and the meeting's Outlook ID, when the consultation was filled in from a calendar. The app uses it to find a meeting that was already logged. Not shown on forms. |
+| Match Key | `MatchKey` | Text, indexed | | new | `Meeting:` and the meeting's `iCalUId`, when the consultation was filled in from a calendar. Microsoft Graph gives that ID the same value on every attendee's calendar, and each meeting of a repeating series has its own. The app uses it to find a meeting that anyone already logged. Not shown on forms. |
 | Research taxonomy, Tags, Notes, SysVersion, SysFlow, LegacyKey | | | | | |
 
 Dropped: the seven projected columns.
@@ -1371,7 +1371,7 @@ row.
 | Pinned | `IsPinned` | Yes/No | | Only a note can be pinned |
 | Follow Up Date | `FollowUpDate` | Date | | |
 | Source | `Source` | Choice: TrackMaster app, Shared mailbox, Migration; default TrackMaster app | Yes | How the row was added |
-| Match Key | `MatchKey` | Text, indexed | | `Email:` and the email's message ID, or `Meeting:` and the meeting's Outlook ID. The app and the flow use it to find an email or a meeting that was already logged. An ID longer than the column allows is saved as its SHA-256 hash. Not shown on forms. |
+| Match Key | `MatchKey` | Text, indexed | | `Email:` and the email's message ID, `Meeting:` and the meeting's `iCalUId`, as on `tmConsultations`, or `Merge:` and the item IDs of the two people in a [merge](app-plan.md#merging-people). The app and the flow use it to find an email, a meeting, or a merge that was already logged. An ID longer than the column allows is saved as its SHA-256 hash. Not shown on forms. |
 | Tags, LegacyKey | | | | |
 
 Lookup budget: two lookup columns, four with Created By and Modified By.

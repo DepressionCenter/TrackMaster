@@ -742,7 +742,8 @@
                 multiLookup('RelatedEmails', 'Related Email Outreach', 'tmEmailTracker'),
                 text('ReferralSource', 'Referral Source'),
                 text('MatchKey', 'Match Key', { indexed: true, view: false,
-                    desc: 'Meeting: and the meeting\'s Outlook ID. Used to find a meeting that was already logged.' }),
+                    desc: 'Meeting: and the meeting\'s iCalUId, which is the same on every attendee\'s calendar. ' +
+                        'Used to find a meeting that was already logged.' }),
                 notes({ rich: true, lines: 10 })
             ].concat(systemColumns())
         },
@@ -912,7 +913,8 @@
                 choice('Source', 'Source', ['TrackMaster app', 'Shared mailbox', 'Migration'],
                     { required: true, def: 'TrackMaster app', desc: 'How the row was added.' }),
                 text('MatchKey', 'Match Key', { indexed: true, view: false,
-                    desc: 'Email: and the email\'s message ID, or Meeting: and the meeting\'s Outlook ID. Used to find an email or a meeting that was already logged.' })
+                    desc: 'Email: and the email\'s message ID, Meeting: and the meeting\'s iCalUId, or Merge: and the item IDs of ' +
+                        'the two people merged. Used to find an email, a meeting, or a merge that was already logged.' })
             ]
         },
         {
