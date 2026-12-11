@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/app-plan.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-08
-Last Modified: 2026-12-10
+Last Modified: 2026-12-11
 Summary: Plan for building the TrackMaster app and the two migration scripts, in phases, with the decisions, risks, and open questions.
 Notes: See README file for documentation and full license information.
 
@@ -30,8 +30,8 @@ work.
 
 | Item | State |
 |---|---|
-| Design direction | The administrator and the managers are choosing between the three [mockups](app-mockups/README.md). Direction B is the likely choice. |
-| This plan | Waiting for approval. Decisions 60 to 97 are confirmed. Three questions are still open, and none of them blocks the choice of a direction. |
+| Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
+| This plan | Waiting for approval. Decisions 60 to 111 are confirmed. Five questions are still open, and none of them blocks phase 1. |
 | Code | Not started. The only files so far are this plan and the mockups. |
 
 Work happens on the branch `feature/trackmaster-app`, with one commit for
@@ -182,6 +182,61 @@ interaction. Decisions 96 and 97 change how referrals work.
     creates a referral for each form that asks for membership, retires. A
     membership request reaches the team through the form's review to-do.
 
+### Decisions confirmed on 2026-12-11
+
+The administrator confirmed these after showing the mockups to their
+manager. Decisions 99 to 103 and 111 choose the design. Decisions 104 to
+106 are
+about teams and filters. Decisions 107 to 109 add a Files screen for the
+site's document libraries.
+
+98. The migration sets every referral to Completed, including the ones
+    that are open today, and adds no to-dos for them.
+99. The app is built in direction A, Workspace: a sidebar on the left with
+    the main sections as buttons that are always visible. Decisions 100 to
+    103 change parts of it. See [design direction](#design-directions).
+100. The sidebar has Home, People, Peer-to-Peer, Consultations, Events,
+     Programs, Calendar, Files, Reports, and More. Settings, for site
+     owners, replaces "Add people" at the bottom. See
+     [navigation](#navigation).
+101. A main record, such as one consultation, opens as a full page. A
+     screen that is related to the record you are looking at opens in a
+     side panel, and so do properties and similar details. Adding
+     something opens a dialog. See [how screens open](#how-screens-open).
+102. List screens have a split view, with the list on the left and the
+     chosen row on the right, as in direction C. Each person chooses split
+     view or full width. The list on the left has a box that filters as
+     you type, and it can be collapsed. See [split view](#split-view).
+103. In full width, the Reports button opens a menu that lists every
+     report. In split view, the reports are the list on the left.
+104. Each staff member chooses a default team in Profile settings, from
+     the teams they are a member, leader, or faculty lead of. Every team
+     filter starts on that team, and the person can change it or show all
+     teams. The choice is kept in the browser. See
+     [default team and remembered filters](#default-team-and-remembered-filters).
+105. Each screen remembers the filters a person used last, and applies
+     them again when the person comes back, until they reset them or
+     close the browser. This also works with TrackMaster open in several
+     windows.
+106. People keeps the Primary Team Engagement column, renamed Primary
+     Team. It is filled only for people who are on a team, and it decides
+     who gets notifications and assignments. It can be a different team
+     from the person's default team. See [primary team](#primary-team).
+107. A Files screen shows the site's Documents library, to browse, add,
+     open, edit, rename, move, and delete files and folders. A person can
+     switch to any other document library on the site that they have
+     permission to open. See [files screen](#files-screen).
+108. Sharing a file or folder uses SharePoint's own Share dialog, so
+     sharing with people outside U-M follows the site's sharing settings.
+109. The Files screen has a Sync button that does what SharePoint's own
+     Sync button does. The calendar has a "Connect to Outlook" button that
+     does what the classic calendar's button does.
+110. A way for people to build their own reports is a later feature,
+     probably by connecting DataLaVista, another center project.
+111. The Home screen is the one from direction B: a greeting, a large
+     search box, the person's to-dos, the people they worked with
+     recently, and shortcuts. See [home](#home).
+
 ### Findings that change the request
 
 These came up while reading the current code and flows. Each one changes
@@ -241,6 +296,24 @@ how part of the request is built.
   or OneNote (`Mail.Read`, `Chat.Read`, and `Notes.Read`). So emails and
   chats come into the app when a person drops or pastes them, or later
   through a flow, and a consultation's OneNote notebook stays a link.
+- **The Sync button.** Microsoft documents the link that starts the
+  OneDrive sync app for a library, so the app can build the same link as
+  SharePoint's own Sync button. See [files screen](#files-screen).
+- **The Share dialog.** Microsoft has no documented way for a script to
+  open SharePoint's Share dialog. The dialog is a page of the site,
+  `/_layouts/15/sharedialog.aspx`, and an open-source set of SharePoint
+  controls shows that page inside a frame. The app does the same. It is
+  not a documented interface, so phase 10 checks it on the real site and
+  the screen always has "Open in SharePoint" as another way to share.
+- **Connect to Outlook.** The classic calendar's button opens a link that
+  only classic Outlook for Windows understands. Reports from other
+  organizations say the new Outlook for Windows, Outlook on the web, and
+  Outlook for Mac do not accept it. Phase 10 checks this on the center's
+  computers. See [calendar](#calendar).
+- **Primary Team Engagement.** The data model drops this column, because
+  it tried to say which one team works with each of 858 people. Decision
+  106 keeps the column for a narrower purpose: the main team of a staff
+  member. See [primary team](#primary-team).
 
 ### Coverage of the request
 
@@ -249,13 +322,18 @@ how part of the request is built.
 | One short entry point and `trackmaster.js`, more scripts if needed, styles added by the script | 1 | See [files](#files) |
 | Centered on people, and on schools for Peer-to-Peer | 3, 5 | Home opens on a people search |
 | Find someone by name, email, job title, department, or organization, and see their history | 3 | Search runs on saved People data, so it answers as you type |
-| Professional, CRM-like, lighter U-M look, easy to use | 0, 1 | Three mockups to choose from |
+| Professional, CRM-like, lighter U-M look, easy to use | 0, 1 | Direction A was chosen from three mockups (decision 99) |
+| The main sections as buttons that are always visible, with Peer-to-Peer as one of them | 1 | See [navigation](#navigation) |
+| Split view or full width, chosen by each person | 1, 3 | See [split view](#split-view) |
+| A default team that every team filter starts on, and filters that are remembered | 1 | See [default team and remembered filters](#default-team-and-remembered-filters) |
+| A primary team for each staff member | 1, 2, 11 | See [primary team](#primary-team) |
 | Accessible | Every phase | See [accessibility](#accessibility) |
 | Add people in bulk from a pasted spreadsheet, with no duplicates | 6 | Compares uniqnames and every email address |
 | Import Zoom attendance into an event | 6 | CSV file, Excel file, or pasted rows |
 | Import lists of events, consultations, and more | 6 | One import screen with a setup for each list. CSV files, Excel files, or pasted rows. |
 | List screens with custom filters and views that can be saved | 3, 7 | `tmSavedViews` |
 | Built-in reports | 9 | See [reports](#reports) |
+| Reports that people build themselves | Later | Probably by connecting DataLaVista (decision 110) |
 | Add a person while entering a consultation, event, or program | 4 | Every person picker has "Add a person" |
 | Add a person with only a uniqname, then fill in details | 3 | See [adding one person](#adding-one-person) |
 | Lists of people for mass email, from groups, tags, and filters | 7 | Copy addresses, download, or save as a group |
@@ -279,11 +357,14 @@ how part of the request is built.
 | Suggest a school or organization from an outside email address | 3 | The person can decline any or all |
 | Very easy Peer-to-Peer screens | 5 | Tested with the people who use them |
 | Add, open, and download attachments | 4 | On every record screen |
+| Browse, manage, open, edit, delete, and share the files and folders of the site's document libraries | 10 | See [files screen](#files-screen) |
+| Sync the library you are looking at to your computer | 10 | The same link as SharePoint's own Sync button (decision 109) |
 | Saved copy of Teams and People, refreshed at least twice a day | 1 | See [saved data in the browser](#saved-data-in-the-browser) |
 | Read the latest version before editing | 1 | And warn when someone else saved first |
 | Spreadsheet-style entry | 6 | New rows only, with review (decision 63) |
 | Calendar in month, week, and year views with program and team filters | 10 | The Events calendar list |
 | Group calendar | 10 | Its events show in the same calendar, read only, with a link to open each one in Outlook (decision 71) |
+| Sync the calendar to Outlook | 10 | "Connect to Outlook", for classic Outlook for Windows (decision 109) |
 | Notices about pending to-dos, and a way to manage them | 8 | Count in the navigation and a to-dos screen |
 | Script that reads the current data, and script that fills the new lists | 2 | See [migration scripts](#migration-scripts) |
 
@@ -301,9 +382,96 @@ to-dos, and reports.
 | B: Search and timeline | Top bar, a large search box, one history of each person from newest to oldest, large cards | People who are not technical, and looking someone up quickly |
 | C: Split view | A list on the left and the chosen row on the right, as in Outlook | Working through many people or schools in a row |
 
-The chosen direction decides the style sheet and the shared parts built in
-phase 1. Parts of two directions can be combined, such as the sidebar of A
-with the history of B.
+The administrator chose direction A on 2026-12-11 (decision 99), with the
+changes below. Two parts come from the other directions: the split view
+from C and the Home screen from B. The direction decides the style sheet
+and the shared parts built in phase 1. The mockup of direction A does not
+show these changes yet.
+
+#### Home
+
+Home is the screen from direction B (decision 111), inside the sidebar
+and top bar of direction A. From top to bottom it has:
+
+1. Today's date and a greeting with the person's first name.
+2. A large search box, labeled "Find a person by name, uniqname, email,
+   job title, department, or organization". The results show under it as
+   the person types.
+3. Two cards side by side: "Your to-dos", with the first five and a link
+   to all of them, and "People you worked with recently".
+4. Shortcuts: "Add a person", "Add interaction", and "Peer-to-Peer
+   schools". The mockup says "Add a consultation". Decision 76 changed
+   that button to "Add interaction".
+
+The search box at the top of every other screen is not repeated on Home,
+because Home has the large one.
+
+#### Navigation
+
+Every main section is a button that is always visible, so nobody has to
+look through menus for it (decision 100).
+
+| Place | What is there |
+|---|---|
+| Sidebar on the left | Home, People, Peer-to-Peer, Consultations, Events, Programs, Calendar, Files, Reports, and More. Each one is a button with an icon and its name. |
+| Bottom of the sidebar | Settings, for site owners only. It replaces "Add people". |
+| Top of every screen | The search box, an "Add" button, To-dos with the number that are open, My meetings, and the person's name, which opens Profile settings |
+| "Add" button | A person, an interaction, an event, or people in bulk |
+| More | Records: Organizations, Referrals, Publications, Email tracker, Form review, and Groups and communities. Bulk entry: Add people in bulk, Import, and Grid entry. |
+| Settings | Teams, Field settings, Reminder rules, Cleanup, Research terms and tags, Email address endings, and Site check |
+| Profile settings | The person's default team, split view or full width, and "Clear saved data" |
+
+- **Two kinds of settings.** Settings is for the people who run the site.
+  Profile settings is each person's own choices. The app hides Settings
+  from everyone who is not a site owner, and SharePoint permissions still
+  decide what a person can change.
+- **Collapsing the sidebar.** A button makes the sidebar narrow, with the
+  icons only. Each icon keeps its name for screen readers and shows it
+  when the pointer or the keyboard focus is on it.
+- **Reports.** In full width, the Reports button opens a menu that lists
+  every report, so a person goes straight to the one they want
+  (decision 103).
+- **Small screens.** At 320 pixels wide, or at 200% text size, the sidebar
+  becomes one Menu button that opens the same list.
+
+#### How screens open
+
+| What a person opens | How it opens | Examples |
+|---|---|---|
+| A main record | A full page with its own address | A person, an organization, a consultation, an event, a program, a cycle, an application, a school year |
+| Something related to the record on the screen | A side panel on the right. The record stays on the screen behind it. | An interaction in a person's history, a participant of an event, a step of an application, the record a to-do is about |
+| Properties and similar details | The same side panel | The details and versions of a file, who changed a record and when, the settings of a saved view |
+| Adding something | A dialog | Add a person, an interaction, a consultation, an event, or a to-do |
+
+- A side panel that shows a main record has an "Open full page" link.
+- The side panel is part of the address, so the browser's Back button
+  closes it and a link to it can be sent to a colleague.
+- The side panel takes the keyboard focus when it opens, closes with the
+  Escape key, and puts the focus back on the button or link that opened
+  it. On a narrow window it covers the whole screen.
+- Editing a main record happens on its own page.
+
+#### Split view
+
+A list screen can show in two ways (decision 102). A button on every list
+screen switches between them, and so does Profile settings. The choice is
+kept in the browser with the person's other
+[settings](#default-team-and-remembered-filters).
+
+| | Full width | Split view |
+|---|---|---|
+| The list | A table across the whole screen | A narrow list on the left |
+| Choosing a row | Opens the record as a full page | Shows the record on the right, with an "Open full page" link |
+| Filters | All of them above the table | A box above the list that filters as you type, with the other filters behind a Filters button |
+| Reports | Chosen from the Reports menu | Listed on the left, with the chosen report on the right |
+
+- **Collapsing the list.** A button hides the list on the left, so the
+  record has the whole width, and shows it again.
+- **Narrow windows.** When the window is too narrow for both parts, the
+  screen shows the list, and choosing a row opens the record as a full
+  page.
+- **Keyboard.** The Up and Down arrow keys move through the list, and
+  nothing needs dragging.
 
 ### Architecture
 
@@ -341,7 +509,7 @@ next to it. The page never refers to any other script (decision 73).
 | `src/app/trackmaster.js` | The entry point. Starts the app, adds the style sheets, loads each library when a screen first needs it, and says which file is missing when one does not load. The build puts the files below inside it. |
 | `src/app/parts/core.js` | Site address, requests to SharePoint, waiting and trying again when SharePoint is busy, dates, and safe text |
 | `src/app/parts/data.js` | Lists and columns, reading and saving rows, field settings, saved views, and the saved data in the browser |
-| `src/app/parts/ui.js` | Shared parts: tables, filters, forms, the person picker, dialogs, messages, and charts |
+| `src/app/parts/ui.js` | Shared parts: the sidebar, the side panel, the split view, tables, filters, forms, the person picker, dialogs, messages, charts, and Profile settings |
 | `src/app/parts/people.js` | Home, People, the person screen, adding a person, and organizations |
 | `src/app/parts/activity.js` | Consultations, interactions, events, the email tracker, and form review |
 | `src/app/parts/programs.js` | Program tracking, Peer-to-Peer, and program setup |
@@ -349,6 +517,7 @@ next to it. The page never refers to any other script (decision 73).
 | `src/app/parts/todos.js` | To-dos and reminder rules |
 | `src/app/parts/reports.js` | Reports |
 | `src/app/parts/calendar.js` | The calendar, with events from the Events list and the group calendar |
+| `src/app/parts/files.js` | The Files screen for the site's document libraries |
 | `src/app/parts/admin.js` | Other lists, groups, teams, tags, field settings, merging people, cleanup rules, and the site check |
 | `src/app/trackmaster.css` | All of the app's own styles |
 | `src/lib/` | The library files, their license texts, and `sha256sums.txt` |
@@ -464,9 +633,13 @@ person's computer, so search and person pickers answer at once.
   that row from SharePoint again. When the person saves and someone else
   saved the same row in between, the app shows both versions and asks
   which values to keep.
-- **Limits.** The copy is removed after 14 days without use, and Settings
-  has a "Clear saved data" button. See the privacy risk under
+- **Limits.** The copy is removed after 14 days without use, and Profile
+  settings has a "Clear saved data" button. See the privacy risk under
   [risks](#risks).
+- **Settings and filters.** The same storage holds each person's default
+  team, their choice of split view or full width, and the filters they
+  used last. These hold no information about other people. See
+  [default team and remembered filters](#default-team-and-remembered-filters).
 
 #### Security
 
@@ -475,9 +648,19 @@ person's computer, so search and person pickers answer at once.
   `@` with an apostrophe, so a spreadsheet does not run it as a formula.
   A downloaded Excel file stores every such cell as text.
 - A file that a person picks or drops is read in the browser. It is never
-  uploaded anywhere except as rows in the lists or as a file attached to a
-  row. The app reads only the cell values of an Excel file, not its
-  formulas or macros.
+  uploaded anywhere except as rows in the lists, as a file attached to a
+  row, or, on the Files screen, as a file in the library the person is
+  looking at. The app reads only the cell values of an Excel file, not
+  its formulas or macros.
+- The Files screen shows file and folder names as text. It never shows
+  what is inside a file. Opening a file hands it to Office or to a new
+  browser tab.
+- The Share dialog is a page of the same site, shown in a frame. The app
+  listens only to messages that come from the site's own address, and it
+  uses them only to resize and close the frame.
+- The Sync and "Connect to Outlook" buttons open a link to a program on
+  the person's computer. The app builds each link from the site's own
+  addresses and list numbers, never from text that a person typed.
 - Text from a dropped email, chat, or document is saved as plain text and
   shown as text. The app never shows an email's own formatting or
   pictures, and never opens its links.
@@ -486,9 +669,9 @@ person's computer, so search and person pickers answer at once.
   and marks the matching words itself.
 - The "Message in Teams" draft has the subject and a link only, never the
   details, so the text of a note is not copied into Teams.
-- Merging people and the Cleanup screen are hidden from everyone except
-  site owners, and team leaders for merging. SharePoint permissions still
-  decide what each person can change.
+- Merging people, the Cleanup screen, and the rest of Settings are hidden
+  from everyone except site owners, and team leaders for merging.
+  SharePoint permissions still decide what each person can change.
 - The app sends requests only to the site it runs on, and to Microsoft
   Graph to read the group calendar and the signed-in person's own
   calendar. It never changes either calendar.
@@ -503,8 +686,12 @@ person's computer, so search and person pickers answer at once.
 The target is WCAG 2.2 AA on every screen.
 
 - Each shared part is built once with the keyboard and screen reader
-  behavior it needs: tables, tabs, dialogs, the person picker, the date
-  box, messages, and charts. Screens reuse those parts.
+  behavior it needs: the sidebar, the side panel, the split view, tables,
+  tabs, dialogs, the person picker, the date box, messages, and charts.
+  Screens reuse those parts.
+- The Share dialog is Microsoft's own, so its keyboard and screen reader
+  behavior is Microsoft's. The frame that holds it has a name, takes the
+  focus when it opens, and gives the focus back when it closes.
 - Every chart has a table with the same numbers. No status uses color
   alone.
 - A part that comes from a library has to pass the same checks as the
@@ -729,6 +916,99 @@ people. It is not a secret, because anyone who can open the list in
 SharePoint can read its rows. A saved view on People is also a mailing
 list: it always shows the people who match today.
 
+#### Default team and remembered filters
+
+**Default team (decision 104).** Profile settings has a Default team box.
+
+- **Choices.** Only the teams the person is a member, leader, or faculty
+  lead of. A person who is on no team has no default team.
+- **What it does.** Every team filter in the app starts on the default
+  team: on list screens, reports, to-dos, and the calendar. The person can
+  pick another team or "All teams" at any time. A person with no default
+  team starts on "All teams".
+- **Where it is kept.** In the browser, in the same storage as the
+  [saved data](#saved-data-in-the-browser), for the person who is signed
+  in. It is not saved to SharePoint. The 14-day limit does not remove it.
+  "Clear saved data" does.
+- **When it is empty.** The app sets it to the person's
+  [primary team](#primary-team) from their row in People. That happens
+  the first time the person opens the app on a computer, and again after
+  "Clear saved data".
+- **It only starts filters.** The default team does not change who gets
+  to-dos or messages. The primary team does that.
+
+**Remembered filters (decision 105).** Each screen that has filters
+remembers the ones the person used last, including a saved view they
+chose. When the person comes back to the screen, the app applies them
+again.
+
+When a screen opens, the app uses the first of these that exists:
+
+1. The filters this window used on the screen before.
+2. The filters used last on the screen in any window, since the browser
+   was opened.
+3. The screen's usual filters, with the team filter on the default team.
+
+- **Reset.** Every screen with filters has a Reset button. It goes back
+  to number 3 and removes what was remembered for that screen.
+- **Several windows.** Each window keeps its own filters while it is open,
+  so changing a filter in one window does not change the list in another.
+  The browser storage holds one set for each screen: the filters used
+  most recently in any window. A new window starts from that set.
+- **Where they are kept.** In the same browser storage as the saved data,
+  not in the browser's local storage.
+- **Closing the browser.** A browser does not tell a page that it is
+  closing. So the app marks each browser session with a session cookie,
+  which the browser removes when it closes. The cookie holds a random
+  value and nothing about the person, and it is limited to the address
+  of the app's page. When the app opens and the cookie is not there, the
+  app removes the remembered filters.
+- **Reopened tabs.** Edge and Chrome can be set to open the tabs from
+  last time when they start. They then keep session cookies, so the
+  filters come back with the tabs. Phase 1 tests this in both browsers.
+- **Other people's filters.** A filter set is kept for the person who is
+  signed in. Someone else who signs in to the site in the same browser
+  does not get it.
+
+#### Primary team
+
+The current People list has a Primary Team Engagement column. The data
+model drops it. Decision 106 keeps it with a narrower meaning: the main
+team of a person who is on a team.
+
+| Display name | Internal name | Type | Source | Notes |
+|---|---|---|---|---|
+| Primary Team | `PrimaryTeam` | Lookup to tmTeams | `PrimaryTeamEngagement`, for people on a team only | Empty for everyone who is not on a team |
+
+- **Who has one.** Only a person who is a member, leader, or faculty lead
+  of at least one team. For everyone else the column is empty, and the
+  person screen does not show it.
+- **Choices.** Only the teams that person is on.
+- **What it decides.** Who gets notifications and assignments. When
+  TrackMaster has to pick one team for a staff member, it picks this one:
+  the team that a new consultation or interaction starts on, and the team
+  that flow 260 returns as the person's main team. The
+  [open questions](#open-questions) ask how it applies to team to-dos.
+- **When a person joins a team.** Saving a team in the app sets Primary
+  Team for each new member who has none. Flow 285 does the same when
+  someone changes a team directly in the list.
+- **When a person leaves their primary team.** Primary Team changes to
+  another team they are on, or to empty when there is none.
+- **Migration.** `import.js` fills Primary Team for each person on a
+  team. It uses the person's current Primary Team Engagement value when
+  that is a team they are on. Otherwise it uses the team they are on,
+  and for a person on two teams the active team that comes first by
+  name. The migration report lists every person on two teams, so the
+  administrator can check them.
+- **Not the default team.** A person's default team starts from their
+  Primary Team, but changing one never changes the other.
+
+Phase 1 adds the column to `create-lists.js`, moves it from the dropped
+columns to the kept ones in the [data model](data-model.md), and updates
+the [migration plan](migration-plan.md), the rows for flows 260 and 285
+on the [flow impact page](flow-impact.md), and the decision about dropped
+People columns in the [redesign overview](redesign-overview.md).
+
 #### Mailing lists
 
 From any People view, a person can copy the email addresses, download the
@@ -745,6 +1025,80 @@ remove files. PDF files and pictures open in a new browser tab. Word,
 Excel, and PowerPoint files should open in Office for the web. Phase 1
 checks that on the real site.
 
+These files are attached to the row, so they are not in a document
+library and do not show on the [Files screen](#files-screen). The
+[open questions](#open-questions) ask whether to keep them in a library
+instead.
+
+#### Files screen
+
+The Files screen shows a document library of the site inside the app
+(decision 107). It reads and changes files with the SharePoint REST
+service as the person who is signed in, so SharePoint permissions decide
+what each person sees and can do. It does not use Microsoft Graph.
+
+- **Which library.** The screen opens on the site's Documents library,
+  the one whose address ends in `Shared Documents`. A Library menu lists
+  the other document libraries on the site. SharePoint only returns the
+  libraries the person has permission to open. The menu leaves out hidden
+  libraries, and Site Assets and Site Pages, which hold the app itself.
+  Libraries on other sites are not in this version.
+- **Browsing.** The folders and files of the current folder, with the
+  path above them, such as Documents > Grants > 2026. Each part of the
+  path is a link. The list can be sorted and filtered by name, and a
+  search box searches the whole library.
+- **Adding.** "Upload" picks files, and a person can also drop files on
+  the list. "New folder" adds a folder. The app sends a large file in
+  parts and shows how much is done.
+- **Opening and editing.** A Word, Excel, or PowerPoint file opens in
+  Office for the web in a new tab, and "Open in desktop app" opens it in
+  the program on the person's computer. Both are SharePoint's own ways of
+  editing, so several people can work in a file together. A PDF file or
+  a picture opens in a new tab.
+- **Managing.** Rename, move, copy, download, and delete. A deleted file
+  or folder goes to the site's recycle bin (decision 92). The app asks
+  first, and for a folder it says how many files are inside.
+- **Details.** The details and the earlier versions of a file open in the
+  side panel.
+- **Open in SharePoint.** Always there. It opens the same folder in
+  SharePoint's own library screen.
+- **What a person cannot do.** The app hides a button when SharePoint
+  says the person does not have that permission. When SharePoint still
+  refuses, the app says what it could not do and why.
+
+**Sharing (decision 108).** "Share" on a file or folder opens SharePoint's
+own Share dialog in the app. It is the dialog people already know: add
+people, choose whether they can view or edit, copy a link, and manage who
+has access.
+
+- **People outside U-M.** The dialog follows the sharing settings of the
+  tenant and the site. When the site allows it, a file or folder can be
+  shared with an outside address from here. The app adds no rule of its
+  own and does not see who a file was shared with.
+- **A reminder.** Above the dialog, one line: "Do not share files that
+  have health or participant information with people outside U-M."
+- **How it works.** The dialog is the site's page
+  `/_layouts/15/sharedialog.aspx`, shown in a frame with the library and
+  the file or folder to share. Microsoft does not document this page for
+  scripts, and an update to SharePoint can change it.
+- **When it does not open.** The app says "Sharing could not open here"
+  and offers "Open in SharePoint", where the Share button works. Phase 10
+  checks the dialog on the real site for a file and for a folder, and the
+  site check reports whether it opens.
+
+**Sync (decision 109).** "Sync" starts the OneDrive sync app for the
+library on the screen, the same as SharePoint's own Sync button. The
+files then show in File Explorer.
+
+- **How it works.** The app opens a link that starts with
+  `odopen://sync`, with the site, the library, and the person's sign-in
+  address. Microsoft documents this link. The browser asks the person
+  whether to open OneDrive.
+- **What it needs.** The OneDrive sync app, on Windows or on a Mac. A page
+  cannot tell whether OneDrive opened, so a hint under the button always
+  says: "Needs the OneDrive app on this computer."
+- **What it syncs.** The whole library, not one folder.
+
 #### Interactions
 
 An interaction is a record of a meeting, a phone call, an email, a chat,
@@ -752,7 +1106,7 @@ or a note, with its date, the people involved, and who logged it
 (decisions 76 to 85). It answers the question "who at the center talked
 to this person, when, and about what". The mockups were made before
 interactions were decided, so they still show "Add a consultation". Phase
-4 adds the interaction form to the chosen direction.
+4 adds the interaction form, which opens in a dialog (decision 101).
 
 ##### Adding an interaction
 
@@ -975,9 +1329,9 @@ brief is only shown on the screen. It saves nothing. After the meeting,
 A note has a Pin button (decision 82). A pinned note shows above the
 history on the screen of each person on it, and on the screen of the
 record it is about. When there are more than three, the screen shows the
-three newest and a "Show all pinned notes" link. The chosen direction
-decides whether pinned notes are a section at the top or a pin button with
-the number of notes that opens them. Anyone can pin or unpin a note.
+three newest and a "Show all pinned notes" link. Pinned notes are a
+section at the top of the screen, above the tabs. Anyone can pin or unpin
+a note.
 
 ##### Mentions
 
@@ -1056,9 +1410,8 @@ When the person saves, the app does two things:
   next where the app can see it, such as the person becoming a center
   member, having a consultation with the receiving team, or attending one
   of its events.
-- **Migrated referrals.** They keep their status, and the migration adds no
-  to-dos for them. The 23 that are open today stay open until someone
-  closes them.
+- **Migrated referrals.** The migration sets every referral to Completed,
+  including the 23 that are open today, and adds no to-dos for them.
 
 Form submissions no longer create referrals (decision 97). Flow 305 only
 creates a referral for each form submission that asks for membership, so it
@@ -1211,7 +1564,16 @@ them across years. A site owner can add a rule for another list.
 Each report has a chart, a table with the same numbers, filters for year
 and team, and a download as an Excel file. The charts use the Apache
 ECharts library, with its screen reader descriptions and patterns turned
-on, so no chart depends on color alone.
+on, so no chart depends on color alone. The team filter starts on the
+person's [default team](#default-team-and-remembered-filters).
+
+In full width, the Reports button in the sidebar opens a menu that lists
+the reports below. In split view, they are the list on the left
+(decision 103).
+
+People cannot build their own reports in this plan. That is a later
+feature, probably by connecting DataLaVista, another center project
+(decision 110).
 
 | Report | Asked for | Source |
 |---|---|---|
@@ -1256,6 +1618,19 @@ together (decision 71):
   says why.
 - **Reading only.** The app never adds, changes, or removes a group
   calendar event, so it cannot send invitations to the group's members.
+- **Connect to Outlook.** A button adds the Events list to the person's
+  Outlook as a calendar that stays in sync, the same as "Connect to
+  Outlook" on the classic calendar (decision 109). The app opens the same
+  kind of link as that button, which starts with `stssync://`. Phase 10
+  compares the app's link with the one the classic button makes on the
+  real site.
+- **Which Outlook.** The link works with classic Outlook for Windows.
+  Reports from people who have tried it say the new Outlook for Windows,
+  Outlook on the web, and Outlook for Mac do not accept it. A hint under
+  the button says: "Needs classic Outlook for Windows." Phase 10 checks
+  this on the center's computers.
+- **The group calendar in Outlook.** It needs no button. Members of the
+  group already have it in Outlook, under the group.
 
 Reading the group calendar needs the Microsoft Graph permission
 `Group.Read.All`, approved for SharePoint pages by a tenant administrator.
@@ -1317,17 +1692,17 @@ a short list for the administrator to try on the test site.
 | Phase | Name | What it adds | Done when |
 |---|---|---|---|
 | 0 | Plan and mockups | This page and the three mockups | A direction is chosen and the plan is approved |
-| 1 | Foundation | The entry point, the scripts that start the app, the style sheet in the chosen direction, requests to SharePoint, the saved data in the browser, navigation, the search box, and the shared parts. The build scripts, the three libraries with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. `tmSavedViews`, `tmEmailDomains`, `tmInteractions`, `tmInteractionPeople`, and `tmCleanupRules` in `create-lists.js` and the data model, with Match Key on `tmConsultations` and indexes on `ConsultationDate` and `EventDate`. A site check screen that reports which lists exist and whether directory lookups, attachments, reading the group calendar, and reading the person's own calendar work. A local test page. | The app opens on the test site and finds a person by typing |
-| 2 | Migration scripts | `extract.js` and `import.js`, the updated migration plan, and the counts that prove nothing was lost | A test site has the migrated data and the counts match |
+| 1 | Foundation | The entry point, the scripts that start the app, the style sheet in direction A, requests to SharePoint, the saved data in the browser, the sidebar and top bar, the Home screen, the search box, and the shared parts, including the side panel and the split view. Profile settings with the default team, and remembered filters. `PrimaryTeam` on `tmPeople`. The build scripts, the three libraries with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. `tmSavedViews`, `tmEmailDomains`, `tmInteractions`, `tmInteractionPeople`, and `tmCleanupRules` in `create-lists.js` and the data model, with Match Key on `tmConsultations` and indexes on `ConsultationDate` and `EventDate`. A site check screen that reports which lists exist and whether directory lookups, attachments, reading the group calendar, and reading the person's own calendar work. A local test page. | The app opens on the test site and finds a person by typing |
+| 2 | Migration scripts | `extract.js` and `import.js`, the updated migration plan, Primary Team for each person on a team, and the counts that prove nothing was lost | A test site has the migrated data and the counts match |
 | 3 | People and organizations | The People list with filters and saved views, the person screen with history, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role | A person can be found, read, added, and edited |
 | 4 | Consultations, interactions, and events | Their lists and forms, the "Add interaction" button with its eight types, referrals that close themselves and add a to-do, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and attachments on every record | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
 | 5 | Programs and Peer-to-Peer | Program tracking, steps, money, contacts by role, the Peer-to-Peer schools screen and school year screen, adding an application from a person and a school year from a school, and program setup | The Peer-to-Peer team can run a school year in the app |
 | 6 | Bulk entry, imports, and dropped files | Adding people in bulk, the import screen for pasted rows, CSV files, and Excel files, Zoom reports, grid entry, the list of email address endings, and dropping emails, calendar items, documents, and chats into an interaction, with the libraries this needs | A pasted list, an Excel file, and a Zoom report are added with no duplicates, and a dropped email becomes an interaction with the right people |
 | 7 | Lists, groups, mailing lists, and merging | List screens for the remaining lists, groups and communities, tags and research terms, mailing lists, the last contact filters, searching notes, and merging people | A mailing list can be built from a group, a tag, and a filter, and two made-up duplicates are merged with every row moved |
 | 8 | To-dos, reminders, and cleanup | The to-do count and screen, to-dos built from rules, the reminder rules screen, the Interaction follow-up rule, mentions that make to-dos, "Message in Teams", form review, the Cleanup screen, and the monthly cleanup flow's description | A follow-up date produces a to-do for the right person, and the cleanup puts old rows in the recycle bin |
-| 9 | Reports | The reports listed above | Each report matches a hand count on the test site |
-| 10 | Calendar | The calendar with events from the Events list and, where the site has one, the group calendar | The month, week, and year views match the Events list and the group calendar in Outlook, and a site with no group calendar shows its Events list only |
-| 11 | Remaining screens and review | The email tracker, teams, field settings, usage and architecture pages, a full accessibility review, and removing the old People search pages | Every screen in the redesign overview exists and the review is clean |
+| 9 | Reports | The reports listed above, and the Reports menu | Each report matches a hand count on the test site |
+| 10 | Calendar and files | The calendar with events from the Events list and, where the site has one, the group calendar, and the "Connect to Outlook" button. The Files screen, with the Share dialog and the Sync button. | The month, week, and year views match the Events list and the group calendar in Outlook, and a site with no group calendar shows its Events list only. A file is uploaded, renamed, shared, deleted, and restored, and the library syncs to a computer. |
+| 11 | Remaining screens and review | The email tracker, teams with Primary Team set for new members, field settings, usage and architecture pages, a full accessibility review, and removing the old People search pages | Every screen in the redesign overview exists and the review is clean |
 | 12 | Go-live | The live migration on the current site and the cutover steps in the migration plan | The team works in the app on the current site |
 
 Phase 2 comes early on purpose (decision 64). Every later phase is easier
@@ -1355,6 +1730,16 @@ is the part with the most risk.
   number of rows for each person is counted before and after. A cleanup
   rule is run on made-up interactions with dates on both sides of the
   limit, and the removed rows are restored from the recycle bin.
+- **Filters and windows.** With TrackMaster open in two windows, a filter
+  changed in one window does not change the other. A new window starts
+  with the filters used last. After the browser is closed and opened
+  again, every screen is back on the default team.
+- **Files.** On the test site, a made-up file and folder are uploaded,
+  renamed, moved, shared with a person inside U-M and with a made-up
+  outside address, deleted, and restored from the recycle bin. A person
+  who can only read the library sees no Upload or Delete button, and
+  SharePoint refuses the same request when it is sent anyway. Sync is
+  tried on a computer with OneDrive and on one without it.
 - **Test site.** The administrator tries each phase on the test site with
   the list in that phase's commit. Anything that needs the real tenant,
   such as directory lookups and Microsoft Graph, can only be checked
@@ -1381,7 +1766,7 @@ is the part with the most risk.
   that writes several rows can stop partway. The app says which part it
   did not save and lets the person try again.
 - **Size.** The app is larger than any script in this repository so far.
-  Twelve source files need a strict naming rule, the build check, and the
+  Thirteen source files need a strict naming rule, the build check, and the
   local test page to stay maintainable.
 - **Libraries.** Each library is code the center did not write. Someone
   has to watch for security notices and replace a file when one is
@@ -1414,6 +1799,26 @@ is the part with the most risk.
   the text is copied into SharePoint, outside the mailbox or chat it came
   from. The hint above the details says who can read them. Ask the privacy
   office whether teams need a rule about what not to save.
+- **The Share dialog.** The app shows a SharePoint page that Microsoft
+  does not document for scripts, so an update to SharePoint can stop it
+  from opening or change how it looks. "Open in SharePoint" still works,
+  and the site check reports the problem.
+- **Sharing files outside U-M.** The Files screen makes sharing easier,
+  including with outside people when the site allows it. A file can have
+  health or participant information. The reminder above the dialog is the
+  app's only control. The site's sharing settings are the real one. Ask
+  the privacy office and the SharePoint administrators which setting this
+  site should have.
+- **Deleting from a library.** A person who can change the library can
+  delete a whole folder from the Files screen. It can be restored from
+  the recycle bin for 93 days, as in SharePoint itself.
+- **Connect to Outlook.** It depends on classic Outlook for Windows.
+  Microsoft is moving people to the new Outlook, which is reported not to
+  accept the link. The button then does nothing useful for those people,
+  and the calendar in the app is how they see the events.
+- **Remembered filters.** A person can forget that a filter is still on
+  and think rows are missing. Every screen says in text which filters are
+  on, next to the Reset button.
 - **Broad permissions for SharePoint pages.** The token in the test also
   had permissions such as `Sites.FullControl.All` and
   `Files.ReadWrite.All`, which the tenant approved for SharePoint pages
@@ -1423,8 +1828,8 @@ is the part with the most risk.
 
 ### Open questions
 
-Every earlier open question is now a decision, from 64 to 97. Three
-remain. None of them blocks the choice of a direction.
+Every earlier open question is now a decision, from 64 to 111. Five
+remain. None of them blocks phase 1.
 
 1. **Tabulator on list screens.** Use Tabulator only for grid entry and
    the import review, or for every list screen as Sitenalyzer does.
@@ -1448,13 +1853,27 @@ remain. None of them blocks the choice of a direction.
    [migration plan](migration-plan.md) says today. Decided in phase 2,
    once `extract.js` reports how many comments each list has. Mentions in
    the app (decision 94) mean nobody needs comments for @mentions.
+4. **Files of a record.** A record's files are attached to its row today.
+   An attached file cannot be shared on its own, has no version history
+   of its own, and does not show on the Files screen. The other choice is
+   to keep each record's files in a document library, linked to the
+   record. They would then show on the record and on the Files screen,
+   and could be shared from either place. That changes how the migration
+   moves attached files, so it is decided before phase 2. Recommended:
+   keep them in a library.
+5. **Team to-dos for a person on two teams.** Today's plan lists a team
+   to-do in the daily summary of every member of that team. With a
+   primary team (decision 106), the daily summary could list a team to-do
+   only for the members whose primary team it is. The to-dos screen would
+   still show the to-dos of every team the person is on. Recommended:
+   do that, and always include the team leader. Decided before phase 8.
 
 ### Conclusion
 
-Choose a direction with the managers and approve the plan. Phase 1 then
-starts with the entry point, the build scripts, the style sheet in the
-chosen direction, and the site check. Read the
-[mockups page](app-mockups/README.md) next.
+The direction is chosen. Approve the plan and answer the open questions
+about the files of a record and team to-dos. Phase 1 then starts with the
+entry point, the build scripts, the style sheet in direction A, and the
+site check. Read the [mockups page](app-mockups/README.md) next.
 
 ### Additional resources
 
@@ -1474,6 +1893,10 @@ chosen direction, and the site check. Read the
 - [Teams link that starts a chat with a draft message](https://learn.microsoft.com/microsoftteams/platform/concepts/build-and-test/deep-link-teams#deep-link-to-start-a-new-chat)
 - [Restore deleted items from the site collection recycle bin](https://learn.microsoft.com/sharepoint/restore-deleted-items-from-site-collection-recycle-bin)
 - [Manage access to Microsoft Entra ID-secured APIs in SharePoint](https://learn.microsoft.com/sharepoint/api-access)
+- [Working with folders and files with the SharePoint REST service](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/working-with-folders-and-files-with-rest)
+- [The link that starts the OneDrive sync app for a library](https://learn.microsoft.com/sharepoint/deploy-on-windows#autoconfigure-sharepoint-site-synchronization)
+- [Synchronize Outlook with a SharePoint folder](https://learn.microsoft.com/office/client-developer/outlook/pia/how-to-synchronize-outlook-with-a-sharepoint-folder)
+- [ShareDialog, the open-source control that shows SharePoint's Share dialog in a frame](https://pnp.github.io/sp-dev-fx-controls-react/controls/ShareDialog)
 - [SheetJS Community Edition](https://docs.sheetjs.com/)
 - [Tabulator](https://tabulator.info/)
 - [Apache ECharts](https://echarts.apache.org/)
