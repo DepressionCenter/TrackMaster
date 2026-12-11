@@ -3,7 +3,7 @@ This file is part of TrackMaster
 README.md - Main documentation file for the TrackMaster application.
 Author(s): Author(s): Gabriel Mongefranco; Victoria Bennett; Conni Harrigan; et. all.
 Created: 2023
-Last Modified: 2026-06-03
+Last Modified: 2026-12-11
 Summary: TrackMaster is a membership tracking tool and CRM for research centers and institutes at the University of Michigan.
 Notes: See README file for documentation and full license information.
 
@@ -111,6 +111,8 @@ If you need assistance identifying a contact person, email the EFDC's Mobile Tec
 #### Contributors:
 + Eisenberg Family Depression Center [(@DepressionCenter)](https://github.com/DepressionCenter/)
 + ITS Summer Internship 2023 and 2024 cohorts
++ [Jeremy Gluskin](https://www.linkedin.com/in/jeremy-gluskin-16980623/) [(@jerm-ops)](https://github.com/jerm-ops) - Revenue Lifecycle System Coordinator, Quality - Patient Safety, Michigan Medicine. Wrote the SharePoint REST patterns that the SharePoint development skill and the shared SharePoint library draw on.
++ [Shelley Boa](https://www.linkedin.com/in/shelleyboa/) [(@blondilox-ai)](https://github.com/blondilox-ai) - Program Manager, Internal Medicine / Pulmonology & Critical Care, Michigan Medicine. Contributed to those patterns and to the interface patterns.
 
 
 A huge thank you to the ITS Summer Internship teams who created TrackMaster for the Eisenberg Family Depression Center! The project teams include:

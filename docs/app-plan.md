@@ -32,8 +32,8 @@ into phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 125. Decisions 126 to 140 came the same day. No question is open. |
-| Implementation plan | Waiting for approval. See the [implementation plan](implementation-plan.md). |
+| This plan | Merged on 2026-12-11 with decisions 60 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. The choices that came with them are under [open questions](#open-questions). |
+| Implementation plan | Merged on 2026-12-11. Its changes for decisions 141 to 145 are waiting for approval. See the [implementation plan](implementation-plan.md). |
 | Code | The app is not started. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
 The [implementation plan](implementation-plan.md) says how the work is
@@ -200,7 +200,9 @@ came up with them. Decisions 126 to 128 came with the request for the
 [implementation plan](implementation-plan.md), and decisions 129 to 137
 answer questions that page and this one asked. Decision 138 says where
 the app's icons come from. Decision 139 answers the last open question,
-and decision 140 says where the libraries are credited.
+and decision 140 says where the libraries are credited. Decisions 141 to
+145 came with the choice of Preact for the screens and of a shared
+library for calling SharePoint.
 
 98. The migration sets every referral to Completed, including the ones
     that are open today, and adds no to-dos for them.
@@ -378,6 +380,37 @@ and decision 140 says where the libraries are credited.
      full license texts. The Description section of `README.md` stays
      as it is, because it still has to match the version of TrackMaster
      that the center uses today.
+141. The app's screens are built with [Preact](https://preactjs.com/), a
+     small open-source library that changes only the parts of a screen
+     that differ when its data changes. The app uses the newest release,
+     which is 11.3.0 on 2026-12-11, with its hooks. Screens are written
+     as plain function calls. The app uses no JSX and no template
+     library, so its source needs no tool to turn it into JavaScript.
+     This replaces the app's own function for building parts of a page.
+     See [Preact](#preact).
+142. This repository builds Preact into one plain script file,
+     `src/lib/preact.min.js`, from the published package, with a small
+     tool that names the exact version. The file and its checksum are
+     kept in the repository, so installing TrackMaster still needs no
+     build. When a security problem is found in Preact, updating means
+     changing the version, running the tool, and building. See
+     [Preact](#preact).
+143. The app calls SharePoint through a shared library,
+     `spdev.js`, Automators Anonymous' SharePoint Dev
+     Library. It finds the site, sends requests to SharePoint and
+     Microsoft Graph, and handles people, permissions, lists and
+     columns, files, and the term store. It starts from the code of
+     DataLaVista, Sitenalyzer, and `create-lists.js`, and from the
+     SharePoint patterns of Jeremy Gluskin and Shelley Boa. It has no
+     TrackMaster code in it, and it is built in this repository for
+     now. Its authors are Gabriel Mongefranco, Jeremy Gluskin, and
+     Shelley Boa. See the
+     [shared SharePoint library](sharepoint-library.md).
+144. A new skill,
+     [SharePoint development](../skills/sharepoint-development/SKILL.md),
+     has the rules for code that calls SharePoint from a page. It has
+     the same three authors, and it names no tenant, site, or app.
+145. `README.md` credits Jeremy Gluskin and Shelley Boa as contributors.
 
 ### Findings that change the request
 
@@ -483,6 +516,21 @@ how part of the request is built.
   phase 2 tries. The status that the flow writes on the request row
   needs no token, so the app always has that. See
   [automation requests](#automation-requests).
+- **Preact.** Preact 11 is published as modules only. It has no file
+  that sets a global name, which is what the app's plain scripts need.
+  One command with esbuild, a build tool, joins Preact and its hooks
+  into one plain script of about 16 KB. A test on 2026-12-11 ran that
+  file in a browser under a policy that allows scripts from the page's
+  own host only, and it worked. The web part itself is tried at
+  checkpoint 1.1. See [Preact](#preact).
+- **Calling SharePoint.** Sitenalyzer, DataLaVista, `create-lists.js`,
+  and the apps of Jeremy Gluskin and Shelley Boa each have their own
+  code for calling SharePoint, and each one handles a problem the
+  others do not. One of those apps found a modern page with no
+  `_spPageContextInfo`, the object that the other three read the site
+  address from. This plan had one shared function for requests inside
+  the app. Decision 143 makes it a library that every project can use.
+  See the [shared SharePoint library](sharepoint-library.md).
 
 ### Coverage of the request
 
@@ -688,13 +736,13 @@ next to it. The page never refers to any other script (decision 73).
 | Source file in this repository | Purpose |
 |---|---|
 | `src/app/trackmaster.html.txt` | One `div` and one `script` tag that points to `../SiteAssets/scripts/trackmaster.js`. Pasted into the web part. |
-| `src/app/trackmaster.js` | The entry point. Starts the app, adds the style sheets, loads each library when a screen first needs it, and says which file is missing when one does not load. The build puts the files below inside it. |
-| `src/app/parts/core.js` | Site address, requests to SharePoint, waiting and trying again when SharePoint is busy, the signed-in person, dates, and safe text |
+| `src/app/trackmaster.js` | The entry point. Adds the style sheets, loads Preact and the shared SharePoint library, and then starts the app. Loads each other library when a screen first needs it, and says which file is missing when one does not load. The build puts the files below inside it. |
+| `src/app/parts/core.js` | The app's site, its requests, and the signed-in person, each through the shared SharePoint library. A person's choices kept in the browser, dates, and safe text. |
 | `src/app/parts/screens.js` | The table of screens, the address of each screen, and the browser's Back button |
 | `src/app/parts/data.js` | Reading and saving rows, field settings, saved views, and the saved data in the browser |
 | `src/app/parts/lists.js` | The table of lists: every list, its columns, and its starting rows |
 | `src/app/parts/setup.js` | The List setup and Site check screens |
-| `src/app/parts/ui.js` | Shared parts: the sidebar, the side panel, the split view, tables, filters, forms, the person picker, dialogs, messages, and charts |
+| `src/app/parts/ui.js` | Shared parts, as Preact components: the sidebar, the side panel, the split view, tables, filters, forms, the person picker, dialogs, messages, and charts |
 | `src/app/parts/icons.js` | The table of icons: the SVG code of each Bootstrap Icons icon the app uses, under the icon's name |
 | `src/app/parts/home.js` | Home, the search box, the menu under the person's picture, and Profile settings |
 | `src/app/parts/people.js` | People, the person screen, adding a person, and organizations |
@@ -708,13 +756,16 @@ next to it. The page never refers to any other script (decision 73).
 | `src/app/parts/admin.js` | Other lists, groups, teams, tags, field settings, merging people, and cleanup rules |
 | `src/app/migration/` | The migration from TrackMaster 1.0. The build writes it to its own file, which the app loads only when a site owner opens the migration screen. |
 | `src/app/trackmaster.css` | All of the app's own styles |
-| `src/lib/` | The library files, their license texts, the license text of Bootstrap Icons, and `sha256sums.txt` |
+| `src/lib/` | The library files, with `preact.min.js` among them, their license texts, the license text of Bootstrap Icons, and `sha256sums.txt` |
+| `src/spdev/` | The shared SharePoint library: its parts, its own README, and its checks. The build writes it to its own file. See the [shared SharePoint library](sharepoint-library.md). |
+| `tools/preact/` | The tool that builds `src/lib/preact.min.js` from the published Preact package. It is used only when Preact changes. See [Preact](#preact). |
 
 | File the build writes | Place on the site |
 |---|---|
 | `dist/SitePages/trackmaster.html.txt` | Pasted into the web part |
 | `dist/SiteAssets/scripts/trackmaster.js` | Site Assets, `scripts` folder. All of the app's own code except the migration. |
 | `dist/SiteAssets/scripts/trackmaster-migration.js` | Same folder. The migration. |
+| `dist/SiteAssets/scripts/spdev.js` | Same folder. The shared SharePoint library. |
 | `dist/SiteAssets/scripts/` library files | Same folder. One file for each library. |
 | `dist/SiteAssets/styles/trackmaster.css` | Site Assets, `styles` folder |
 | `dist/SiteAssets/styles/` library style sheet | Same folder |
@@ -727,6 +778,7 @@ that reason.
 
 | Library | Version in other center projects | License | Used for |
 |---|---|---|---|
+| Preact, with its hooks | Not in another center project. 11.3.0 is the newest release on 2026-12-11. | MIT | Drawing every screen (decision 141) |
 | SheetJS Community Edition | 0.20.3 | Apache 2.0 | Reading and writing Excel and CSV files |
 | Tabulator | 6.6.1 | MIT | Grid entry, the review step of an import, and other tables where it fits (decision 136) |
 | Apache ECharts | 6.0.0 | Apache 2.0 | Charts in the reports |
@@ -734,13 +786,17 @@ that reason.
 - **Build.** Two scripts do the same work and must write identical files:
   `build.ps1` for Windows and `build.sh` for other systems. They need
   nothing installed. They check each library file against its checksum,
-  join the app's source files into `trackmaster.js`, and add a version to
-  each file address so a browser loads new files after an upgrade.
-  Sitenalyzer's build is the model.
-- **Libraries stay separate files.** The three libraries are about 2.5 MB
-  together. The app loads each one the first time a screen needs it, so
-  opening the app to look someone up does not wait for the chart library.
-  Each file also keeps its own license text next to it.
+  join the app's source files into `trackmaster.js`, join the parts of
+  the shared SharePoint library into `spdev.js`, and add a
+  version to each file address so a browser loads new files after an
+  upgrade. Sitenalyzer's build is the model.
+- **Libraries stay separate files.** SheetJS, Tabulator, and Apache
+  ECharts are about 2.5 MB together. The app loads each one the first
+  time a screen needs it, so opening the app to look someone up does not
+  wait for the chart library. Preact is about 16 KB and every screen
+  needs it, so the entry point loads it before the app starts, together
+  with the shared SharePoint library. Each file also keeps its own
+  license text next to it.
 - **No outside addresses.** Every library file is uploaded to Site Assets.
   The app never loads code from another site.
 - **Where each library comes from.** Phase 1 copies SheetJS and
@@ -748,7 +804,8 @@ that reason.
   copies Apache ECharts with the first chart. Each version is checked
   for published security problems before it is added, and listed in a
   new `THIRD-PARTY-NOTICES.md`. SheetJS comes from the SheetJS site,
-  because the copy on npm is an old version.
+  because the copy on npm is an old version. Preact comes from its
+  published package on npm, through the tool under [Preact](#preact).
 - **Credits.** The change that adds a library also adds its credit line
   to `README.md`, with its name and link, what it does, what TrackMaster
   uses it for, the version that is included, and its license
@@ -768,6 +825,95 @@ that reason.
 | Calendar file, `.ics` | ical.js | Reads the time zones in the file |
 | Word file, `.docx` | mammoth.js | The app asks it for the text only |
 | PDF file | PDF.js | The app asks it for the text only, with its use of `eval` turned off |
+
+#### Preact
+
+The app draws its screens with Preact (decision 141). A screen is a
+function that takes the screen's data and gives back a description of
+what to show. When the data changes, Preact changes only the parts of
+the page that differ. The app's own code does not build, change, or
+remove parts of the page.
+
+- **Reasons.** Most screens change while a person works: a list is
+  filtered, a form shows and hides fields, a count in the top bar goes
+  up. Written by hand, each change needs code that finds the right part
+  of the page and updates it. A mistake there shows old data or moves
+  the keyboard focus. Preact does that work. It is about 16 KB, and it
+  has the MIT license.
+- **Written as function calls.** A screen calls Preact's function `h`
+  to describe one element, such as
+  `h('button', { onClick: save }, 'Save')`. The app does not use JSX,
+  a way of writing markup inside JavaScript, so no tool has to turn the
+  source into JavaScript. The two build scripts still need nothing
+  installed.
+- **Values are text.** Preact puts a value into the page as text. The
+  app never uses `dangerouslySetInnerHTML`, Preact's way to put markup
+  into the page, and an automated check fails when the source has it.
+- **Values are turned into text first.** Every value from SharePoint,
+  a file, or a person is turned into text before it is passed to `h`. A
+  value that is an object could otherwise be read as an element.
+  Preact's security notice GHSA-36hm-qxxp-pg3m, for versions 10.26.5 to
+  10.28.1, was about that. Version 11 is not in the notice.
+- **Event handlers.** A handler is a function that Preact attaches to
+  the element. No handler is written as text in the markup, so the
+  page's Content Security Policy allows it.
+- **Keyboard focus.** Preact keeps the elements that did not change. The
+  keyboard focus, and what a person has typed, stay where they are when
+  a screen is drawn again.
+- **Tabulator and Apache ECharts.** A grid or a chart gets an empty
+  element from its screen. Preact leaves alone what the library draws
+  inside it.
+- **One plain file.** `src/lib/preact.min.js` adds two names to the
+  page, `preact` and `preactHooks`. The entry point loads it before the
+  app's own code runs.
+
+The file is built by a small tool, so that an update is quick
+(decision 142):
+
+- **The tool.** `tools/preact/` has `package.json` and
+  `package-lock.json` with the exact versions of `preact` and of
+  esbuild, a short entry file, and `build-preact.js`. The tool writes
+  `src/lib/preact.min.js` with a first line that names Preact, its
+  version, and its license. It copies Preact's license text to
+  `src/lib/preact.license.txt` and updates `sha256sums.txt`. Run with
+  its check option, it builds again and fails when the file in the
+  repository differs.
+- **Node.js only for this.** The tool needs Node.js and npm on the
+  developer's computer, when Preact changes and for that check.
+  `build.ps1` and `build.sh` still install nothing. They copy the file
+  and check its checksum, as for the other libraries.
+- **Watching for notices.** With Dependabot alerts turned on for the
+  repository, GitHub reads `tools/preact/package-lock.json` and reports
+  a published security problem in Preact or esbuild. The administrator
+  turns that on in the repository's settings.
+
+Steps for updating Preact:
+
+1. Read the security notice and the release notes of the new version.
+2. Change the version of `preact` in `tools/preact/package.json`, and
+   run `npm install` in that folder. That updates the lock file.
+3. Run `npm audit` in that folder.
+4. Run the tool. It writes the new file, the license text, and the
+   checksum.
+5. Run the automated checks and both build scripts.
+6. Change the version in `THIRD-PARTY-NOTICES.md` and in `README.md`.
+7. Try the app on the test site, then open a pull request.
+
+Tested on 2026-12-11, on the developer's computer:
+
+- `npm audit` reported no known problem in Preact 11.3.0 or in esbuild
+  0.28.2.
+- The built file is 15,858 bytes. It has no `eval`, it does not register
+  with the page's module loader, and two builds gave the same bytes.
+- In Chromium, under a policy that allows scripts and styles from the
+  page's own host only, a test page drew a form with hooks, handled
+  clicks and typing, and showed `<img src=x onerror=alert(1)>` as that
+  text.
+
+Not tested yet: the Modern Script Editor web part with `?csp=enforce`
+at the end of the page address, other browsers, and a screen reader.
+Checkpoint 1.1 tries the first, and the accessibility checks of each
+checkpoint cover the other two.
 
 #### Excel files
 
@@ -792,7 +938,8 @@ The app's own code keeps the project's rules for browser scripts: plain
 JavaScript, no template literals, no inline event handlers, no `eval`,
 and no tenant or site name in the code. It keeps its names inside one
 `TrackMaster` object, so the app adds one name to the page besides the
-libraries' own names. The
+libraries' own names. Preact adds `preact` and `preactHooks`, and the
+shared SharePoint library adds `SPDev`. The
 [project preferences](../skills/project-preferences/SKILL.md#project-constraints)
 have the full list of rules.
 
@@ -1016,6 +1163,8 @@ person's computer, so search and person pickers answer at once.
 #### Security
 
 - The app shows every value from SharePoint as text, never as markup.
+  Preact puts values into the page as text, and the app never uses
+  Preact's way to put markup into the page. See [Preact](#preact).
 - A downloaded CSV file starts any cell that begins with `=`, `+`, `-`, or
   `@` with an apostrophe, so a spreadsheet does not run it as a formula.
   A downloaded Excel file stores every such cell as text.
@@ -1051,7 +1200,9 @@ person's computer, so search and person pickers answer at once.
 - The app sends requests only to the site it runs on, and to Microsoft
   Graph to read the group calendar and the signed-in person's own
   calendar. It never changes either calendar. The one exception is an
-  event recording on YouTube, on the event screen only.
+  event recording on YouTube, on the event screen only. Every request to
+  SharePoint goes through the shared SharePoint library, which refuses
+  an address on another host.
 - An event recording gets a preview only when its address is on
   `youtube.com`, `youtu.be`, or `youtube-nocookie.com`. The app reads
   the video's ID out of the address, checks that it has only letters,
@@ -2492,7 +2643,7 @@ added.
 | Phase | Name | What it adds | Done when |
 |---|---|---|---|
 | 0 | Plan and mockups | This page and the three mockups | A direction is chosen and the plan is approved |
-| 1 | App shell and build | The build scripts, SheetJS and Tabulator with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, their credit lines in `README.md`, and the build and test steps in the project preferences. The entry point, the style sheet in direction A, requests to SharePoint, the sidebar and top bar with their icons from Bootstrap Icons, the table of screens by the rules under [adding another process later](#adding-another-process-later), and the first shared parts, including the side panel. A local test page and the automated checks. Decisions 60 to 140 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. | The app opens on the test site, every sidebar button opens its screen, and both builds write the same files |
+| 1 | App shell and build | The build scripts, the tool that builds the Preact file, and Preact, SheetJS, and Tabulator with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, their credit lines in `README.md`, and the build and test steps in the project preferences. The entry point, the style sheet in direction A, the first parts of the shared SharePoint library, with the site address, requests to SharePoint, and the signed-in person, the sidebar and top bar with their icons from Bootstrap Icons, the table of screens by the rules under [adding another process later](#adding-another-process-later), and the first shared parts, including the side panel. A local test page and the automated checks. Decisions 60 to 145 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. | The app opens on the test site, every sidebar button opens its screen, and both builds write the same files |
 | 2 | Home and Settings | Settings, with List setup, which does what `create-lists.js` does, and the table of lists. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, reading the person's own calendar, and reading a flow run from Power Automate work. The migration from TrackMaster 1.0, with the updated migration plan, attached files copied into the Record Files library, Primary Team for each person on a team, the counts that prove nothing was lost, and an optional copy of the events of the Events calendar. The Home screen, the search box, the saved data in the browser, and the menu under the person's picture, with the current team and Profile settings. | The test site has the migrated data, the counts match, and Home finds a migrated person by typing |
 | 3 | People and organizations | The parts of a list screen, with the split view and remembered filters. The People list with its nine starting columns, filters, and saved views. The person menu, with "Update now". The person screen with history, the person form in its starting sections, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role. | A person can be found, read, added, and edited, and "Update now" adds its request row |
 | 4 | Consultations, interactions, and events | Their lists, and their forms in the starting sections, with the preview of an event recording. The "Add interaction" button with its eight types, referrals that close themselves and add a to-do, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and the files of every record in the Record Files library | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
@@ -2515,9 +2666,18 @@ and the migration is the part with the most risk.
   the app's requests with made-up rows. It lets each phase be tried and
   scanned for accessibility problems before anything is uploaded. It
   needs Node.js on the developer's computer only. Nothing from it is
-  uploaded to the site.
+  uploaded to the site. The stand-in supplies only what a real page is
+  known to supply, and the checks run with and without
+  `_spPageContextInfo`, the page object that some modern pages do not
+  have.
 - **Build.** A check runs both build scripts and fails when they write
   different files, or when a library file does not match its checksum.
+  Another check builds the Preact file again and fails when it differs
+  from the one in the repository.
+- **Shared SharePoint library.** The library has its own checks, which
+  the [shared SharePoint library](sharepoint-library.md#checks) page
+  lists. The same page lists what nobody has tried on a real site yet,
+  with the checkpoint that tries it.
 - **Parsers.** Pasted rows, CSV files, Excel files, and Zoom reports are
   tested with made-up files, including empty input, a missing header row,
   quoted cells, repeated people, and a Zoom row with no email address.
@@ -2617,7 +2777,27 @@ and the migration is the part with the most risk.
   published. The checksum file shows when a library file changed. A
   library can also behave differently from the app's own parts with a
   keyboard or a screen reader, which is why each one is checked before
-  use.
+  use. Preact is in every screen, so a problem in it matters more than
+  a problem in a library that one screen uses. The tool that builds its
+  file and the steps under [Preact](#preact) are there so that an
+  update is quick.
+- **A build tool from npm.** The Preact file is built with esbuild, from
+  packages that npm serves. The lock file names the exact versions and
+  their checksums. The tool runs only on the developer's computer, and
+  the built file is in the repository, where a review can compare it
+  with a new build. Of those packages, only Preact itself runs on the
+  site.
+- **A shared library has more than one user.** A change to
+  `spdev.js` for TrackMaster can break another app that
+  uses it. The library has its own checks and its own version, and no
+  TrackMaster code. Until a second project uses it, TrackMaster is the
+  only app a change can break.
+- **Rules that nobody has tried on a real site.** Some of what the
+  shared library is planned to do comes from Microsoft's pages or from
+  one project's experience. The SharePoint development skill marks each
+  such rule "Not tested". The
+  [shared SharePoint library](sharepoint-library.md#things-to-try-on-the-test-site)
+  page lists the checkpoint that tries each one.
 - **Researched list of email address endings.** Some rows will be wrong
   or out of date. The app only suggests from it, and a person accepts or
   declines every suggestion.
@@ -2681,25 +2861,46 @@ and the migration is the part with the most risk.
 
 ### Open questions
 
-No question is open. Every earlier open question is now a decision,
-from 64 to 140. Decision 136 answers the question about Tabulator on
-list screens, decision 137 the one about bold text and colors in Excel
-files, and decision 139 the one about comments on the current lists.
+Every earlier open question is now a decision, from 64 to 140. Decision
+136 answers the question about Tabulator on list screens, decision 137
+the one about bold text and colors in Excel files, and decision 139 the
+one about comments on the current lists.
+
+Decisions 141 to 145 came with choices that the developer made while
+writing them down. The administrator has not confirmed these yet:
+
+1. The Preact file is built with esbuild, by a tool in `tools/preact/`
+   that needs Node.js only when Preact changes. See [Preact](#preact).
+2. In the table of screens, a screen is a Preact component named
+   `view`. The app's own function for building parts of a page, `el`,
+   is removed.
+3. The shared parts are Preact components with names that start with a
+   capital letter, such as `Dialog` and `SidePanel`.
+4. Preact and the shared SharePoint library are two more files in the
+   `scripts` folder, which the entry point loads before the app starts.
+   The web part still has one `script` tag (decision 73).
+5. The choices about the library itself, which the
+   [shared SharePoint library](sharepoint-library.md#choices-to-confirm)
+   page lists.
 
 ### Conclusion
 
 The direction is chosen, and the two questions about the files of a
 record and team to-dos are answered. The current forms and column
 formatting are checked against the new lists, and no field is missing.
-The next step is to approve the
-[implementation plan](implementation-plan.md). Phase 1 then starts with
-the build scripts, the entry point, and the style sheet in direction A.
+The screens are built with Preact, and the app calls SharePoint through
+a shared library that this project builds. The next step is to confirm
+the choices under [open questions](#open-questions). Phase 1 then starts
+with the build scripts, the Preact file, the entry point, and the style
+sheet in direction A.
 Before that, the administrator can run the updated `create-lists.js` on
 the test site. Read the implementation plan next.
 
 ### Additional resources
 
 - [TrackMaster app implementation plan](implementation-plan.md)
+- [Shared SharePoint library](sharepoint-library.md)
+- [SharePoint development skill](../skills/sharepoint-development/SKILL.md)
 - [Mockups of the three design directions](app-mockups/README.md)
 - [Redesign overview](redesign-overview.md)
 - [Target data model](data-model.md)
@@ -2727,5 +2928,8 @@ the test site. Read the implementation plan next.
 - [Tabulator](https://tabulator.info/)
 - [Bootstrap Icons](https://icons.getbootstrap.com/)
 - [Apache ECharts](https://echarts.apache.org/)
+- [Preact](https://preactjs.com/)
+- [esbuild](https://esbuild.github.io/)
+- [Preact security notice GHSA-36hm-qxxp-pg3m](https://github.com/advisories/GHSA-36hm-qxxp-pg3m)
 
 [Back to project README](../README.md)

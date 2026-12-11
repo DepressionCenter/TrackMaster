@@ -140,10 +140,30 @@ web part. The app is not started yet. Phase 1 adds the files named here.
   in the browser with `trackmaster:`, or with `trackmaster-` where a colon is not
   allowed. Other apps on the same SharePoint address share that storage.
   Sitenalyzer does the same, with names such as `sitenalyzer:sites-cache`.
-- Send every request that changes SharePoint through the app's one shared
-  function for requests. It gets the request digest of the site it saves to,
-  which is a short-lived code that SharePoint requires, and it waits and tries
-  again when SharePoint says it is busy.
+- Send every request to SharePoint through the shared library,
+  `spdev.js`. A screen never calls `fetch`. The library gets the
+  request digest of the site it saves to, which is a short-lived code that
+  SharePoint requires, and it waits and tries again when SharePoint says it is
+  busy. The [library page](../../docs/sharepoint-library.md) lists its parts.
+- Read the [SharePoint development skill](../sharepoint-development/SKILL.md)
+  before you write or change code that calls SharePoint, in the library or in a
+  script. When you try one of its "Not tested" statements on a test site, update
+  the skill in the same change.
+- Keep the library reusable. Its source is in `src/spdev/`. It has
+  no TrackMaster list, column, or screen in it, and it shows nothing to a
+  person. Every file in it names its three authors: Gabriel Mongefranco, Jeremy
+  Gluskin, and Shelley Boa.
+- Create a list or a column under its internal name first, such as
+  `FollowUpNote`, and set its display name second, such as "Follow Up Note". A
+  report or a Power Automate flow then uses `FollowUpNote`, never
+  `Follow_x0020_Up_x0020_Note`.
+- Build screens with Preact, written as function calls such as
+  `preact.h('h1', null, 'People')`, with no JSX. A screen gives Preact a
+  description of what to show. It does not build, change, or remove elements
+  itself, and it never uses `dangerouslySetInnerHTML`.
+- Do not edit `src/lib/preact.min.js` by hand. The tool in `tools/preact/`
+  builds it from one exact version. To change the version, follow the steps in
+  the [app plan](../../docs/app-plan.md#preact).
 - Write a value that starts with `=`, `+`, `-`, or `@` to a downloaded file as
   text, so that a spreadsheet does not run it as a formula.
 - When a change adds, renames, or removes a file that a site owner uploads,
@@ -213,18 +233,26 @@ messages, help, and documentation. For example, "participant", not "subject" or
 
 ### Project skills
 
-None yet. The constraints above apply to every change.
+- [SharePoint development](../sharepoint-development/SKILL.md): read it before you
+  write, review, or debug JavaScript that calls SharePoint from a page. It is
+  reusable in other projects, so it has its own folder and names no TrackMaster
+  list or site.
+
+The constraints above apply to every change.
 
 ### Conclusion
 
 Test browser scripts on a test site, keep information about real people out of the
 repository, do not change the files in `archive/`, and open a pull request for
-every change. In the app, keep every script in Site Assets, and take icons from
+every change. In the app, keep every script in Site Assets, call SharePoint
+through the shared library, build screens with Preact, and take icons from
 Bootstrap Icons with their SVG code in the source.
 
 ### Additional resources
 
 - [Documentation index](../../docs/README.md)
+- [SharePoint development skill](../sharepoint-development/SKILL.md)
+- [Shared SharePoint library](../../docs/sharepoint-library.md)
 - [TrackMaster knowledge base](https://teamdynamix.umich.edu/TDClient/210/DepressionCenter/KB/?CategoryID=846)
 - [SharePoint REST service](https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/get-to-know-the-sharepoint-rest-service)
 - [Support for Content Security Policy (CSP) in SharePoint Online](https://learn.microsoft.com/en-us/sharepoint/dev/spfx/content-securty-policy-trusted-script-sources)
