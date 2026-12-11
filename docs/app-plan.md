@@ -4,7 +4,7 @@ docs/app-plan.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-08
 Last Modified: 2026-12-11
-Summary: Plan for building the TrackMaster app and the two migration scripts, in phases, with the decisions, risks, and open questions.
+Summary: Plan for the TrackMaster app and the migration of the current data, with the decisions, the design, the phases, the risks, and the open questions.
 Notes: See README file for documentation and full license information.
 
 Copyright © 2026 The Regents of the University of Michigan
@@ -20,22 +20,24 @@ See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license inf
 [Back to project README](../README.md)
 
 This page is the plan for building the TrackMaster app, the single-page app
-that people will use to work with the new lists, and the two scripts that
-move the current data into those lists. It is written for the TrackMaster
+that people will use to work with the new lists, and the migration that
+moves the current data into those lists. It is written for the TrackMaster
 administrator, who approves it, and for the developer who builds each
 phase. Nothing on this page is built yet. Every section describes planned
-work.
+work. The [implementation plan](implementation-plan.md) splits the work
+into phases and checkpoints.
 
 ### Status
 
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Waiting for approval. Decisions 60 to 125 are confirmed. Three questions are still open, and none of them blocks phase 1. |
+| This plan | Merged on 2026-12-11 with decisions 60 to 125. Decisions 126 to 128 came the same day. Three questions are still open, and none of them blocks phase 1. |
+| Implementation plan | Waiting for approval. See the [implementation plan](implementation-plan.md). |
 | Code | The app is not started. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
-Work happens on the branch `feature/trackmaster-app`, with one commit for
-each phase below.
+The [implementation plan](implementation-plan.md) says how the work is
+split into branches, commits, and pull requests.
 
 ### Decisions confirmed on 2026-12-08
 
@@ -47,7 +49,8 @@ copies them into that page and updates the data model page.
 60. The migration is tested on a separate site and then run on the current
     site. Two scripts do it: one reads the current lists and saves a file,
     and one reads that file and fills the new lists. The same two scripts
-    are used for the test and for the live run.
+    are used for the test and for the live run. Decision 128 replaces
+    the two scripts and the file with a screen in the app.
 61. Saved filters and views are rows in a new list, `tmSavedViews`. A
     person can keep a view to themselves or share it with a team or with
     everyone.
@@ -192,7 +195,8 @@ site's document libraries. Decisions 112 and 113 answer two questions
 that this plan had left open. Decisions 114 to 118 came later the same
 day, with the layouts of the current forms and the formatting of the
 current People columns. Decisions 119 to 125 answer the questions that
-came up with them.
+came up with them. Decisions 126 to 128 came with the request for the
+[implementation plan](implementation-plan.md).
 
 98. The migration sets every referral to Completed, including the ones
     that are open today, and adds no to-dos for them.
@@ -296,6 +300,22 @@ came up with them.
      [current team and remembered filters](#current-team-and-remembered-filters).
 125. The app has no "Alert me". Nobody uses it today, and Microsoft's
      schedule removes SharePoint Alerts in July 2026.
+126. The app is built in this order: first the shell of the app and the
+     build scripts, then Home and Settings, then People. The
+     [implementation plan](implementation-plan.md) has every phase and
+     its checkpoints.
+127. A List setup screen in Settings creates TrackMaster's lists on a
+     site and brings them up to date. It does what `create-lists.js`
+     does, with the same list definitions. See
+     [list setup and migration](#list-setup-and-migration).
+128. A screen in Settings, "Migration from TrackMaster 1.0", copies the
+     data from the current lists, which are TrackMaster 1.0, to the new
+     lists. It takes the address of the source site, which starts with
+     the address of the site the app is open on, and the address of the
+     destination site. The lists must be on the destination first. The
+     screen is built in phase 2, so that staff try the later screens
+     with the center's real data. It replaces the two scripts of
+     decision 60.
 
 ### Findings that change the request
 
@@ -320,7 +340,7 @@ how part of the request is built.
   they point at the new lists.
 - **Microsoft Teams details.** The app can ask SharePoint for a person's
   profile in the Michigan Medicine directory, which is where Teams gets
-  its details. This has to be checked on the real site in phase 1.
+  its details. This has to be checked on the real site in phase 2.
 - **Organization from an email address.** The flow that does this today
   knows two districts by name and otherwise guesses only the contact type
   from words in the address, such as `k12` or `schools`. The app can do
@@ -398,7 +418,7 @@ how part of the request is built.
 - **The state of a flow run.** Power Automate keeps its own record of
   each run. Reading it needs a token for Power Automate, and nobody has
   checked whether a page on the site can get one. The site check in
-  phase 1 tries. The status that the flow writes on the request row
+  phase 2 tries. The status that the flow writes on the request row
   needs no token, so the app always has that. See
   [automation requests](#automation-requests).
 
@@ -408,11 +428,11 @@ how part of the request is built.
 |---|---|---|
 | One short entry point and `trackmaster.js`, more scripts if needed, styles added by the script | 1 | See [files](#files) |
 | Centered on people, and on schools for Peer-to-Peer | 3, 5 | Home opens on a people search |
-| Find someone by name, email, job title, department, or organization, and see their history | 3 | Search runs on saved People data, so it answers as you type |
+| Find someone by name, email, job title, department, or organization, and see their history | 2, 3 | Search runs on saved People data, so it answers as you type. The person screen comes in phase 3. |
 | Professional, CRM-like, lighter U-M look, easy to use | 0, 1 | Direction A was chosen from three mockups (decision 99) |
 | The main sections as buttons that are always visible, with Peer-to-Peer as one of them | 1 | See [navigation](#navigation) |
-| Split view or full width, chosen by each person | 1, 3 | See [split view](#split-view) |
-| A current team that the whole app follows, chosen under the person's picture, and filters that are remembered | 1 | Decision 124. See [current team and remembered filters](#current-team-and-remembered-filters). |
+| Split view or full width, chosen by each person | 3 | See [split view](#split-view) |
+| A current team that the whole app follows, chosen under the person's picture, and filters that are remembered | 2, 3 | Decision 124. The current team comes in phase 2 and remembered filters in phase 3. See [current team and remembered filters](#current-team-and-remembered-filters). |
 | A primary team for each staff member | 1, 2, 11 | See [primary team](#primary-team) |
 | Accessible | Every phase | See [accessibility](#accessibility) |
 | Add people in bulk from a pasted spreadsheet, with no duplicates | 6 | Compares uniqnames and every email address |
@@ -455,14 +475,15 @@ how part of the request is built.
 | Add, open, and download the files of a record | 4 | On every record screen. The files are in the Record Files library (decision 112). See [files of a record](#files-of-a-record). |
 | Browse, manage, open, edit, delete, and share the files and folders of the site's document libraries | 10 | See [files screen](#files-screen) |
 | Sync the library you are looking at to your computer | 10 | The same link as SharePoint's own Sync button (decision 109) |
-| Saved copy of Teams and People, refreshed at least twice a day | 1 | See [saved data in the browser](#saved-data-in-the-browser) |
-| Read the latest version before editing | 1 | And warn when someone else saved first |
+| Saved copy of Teams and People, refreshed at least twice a day | 2 | See [saved data in the browser](#saved-data-in-the-browser) |
+| Read the latest version before editing | 1, 3 | And warn when someone else saved first |
 | Spreadsheet-style entry | 6 | New rows only, with review (decision 63) |
 | Calendar in month, week, and year views with program and team filters | 10 | The Events calendar list |
 | Group calendar | 10 | Its events show in the same calendar, read only, with a link to open each one in Outlook (decision 71) |
 | Sync the calendar to Outlook | 10 | "Connect to Outlook", for classic Outlook for Windows (decision 109) |
 | Notices about pending to-dos, and a way to manage them | 8 | Count in the navigation and a to-dos screen |
-| Script that reads the current data, and script that fills the new lists | 2 | See [migration scripts](#migration-scripts) |
+| Move the current data into the new lists | 2 | A migration screen in Settings (decision 128). See [list setup and migration](#list-setup-and-migration). |
+| Create the lists and bring them up to date from the app | 2 | List setup (decision 127) |
 
 ### Design directions
 
@@ -515,7 +536,7 @@ look through menus for it (decision 100).
 | Menu under the person's picture | Current team, which opens the list of the person's teams, and Profile settings |
 | "Add" button | A person, an interaction, an event, or people in bulk |
 | More | Records: Organizations, Referrals, Publications, Email tracker, Form review, and Groups and communities. Bulk entry: Add people in bulk, Import, and Grid entry. |
-| Settings | Teams, Field settings, Reminder rules, Cleanup, Research terms and tags, Email address endings, Automation requests, and Site check |
+| Settings | List setup, Site check, Migration from TrackMaster 1.0, Teams, Field settings, Reminder rules, Cleanup, Research terms and tags, Email address endings, and Automation requests |
 | Profile settings | Split view or full width, and "Clear saved data" |
 
 - **Two kinds of settings.** Settings is for the people who run the site.
@@ -580,8 +601,8 @@ permissions still decide what each person can see and change.
 #### Files
 
 The app's code is written as several source files. A build step joins
-them into one script and puts everything the site needs into a `dist`
-folder.
+them into one script, and the migration into a second one, and puts
+everything the site needs into a `dist` folder.
 
 The page and the scripts are in different folders of the same site. For
 a site at `/sites/example-site`:
@@ -604,10 +625,14 @@ next to it. The page never refers to any other script (decision 73).
 |---|---|
 | `src/app/trackmaster.html.txt` | One `div` and one `script` tag that points to `../SiteAssets/scripts/trackmaster.js`. Pasted into the web part. |
 | `src/app/trackmaster.js` | The entry point. Starts the app, adds the style sheets, loads each library when a screen first needs it, and says which file is missing when one does not load. The build puts the files below inside it. |
-| `src/app/parts/core.js` | Site address, requests to SharePoint, waiting and trying again when SharePoint is busy, dates, and safe text |
-| `src/app/parts/data.js` | Lists and columns, reading and saving rows, field settings, saved views, and the saved data in the browser |
-| `src/app/parts/ui.js` | Shared parts: the sidebar, the side panel, the split view, tables, filters, forms, the person picker, dialogs, messages, charts, and Profile settings |
-| `src/app/parts/people.js` | Home, People, the person screen, adding a person, and organizations |
+| `src/app/parts/core.js` | Site address, requests to SharePoint, waiting and trying again when SharePoint is busy, the signed-in person, dates, and safe text |
+| `src/app/parts/screens.js` | The table of screens, the address of each screen, and the browser's Back button |
+| `src/app/parts/data.js` | Reading and saving rows, field settings, saved views, and the saved data in the browser |
+| `src/app/parts/lists.js` | The table of lists: every list, its columns, and its starting rows |
+| `src/app/parts/setup.js` | The List setup and Site check screens |
+| `src/app/parts/ui.js` | Shared parts: the sidebar, the side panel, the split view, tables, filters, forms, the person picker, dialogs, messages, and charts |
+| `src/app/parts/home.js` | Home, the search box, the menu under the person's picture, and Profile settings |
+| `src/app/parts/people.js` | People, the person screen, adding a person, and organizations |
 | `src/app/parts/activity.js` | Consultations, interactions, events, the email tracker, and form review |
 | `src/app/parts/programs.js` | Program tracking, Peer-to-Peer, and program setup |
 | `src/app/parts/import.js` | Pasted rows and files, adding people in bulk, imports, Zoom reports, grid entry, and reading dropped emails, calendar items, documents, and chats |
@@ -615,14 +640,16 @@ next to it. The page never refers to any other script (decision 73).
 | `src/app/parts/reports.js` | Reports |
 | `src/app/parts/calendar.js` | The calendar, with events from the Events list and the group calendar |
 | `src/app/parts/files.js` | The Files screen for the site's document libraries |
-| `src/app/parts/admin.js` | Other lists, groups, teams, tags, field settings, merging people, cleanup rules, and the site check |
+| `src/app/parts/admin.js` | Other lists, groups, teams, tags, field settings, merging people, and cleanup rules |
+| `src/app/migration/` | The migration from TrackMaster 1.0. The build writes it to its own file, which the app loads only when a site owner opens the migration screen. |
 | `src/app/trackmaster.css` | All of the app's own styles |
 | `src/lib/` | The library files, their license texts, and `sha256sums.txt` |
 
 | File the build writes | Place on the site |
 |---|---|
 | `dist/SitePages/trackmaster.html.txt` | Pasted into the web part |
-| `dist/SiteAssets/scripts/trackmaster.js` | Site Assets, `scripts` folder. All of the app's own code in one file. |
+| `dist/SiteAssets/scripts/trackmaster.js` | Site Assets, `scripts` folder. All of the app's own code except the migration. |
+| `dist/SiteAssets/scripts/trackmaster-migration.js` | Same folder. The migration. |
 | `dist/SiteAssets/scripts/` library files | Same folder. One file for each library. |
 | `dist/SiteAssets/styles/trackmaster.css` | Site Assets, `styles` folder |
 | `dist/SiteAssets/styles/` library style sheet | Same folder |
@@ -651,11 +678,12 @@ that reason.
   Each file also keeps its own license text next to it.
 - **No outside addresses.** Every library file is uploaded to Site Assets.
   The app never loads code from another site.
-- **Where each library comes from.** Phase 1 copies the files from the
-  center projects that already use them, checks each version for
-  published security problems, and lists them in a new
-  `THIRD-PARTY-NOTICES.md`. SheetJS comes from the SheetJS site, because
-  the copy on npm is an old version.
+- **Where each library comes from.** Phase 1 copies SheetJS and
+  Tabulator from the center projects that already use them, and phase 9
+  copies Apache ECharts with the first chart. Each version is checked
+  for published security problems before it is added, and listed in a
+  new `THIRD-PARTY-NOTICES.md`. SheetJS comes from the SheetJS site,
+  because the copy on npm is an old version.
 - **Excel files.** What SheetJS can and cannot format is under
   [Excel files](#excel-files).
 - **Libraries for dropped files.** Reading a dropped email, calendar item,
@@ -1180,7 +1208,7 @@ were asked to do (decision 120). It is for site owners.
   canceled request alone.
 - **A request that takes long.** A request that is Submitted or Running
   for more than 30 minutes is marked "Taking longer than usual".
-- **The run in Power Automate.** When the site check in phase 1 finds
+- **The run in Power Automate.** When the site check in phase 2 finds
   that the page can read a run from Power Automate, the screen also
   shows the run's own state. Otherwise it shows the status on the row
   only.
@@ -1520,7 +1548,7 @@ When a screen opens, the app uses the first of these that exists:
   app removes the remembered filters.
 - **Reopened tabs.** Edge and Chrome can be set to open the tabs from
   last time when they start. They then keep session cookies, so the
-  filters come back with the tabs. Phase 1 tests this in both browsers.
+  filters come back with the tabs. Phase 3 tests this in both browsers.
 - **Other people's filters.** A filter set is kept for the person who is
   signed in. Someone else who signs in to the site in the same browser
   does not get it.
@@ -1550,7 +1578,7 @@ team of a person who is on a team.
   someone changes a team directly in the list.
 - **When a person leaves their primary team.** Primary Team changes to
   another team they are on, or to empty when there is none.
-- **Migration.** `import.js` fills Primary Team for each person on a
+- **Migration.** The migration fills Primary Team for each person on a
   team. It uses the person's current Primary Team Engagement value when
   that is a team they are on. Otherwise it uses the team they are on,
   and for a person on two teams the active team that comes first by
@@ -1611,8 +1639,8 @@ record's folder.
 - **Lists have no attached files.** `create-lists.js` turns that setting
   off on the new lists, so nobody adds a file in a SharePoint form where
   the app would not show it.
-- **Migration.** `import.js` copies each file that is attached to a row
-  today into the new record's folder.
+- **Migration.** The migration copies each file that is attached to a
+  row today into the new record's folder.
 
 `create-lists.js` creates the library. See
 [record files](data-model.md#record-files) in the data model.
@@ -1904,7 +1932,7 @@ printed counts only. It changed nothing.
 | Meetings with attendee addresses | 27 |
 | Teams meetings among them | 0 |
 
-The site check in phase 1 runs the same test.
+The site check in phase 2 runs the same test.
 
 ##### Meeting briefs
 
@@ -2270,7 +2298,7 @@ the next 30 days of the group calendar. It changed nothing.
 | The page can read the group calendar | Yes, 2 events in the next 30 days |
 | The token has `Group.ReadWrite.All` | No |
 
-The site check in phase 1 runs the same test, so the administrator can
+The site check in phase 2 runs the same test, so the administrator can
 see when the permissions change.
 
 A script in a web part has no supported way to ask for a Microsoft Graph
@@ -2278,40 +2306,48 @@ token. Reading the group calendar depends on parts of SharePoint that
 Microsoft can change without notice. When that stops working, the
 calendar still shows the Events list.
 
-### Migration scripts
+### List setup and migration
 
-Two scripts move the data. Both run in the browser console as a site
-owner, in the same way as [create-lists.js](../migration/README.md), and
-both only report what they would do unless they are told to save.
+Two screens in Settings prepare a site and fill it (decisions 127 and
+128). Both are for site owners, and both start with a check that changes
+nothing.
 
-| Script | Runs on | Purpose |
-|---|---|---|
-| `migration/extract.js` | The current site | Reads every current list, with comments and the names of attached files, and saves one file |
-| `migration/import.js` | The site with the new lists | Reads that file and fills the new lists by the rules in the [migration plan](migration-plan.md) |
+| Screen | Purpose |
+|---|---|
+| List setup | Creates TrackMaster's lists, the Record Files library, and the starting rows on the site, and corrects a list that differs from the data model. It replaces pasting `create-lists.js` into the browser console. |
+| Migration from TrackMaster 1.0 | Reads the current lists on the source site and fills the new lists on the destination site by the rules in the [migration plan](migration-plan.md) |
 
-- The test run uses a separate site: run `create-lists.js` there, then
-  `import.js` with the file from the current site. The live run uses the
-  current site for all three.
-- The file has information about real people. It stays on the
-  administrator's computer or in a folder that only administrators can
-  open, and it never goes into this repository.
-- Attached files are not in the file. The import script reads each one
-  from the current site when it needs it, which works because both sites
-  are in the same tenant. It puts the file in the new record's folder in
-  the Record Files library (decision 112), and it skips a file that is
-  already there, so it can run again.
-- The import script finds each target row by its `LegacyKey`, so it can
-  run again after a failure without adding rows twice.
+- The migration screen takes two addresses. The source starts with the
+  address of the site the app is open on. The test run uses a separate
+  site as the destination. The live run uses the current site for both.
+- The lists must be on the destination first. The screen checks that and
+  names a list that is missing.
+- Both sites must be in the same tenant. The screen then reads the
+  source and saves to the destination as the person who is signed in.
+- The migration never changes the source site.
+- The migration saves no file with information about people. It reads
+  each row from the source and saves it to the destination. The files it
+  writes are its report, which has counts and row numbers, and the draft
+  of the organization crosswalk.
+- The migration reads each attached file from the source site and puts
+  it in the new record's folder in the Record Files library (decision
+  112). It skips a file that is already there, so it can run again.
+- The migration finds each target row by its `LegacyKey`, so it can run
+  again after a failure without adding rows twice.
 - On another site, the people who created and changed each row are
   matched by their sign-in name.
-- The organization crosswalk is still reviewed by the administrator
-  before the import script will save anything.
-- The scripts replace the migration console screen in the redesign
-  overview. Phase 2 updates the migration plan to match.
+- The administrator still reviews the organization crosswalk before the
+  migration will save anything.
+- The screen is the migration console of the redesign overview. Phase 2
+  updates the migration plan to match.
 
-`create-lists.js` was updated on 2026-12-11 for decisions 60 to 125. It
-now creates 42 lists and the Record Files library. Since the version the
-administrator ran on 2026-12-08, it adds:
+The [implementation plan](implementation-plan.md#migration-from-trackmaster-10)
+has the parts of both screens and the order of the migration's steps.
+
+Until List setup is built, `create-lists.js` creates the lists. It was
+updated on 2026-12-11 for decisions 60 to 125. It now creates 42 lists
+and the Record Files library. Since the version the administrator ran on
+2026-12-08, it adds:
 
 | What | Why |
 |---|---|
@@ -2331,28 +2367,30 @@ is still unchecked on a real site.
 
 ### Phases
 
-Each phase ends with one commit, the documentation for what it added, and
-a short list for the administrator to try on the test site.
+The [implementation plan](implementation-plan.md) splits each phase into
+checkpoints, with a short list for the administrator to try on the test
+site at each one. Each phase ends with the documentation for what it
+added.
 
 | Phase | Name | What it adds | Done when |
 |---|---|---|---|
 | 0 | Plan and mockups | This page and the three mockups | A direction is chosen and the plan is approved |
-| 1 | Foundation | The entry point, the scripts that start the app, the style sheet in direction A, requests to SharePoint, the saved data in the browser, the sidebar and top bar, the Home screen, the search box, and the shared parts, including the side panel and the split view. The table of lists and the table of screens, by the rules under [adding another process later](#adding-another-process-later). The menu under the person's picture, with the current team and Profile settings, and remembered filters. The build scripts, the three libraries with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. A run of the updated `create-lists.js` on the test site. Decisions 60 to 125 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, reading the person's own calendar, and reading a flow run from Power Automate work. A local test page. | The app opens on the test site and finds a person by typing |
-| 2 | Migration scripts | `extract.js` and `import.js`, the updated migration plan, attached files copied into the Record Files library, Primary Team for each person on a team, and the counts that prove nothing was lost | A test site has the migrated data and the counts match |
-| 3 | People and organizations | The People list with its nine starting columns, filters, and saved views. The person menu, with "Update now". The person screen with history, the person form in its starting sections, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role. | A person can be found, read, added, and edited, and "Update now" adds its request row |
+| 1 | App shell and build | The build scripts, SheetJS and Tabulator with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the updated rule about libraries in the project preferences. The entry point, the style sheet in direction A, requests to SharePoint, the sidebar and top bar, the table of screens by the rules under [adding another process later](#adding-another-process-later), and the first shared parts, including the side panel. A local test page and the automated checks. Decisions 60 to 128 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. | The app opens on the test site, every sidebar button opens its screen, and both builds write the same files |
+| 2 | Home and Settings | Settings, with List setup, which does what `create-lists.js` does, and the table of lists. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, reading the person's own calendar, and reading a flow run from Power Automate work. The migration from TrackMaster 1.0, with the updated migration plan, attached files copied into the Record Files library, Primary Team for each person on a team, and the counts that prove nothing was lost. The Home screen, the search box, the saved data in the browser, and the menu under the person's picture, with the current team and Profile settings. | The test site has the migrated data, the counts match, and Home finds a migrated person by typing |
+| 3 | People and organizations | The parts of a list screen, with the split view and remembered filters. The People list with its nine starting columns, filters, and saved views. The person menu, with "Update now". The person screen with history, the person form in its starting sections, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role. | A person can be found, read, added, and edited, and "Update now" adds its request row |
 | 4 | Consultations, interactions, and events | Their lists, and their forms in the starting sections, with the preview of an event recording. The "Add interaction" button with its eight types, referrals that close themselves and add a to-do, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and the files of every record in the Record Files library | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
 | 5 | Programs and Peer-to-Peer | Program tracking, steps, money, contacts by role, the Peer-to-Peer schools screen and school year screen, adding an application from a person and a school year from a school, and program setup. The steps as a shared part, and the table of program types. | The Peer-to-Peer team can run a school year in the app. A made-up program type with its own steps, labels, and sidebar button works with no change to the shared files. |
-| 6 | Bulk entry, imports, and dropped files | Adding people in bulk, and the import screen for pasted rows, CSV files, and Excel files. These replace the flows that import people, events, and consultations (decision 121), and the Automation Requests columns that only those flows used leave `create-lists.js`. Zoom reports, grid entry, the list of email address endings, and dropping emails, calendar items, documents, and chats into an interaction, with the libraries this needs | A pasted list, an Excel file, and a Zoom report are added with no duplicates, and a dropped email becomes an interaction with the right people |
+| 6 | Bulk entry, imports, and dropped files | Adding people in bulk, and the import screen for pasted rows, CSV files, and Excel files. These replace the flows that import people, events, and consultations (decision 121), and the Automation Requests columns that only those flows used leave the list definitions. Zoom reports, grid entry, the list of email address endings, and dropping emails, calendar items, documents, and chats into an interaction, with the libraries this needs | A pasted list, an Excel file, and a Zoom report are added with no duplicates, and a dropped email becomes an interaction with the right people |
 | 7 | Lists, groups, mailing lists, and merging | List screens for the remaining lists, groups and communities, tags and research terms, mailing lists, the last contact filters, searching notes, and merging people | A mailing list can be built from a group, a tag, and a filter, and two made-up duplicates are merged with every row moved |
 | 8 | To-dos, reminders, and cleanup | The to-do count and screen, to-dos built from rules, the reminder rules screen, the Interaction follow-up rule, mentions that make to-dos, "Message in Teams", form review, the Cleanup screen, the monthly cleanup flow's description, and the daily summary's rule for team to-dos (decision 113) | A follow-up date produces a to-do for the right person, and the cleanup puts old rows in the recycle bin |
-| 9 | Reports | The reports listed above, and the Reports menu | Each report matches a hand count on the test site |
+| 9 | Reports | Apache ECharts, the reports listed above, and the Reports menu | Each report matches a hand count on the test site |
 | 10 | Calendar and files | The calendar with events from the Events list and, where the site has one, the group calendar, and the "Connect to Outlook" button. The Files screen, with the Share dialog and the Sync button. | The month, week, and year views match the Events list and the group calendar in Outlook, and a site with no group calendar shows its Events list only. A file is uploaded, renamed, shared, deleted, and restored, and the library syncs to a computer. |
 | 11 | Remaining screens and review | The email tracker, teams with Primary Team set for new members, the Field settings screen, "Refresh publications" for a contact type, the Automation requests screen, usage and architecture pages, a full accessibility review, and removing the old People search pages | Every screen in the redesign overview exists and the review is clean |
 | 12 | Go-live | The live migration on the current site and the cutover steps in the migration plan | The team works in the app on the current site |
 
-Phase 2 comes early on purpose (decision 64). Every later phase is easier
-to check with the center's real data on the test site, and the migration
-is the part with the most risk.
+The migration comes early on purpose (decisions 64 and 128). Every later
+phase is easier to check with the center's real data on the test site,
+and the migration is the part with the most risk.
 
 ### Testing
 
@@ -2420,10 +2458,10 @@ is the part with the most risk.
   added on the test site with a Program Type option, rows in Program
   Steps and Field settings, and one entry in the table of program types.
   Its screen, steps, and status work, and no shared file changed.
-- **Test site.** The administrator tries each phase on the test site with
-  the list in that phase's commit. Anything that needs the real tenant,
-  such as directory lookups and Microsoft Graph, can only be checked
-  there.
+- **Test site.** The administrator tries each checkpoint on the test site
+  with the list in the implementation plan. Anything that needs the real
+  tenant, such as directory lookups and Microsoft Graph, can only be
+  checked there.
 
 ### Risks
 
@@ -2455,7 +2493,7 @@ is the part with the most risk.
   that writes several rows can stop partway. The app says which part it
   did not save and lets the person try again.
 - **Size.** The app is larger than any script in this repository so far.
-  Thirteen source files need a strict naming rule, the build check, and the
+  Its many source files need a strict naming rule, the build check, and the
   local test page to stay maintainable.
 - **Libraries.** Each library is code the center did not write. Someone
   has to watch for security notices and replace a file when one is
@@ -2549,22 +2587,24 @@ remain. None of them blocks phase 1.
    that can be filtered, exported, and imported. Otherwise the migration
    posts the old comments again as comments, as the
    [migration plan](migration-plan.md) says today. Decided in phase 2,
-   once `extract.js` reports how many comments each list has. Mentions in
-   the app (decision 94) mean nobody needs comments for @mentions.
+   once the migration's check reports how many comments each list has.
+   Mentions in the app (decision 94) mean nobody needs comments for
+   @mentions.
 
 ### Conclusion
 
 The direction is chosen, and the two questions about the files of a
 record and team to-dos are answered. The current forms and column
 formatting are checked against the new lists, and no field is missing.
-The next step is to approve the plan.
-Phase 1 then starts with the entry point, the build scripts, the style
-sheet in direction A, and the site check. Before that, the administrator
-can run the updated `create-lists.js` on the test site.
-Read the [mockups page](app-mockups/README.md) next.
+The next step is to approve the
+[implementation plan](implementation-plan.md). Phase 1 then starts with
+the build scripts, the entry point, and the style sheet in direction A.
+Before that, the administrator can run the updated `create-lists.js` on
+the test site. Read the implementation plan next.
 
 ### Additional resources
 
+- [TrackMaster app implementation plan](implementation-plan.md)
 - [Mockups of the three design directions](app-mockups/README.md)
 - [Redesign overview](redesign-overview.md)
 - [Target data model](data-model.md)

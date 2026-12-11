@@ -5,7 +5,7 @@ description: Apply repository-specific preferences when planning, implementing, 
 
 <!--
 This file is part of TrackMaster
-Last Modified: 2026-12-08
+Last Modified: 2026-12-11
 Copyright © 2023-2026 The Regents of the University of Michigan
 Licensed under the GNU Free Documentation License v1.3 or later.
 See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license information.
@@ -114,6 +114,9 @@ messages, help, and documentation. For example, "participant", not "subject" or
 - **To-do:** something a person still has to do, which the app shows on their
   to-do list.
 - **Flow:** a Power Automate automation.
+- **Phase and checkpoint:** a phase is one part of the build of the app, with
+  its own pull request. A checkpoint is a place inside a phase where the work can
+  stop and the app can be tried. Not "milestone", "sprint", or "stage".
 
 ### Project skills
 

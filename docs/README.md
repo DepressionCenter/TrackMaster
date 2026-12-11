@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/README.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-08
+Last Modified: 2026-12-11
 Summary: Index of the TrackMaster documentation folder.
 Notes: See README file for documentation and full license information.
 
@@ -46,9 +46,12 @@ lives in the Depression Center knowledge base, linked at the end of this page.
 
 ### TrackMaster app (planned)
 
-- [TrackMaster app plan](app-plan.md): the phases for building the app and
-  the two migration scripts, with the decisions, risks, and open
+- [TrackMaster app plan](app-plan.md): what the app does and how it
+  migrates the current data, with the decisions, risks, and open
   questions. Nothing in it is built yet.
+- [TrackMaster app implementation plan](implementation-plan.md): the order
+  of the build, in 12 phases. Each phase has checkpoints where the work
+  can stop and the app can be tried.
 - [App design mockups](app-mockups/README.md): three design directions to
   choose from, with made-up people and schools.
 
