@@ -2,9 +2,10 @@
 // create-lists.js: Creates the new TrackMaster lists and columns on a SharePoint site
 // Author(s): Gabriel Mongefranco.
 // Created: 2026-12-08
-// Last Modified: 2026-12-08
-// Summary: Paste this file into the browser console on a page of the SharePoint site. It creates the 37 lists of the
-//          new TrackMaster data model, with their columns, lookups, indexes, and list settings. It adds no rows.
+// Last Modified: 2026-12-11
+// Summary: Paste this file into the browser console on a page of the SharePoint site. It creates the 42 lists and the
+//          one document library of the new TrackMaster data model, with their columns, lookups, indexes, and
+//          settings. It adds no rows and no files.
 // Notes: See migration/README.md for how to run it, and docs/data-model.md for the lists it creates.
 //        See README file for documentation and full license information.
 //
@@ -36,9 +37,13 @@
         // true: read the site and report what the script would create. false: create it.
         dryRun: true,
 
-        // true: give site members Read on the Taxonomy list and Contribute on the Tags list, as the data model says.
-        // false: leave the permissions of every list as SharePoint created them.
+        // true: give site members Read on the Taxonomy and Cleanup Rules lists and Contribute on the Tags list, as the
+        // data model says. false: leave the permissions of every list as SharePoint created them.
         setListPermissions: true,
+
+        // false: rows cannot have attached files, because the files of a record are kept in the Record Files library.
+        // true: leave attached files turned on, as SharePoint creates a list.
+        listAttachments: false,
 
         // How many columns of each list the script adds to the list's All Items view. 0 adds none.
         // The app does not use list views. They are only for checking data by hand.
@@ -186,15 +191,22 @@
     var APPLICATION_STATUSES = ['Inquiry', 'Applied', 'Under review', 'Accepted', 'Completed', 'Declined', 'Withdrawn'];
     var BUDGET_CATEGORIES = ['General', 'Campaign', 'Conference', 'Education Activities', 'Food and Snacks',
         'Promotion Activities', 'Recognition Activities'];
+    var ORGANIZATION_TYPES = ['School', 'School district', 'Intermediate school district', 'University', 'Health system',
+        'Foundation', 'Community partner', 'Vendor', 'Government agency', 'Other'];
 
-    // The internal names of the lists this script creates. Two columns offer them as choices.
+    // How a reminder rule or a cleanup rule compares a column with a value.
+    var CONDITIONS = ['equals', 'does not equal', 'is one of', 'is not one of', 'is empty', 'is not empty'];
+
+    // The internal names of the lists this script creates, without the document library. Three columns offer them
+    // as choices.
     var TM_LIST_NAMES = ['tmUmSchools', 'tmUmDepartments', 'tmOrganizations', 'tmTeams', 'tmGroups', 'tmPrograms',
         'tmConsultationTypes', 'tmPeople', 'tmPersonEmails', 'tmOrganizationContacts', 'tmGroupMemberships',
         'tmCommunityRules', 'tmProgramCycles', 'tmProgramApplications', 'tmProgramSteps', 'tmApplicationSteps',
         'tmProgramApplicationContacts', 'tmProgramBudgetEntries', 'tmConsultations', 'tmEvents', 'tmEventParticipants',
         'tmPublications', 'tmCitations', 'tmReferrals', 'tmEmailTracker', 'tmEmailRecipients', 'tmFormSubmissions',
-        'tmAutomations', 'tmAutomationRequests', 'tmDigitalAssets', 'tmTaxonomy', 'tmTags', 'tmTaxonomyLinks',
-        'tmTagLinks', 'tmFieldSettings', 'tmReminderRules', 'tmTodos'];
+        'tmInteractions', 'tmInteractionPeople', 'tmAutomations', 'tmAutomationRequests', 'tmDigitalAssets',
+        'tmTaxonomy', 'tmTags', 'tmTaxonomyLinks', 'tmTagLinks', 'tmFieldSettings', 'tmSavedViews', 'tmEmailDomains',
+        'tmReminderRules', 'tmTodos', 'tmCleanupRules'];
 
     // ### Column helpers ###
 
@@ -313,7 +325,8 @@
     //   title      settings for the built-in Title column: display, required, unique, indexed, def, defFormula, desc
     //   columns    the other columns, in the order of docs/data-model.md
     //   membersRole, onlyOwnRows   permissions that differ from the site's. See the Taxonomy and Tags lists.
-    // The script adds the Legacy Key column to every list.
+    //   library    true for a document library. Its address has no /Lists/ part, and it has no title settings.
+    // The script adds the Legacy Key column to every list and to the library.
 
     var LISTS = [
 
@@ -348,9 +361,7 @@
             desc: 'One row per organization, such as a school, a district, a university, a foundation, or a vendor.',
             title: { display: 'Name', required: true, unique: true },
             columns: [
-                choice('OrganizationType', 'Organization Type', ['School', 'School district', 'Intermediate school district',
-                    'University', 'Health system', 'Foundation', 'Community partner', 'Vendor', 'Government agency', 'Other'],
-                    { required: true }),
+                choice('OrganizationType', 'Organization Type', ORGANIZATION_TYPES, { required: true }),
                 lookup('ParentOrganization', 'Parent Organization', 'tmOrganizations', { indexed: true,
                     desc: 'A school points to its district, and a district to its intermediate school district.' }),
                 choice('SchoolLevel', 'School Level', ['Elementary', 'Middle', 'High', 'K-12', 'Other'], { desc: 'Schools only.' }),
@@ -482,6 +493,8 @@
                 choice('CountryRegion', 'Country/Region', COUNTRIES, { fillIn: true }),
                 lookup('Assistant', 'Assistant', 'tmPeople', { desc: 'The person to contact when scheduling with this person.' }),
                 lookup('Manager', 'Manager', 'tmPeople', { desc: 'Staff only. The person this staff member reports to.' }),
+                lookup('PrimaryTeam', 'Primary Team', 'tmTeams',
+                    { desc: 'Only for a person who is on a team. The team that gets this person\'s notifications and assignments.' }),
                 multiChoice('LockedFields', 'Locked Fields', ['Name', 'Contact Type', 'Job Title', 'Job Rank', 'Department',
                     'Organization', 'U-M School', 'Phone Numbers', 'Website and Profiles'],
                     { desc: 'The MCommunity and Office 365 sync flows do not change these.' }),
@@ -700,7 +713,7 @@
             columns: [
                 multiLookup('Attendees', 'Attendees', 'tmPeople', { required: true, desc: 'The people who received the consultation.' }),
                 lookup('PI', 'Project PI or Main Contact', 'tmPeople', { required: true, indexed: true }),
-                date('ConsultationDate', 'Consultation Date', { required: true, def: '[today]' }),
+                date('ConsultationDate', 'Consultation Date', { required: true, indexed: true, def: '[today]' }),
                 lookup('ConsultationType', 'Consultation Type', 'tmConsultationTypes', { required: true, indexed: true }),
                 lookup('Team', 'Team', 'tmTeams', { desc: 'Copied from the consultation type.' }),
                 lookup('Program', 'Program', 'tmPrograms', { desc: 'Copied from the consultation type.' }),
@@ -728,6 +741,9 @@
                 lookup('Assignee', 'Assignee', 'tmPeople', { desc: 'The staff member leading the consultation.' }),
                 multiLookup('RelatedEmails', 'Related Email Outreach', 'tmEmailTracker'),
                 text('ReferralSource', 'Referral Source'),
+                text('MatchKey', 'Match Key', { indexed: true, view: false,
+                    desc: 'Meeting: and the meeting\'s iCalUId, which is the same on every attendee\'s calendar. ' +
+                        'Used to find a meeting that was already logged.' }),
                 notes({ rich: true, lines: 10 })
             ].concat(systemColumns())
         },
@@ -737,7 +753,7 @@
             desc: 'One row per hosted event, with its registrants, attendees, and reporting numbers.',
             title: { display: 'Event Title', required: true, unique: true },
             columns: [
-                date('EventDate', 'Event Date', { required: true, def: '[today]' }),
+                date('EventDate', 'Event Date', { required: true, indexed: true, def: '[today]' }),
                 lookup('Program', 'Program', 'tmPrograms', { indexed: true }),
                 number('OverallRating', 'Overall Rating', { min: 0, max: 5 }),
                 yesNo('AutoCalculateCounts', 'Calculate Totals Automatically',
@@ -876,6 +892,42 @@
                 yesNo('MembershipRequested', 'Membership Requested')
             ]
         },
+        {
+            name: 'tmInteractions', display: 'Interactions',
+            desc: 'One row per meeting, phone call, email, chat, or note that is not a consultation.',
+            title: { display: 'Subject', required: true },
+            columns: [
+                choice('InteractionType', 'Interaction Type', ['Chat', 'Email', 'Meeting', 'Note', 'Phone call', 'Other'],
+                    { required: true, indexed: true }),
+                date('InteractionDate', 'Interaction Date', { required: true, indexed: true, dateTime: true, defFormula: '=NOW()',
+                    desc: 'When it happened, or when the note was written.' }),
+                date('EndDate', 'End Date', { dateTime: true, desc: 'When a meeting or a call ended.' }),
+                note('Details', 'Details', { lines: 12,
+                    desc: 'The notes, the current message of an email, or the text of a file. Everyone with access to the site can read this.' }),
+                lookup('LoggedBy', 'Logged By', 'tmPeople', { required: true, indexed: true }),
+                lookup('Team', 'Team', 'tmTeams'),
+                text('ListName', 'List', { desc: 'The list of the record this interaction is about, such as tmOrganizations. Empty when it is about people only.' }),
+                number('ItemId', 'Item ID', { indexed: true, decimals: 0, desc: 'The record\'s item ID in that list.' }),
+                yesNo('IsPinned', 'Pinned', { desc: 'Only a note can be pinned.' }),
+                date('FollowUpDate', 'Follow Up Date'),
+                choice('Source', 'Source', ['TrackMaster app', 'Shared mailbox', 'Migration'],
+                    { required: true, def: 'TrackMaster app', desc: 'How the row was added.' }),
+                text('MatchKey', 'Match Key', { indexed: true, view: false,
+                    desc: 'Email: and the email\'s message ID, Meeting: and the meeting\'s iCalUId, or Merge: and the item IDs of ' +
+                        'the two people merged. Used to find an email, a meeting, or a merge that was already logged.' })
+            ]
+        },
+        {
+            name: 'tmInteractionPeople', display: 'Interaction People',
+            desc: 'One row per person on an interaction.',
+            title: { display: 'Title', required: false },
+            columns: [
+                lookup('Interaction', 'Interaction', 'tmInteractions', { required: true, indexed: true }),
+                lookup('Person', 'Person', 'tmPeople', { indexed: true, desc: 'Empty when the address matches nobody.' }),
+                text('Address', 'Address', { indexed: true, desc: 'The email address found for this person in an email or a meeting.' }),
+                date('ContactDate', 'Contact Date', { indexed: true, desc: 'The date of the interaction. Empty for a note.' })
+            ]
+        },
 
         // --- Administration lists ---
 
@@ -910,8 +962,13 @@
                     'Update multiple People using MCommunity and Office 365', 'Add event registrants to existing event',
                     'Add event attendees to existing event', 'Add event speakers to existing event',
                     'Add event summaries in bulk using a spreadsheet', 'Sync Group members for a specific group',
-                    'Sync Programs to Events Calendar']),
-                choice('Status', 'Status', ['Submitted', 'Running', 'Finished', 'Canceled'], { required: true, def: 'Submitted' }),
+                    'Sync Programs to Events Calendar', 'Update one person', 'Refresh publications for a contact type']),
+                choice('Status', 'Status', ['Submitted', 'Running', 'Finished', 'Failed', 'Canceled'],
+                    { required: true, def: 'Submitted', desc: 'Set by the flow that works on the request.' }),
+                lookup('Person', 'Person', 'tmPeople', { indexed: true,
+                    desc: 'The person to update, for a request about one person.' }),
+                note('Result', 'Result', { lines: 4,
+                    desc: 'What the flow reports when it stops, such as how many people it updated or why it failed.' }),
                 lookup('PI', 'PI', 'tmPeople'),
                 lookup('Event', 'Event', 'tmEvents'),
                 lookup('Group', 'Group', 'tmGroups'),
@@ -1018,6 +1075,41 @@
             ]
         },
         {
+            name: 'tmSavedViews', display: 'Saved Views',
+            desc: 'One row per saved view: the columns, filters, and sort order a person saved for a list screen in the app.',
+            title: { display: 'View Name', required: true },
+            columns: [
+                text('ListName', 'List', { required: true, desc: 'The internal name of the list the view shows, such as tmPeople.' }),
+                lookup('Owner', 'Owner', 'tmPeople', { required: true, desc: 'The person who saved the view.' }),
+                choice('SharedWith', 'Shared With', ['Only me', 'A team', 'Everyone'], { required: true, def: 'Only me',
+                    desc: 'The app hides an Only me view from other people. It is not a secret in SharePoint.' }),
+                lookup('Team', 'Team', 'tmTeams', { desc: 'For a view that is shared with a team.' }),
+                note('ViewSettings', 'View Settings', { view: false, desc: 'Written by the app. Do not edit.' }),
+                notes()
+            ]
+        },
+        {
+            name: 'tmEmailDomains', display: 'Email Address Endings',
+            desc: 'One row per email address ending and the organization that uses it. The app uses it to suggest an organization.',
+            title: { display: 'Domain', required: true, unique: true,
+                desc: 'Lower case, with no @ and no www., such as larkmoor.example.org.' },
+            columns: [
+                text('OrganizationName', 'Organization Name', { required: true, desc: 'The official name.' }),
+                choice('OrganizationType', 'Organization Type', ORGANIZATION_TYPES),
+                text('ParentOrganizationName', 'Parent Organization Name'),
+                text('City', 'City'),
+                text('StateProvince', 'State/Province', { desc: 'As in the imported file, such as MI.' }),
+                text('CountryRegion', 'Country/Region'),
+                url('Website', 'Website'),
+                text('NcesId', 'NCES ID', { desc: 'The national school or district number, when known.' }),
+                choice('Confidence', 'Confidence', ['High', 'Medium'],
+                    { desc: 'High when the source shows an email address with this ending. Medium when only the website has it.' }),
+                note('Source', 'Source', { lines: 1, desc: 'The page where the ending was found.' }),
+                lookup('Organization', 'Organization', 'tmOrganizations',
+                    { desc: 'Empty until a person accepts a suggestion that adds the organization.' })
+            ]
+        },
+        {
             name: 'tmReminderRules', display: 'Reminder Rules',
             desc: 'One row per rule that creates to-dos from a date on a list.',
             title: { display: 'Rule Name', required: true },
@@ -1030,7 +1122,7 @@
                 number('TellManagerAfter', 'Tell Manager After', { decimals: 0, min: 0,
                     desc: 'Days after the due date. Empty means never.' }),
                 text('ConditionColumn', 'Condition Column', { desc: 'An internal name, such as Status.' }),
-                choice('Condition', 'Condition', ['equals', 'does not equal', 'is one of', 'is not one of', 'is empty', 'is not empty']),
+                choice('Condition', 'Condition', CONDITIONS),
                 text('ConditionValue', 'Condition Value', { desc: 'Separate several values with semicolons.' }),
                 lookup('Team', 'Team', 'tmTeams', { desc: 'Only items for this team.' }),
                 lookup('Program', 'Program', 'tmPrograms', { desc: 'Only items for this program.' }),
@@ -1059,9 +1151,39 @@
                 choice('Status', 'Status', ['Open', 'Done', 'Dismissed'], { required: true, def: 'Open', indexed: true }),
                 date('CompletedDate', 'Completed Date'),
                 date('LastSentDate', 'Last Sent Date'),
-                text('MatchKey', 'Match Key', { indexed: true, view: false, desc: 'Used by the flows to find this to-do again.' }),
+                text('MatchKey', 'Match Key', { indexed: true, view: false,
+                    desc: 'Used by the app and the flows to find this to-do again.' }),
                 notes()
             ]
+        },
+        {
+            name: 'tmCleanupRules', display: 'Cleanup Rules',
+            desc: 'One row per rule that removes old rows from a list. Only site owners change this list.',
+            title: { display: 'Rule Name', required: true },
+            membersRole: 'Read',
+            columns: [
+                choice('ListName', 'List', TM_LIST_NAMES, { required: true }),
+                text('DateColumn', 'Date Column', { required: true, desc: 'The internal name of a date column, such as InteractionDate.' }),
+                number('KeepForMonths', 'Keep For (Months)', { required: true, decimals: 0, min: 1, def: '24',
+                    desc: 'Rows whose date is older than this are removed.' }),
+                text('ConditionColumn', 'Condition Column', { desc: 'An internal name, such as IsPinned.' }),
+                choice('Condition', 'Condition', CONDITIONS, { desc: 'Only rows that meet the condition are removed.' }),
+                text('ConditionValue', 'Condition Value', { desc: 'Separate several values with semicolons.' }),
+                active(),
+                date('LastRunDate', 'Last Run Date', { dateTime: true, desc: 'Set by the app or the flow.' }),
+                number('RowsRemoved', 'Rows Removed', { decimals: 0, min: 0, desc: 'How many rows the last run removed.' }),
+                notes()
+            ]
+        },
+
+        // --- Files of records ---
+
+        {
+            // Each record has its own folder, named <list>/<item ID>, such as tmConsultations/412. The app finds
+            // a record's files by that folder, so the library needs no column that points to the record.
+            name: 'tmRecordFiles', display: 'Record Files', library: true,
+            desc: 'The files of TrackMaster records. Each record that has files has its own folder.',
+            columns: []
         }
     ];
 
@@ -1069,6 +1191,7 @@
 
     var LOG_PREFIX = 'TrackMaster: ';
     var GENERIC_LIST_TEMPLATE = 100;
+    var DOCUMENT_LIBRARY_TEMPLATE = 101;
 
     // Options for creating a column. KEEP_NAME makes SharePoint use the internal name in the column definition.
     var COLUMN_OPTION_KEEP_NAME = 8;
@@ -1118,6 +1241,16 @@
 
     // Every column of a list, with the Legacy Key column the script adds to each one.
     function columnsOf(listSpec) { return listSpec.columns.concat([legacyKey()]); }
+
+    function isLibrary(listSpec) { return listSpec.library === true; }
+
+    // The address of a list after the site's own address: Lists/<name> for a list, and <name> for a library.
+    function addressAfterSite(listSpec) { return (isLibrary(listSpec) ? '' : 'Lists/') + listSpec.name; }
+
+    // What the site has for a list of this script, or undefined. lists is from readLists().
+    function onSite(lists, listSpec) { return lists.byAddress[addressAfterSite(listSpec).toLowerCase()]; }
+
+    function kindOf(listSpec) { return isLibrary(listSpec) ? 'library' : 'list'; }
 
     function isLookup(columnSpec) { return columnSpec.type === 'Lookup' || columnSpec.type === 'LookupMulti'; }
 
@@ -1171,7 +1304,9 @@
     function checkDefinitions() {
         var mistakes = [];
         var listNames = LISTS.map(function (listSpec) { return listSpec.name; });
-        if (!sameList(listNames.slice().sort(), TM_LIST_NAMES.slice().sort())) {
+        var plainListNames = LISTS.filter(function (listSpec) { return !isLibrary(listSpec); })
+            .map(function (listSpec) { return listSpec.name; });
+        if (!sameList(plainListNames.sort(), TM_LIST_NAMES.slice().sort())) {
             mistakes.push('TM_LIST_NAMES does not match the names of the lists in LISTS.');
         }
         var displayNames = {};
@@ -1181,6 +1316,7 @@
             if (displayNames[listSpec.display]) { mistakes.push(listSpec.name + ' and ' + displayNames[listSpec.display] + ' have the same display name.'); }
             displayNames[listSpec.display] = listSpec.name;
             if (listSpec.membersRole && !ROLE_KINDS[listSpec.membersRole]) { mistakes.push(listSpec.name + ' has an unknown members role.'); }
+            if (isLibrary(listSpec) && listSpec.title) { mistakes.push(listSpec.name + ' is a library, so it cannot have title settings.'); }
 
             var seenNames = { Title: true };
             var seenDisplays = {};
@@ -1197,6 +1333,9 @@
                 if (isIndexed(columnSpec)) { indexedCount++; }
                 if (isLookup(columnSpec) || columnSpec.type === 'User') { lookupCount++; }
                 if (isLookup(columnSpec) && !findListSpec(columnSpec.to)) { mistakes.push(where + ' points to a list that is not defined.'); }
+                if (isLookup(columnSpec) && findListSpec(columnSpec.to) && isLibrary(findListSpec(columnSpec.to))) {
+                    mistakes.push(where + ' points to a library. A lookup can only point to a list.');
+                }
                 if (columnSpec.type === 'LookupMulti' && isIndexed(columnSpec)) { mistakes.push(where + ' is a multi-value lookup, which cannot be indexed.'); }
                 if (columnSpec.type === 'Choice' || columnSpec.type === 'MultiChoice') {
                     var options = columnSpec.choices || [];
@@ -1354,16 +1493,19 @@
         return site;
     }
 
-    // Reads every list of the site. Returns them by the last part of their address in lowercase, such as
-    // "tmpeople", and by their display name in lowercase.
+    // What the script reads about each list and library.
+    var LIST_SELECT = '$select=Id,Title,ItemCount,BaseTemplate,EnableAttachments,EntityTypeName,' +
+        'ListItemEntityTypeFullName,RootFolder/ServerRelativeUrl&$expand=RootFolder';
+
+    // Reads every list and library of the site. Returns them by their address after the site's own address in
+    // lowercase, such as "lists/tmpeople" or "tmrecordfiles", and by their display name in lowercase.
     async function readLists(site) {
-        var answer = await request(site, 'GET', '/_api/web/lists?$select=Id,Title,ItemCount,BaseTemplate,EntityTypeName,' +
-            'ListItemEntityTypeFullName,RootFolder/ServerRelativeUrl&$expand=RootFolder&$top=5000');
+        var answer = await request(site, 'GET', '/_api/web/lists?' + LIST_SELECT + '&$top=5000');
         var found = { byAddress: {}, byTitle: {} };
         ((answer && answer.value) || []).forEach(function (list) {
             var info = toListInfo(list);
             found.byTitle[String(list.Title || '').toLowerCase()] = info;
-            var prefix = (site.path + '/Lists/').toLowerCase();
+            var prefix = (site.path + '/').toLowerCase();
             if (info.address.toLowerCase().indexOf(prefix) === 0) {
                 found.byAddress[info.address.substring(prefix.length).toLowerCase()] = info;
             }
@@ -1377,6 +1519,7 @@
         catch (e) { address = (list.RootFolder && list.RootFolder.ServerRelativeUrl) || ''; }
         return {
             id: cleanGuid(list.Id), title: list.Title, itemCount: Number(list.ItemCount) || 0, address: address,
+            template: Number(list.BaseTemplate) || 0, attachments: list.EnableAttachments === true,
             entityTypeName: list.EntityTypeName || '', itemType: list.ListItemEntityTypeFullName || ''
         };
     }
@@ -1496,7 +1639,7 @@
     function listRow(report, listSpec) {
         if (!report.lists[listSpec.name]) {
             report.lists[listSpec.name] = {
-                name: listSpec.name, displayName: listSpec.display, id: '', itemType: '', entityTypeName: '',
+                name: listSpec.name, displayName: listSpec.display, kind: kindOf(listSpec), id: '', itemType: '', entityTypeName: '',
                 list: '', columnsAdded: 0, columnsToAdd: 0, columnsThere: 0, fixed: 0, problems: 0
             };
         }
@@ -1510,10 +1653,22 @@
 
     function addNote(report, message) { report.notes.push(message); }
 
+    function countWith(rows, status, kind) {
+        return rows.filter(function (row) { return row.list === status && (!kind || row.kind === kind); }).length;
+    }
+
+    // Says how many lists and libraries have a status, such as "42 lists and 1 document library".
+    function listsAndLibraries(rows, status) {
+        var libraries = countWith(rows, status, 'library');
+        var text = countOf(countWith(rows, status, 'list'), 'list', 'lists');
+        if (libraries > 0) { text += ' and ' + countOf(libraries, 'document library', 'document libraries'); }
+        return text;
+    }
+
     function printReport(report) {
         var rows = Object.keys(report.lists).map(function (name) {
             var row = report.lists[name];
-            var printed = { List: row.name, 'Display name': row.displayName, Status: row.list };
+            var printed = { List: row.name, 'Display name': row.displayName, Kind: row.kind, Status: row.list };
             if (report.dryRun) { printed['Columns to add'] = row.columnsToAdd; } else { printed['Columns added'] = row.columnsAdded; }
             printed['Columns already there'] = row.columnsThere;
             printed.Problems = row.problems;
@@ -1526,20 +1681,18 @@
         });
 
         var all = Object.keys(report.lists).map(function (name) { return report.lists[name]; });
-        var created = all.filter(function (row) { return row.list === 'created'; }).length;
-        var toCreate = all.filter(function (row) { return row.list === 'to create'; }).length;
         var added = all.reduce(function (sum, row) { return sum + row.columnsAdded; }, 0);
         var toAdd = all.reduce(function (sum, row) { return sum + row.columnsToAdd; }, 0);
         if (report.dryRun) {
-            if (toCreate === 0 && toAdd === 0) {
-                say('This was a check. Every list and column is on ' + report.siteUrl + ' already.');
+            if (countWith(all, 'to create') === 0 && toAdd === 0) {
+                say('This was a check. Every list, library, and column is on ' + report.siteUrl + ' already.');
             } else {
                 say('This was a check, so nothing changed on ' + report.siteUrl + '. The script would create ' +
-                    countOf(toCreate, 'list', 'lists') + ' and add ' + countOf(toAdd, 'column', 'columns') + '.');
+                    listsAndLibraries(all, 'to create') + ' and add ' + countOf(toAdd, 'column', 'columns') + '.');
                 say('To create them, type: TrackMasterLists.run({ dryRun: false })');
             }
         } else {
-            say('Created ' + countOf(created, 'list', 'lists') + ' and added ' + countOf(added, 'column', 'columns') +
+            say('Created ' + listsAndLibraries(all, 'created') + ' and added ' + countOf(added, 'column', 'columns') +
                 ' on ' + report.siteUrl + '.');
             say('To save the list IDs for the migration, type: TrackMasterLists.downloadListIds()');
         }
@@ -1555,12 +1708,14 @@
 
     async function ensureList(site, report, lists, listSpec) {
         var row = listRow(report, listSpec);
-        var existing = lists.byAddress[listSpec.name.toLowerCase()];
+        var library = isLibrary(listSpec);
+        var template = library ? DOCUMENT_LIBRARY_TEMPLATE : GENERIC_LIST_TEMPLATE;
+        var existing = onSite(lists, listSpec);
         var holder = lists.byTitle[listSpec.display.toLowerCase()];
         var nameIsTaken = !!holder && (!existing || holder.id !== existing.id);
         if (nameIsTaken) {
             addProblem(report, listSpec, '', 'Another list on this site is already called "' + listSpec.display + '", at ' + holder.address +
-                '. This list keeps the name "' + listSpec.name + '" for now. Rename the other list in its list settings, then run the script again.');
+                '. This ' + kindOf(listSpec) + ' keeps the name "' + listSpec.name + '" for now. Rename the other list in its list settings, then run the script again.');
         }
         if (!existing && site.settings.dryRun) {
             row.list = 'to create';
@@ -1568,39 +1723,59 @@
         }
         if (existing) {
             row.list = 'already there';
+            if (existing.template !== template) {
+                addProblem(report, listSpec, '', 'The site has a ' + (library ? 'list' : 'library') + ' at ' + existing.address + ', and the data model says a ' +
+                    kindOf(listSpec) + '. SharePoint cannot change it. Delete it in its settings, empty both recycle bins, and run the script again.');
+                return;
+            }
         } else {
             var created = await request(site, 'POST', '/_api/web/lists', {
-                __metadata: { type: 'SP.List' }, BaseTemplate: GENERIC_LIST_TEMPLATE, Title: listSpec.name, Description: listSpec.desc || ''
+                __metadata: { type: 'SP.List' }, BaseTemplate: template, Title: listSpec.name, Description: listSpec.desc || ''
             });
             var listId = cleanGuid(created && created.Id);
-            var fresh = await request(site, 'GET', listPath(listId) + '?$select=Id,Title,ItemCount,EntityTypeName,' +
-                'ListItemEntityTypeFullName,RootFolder/ServerRelativeUrl&$expand=RootFolder');
+            var fresh = await request(site, 'GET', listPath(listId) + '?' + LIST_SELECT);
             existing = toListInfo(fresh);
-            lists.byAddress[listSpec.name.toLowerCase()] = existing;
+            lists.byAddress[addressAfterSite(listSpec).toLowerCase()] = existing;
             lists.byTitle[listSpec.name.toLowerCase()] = existing;
             row.list = 'created';
-            var expectedAddress = site.path + '/Lists/' + listSpec.name;
+            var expectedAddress = site.path + '/' + addressAfterSite(listSpec);
             if (existing.address.toLowerCase() !== expectedAddress.toLowerCase()) {
-                addProblem(report, listSpec, '', 'SharePoint created this list at ' + existing.address + ' instead of ' + expectedAddress +
-                    '. A deleted list with that address may still be in the recycle bin. Delete the new list, empty both recycle bins, and run the script again.');
+                addProblem(report, listSpec, '', 'SharePoint created this ' + kindOf(listSpec) + ' at ' + existing.address + ' instead of ' + expectedAddress +
+                    '. A deleted one with that address may still be in the recycle bin. Delete the new one, empty both recycle bins, and run the script again.');
             }
         }
         row.id = existing.id;
         row.itemType = existing.itemType;
         row.entityTypeName = existing.entityTypeName;
 
-        // The list is created with its internal name, so that its address is /Lists/<internal name>.
+        // The list is created with its internal name, so that its address ends in that name.
         // Then it gets the name people see, and its settings.
         var changes = {};
-        if (existing.title !== listSpec.display && !nameIsTaken) { changes.Title = listSpec.display; }
-        if (row.list === 'created') {
+        var planned = [];
+        if (existing.title !== listSpec.display && !nameIsTaken) {
+            changes.Title = listSpec.display;
+            planned.push('rename it from "' + existing.title + '" to "' + listSpec.display + '"');
+        }
+        // A library keeps the version and file settings SharePoint gives it. A list gets the ones in the settings.
+        if (row.list === 'created' && !library) {
             changes.EnableVersioning = true;
             changes.MajorVersionLimit = site.settings.majorVersionLimit;
-            changes.EnableAttachments = true;
+            changes.EnableAttachments = site.settings.listAttachments === true;
+        } else if (!library && existing.attachments && site.settings.listAttachments !== true) {
+            // Turning off attached files removes the files that rows already have, so the script only does it
+            // on a list that has no rows.
+            if (existing.itemCount === 0) {
+                changes.EnableAttachments = false;
+                planned.push('turn off attached files');
+            } else {
+                addNote(report, listSpec.name + ': rows on this list can still have attached files, and the list has rows, so the script left ' +
+                    'that setting alone. Turning it off removes the attached files. Move them to the Record Files library first, ' +
+                    'then turn it off in the list\'s advanced settings.');
+            }
         }
         if (Object.keys(changes).length === 0) { return; }
         if (site.settings.dryRun) {
-            addNote(report, listSpec.name + ': the script would rename this list from "' + existing.title + '" to "' + listSpec.display + '".');
+            addNote(report, listSpec.name + ': the script would ' + planned.join(' and ') + '.');
             return;
         }
         changes.__metadata = { type: 'SP.List' };
@@ -1611,8 +1786,12 @@
                 existing.title = changes.Title;
                 lists.byTitle[changes.Title.toLowerCase()] = existing;
             }
+            if (changes.EnableAttachments !== undefined) { existing.attachments = changes.EnableAttachments; }
+            if (row.list !== 'created' && changes.EnableAttachments === false) {
+                addNote(report, listSpec.name + ': turned off attached files, because the files of a record are kept in the Record Files library.');
+            }
         } catch (e) {
-            addProblem(report, listSpec, '', 'The script could not set the list\'s name and settings. ' + e.message);
+            addProblem(report, listSpec, '', 'The script could not set the name and settings of this ' + kindOf(listSpec) + '. ' + e.message);
         }
     }
 
@@ -1645,7 +1824,7 @@
     // Adds the columns of one kind to one list. wanted(columnSpec) says whether a column belongs to this step.
     async function ensureColumns(site, report, lists, listSpec, wanted, create) {
         var row = listRow(report, listSpec);
-        var list = lists.byAddress[listSpec.name.toLowerCase()];
+        var list = onSite(lists, listSpec);
         var specs = columnsOf(listSpec).filter(wanted);
         if (!list) {
             row.columnsToAdd += specs.length;
@@ -1679,7 +1858,7 @@
     async function addLookupColumns(site, report, lists, listSpec) {
         var inView = columnsForView(listSpec, site.settings.columnsInDefaultView);
         await ensureColumns(site, report, lists, listSpec, isLookup, async function (targetList, columnSpec) {
-            var pointsTo = lists.byAddress[columnSpec.to.toLowerCase()];
+            var pointsTo = onSite(lists, findListSpec(columnSpec.to));
             if (!pointsTo) { throw new Error('The list it points to, ' + columnSpec.to + ', is not on the site.'); }
             return createColumnFromXml(site, targetList.id, columnSpec, buildColumnXml(columnSpec, pointsTo.id), inView[columnSpec.name]);
         });
@@ -1737,7 +1916,9 @@
     // The Title column gets its display name after the calculated columns exist. A formula that uses the title
     // is then created while the column is still called "Title", which no other column is called.
     async function setUpTitleColumn(site, report, lists, listSpec) {
-        var list = lists.byAddress[listSpec.name.toLowerCase()];
+        // In a library the file name stands for the title, so its Title column is left as SharePoint made it.
+        if (isLibrary(listSpec)) { return; }
+        var list = onSite(lists, listSpec);
         if (!list) { return; }
         if (!list.columns) { list.columns = await readColumns(site, list.id); }
         var current = list.columns.Title;
@@ -1772,7 +1953,7 @@
 
     async function checkColumns(site, report, lists, listSpec) {
         var row = listRow(report, listSpec);
-        var list = lists.byAddress[listSpec.name.toLowerCase()];
+        var list = onSite(lists, listSpec);
         if (!list) { return; }
         var columns = await readColumns(site, list.id);
         var specs = columnsOf(listSpec);
@@ -1789,7 +1970,7 @@
                 continue;
             }
             if (isLookup(columnSpec)) {
-                var pointsTo = lists.byAddress[columnSpec.to.toLowerCase()];
+                var pointsTo = onSite(lists, findListSpec(columnSpec.to));
                 if (pointsTo && cleanGuid(current.LookupList) !== pointsTo.id) {
                     addProblem(report, listSpec, columnSpec.name, 'This lookup points to another list than ' + columnSpec.to +
                         '. Delete the column in the list settings and run the script again.');
@@ -1847,7 +2028,7 @@
         var roleIds = {};
         for (var i = 0; i < special.length; i++) {
             var listSpec = special[i];
-            var list = lists.byAddress[listSpec.name.toLowerCase()];
+            var list = onSite(lists, listSpec);
             var plan = 'site members get ' + listSpec.membersRole + (listSpec.onlyOwnRows ? ', and each person can change only the rows they added' : '');
             if (!list) {
                 addNote(report, listSpec.name + ': the script would set its permissions, so that ' + plan + '.');
@@ -1917,7 +2098,7 @@
     }
 
     /**
-     * Creates the TrackMaster lists and columns on the site, or reports what it would create.
+     * Creates the TrackMaster lists, the document library, and their columns on the site, or reports what it would create.
      * Lists and columns that are already there are left alone, so the script can be run again after a problem.
      * Requires permission to manage lists. Setting list permissions requires a site owner.
      * @param {object} [options] Settings that differ from SETTINGS, such as { dryRun: false }.
@@ -1964,7 +2145,7 @@
     }
 
     /**
-     * Saves a file named lists.json with the ID and item type of every TrackMaster list on the site.
+     * Saves a file named lists.json with the ID, address, and item type of every TrackMaster list and library on the site.
      * The migration reads this file. Nothing on the site changes.
      * @param {object} [options] Settings that differ from SETTINGS, such as { siteUrl: '...' }.
      * @returns {Promise<object>} The content of the file.
@@ -1975,9 +2156,10 @@
         var content = { siteUrl: site.url, savedAt: new Date().toISOString(), lists: [] };
         var missing = [];
         LISTS.forEach(function (listSpec) {
-            var list = lists.byAddress[listSpec.name.toLowerCase()];
+            var list = onSite(lists, listSpec);
             if (!list) { missing.push(listSpec.name); return; }
-            content.lists.push({ name: listSpec.name, displayName: list.title, id: list.id, entityTypeName: list.entityTypeName, itemType: list.itemType });
+            content.lists.push({ name: listSpec.name, displayName: list.title, kind: kindOf(listSpec), address: list.address, id: list.id,
+                entityTypeName: list.entityTypeName, itemType: list.itemType });
         });
         var link = document.createElement('a');
         link.href = URL.createObjectURL(new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' }));
@@ -1995,8 +2177,8 @@
     }
 
     /**
-     * Moves the TrackMaster lists that have no rows to the site's recycle bin, to start over on a test site.
-     * A list that has rows is never touched. Requires permission to manage lists.
+     * Moves the TrackMaster lists that have no rows, and the library when it has no files or folders, to the site's
+     * recycle bin, to start over on a test site. A list that has rows is never touched. Requires permission to manage lists.
      * @param {object} [options] Settings that differ from SETTINGS. With dryRun true, it only says what it would move.
      * @returns {Promise<object>} The names of the lists it moved, would move, and left alone.
      */
@@ -2008,7 +2190,7 @@
         // Lists are removed in reverse order, so a list goes before the lists its lookups point to.
         for (var i = LISTS.length - 1; i >= 0; i--) {
             var name = LISTS[i].name;
-            var list = lists.byAddress[name.toLowerCase()];
+            var list = onSite(lists, LISTS[i]);
             if (!list) { continue; }
             if (list.itemCount > 0) { result.hasRows.push(name); continue; }
             if (settings.dryRun) { result.wouldMove.push(name); continue; }

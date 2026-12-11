@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/app-mockups/README.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-08
-Last Modified: 2026-12-09
+Last Modified: 2026-12-11
 Summary: Index of the three design direction mockups for the TrackMaster app, with how to open and compare them.
 Notes: See README file for documentation and full license information.
 
@@ -24,6 +24,14 @@ direction in the [app plan](../app-plan.md). They are for the TrackMaster
 administrator, who chooses a direction before any of the app is built.
 Every person, school, and number in them is made up, and nothing you do in
 a mockup is saved.
+
+### The chosen direction
+
+The administrator chose direction A on 2026-12-11, with the split view
+of direction C and the Home screen of direction B. The app plan lists the
+other changes under [design directions](../app-plan.md#design-directions).
+The mockups do not show those changes. They stay here as a record of the
+three choices.
 
 ### Opening a mockup
 
@@ -110,9 +118,9 @@ you choose.
 
 ### Conclusion
 
-Open the three files, try the same things in each, and tell the developer
-which direction to build. The [app plan](../app-plan.md) describes what
-happens after that.
+The direction is chosen: A, with parts of B and C. Open the three files
+to see where each part comes from. The [app plan](../app-plan.md)
+describes what is built and in which order.
 
 ### Additional resources
 

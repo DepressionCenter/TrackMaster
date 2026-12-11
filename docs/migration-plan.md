@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/migration-plan.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-08
+Last Modified: 2026-12-11
 Summary: Step-by-step plan for migrating TrackMaster data from the current lists to the new tm lists through the SharePoint REST API, with field mappings and verification.
 Notes: See README file for documentation and full license information.
 
@@ -109,6 +109,14 @@ administrator does not set them by hand. For step 7, it saves `lists.json`
 on the computer of the person who runs it. The
 [migration scripts page](../migration/README.md) says how to run it. The
 steps below describe what the script does.
+
+Since 2026-12-11 the script does three more things that the steps below
+do not describe yet. It creates the
+[Record Files library](data-model.md#record-files), it turns off attached
+files on the new lists, and it gives staff Read on `tmCleanupRules`. The
+attachment steps later on this page still copy each file to the new row.
+Phase 2 of the [app plan](app-plan.md#phases) changes them to copy each
+file into the record's folder in that library.
 
 Create every list in the [rename map](data-model.md#list-rename-map). Create
 the lists without lookup columns, then add lookup columns once all lists
