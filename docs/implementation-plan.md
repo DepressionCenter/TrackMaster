@@ -32,13 +32,13 @@ phase. Nothing on this page is built yet.
 | Item | State |
 |---|---|
 | This page | Waiting for approval |
-| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11 with decisions 60 to 125. This page adds decisions 126 to 138. |
+| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11 with decisions 60 to 125. This page adds decisions 126 to 140. |
 | Code | The app is not started. The script that creates the lists, [create-lists.js](../migration/README.md), is the only part that exists. |
 
 ### Changes from the app plan
 
 The administrator decided these on 2026-12-11. They are decisions 126
-to 138 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
+to 140 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
 
 | Decision | The change | What it replaces |
 |---|---|---|
@@ -55,6 +55,8 @@ to 138 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
 | 136 | The app uses Tabulator for a table where it fits, such as a long list that people sort and filter. | Open question 1 of the app plan, and the wait in decision 75 |
 | 137 | Excel files need no bold text or colors. The app writes them with SheetJS alone, the library that Sitenalyzer uses. | Open question 2 of the app plan |
 | 138 | Icons come from Bootstrap Icons wherever it has one that fits. The SVG code of each icon is written into the app's source, not kept as `.svg` files. | Nothing. No page said where the icons come from. |
+| 139 | The migration turns each old comment into a Note interaction. Comments are turned off on the new lists. | The last open question of the app plan, and the part of the migration plan that posts old comments again as comments |
+| 140 | Each library, and Bootstrap Icons, gets a credit line in `README.md`, as in Sitenalyzer and Agentprise. The Description section of `README.md` stays as it is. | Credits in `THIRD-PARTY-NOTICES.md` only |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -168,6 +170,7 @@ has the full [list of source files](app-plan.md#files).
 | `tests/` | The local test page, the stand-in for SharePoint, and the automated checks. Needs Node.js on the developer's computer only. | 1 |
 | `dist/` | What the build writes and a site owner uploads. Kept in the repository, so installing needs no build. | 1 |
 | `THIRD-PARTY-NOTICES.md` | The libraries and Bootstrap Icons, with their versions and their licenses | 1 |
+| `README.md` | One credit line for each library and one for Bootstrap Icons, in its list of the projects this work is based on (decision 140). Nothing else in it changes. | 1 |
 
 The build writes two script files for the app's own code:
 
@@ -243,11 +246,11 @@ it can be tried on any site.
 
 | Checkpoint | What it adds | Try it |
 |---|---|---|
-| 1.1 Build, entry point, and local test page | `build.ps1`, `build.sh`, and `build-files.txt`. The entry point, which finds its own folder, adds the style sheet, and loads a file when it is first needed. The style sheet with the colors, type, and spacing of direction A. SheetJS 0.20.3 and Tabulator 6.6.1 in `src/lib/`, copied from Sitenalyzer, with their checksums and license texts. `THIRD-PARTY-NOTICES.md`. The `tests/` folder with the local test page and the stand-in for SharePoint. | Run the build. Upload `dist` to the test site and paste the web part. The page shows the name TrackMaster and the version of the build. |
+| 1.1 Build, entry point, and local test page | `build.ps1`, `build.sh`, and `build-files.txt`. The entry point, which finds its own folder, adds the style sheet, and loads a file when it is first needed. The style sheet with the colors, type, and spacing of direction A. SheetJS 0.20.3 and Tabulator 6.6.1 in `src/lib/`, copied from Sitenalyzer, with their checksums and license texts. `THIRD-PARTY-NOTICES.md`, and a credit line for each library in `README.md`. The `tests/` folder with the local test page and the stand-in for SharePoint. | Run the build. Upload `dist` to the test site and paste the web part. The page shows the name TrackMaster and the version of the build. |
 | 1.2 Requests to SharePoint | `core.js` and `data.js`, with the names in the table above | On the test site, the page shows your name and picture. |
 | 1.3 Sidebar, top bar, and addresses | `screens.js`, `icons.js`, and the layout in `ui.js`. The sidebar with Home, People, Peer-to-Peer, Consultations, Events, Programs, Calendar, Files, Reports, and More, and Settings for site owners. The top bar with the person's picture and name. A screen for each button that says it is not built yet. | Choose each button. Use the browser's Back button. Bookmark a screen and open the bookmark. Do all of it with the keyboard only, and again in a window 320 pixels wide. |
 | 1.4 First shared parts | In `ui.js`: the dialog, the side panel, messages, a table, the boxes of a form, the menu button, tabs, and the progress list for a long job. A parts page, on the local test page only, that shows each part with made-up data. | Open the parts page. Open and close the dialog and the side panel with the keyboard. Read the page with a screen reader. |
-| 1.5 Documentation | Decisions 60 to 138 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. A short architecture page and a how-to page for building and installing the app. The build and test steps in the project preferences, which already have the rules for the app. | Read the pages. |
+| 1.5 Documentation | Decisions 60 to 140 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. A short architecture page and a how-to page for building and installing the app. The build and test steps in the project preferences, which already have the rules for the app. | Read the pages. |
 
 More about this phase:
 
@@ -256,6 +259,13 @@ More about this phase:
   of `build-files.txt`, and add a version to each file address so that a
   browser loads the new files after an upgrade. Sitenalyzer's build is
   the model.
+- **Credits.** The change that adds a library also adds its credit
+  line to `README.md`, as Sitenalyzer does: the library's name and
+  link, what it does, what TrackMaster uses it for, the version that is
+  included, and its license. The last line of that list points to
+  `THIRD-PARTY-NOTICES.md` for the full license texts. The Description
+  section of `README.md` is not changed, because it still has to match
+  the version of TrackMaster that the center uses today.
 - **The libraries.** SheetJS and Tabulator come in phase 1, because
   phase 2 writes Excel files and the Tabulator check is at checkpoint
   1.4.
@@ -273,7 +283,8 @@ More about this phase:
   column headings.
 - **Icons.** Checkpoint 1.3 adds `icons.js` with the icons of the
   sidebar and the top bar. `THIRD-PARTY-NOTICES.md` names the version
-  of Bootstrap Icons they were copied from. A later phase adds the
+  of Bootstrap Icons they were copied from, and `README.md` gets its
+  credit line. A later phase adds the
   icons its screens need to the same table. The parts page shows every
   icon with its name.
 - **The other parts of the top bar.** Phase 1 shows the picture and the
@@ -317,7 +328,7 @@ tried with it.
 | 2.4 Migration: reference lists, people, and their links | Steps 1 to 3 of the [migration steps](#migration-steps), with the organization crosswalk | Run "Check only", read the report, then Copy. In SharePoint, the new People list on the test site has the people, and the lists next to it have their email addresses, groups, and tags. Run Copy again. No row is added twice. |
 | 2.5 Home, search, and the current team | `home.js`. The saved data in the browser. The search box on Home and at the top of every screen. The menu under the picture, with the current team and Profile settings. | Type part of a name, a uniqname, and a department. The right people show as you type. Change your current team. |
 | 2.6 Migration: activity lists | Steps 4 and 5 | Check the count of each list against the report. Open a few consultations and applications in the lists on the test site. |
-| 2.7 Migration: files, comments, and dates | Steps 6 to 8 | A row that had two attached files has a folder with both in Record Files. A migrated row shows who created it and when, as on the current site. |
+| 2.7 Migration: files, comments, and dates | Steps 6 to 8 | A row that had two attached files has a folder with both in Record Files. A row that had a comment has a Note interaction with the comment's text, its author, and its date. A migrated row shows who created it and when, as on the current site. |
 | 2.8 Migration: the Events calendar | Step 9, which is optional and off to start with | With the test site as the destination, turn the option on and copy. The calendar on the test site has the same events, and a repeating event repeats the same way. Copy again. No event is added twice. |
 | 2.9 Migration: verification and a full run | Step 10, and the updated [data migration plan](migration-plan.md) | Run the whole migration again on the test site from the start. The verification report has no failure. |
 
@@ -472,7 +483,7 @@ column added after 2026-10-23 is reported too.
 | 4. Activity lists | The email tracker and its recipients. Program cycles, applications, their contacts, steps, and budget lines. Consultations, events and their participants, publications, citations, referrals, form submissions, automations, and digital assets. | 2.6 |
 | 5. Research terms and tags of other records | The term and tag rows of every list in step 4 | 2.6 |
 | 6. Files | The attached files of each old row, in the new row's folder in Record Files. A file that is already there is skipped. | 2.7 |
-| 7. Comments | The comments of each old row. See the [open questions](#open-questions). | 2.7 |
+| 7. Comments | One Note interaction for each comment of each old row (decision 139) | 2.7 |
 | 8. Created and modified details | Created, Created By, Modified, and Modified By of each row, set last | 2.7 |
 | 9. Events calendar, optional | The events of the source's Events calendar, with their attached files. Only when the administrator turned the option on. | 2.8 |
 | 10. Verification | Nothing. It reads both sites and runs the 13 checks of the migration plan. When step 9 ran, it also compares the number of events. | 2.9 |
@@ -485,6 +496,18 @@ column added after 2026-10-23 is reported too.
   address. On step 4 it shows how many applications get each new status
   and how many steps each program gets. The administrator reads these
   before choosing Copy.
+- **Comments.** Each old comment becomes a Note interaction about the
+  new row, with the comment's text, its own date, and Logged By set to
+  its author. A comment on a person also puts that person on the
+  interaction. A mention in the text becomes `@` and the person's name
+  as text, so nobody gets an email. Each of these interactions has a
+  Legacy Key made from the old list, the row, and the comment, so the
+  step can run again. "Check only" counts the comments of each list and
+  the authors who are not in the People list. The screen shows who
+  those authors are, and the report has only the count. Step 7 saves
+  nothing until each of them has a row in People, because Logged By is
+  required. The migration posts no comments, and checkpoint 2.7 has
+  List setup turn comments off on the new lists.
 - **Running a step again.** Saving a row changes its Modified details.
   So after any of steps 1 to 7 runs again, step 8 runs again too. The
   screen says so.
@@ -566,6 +589,10 @@ Automated checks added in this phase:
 - With "Add the starting rows" off, List setup adds no row. With it on,
   a second run adds no row twice, and neither does a migration that
   runs afterward.
+- A comment that is copied twice gives one Note interaction. A comment
+  whose author is not in People keeps Copy unavailable for step 7, and
+  the downloaded report has the count of such authors without their
+  names.
 - The part that reads the source site sends only requests that read.
 - "Check only" saves nothing, and reports the same counts as Copy.
 - A copy that is stopped after some rows and started again ends with the
@@ -751,12 +778,9 @@ come from the order of the work.
 
 ### Open questions
 
-One question is still open, and it does not block phase 1. Decisions
-133 to 137 answer the others.
-
-| Question | Recommended | Needed by |
-|---|---|---|
-| Do old comments become Note interactions? This is the open question of the app plan. | Yes | Checkpoint 2.7, after "Check only" reports how many comments each list has |
+No question is open. Decisions 133 to 139 answer the ones this page and
+the app plan had. A question that comes up while a phase is built goes
+in that phase's pull request.
 
 ### Conclusion
 

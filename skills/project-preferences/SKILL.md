@@ -127,7 +127,15 @@ web part. The app is not started yet. Phase 1 adds the files named here.
   `src/lib`, such as `src/lib/tabulator.license.txt`, add its checksum to
   `src/lib/sha256sums.txt`, and add its name, version, and license text to
   `THIRD-PARTY-NOTICES.md`. Check the version for published security problems
-  first, and say what you checked. Remove all three when you remove the library.
+  first, and say what you checked.
+- In the same change, credit the library in the "This work is based in part on
+  the following projects, libraries and/or studies" list in `README.md`, as
+  Sitenalyzer does. Include its name and link, what it does, what TrackMaster
+  uses it for, the version that is included, and its license. For example:
+  `[SheetJS](https://sheetjs.com/) - Reads and writes spreadsheet files.
+  TrackMaster uses it to read and write Excel files. License: Apache License 2.0.`
+- When you remove a library, remove its file, its license text, its checksum,
+  its notice, and its credit.
 - Start the name of every database, storage key, and cookie that the app keeps
   in the browser with `trackmaster:`, or with `trackmaster-` where a colon is not
   allowed. Other apps on the same SharePoint address share that storage.
@@ -162,15 +170,19 @@ repository that shows an icon.
   `focusable="false"`, so that a screen reader skips it. A button that shows only
   an icon has its name as text for screen readers.
 - Never use an icon, or the color of an icon, as the only sign of a meaning.
-- Bootstrap Icons has the MIT license. Keep its license text in `src/lib`, and
-  name the version the icons were copied from in `THIRD-PARTY-NOTICES.md`.
+- Bootstrap Icons has the MIT license. Keep its license text in `src/lib`, name
+  the version the icons were copied from in `THIRD-PARTY-NOTICES.md`, and credit
+  it in the same list in `README.md`, as Agentprise does.
 
 **Information about people.** The TrackMaster lists hold information about real
 people. Do not add list rows, site exports, or screenshots that show them to this
 repository. Use made-up examples in code, tests, and documentation.
 
 **The README.** Keep `README.md` short, as section 15 of `AGENTS.md` says. New
-detail belongs in `docs/` or the knowledge base.
+detail belongs in `docs/` or the knowledge base. Do not change its Description
+section for now, because it still has to match the version of TrackMaster that
+the center uses today. Credit lines for libraries and icons are the exception:
+add them as the rules above say.
 
 **The redesign.** The pages in `docs/` describe lists that are being built and are
 not all in use yet. Before changing a list, a column, or a flow, read the

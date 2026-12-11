@@ -28,7 +28,7 @@ structure.
 
 The lists and columns on this page are current, and
 [create-lists.js](../migration/create-lists.js) creates exactly these.
-Decisions 60 to 138 in the [app plan](app-plan.md) also change some rules
+Decisions 60 to 140 in the [app plan](app-plan.md) also change some rules
 that this page describes, such as the starting reminder rules and who
 gets a team to-do in the daily summary. Phase 1 of the app plan updates
 those paragraphs.

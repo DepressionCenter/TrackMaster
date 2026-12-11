@@ -32,7 +32,7 @@ into phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 125. Decisions 126 to 138 came the same day. One question is still open, and it does not block phase 1. |
+| This plan | Merged on 2026-12-11 with decisions 60 to 125. Decisions 126 to 140 came the same day. No question is open. |
 | Implementation plan | Waiting for approval. See the [implementation plan](implementation-plan.md). |
 | Code | The app is not started. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
@@ -199,7 +199,8 @@ current People columns. Decisions 119 to 125 answer the questions that
 came up with them. Decisions 126 to 128 came with the request for the
 [implementation plan](implementation-plan.md), and decisions 129 to 137
 answer questions that page and this one asked. Decision 138 says where
-the app's icons come from.
+the app's icons come from. Decision 139 answers the last open question,
+and decision 140 says where the libraries are credited.
 
 98. The migration sets every referral to Completed, including the ones
     that are open today, and adds no to-dos for them.
@@ -363,6 +364,20 @@ the app's icons come from.
      into the app's source. The app has no `.svg` files and no icon
      font, so a site owner has no icon files to upload. See
      [icons](#icons).
+139. The migration turns each old comment into a Note interaction, with
+     the comment's own date, Logged By set to its author, and the
+     interaction about the new row. A comment on a person also puts
+     that person on the interaction. Comments are turned off on the new
+     lists, so all notes are in one list that can be filtered,
+     exported, and imported. Mentions in the app (decision 94) mean
+     nobody needs comments for @mentions. See
+     [list setup and migration](#list-setup-and-migration).
+140. Each library, and Bootstrap Icons, gets a credit line in
+     `README.md`, in its list of the projects this work is based on, as
+     in Sitenalyzer and Agentprise. `THIRD-PARTY-NOTICES.md` has the
+     full license texts. The Description section of `README.md` stays
+     as it is, because it still has to match the version of TrackMaster
+     that the center uses today.
 
 ### Findings that change the request
 
@@ -734,6 +749,10 @@ that reason.
   for published security problems before it is added, and listed in a
   new `THIRD-PARTY-NOTICES.md`. SheetJS comes from the SheetJS site,
   because the copy on npm is an old version.
+- **Credits.** The change that adds a library also adds its credit line
+  to `README.md`, with its name and link, what it does, what TrackMaster
+  uses it for, the version that is included, and its license
+  (decision 140). Sitenalyzer's README is the model.
 - **Excel files.** What SheetJS can and cannot format is under
   [Excel files](#excel-files).
 - **Libraries for dropped files.** Reading a dropped email, calendar item,
@@ -802,9 +821,9 @@ icons with the MIT license.
 - **A missing icon.** When Bootstrap Icons has no icon for a meaning,
   the app's own drawing goes in the same table, with a comment that
   says so.
-- **Credit.** `THIRD-PARTY-NOTICES.md` names Bootstrap Icons, the
-  version the icons were copied from, and its license. The license
-  text is in `src/lib/`.
+- **Credit.** `README.md` credits Bootstrap Icons, as Agentprise does
+  (decision 140). `THIRD-PARTY-NOTICES.md` names the version the icons
+  were copied from and its license. The license text is in `src/lib/`.
 
 #### Screens and addresses
 
@@ -2414,6 +2433,9 @@ nothing.
   each row from the source and saves it to the destination. The files it
   writes are its report, which has counts and row numbers, and the draft
   of the organization crosswalk.
+- The migration turns each old comment into a Note interaction about
+  the new row and posts no comments (decision 139). Comments are turned
+  off on the new lists.
 - The migration reads each attached file from the source site and puts
   it in the new record's folder in the Record Files library (decision
   112). It skips a file that is already there, so it can run again.
@@ -2470,7 +2492,7 @@ added.
 | Phase | Name | What it adds | Done when |
 |---|---|---|---|
 | 0 | Plan and mockups | This page and the three mockups | A direction is chosen and the plan is approved |
-| 1 | App shell and build | The build scripts, SheetJS and Tabulator with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, and the build and test steps in the project preferences. The entry point, the style sheet in direction A, requests to SharePoint, the sidebar and top bar with their icons from Bootstrap Icons, the table of screens by the rules under [adding another process later](#adding-another-process-later), and the first shared parts, including the side panel. A local test page and the automated checks. Decisions 60 to 138 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. | The app opens on the test site, every sidebar button opens its screen, and both builds write the same files |
+| 1 | App shell and build | The build scripts, SheetJS and Tabulator with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, their credit lines in `README.md`, and the build and test steps in the project preferences. The entry point, the style sheet in direction A, requests to SharePoint, the sidebar and top bar with their icons from Bootstrap Icons, the table of screens by the rules under [adding another process later](#adding-another-process-later), and the first shared parts, including the side panel. A local test page and the automated checks. Decisions 60 to 140 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. | The app opens on the test site, every sidebar button opens its screen, and both builds write the same files |
 | 2 | Home and Settings | Settings, with List setup, which does what `create-lists.js` does, and the table of lists. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, reading the person's own calendar, and reading a flow run from Power Automate work. The migration from TrackMaster 1.0, with the updated migration plan, attached files copied into the Record Files library, Primary Team for each person on a team, the counts that prove nothing was lost, and an optional copy of the events of the Events calendar. The Home screen, the search box, the saved data in the browser, and the menu under the person's picture, with the current team and Profile settings. | The test site has the migrated data, the counts match, and Home finds a migrated person by typing |
 | 3 | People and organizations | The parts of a list screen, with the split view and remembered filters. The People list with its nine starting columns, filters, and saved views. The person menu, with "Update now". The person screen with history, the person form in its starting sections, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role. | A person can be found, read, added, and edited, and "Update now" adds its request row |
 | 4 | Consultations, interactions, and events | Their lists, and their forms in the starting sections, with the preview of an event recording. The "Add interaction" button with its eight types, referrals that close themselves and add a to-do, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and the files of every record in the Record Files library | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
@@ -2659,23 +2681,10 @@ and the migration is the part with the most risk.
 
 ### Open questions
 
-Every earlier open question is now a decision, from 64 to 138. One
-remains, and it does not block phase 1. Decision 136 answers the earlier
-question about Tabulator on list screens, and decision 137 answers the
-one about bold text and colors in Excel files.
-
-1. **Comments on the current lists.** Teams have used comments for the
-   notes that interactions now hold. Recommended: the migration turns
-   each old comment into a Note interaction, with the comment's own date,
-   Logged By set to its author, and the interaction about the new row. A
-   comment on a person also puts that person on the interaction. Comments
-   are then turned off on the new lists, so all notes are in one list
-   that can be filtered, exported, and imported. Otherwise the migration
-   posts the old comments again as comments, as the
-   [migration plan](migration-plan.md) says today. Decided in phase 2,
-   once the migration's check reports how many comments each list has.
-   Mentions in the app (decision 94) mean nobody needs comments for
-   @mentions.
+No question is open. Every earlier open question is now a decision,
+from 64 to 140. Decision 136 answers the question about Tabulator on
+list screens, decision 137 the one about bold text and colors in Excel
+files, and decision 139 the one about comments on the current lists.
 
 ### Conclusion
 

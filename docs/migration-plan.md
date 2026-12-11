@@ -733,8 +733,15 @@ Attachments:
 
 Comments:
 
-The migration posts each old comment as a new comment on the new item, so
-people see them in the comments pane as they do today.
+Decision 139 of the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11)
+replaces this part. The migration turns each old comment into a Note
+interaction and posts no comments. The "Read" and "Mentions" steps below
+still apply. Phase 2 of the build rewrites the others, as the
+[implementation plan](implementation-plan.md#migration-steps) says.
+
+The earlier rule was that the migration posts each old comment as a new
+comment on the new item, so people see them in the comments pane as they
+do today.
 
 - Read: `GET .../items(<old id>)/Comments` returns each comment's `text`,
   `author` (name and email), `createdDate`, and `mentions`. Follow the
