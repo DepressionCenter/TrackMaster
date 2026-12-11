@@ -40,7 +40,7 @@ The only projects it names are the open-source ones that its rules come from. Ke
 it that way when you change it. To use it in another project, copy the whole folder and keep the
 authors.
 
-In a project that has the shared library `aa-sharepoint-dev.js`, call the library
+In a project that has the shared library `spdev.js`, call the library
 instead of writing a request by hand. This skill then holds the rules for the
 library's own code and for anything the library does not do yet. In this repository,
 [the shared SharePoint library](../../docs/sharepoint-library.md) page says what the

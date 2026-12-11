@@ -396,7 +396,7 @@ library for calling SharePoint.
      changing the version, running the tool, and building. See
      [Preact](#preact).
 143. The app calls SharePoint through a shared library,
-     `aa-sharepoint-dev.js`, Automators Anonymous' SharePoint Dev
+     `spdev.js`, Automators Anonymous' SharePoint Dev
      Library. It finds the site, sends requests to SharePoint and
      Microsoft Graph, and handles people, permissions, lists and
      columns, files, and the term store. It starts from the code of
@@ -757,7 +757,7 @@ next to it. The page never refers to any other script (decision 73).
 | `src/app/migration/` | The migration from TrackMaster 1.0. The build writes it to its own file, which the app loads only when a site owner opens the migration screen. |
 | `src/app/trackmaster.css` | All of the app's own styles |
 | `src/lib/` | The library files, with `preact.min.js` among them, their license texts, the license text of Bootstrap Icons, and `sha256sums.txt` |
-| `src/aa-sharepoint-dev/` | The shared SharePoint library: its parts, its own README, and its checks. The build writes it to its own file. See the [shared SharePoint library](sharepoint-library.md). |
+| `src/spdev/` | The shared SharePoint library: its parts, its own README, and its checks. The build writes it to its own file. See the [shared SharePoint library](sharepoint-library.md). |
 | `tools/preact/` | The tool that builds `src/lib/preact.min.js` from the published Preact package. It is used only when Preact changes. See [Preact](#preact). |
 
 | File the build writes | Place on the site |
@@ -765,7 +765,7 @@ next to it. The page never refers to any other script (decision 73).
 | `dist/SitePages/trackmaster.html.txt` | Pasted into the web part |
 | `dist/SiteAssets/scripts/trackmaster.js` | Site Assets, `scripts` folder. All of the app's own code except the migration. |
 | `dist/SiteAssets/scripts/trackmaster-migration.js` | Same folder. The migration. |
-| `dist/SiteAssets/scripts/aa-sharepoint-dev.js` | Same folder. The shared SharePoint library. |
+| `dist/SiteAssets/scripts/spdev.js` | Same folder. The shared SharePoint library. |
 | `dist/SiteAssets/scripts/` library files | Same folder. One file for each library. |
 | `dist/SiteAssets/styles/trackmaster.css` | Site Assets, `styles` folder |
 | `dist/SiteAssets/styles/` library style sheet | Same folder |
@@ -787,7 +787,7 @@ that reason.
   `build.ps1` for Windows and `build.sh` for other systems. They need
   nothing installed. They check each library file against its checksum,
   join the app's source files into `trackmaster.js`, join the parts of
-  the shared SharePoint library into `aa-sharepoint-dev.js`, and add a
+  the shared SharePoint library into `spdev.js`, and add a
   version to each file address so a browser loads new files after an
   upgrade. Sitenalyzer's build is the model.
 - **Libraries stay separate files.** SheetJS, Tabulator, and Apache
@@ -939,7 +939,7 @@ JavaScript, no template literals, no inline event handlers, no `eval`,
 and no tenant or site name in the code. It keeps its names inside one
 `TrackMaster` object, so the app adds one name to the page besides the
 libraries' own names. Preact adds `preact` and `preactHooks`, and the
-shared SharePoint library adds `AASharePointDev`. The
+shared SharePoint library adds `SPDev`. The
 [project preferences](../skills/project-preferences/SKILL.md#project-constraints)
 have the full list of rules.
 
@@ -2788,7 +2788,7 @@ and the migration is the part with the most risk.
   with a new build. Of those packages, only Preact itself runs on the
   site.
 - **A shared library has more than one user.** A change to
-  `aa-sharepoint-dev.js` for TrackMaster can break another app that
+  `spdev.js` for TrackMaster can break another app that
   uses it. The library has its own checks and its own version, and no
   TrackMaster code. Until a second project uses it, TrackMaster is the
   only app a change can break.

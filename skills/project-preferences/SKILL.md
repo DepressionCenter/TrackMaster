@@ -141,7 +141,7 @@ web part. The app is not started yet. Phase 1 adds the files named here.
   allowed. Other apps on the same SharePoint address share that storage.
   Sitenalyzer does the same, with names such as `sitenalyzer:sites-cache`.
 - Send every request to SharePoint through the shared library,
-  `aa-sharepoint-dev.js`. A screen never calls `fetch`. The library gets the
+  `spdev.js`. A screen never calls `fetch`. The library gets the
   request digest of the site it saves to, which is a short-lived code that
   SharePoint requires, and it waits and tries again when SharePoint says it is
   busy. The [library page](../../docs/sharepoint-library.md) lists its parts.
@@ -149,7 +149,7 @@ web part. The app is not started yet. Phase 1 adds the files named here.
   before you write or change code that calls SharePoint, in the library or in a
   script. When you try one of its "Not tested" statements on a test site, update
   the skill in the same change.
-- Keep the library reusable. Its source is in `src/aa-sharepoint-dev/`. It has
+- Keep the library reusable. Its source is in `src/spdev/`. It has
   no TrackMaster list, column, or screen in it, and it shows nothing to a
   person. Every file in it names its three authors: Gabriel Mongefranco, Jeremy
   Gluskin, and Shelley Boa.

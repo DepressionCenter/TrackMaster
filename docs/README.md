@@ -53,7 +53,7 @@ lives in the Depression Center knowledge base, linked at the end of this page.
   of the build, in 12 phases. Each phase has checkpoints where the work
   can stop and the app can be tried.
 - [Shared SharePoint library](sharepoint-library.md): the plan for
-  `aa-sharepoint-dev.js`, one JavaScript file with the functions that an app
+  `spdev.js`, one JavaScript file with the functions that an app
   on a SharePoint page needs to call SharePoint. The app's phases build it,
   and other projects can use it. Nothing in it is built yet.
 - [App design mockups](app-mockups/README.md): three design directions to

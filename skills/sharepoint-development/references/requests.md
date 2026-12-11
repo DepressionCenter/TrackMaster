@@ -22,7 +22,7 @@ code for the rules under "Site address and the signed-in person" and "Requests"
 there. Read those rules first. The labels (Constraint, Default, Observation, Not
 tested) mean the same here.
 
-In a project that has the shared library `aa-sharepoint-dev.js`, call the library
+In a project that has the shared library `spdev.js`, call the library
 and do not copy this code. Copy it only into a project that has no shared library,
 and keep it in one place there.
 

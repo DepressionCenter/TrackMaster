@@ -4,7 +4,7 @@ docs/sharepoint-library.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
 Last Modified: 2026-12-11
-Summary: The plan for aa-sharepoint-dev.js, a shared JavaScript library for apps that call SharePoint Online from a page as the signed-in person.
+Summary: The plan for spdev.js, a shared JavaScript library for apps that call SharePoint Online from a page as the signed-in person.
 Notes: See README file for documentation and full license information.
 
 Copyright © 2026 The Regents of the University of Michigan
@@ -15,11 +15,11 @@ See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license inf
 
 # TrackMaster™
 
-## Shared SharePoint library (aa-sharepoint-dev.js)
+## Shared SharePoint library (spdev.js)
 
 [Back to project README](../README.md)
 
-This page describes `aa-sharepoint-dev.js`, Automators Anonymous' SharePoint Dev
+This page describes `spdev.js`, Automators Anonymous' SharePoint Dev
 Library. It is one JavaScript file with the functions that an app on a SharePoint
 page needs to call SharePoint as the person who is signed in: finding the site,
 sending requests, reading people and permissions, creating lists and columns,
@@ -33,7 +33,7 @@ built yet.
 | Item | State |
 |---|---|
 | The library | Planned. No code exists. |
-| Where its code is | In this repository, in `src/aa-sharepoint-dev/`. It can move to a repository of its own when a second project uses it. |
+| Where its code is | In this repository, in `src/spdev/`. It can move to a repository of its own when a second project uses it. |
 | Its rules | The [SharePoint development skill](../skills/sharepoint-development/SKILL.md), which was added with this page |
 | When it is built | In the phases of the [implementation plan](implementation-plan.md), each part with the first screen that needs it |
 | Choices not confirmed yet | See [choices to confirm](#choices-to-confirm) |
@@ -74,7 +74,7 @@ those rules as code.
 
 1. **No names of places.** The code has no tenant, site, list, or app name, and
    nothing about TrackMaster. A project passes its own names in.
-2. **One name on the page.** The library adds one object, `AASharePointDev`.
+2. **One name on the page.** The library adds one object, `SPDev`.
 3. **A plain script.** One file, loaded with a `script` tag. It needs no other
    library and no build tool to use. It does not use Preact.
 4. **The same host only.** It sends requests to the host the page is on, with
@@ -140,19 +140,19 @@ has the functions this part starts from.
 
 | File or folder | Purpose |
 |---|---|
-| `src/aa-sharepoint-dev/parts/` | The source, one file for each part in the table above |
-| `src/aa-sharepoint-dev/build-files.txt` | The parts in the order the build joins them |
-| `src/aa-sharepoint-dev/README.md` | A short page: what the library is, its authors, its license, and links to this page and to the skill |
-| `src/aa-sharepoint-dev/tests/` | The library's automated checks and its stand-in for SharePoint |
-| `dist/SiteAssets/scripts/aa-sharepoint-dev.js` | The one file the build writes. A site owner uploads it with the app's other files. |
+| `src/spdev/parts/` | The source, one file for each part in the table above |
+| `src/spdev/build-files.txt` | The parts in the order the build joins them |
+| `src/spdev/README.md` | A short page: what the library is, its authors, its license, and links to this page and to the skill |
+| `src/spdev/tests/` | The library's automated checks and its stand-in for SharePoint |
+| `dist/SiteAssets/scripts/spdev.js` | The one file the build writes. A site owner uploads it with the app's other files. |
 
 `build.ps1` and `build.sh` join the parts into the one file, the same way they
 build the app. They need nothing installed. The file says its version, in a
-comment on its first line and as `AASharePointDev.version`.
+comment on its first line and as `SPDev.version`.
 
 ### Loading the library
 
-The app's entry point loads `aa-sharepoint-dev.js` from its own folder before the
+The app's entry point loads `spdev.js` from its own folder before the
 app starts, with a `script` tag that it adds to the page. A page that enforces a
 Content Security Policy allows that, because the file is on the site's own host.
 When the file does not load, the entry point shows a message that names the file
@@ -226,23 +226,22 @@ changed here, with a pull request, and each change says which checks ran.
 
 ### Choices to confirm
 
-The administrator asked for the library and chose its name on 2026-12-11. The
-developer made these choices while writing this page, and the administrator has
-not confirmed them yet:
+The administrator asked for the library on 2026-12-11, and chose the name of its
+file, `spdev.js`, and of its object, `SPDev`. The developer made these choices
+while writing this page, and the administrator has not confirmed them yet:
 
 | Choice | The other way |
 |---|---|
-| The object on the page is named `AASharePointDev` | Another name, such as `aaSharePointDev` |
-| The source is in `src/aa-sharepoint-dev/` in this repository | A repository of its own from the start |
+| The source is in `src/spdev/` in this repository | A repository of its own from the start |
 | The library is its own file, next to the app's file | Joined into the app's file by the build |
 | Requests use `credentials: 'same-origin'` | `include`, which Sitenalyzer and the list script send today |
 | A save needs the row version, or a clear request to replace the row | Replace the row unless a version is given |
 | Permissions are tested by their documented numbers | The level bits from Gluskin and Boa's code, which the skill keeps as an observation |
-| The screens call `TrackMaster.core.request`, which calls the library | The screens call `AASharePointDev.request` themselves |
+| The screens call `TrackMaster.core.request`, which calls the library | The screens call `SPDev.request` themselves |
 
 ### Conclusion
 
-`aa-sharepoint-dev.js` puts what four sets of code learned about SharePoint into
+`spdev.js` puts what four sets of code learned about SharePoint into
 one file with three authors. TrackMaster builds it part by part, starting at
 checkpoint 1.2, and each part is tried on the test site before a screen depends on
 it. Read the [SharePoint development skill](../skills/sharepoint-development/SKILL.md)

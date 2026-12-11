@@ -59,7 +59,7 @@ to 145 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
 | 140 | Each library, and Bootstrap Icons, gets a credit line in `README.md`, as in Sitenalyzer and Agentprise. The Description section of `README.md` stays as it is. | Credits in `THIRD-PARTY-NOTICES.md` only |
 | 141 | The screens are built with Preact, in its newest release, written as function calls with no JSX. | The app's own function for building parts of a page, `el` |
 | 142 | The repository builds Preact into one plain script file, with a tool that names the exact version, and keeps the file and its checksum. | Nothing. Preact is new to the plan. |
-| 143 | The app calls SharePoint through the shared library `aa-sharepoint-dev.js`, which the phases of this page build. | Requests to SharePoint written inside `core.js` |
+| 143 | The app calls SharePoint through the shared library `spdev.js`, which the phases of this page build. | Requests to SharePoint written inside `core.js` |
 | 144 | A SharePoint development skill has the rules for code that calls SharePoint. | Nothing. It adds to the project preferences. |
 | 145 | `README.md` credits Jeremy Gluskin and Shelley Boa as contributors. | Nothing |
 
@@ -145,7 +145,7 @@ See the [risks of this order](#risks-of-this-order).
     is hidden from screen readers. A button that shows only an icon has
     its name as text for screen readers.
 14. **SharePoint is called through the shared library.** No screen
-    calls `fetch`. Every request goes through `aa-sharepoint-dev.js`
+    calls `fetch`. Every request goes through `spdev.js`
     (decision 143), and that code follows the
     [SharePoint development skill](../skills/sharepoint-development/SKILL.md).
     The library has no TrackMaster name in it. A rule that the skill
@@ -183,7 +183,7 @@ has the full [list of source files](app-plan.md#files).
 | `src/app/parts/setup.js` | The List setup and Site check screens | 2 |
 | `src/app/parts/home.js` | Home, the search box, the menu under the person's picture, and Profile settings | 2 |
 | `src/app/migration/` | The migration: its rules, the part that reads the source site, the part that saves to the destination, the verification, and the screen | 2 |
-| `src/aa-sharepoint-dev/` | The shared SharePoint library: its parts, its own README, its checks, and its stand-in for SharePoint. It has no TrackMaster code. See the [shared SharePoint library](sharepoint-library.md). | 1 |
+| `src/spdev/` | The shared SharePoint library: its parts, its own README, its checks, and its stand-in for SharePoint. It has no TrackMaster code. See the [shared SharePoint library](sharepoint-library.md). | 1 |
 | `tools/preact/` | The tool that builds `src/lib/preact.min.js` from the published package: `package.json`, `package-lock.json`, an entry file, and `build-preact.js`. It needs Node.js, and only when Preact changes. | 1 |
 | `src/lib/` | The library files, with `preact.min.js` among them, their license texts, the license text of Bootstrap Icons, and `sha256sums.txt` | 1 |
 | `tests/` | The local test page, the stand-in for SharePoint, and the automated checks. Needs Node.js on the developer's computer only. | 1 |
@@ -197,7 +197,7 @@ The build writes these script files, besides the other libraries:
 |---|---|---|
 | `dist/SiteAssets/scripts/trackmaster.js` | The entry point and every file in `src/app/parts/` | By the web part's one `script` tag |
 | `dist/SiteAssets/scripts/preact.min.js` | Preact and its hooks | By the entry point, before the app starts |
-| `dist/SiteAssets/scripts/aa-sharepoint-dev.js` | Every file in `src/aa-sharepoint-dev/parts/` | By the entry point, before the app starts |
+| `dist/SiteAssets/scripts/spdev.js` | Every file in `src/spdev/parts/` | By the entry point, before the app starts |
 | `dist/SiteAssets/scripts/trackmaster-migration.js` | Every file in `src/app/migration/` | Only when a site owner opens the migration screen |
 
 The migration is its own file for two reasons. Nobody else's browser
@@ -216,7 +216,7 @@ means changing every screen that uses it, so they are fixed here.
 |---|---|---|
 | `TrackMaster.loadFile(name)` | Loads a library, or `trackmaster-migration.js`, once. Says which file is missing when one does not load. | 1.1 |
 | `preact` and `preactHooks` | Preact's own functions. A screen uses `preact.h` to describe what to show, and hooks such as `preactHooks.useState` to keep its data. | 1.1 |
-| `AASharePointDev` | The shared SharePoint library. Its parts and names are on the [shared SharePoint library](sharepoint-library.md#parts-of-the-library) page. | 1.2 |
+| `SPDev` | The shared SharePoint library. Its parts and names are on the [shared SharePoint library](sharepoint-library.md#parts-of-the-library) page. | 1.2 |
 | `TrackMaster.core.site()` | Gives the address of the site the app is open on, which the shared library found and SharePoint confirmed | 1.2 |
 | `TrackMaster.core.request(options)` | Sends one request to SharePoint through the shared library and gives back the answer. The options are the site, the address after the site, the method, the body, and the version of the row for a change. With no site, it uses the app's own site. For a request that saves, it gets the site's request digest, which is a short-lived code that SharePoint requires. It waits and tries again when SharePoint says it is busy, and it turns an error into a message a person can read. | 1.2 |
 | `TrackMaster.core.readAll(options)` | Reads every page of a long answer, through the shared library | 1.2 |
@@ -277,7 +277,7 @@ it can be tried on any site.
 | Checkpoint | What it adds | Try it |
 |---|---|---|
 | 1.1 Build, entry point, and local test page | `build.ps1`, `build.sh`, and `build-files.txt`. `tools/preact/` and the file it writes, `src/lib/preact.min.js`, with Preact 11.3.0 or the newest release on that day, its checksum, and its license text. The entry point, which finds its own folder, adds the style sheet, loads Preact, and loads any other file when it is first needed. The style sheet with the colors, type, and spacing of direction A. SheetJS 0.20.3 and Tabulator 6.6.1 in `src/lib/`, copied from Sitenalyzer, with their checksums and license texts. `THIRD-PARTY-NOTICES.md`, and a credit line for each library in `README.md`. The `tests/` folder with the local test page and the stand-in for SharePoint. | Run the build. Upload `dist` to the test site and paste the web part. The page shows the name TrackMaster and the version of the build. Open the page again with `?csp=enforce` at the end of its address. The page looks the same, and the browser console reports no blocked script. |
-| 1.2 Requests to SharePoint | The first parts of the shared SharePoint library in `src/aa-sharepoint-dev/`: the site address, requests, the signed-in person, and permissions, with their checks. `core.js` and `data.js`, with the names in the table above. | On the test site, the page shows your name and picture. Then try what the [shared SharePoint library](sharepoint-library.md#things-to-try-on-the-test-site) page lists for this checkpoint, on a made-up list, and record each result in the skill. |
+| 1.2 Requests to SharePoint | The first parts of the shared SharePoint library in `src/spdev/`: the site address, requests, the signed-in person, and permissions, with their checks. `core.js` and `data.js`, with the names in the table above. | On the test site, the page shows your name and picture. Then try what the [shared SharePoint library](sharepoint-library.md#things-to-try-on-the-test-site) page lists for this checkpoint, on a made-up list, and record each result in the skill. |
 | 1.3 Sidebar, top bar, and addresses | `screens.js`, `icons.js`, and the layout in `ui.js`. The sidebar with Home, People, Peer-to-Peer, Consultations, Events, Programs, Calendar, Files, Reports, and More, and Settings for site owners. The top bar with the person's picture and name. A screen for each button that says it is not built yet. | Choose each button. Use the browser's Back button. Bookmark a screen and open the bookmark. Do all of it with the keyboard only, and again in a window 320 pixels wide. |
 | 1.4 First shared parts | In `ui.js`, as Preact components: the dialog, the side panel, messages, a table, the boxes of a form, the menu button, tabs, and the progress list for a long job. A parts page, on the local test page only, that shows each part with made-up data. | Open the parts page. Open and close the dialog and the side panel with the keyboard. Read the page with a screen reader. |
 | 1.5 Documentation | Decisions 60 to 145 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. A short architecture page and a how-to page for building and installing the app, with the steps for updating Preact. The build and test steps in the project preferences, which already have the rules for the app. | Read the pages. |
