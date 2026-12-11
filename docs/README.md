@@ -52,6 +52,10 @@ lives in the Depression Center knowledge base, linked at the end of this page.
 - [TrackMaster app implementation plan](implementation-plan.md): the order
   of the build, in 12 phases. Each phase has checkpoints where the work
   can stop and the app can be tried.
+- [Shared SharePoint library](sharepoint-library.md): the plan for
+  `aa-sharepoint-dev.js`, one JavaScript file with the functions that an app
+  on a SharePoint page needs to call SharePoint. The app's phases build it,
+  and other projects can use it. Nothing in it is built yet.
 - [App design mockups](app-mockups/README.md): three design directions to
   choose from, with made-up people and schools.
 
@@ -73,6 +77,9 @@ flow impact page is a checklist to work through once the new lists exist.
 - [Project instructions](../AGENTS.md): the rules that people and coding
   assistants follow when they change this repository.
 - [Skills index](../SKILLS.md): the skills this repository has.
+- [SharePoint development skill](../skills/sharepoint-development/SKILL.md):
+  the rules for scripts that call SharePoint from a page, which the shared
+  library follows.
 
 - [TrackMaster knowledge base](https://teamdynamix.umich.edu/TDClient/210/DepressionCenter/KB/?CategoryID=846):
   end-user documentation for the current site.
