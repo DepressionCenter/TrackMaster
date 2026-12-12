@@ -100,6 +100,8 @@ var TM_STYLES_FOLDER = new URL('../styles/', TM_SCRIPTS_FOLDER).href;
 
 // One promise for each file that is loading or has loaded, by file name.
 var fileLoads = {};
+// One promise for each style sheet that is loading or has loaded, by address.
+var styleLoads = {};
 // Libraries in module form load one at a time, because each one needs the page's module loaders hidden.
 var moduleFormQueue = Promise.resolve();
 // True once the parts of the app have run. They run once, however often the app starts.
@@ -165,26 +167,26 @@ function fileAddress(fileName, folderAddress) {
     return address.href;
 }
 
-// Adds a style sheet to the page unless the page already has it.
-// Resolves when the style sheet has loaded, and rejects when it cannot be loaded.
+// Adds a style sheet to the page, once. Resolves when the style sheet has loaded, and rejects
+// when it cannot be loaded. A second call while the style sheet is still loading waits for the
+// same load, so nothing shows before its styles are there.
 function loadStyle(fileName) {
     var address = fileAddress(fileName, TM_STYLES_FOLDER);
-    var existing = document.querySelectorAll('link[rel="stylesheet"]');
-    for (var i = 0; i < existing.length; i++) {
-        if (existing[i].href === address) { return Promise.resolve(); }
-    }
-    return new Promise(function (resolve, reject) {
+    if (styleLoads[address]) { return styleLoads[address]; }
+    styleLoads[address] = new Promise(function (resolve, reject) {
         var link = document.createElement('link');
         link.rel = 'stylesheet';
         link.href = address;
         link.addEventListener('load', function () { resolve(); });
         link.addEventListener('error', function () {
-            // The element is removed, so that a later call asks for the style sheet again.
+            // The element and the promise are removed, so that a later call asks for the style sheet again.
             if (link.parentNode) { link.parentNode.removeChild(link); }
+            delete styleLoads[address];
             reject(startupError('Could not load ' + address, missingFileMessage(fileName, 'styles')));
         });
         document.head.appendChild(link);
     });
+    return styleLoads[address];
 }
 
 // Keeps define.amd hidden until the returned function is called, and returns that function.
@@ -383,6 +385,12 @@ function loadStartFiles() {
     }, Promise.resolve());
 }
 
+// True while mount is the <div> for the app on the page. The web part can write a new <div>
+// while the files for an earlier one still load. That earlier <div> is then no longer on the page.
+function isCurrentMount(mount) {
+    return document.getElementById(TM_MOUNT_ID) === mount;
+}
+
 // Loads the style sheet and the start files, runs the parts, and shows the app in mount.
 function startInMount(mount) {
     // The web part can run a copy of this file again for the same <div>. Start the app only once.
@@ -391,6 +399,9 @@ function startInMount(mount) {
     showLoading(mount);
 
     Promise.all([loadStyle(TM_STYLE_FILE), loadStartFiles()]).then(function () {
+        // The web part replaced this <div> while the files loaded. The start for the new <div>
+        // shows the app, and this one does nothing.
+        if (!isCurrentMount(mount)) { return; }
         if (!partsHaveRun) {
             runParts();
             partsHaveRun = true;
@@ -409,6 +420,8 @@ function startInMount(mount) {
     }).catch(function (error) {
         // The console gets the file address or the error text, and nothing about a person.
         console.error('TrackMaster could not start. ' + (error && error.message ? error.message : ''));
+        // The start for the <div> that is on the page now shows the same problem there.
+        if (!isCurrentMount(mount)) { return; }
         showStartupError(mount, (error && error.userMessage) ||
             'TrackMaster could not start. Refresh this page. If this message shows again, ' +
             'tell the person who looks after TrackMaster, and mention the errors in the browser console.');

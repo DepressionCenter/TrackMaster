@@ -163,6 +163,46 @@ test.describe('The app starts', function () {
         expect(problems).toEqual([]);
     });
 
+    test('shows in the new div when the web part writes its markup again before the style sheet has loaded', async function ({ page }) {
+        const problems = watchConsole(page);
+        await openLocalSite(page, { open: false });
+        // The style sheet arrives late, so the first start is still waiting when the div is replaced.
+        await page.route(TENANT_ORIGIN + '/**/trackmaster.css*', async function (route) {
+            await new Promise(function (resolve) { setTimeout(resolve, 600); });
+            await route.fallback();
+        });
+        const styleSheetArrived = page.waitForResponse(function (response) {
+            return response.url().indexOf('/trackmaster.css') !== -1;
+        });
+        // The page counts as open before the style sheet has loaded, so the check can act while the app still waits.
+        await page.goto(TENANT_ORIGIN + '/sites/example-site/SitePages/trackmaster.aspx', { waitUntil: 'commit' });
+        await page.locator('link[href*="trackmaster.css"]').waitFor({ state: 'attached' });
+
+        const startedBefore = await page.evaluate(function () {
+            const holder = document.querySelector('[data-pretend="modern-script-editor"]');
+            const address = holder.querySelector('script').src.replace(/pnp=\d+/, 'pnp=1765459299999');
+            const headings = document.querySelectorAll('#trackmaster-app h1').length;
+            while (holder.firstChild) { holder.removeChild(holder.firstChild); }
+            const div = document.createElement('div');
+            div.id = 'trackmaster-app';
+            holder.appendChild(div);
+            const script = document.createElement('script');
+            script.src = address;
+            holder.appendChild(script);
+            return headings;
+        });
+        // The app had not shown yet when the div was replaced, so the first start was still waiting.
+        expect(startedBefore).toBe(0);
+
+        // The first start finishes when the style sheet arrives. It must leave the new div alone.
+        await styleSheetArrived;
+        await page.evaluate(function () { return new Promise(function (resolve) { setTimeout(resolve, 100); }); });
+        await expect(page.locator('#trackmaster-app').getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+        expect(await page.locator('link[href*="trackmaster.css"]').count()).toBe(1);
+        expect(problems).toEqual([]);
+    });
+
     test('runs on a page whose policy blocks a script written into the page', async function ({ page }) {
         const problems = watchConsole(page);
         await openLocalSite(page);
