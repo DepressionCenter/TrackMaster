@@ -316,10 +316,6 @@ line in the [project README](README.md). Then run the build. For Preact, do not
 replace the file. Follow the steps for updating Preact in the
 [app plan](docs/app-plan.md#preact), which use the tool in `tools/preact`.
 
-The shared SharePoint library, `spdev.js`, is part of this project and not a
-third-party library. It has its own license, the Apache License 2.0, in
-`src/spdev/LICENSE`.
-
 ### Additional resources
 
 - [Project README](README.md)

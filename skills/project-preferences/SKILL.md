@@ -42,8 +42,6 @@ person who is signed in.
 - `src/lib/` has the libraries the app includes, with their license texts and
   their checksums.
 - `tools/preact/` has the tool that builds `src/lib/preact.min.js`.
-- `src/spdev/` has the shared SharePoint library. Its license is the Apache
-  License 2.0, in `src/spdev/LICENSE`.
 - `tests/` has the automated checks and the local server for the local test page.
 - `dist/` has what the build writes and a site owner uploads.
 - `src/lists/` has one folder for each current list, with its definition.
@@ -195,12 +193,6 @@ come in a later checkpoint.
   no TrackMaster list, column, or screen in it, and it shows nothing to a
   person. Every file in it names its three authors: Gabriel Mongefranco, Jeremy
   Gluskin, and Shelley Boa.
-- The library is licensed under the Apache License 2.0, and the rest of
-  TrackMaster under the GNU General Public License v3.0 or later. Start each
-  source file in `src/spdev/` with the Apache License notice, in place of the
-  GNU General Public License notice in section 3 of `AGENTS.md`. Do not copy
-  code into the library from a file that is only under the GNU General Public
-  License, unless its copyright holder agrees to the Apache License 2.0.
 - Create a list or a column under its internal name first, such as
   `FollowUpNote`, and set its display name second, such as "Follow Up Note". A
   report or a Power Automate flow then uses `FollowUpNote`, never

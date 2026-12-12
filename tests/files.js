@@ -27,9 +27,9 @@ const fs = require('fs');
 const path = require('path');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
-// In src/spdev, these are not source files that the build reads: the license text, the notice,
-// the library's own page, and the folder with its checks.
-const NOT_SOURCE = /^(LICENSE|NOTICE|README\.md|tests\/.*)$/;
+// In src/spdev, these are not source files that the build reads: the library's own page and
+// the folder with its checks.
+const NOT_SOURCE = /^(README\.md|tests\/.*)$/;
 
 /**
  * Reads every file under a folder.

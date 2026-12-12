@@ -209,7 +209,7 @@ came with decisions 141 to 145, and two earlier ones. Decisions 149 to
 155 are about versions, the build, and the test tools. Decisions 156 to
 164 are about the names that screens use, requests to SharePoint, and
 the tries of checkpoint 1.2. Decisions 165 to 169 are about the shell
-of phase 1, decision 171 gives the shared library its own license,
+of phase 1, decision 171 is about the license of the shared library,
 and decision 170 is about the files that Git ignores and
 the developer's tools.
 
@@ -558,20 +558,13 @@ the developer's tools.
      developer may install the tools the work needs on the developer's
      computer. A development image that keeps those settings with the
      repository is allowed, and is added only if it has been tried.
-171. The shared SharePoint library, `spdev.js`, is licensed under the
-     Apache License 2.0, so that other projects can use it more easily.
-     The rest of TrackMaster stays under the GNU General Public License
-     v3.0 or later. The Free Software Foundation lists the Apache
-     License 2.0 as compatible with version 3 of the GNU General Public
-     License, so the TrackMaster app can include the library. It does
-     not work the other way: the library cannot take code that is only
-     under the GNU General Public License. The license text is in
-     `src/spdev/LICENSE`, and `src/spdev/NOTICE` names the copyright
-     holder and the three authors. Each source file of the library
-     starts with the Apache License notice in place of the GNU General
-     Public License notice. From checkpoint 1.2, the build copies the
-     license text next to `spdev.js` as `spdev.license.txt`.
-     `README.md` has a section for this license. See the
+171. The shared SharePoint library, `spdev.js`, keeps the license of
+     the rest of TrackMaster, the GNU General Public License v3.0 or
+     later. The administrator considered the Apache License 2.0, which
+     would make the library easier for other projects to use, and kept
+     the GNU General Public License. The library starts from the
+     center's own code in Sitenalyzer, DataLaVista, and
+     `create-lists.js`, and that code already has this license. See the
      [shared SharePoint library](sharepoint-library.md#license).
 
 ### Findings that change the request

@@ -88,7 +88,7 @@ to 171 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
 | 168 | The two fixed messages are each followed by a "Go to Home" link. | The two messages with no next step |
 | 169 | One command starts the local server, and the administrator opens the parts page on the developer's computer. The parts page is never in `dist/`. | Nothing. It says how the parts page is opened. |
 | 170 | `.gitignore` ignores `migration/*.xlsx`, `migration/*.csv`, and the two `node_modules` folders. The developer may install the tools the work needs. A development image is allowed, and is added only if it has been tried. | Nothing |
-| 171 | The shared SharePoint library, `spdev.js`, is licensed under the Apache License 2.0. The rest of TrackMaster stays under the GNU General Public License v3.0 or later. `src/spdev/LICENSE` has the license text, and `src/spdev/NOTICE` names the copyright holder and the three authors. | The GNU General Public License v3.0 or later for the library |
+| 171 | The shared SharePoint library, `spdev.js`, keeps the GNU General Public License v3.0 or later, as the rest of TrackMaster. The administrator considered the Apache License 2.0 and kept this license, because the library starts from the center's own code, which already has it. | Nothing. It confirms rule 9 of the library page. |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
