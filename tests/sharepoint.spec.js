@@ -84,6 +84,11 @@ function shortWait(page) {
     return page.evaluate(function () { return new Promise(function (resolve) { setTimeout(resolve, 300); }); });
 }
 
+// What a person reads when the app itself asked for something that cannot be done. The error's
+// own message has the reason, for the developer.
+const MISTAKE_MESSAGE = 'TrackMaster could not do this, because of a mistake in the app. ' +
+    'Tell the person who looks after TrackMaster.';
+
 test.describe('The site and the signed-in person', function () {
     for (const kind of KINDS_OF_PAGE) {
         test('TrackMaster.core gives the site and the five values of the person, and the console gets nothing, ' + kind.title, async function ({ page }) {
@@ -136,6 +141,14 @@ test.describe('The site and the signed-in person', function () {
         await appHasStarted(page, PERSON_ACCOUNT);
     });
 
+    test('a display name of spaces only is shown by the sign-in name, and a name that ends in a period gets no second one', async function ({ page }) {
+        await openLocalSite(page, { standIn: createStandIn({ person: { Title: '   ' } }) });
+        await appHasStarted(page, PERSON_ACCOUNT);
+        await openLocalSite(page, { standIn: createStandIn({ person: { Title: 'Pat Example Jr.' } }) });
+        await expect(page.getByText('Signed in as Pat Example Jr.', { exact: true })).toBeVisible();
+        await expect(page.getByText('Jr..')).toHaveCount(0);
+    });
+
     test('a name that looks like markup shows as those characters, and no dialog opens', async function ({ page }) {
         const markupName = '<img src=x onerror=alert(1)>';
         const dialogs = [];
@@ -170,7 +183,8 @@ test.describe('The site and the signed-in person', function () {
         await appHasStarted(page);
         await expect(page.locator('#trackmaster-app img')).toHaveCount(0);
         await expect(page.getByText('You are not a site owner of this site.', { exact: true })).toBeVisible();
-        // The browser writes its own line for the picture that did not load. It names no person.
+        // The browser writes its own line for the picture that did not load. The text of that line
+        // names no person. The browser attaches the picture's address to it, which the app cannot stop.
         expect(appLines(lines)).toEqual([]);
         expectNothingPersonal(lines);
     });
@@ -262,7 +276,7 @@ test.describe('A request that fails', function () {
 
         const site = await callApp(page, 'core.site');
         expect(site.ok).toBe(false);
-        expect(site.userMessage).toBe('TrackMaster has not found this site yet. Refresh this page. ' +
+        expect(site.userMessage).toBe('TrackMaster has not found this site yet. Reload this page. ' +
             'If this message shows again, tell the person who looks after TrackMaster.');
         const request = await callApp(page, 'core.request', [{ path: '/_api/web' }]);
         expect([request.ok, request.kind, request.userMessage]).toEqual([false, 'not-sent', site.userMessage]);
@@ -353,9 +367,17 @@ test.describe('A request that fails', function () {
         const standIn = createStandIn();
         // One busy answer, which asks for a wait of 1 second. The library waits 2 seconds, its shortest wait.
         standIn.busyFor(1, 1);
+        // The time at which the page sent each request for the site.
+        const sentAt = [];
+        page.on('request', function (request) {
+            if (request.url().endsWith('/sites/example-site/_api/contextinfo')) { sentAt.push(Date.now()); }
+        });
         await openLocalSite(page, { standIn: standIn });
         await appHasStarted(page);
         expect(countOf(standIn, 'POST', '/sites/example-site/_api/contextinfo')).toBe(2);
+        expect(sentAt).toHaveLength(2);
+        // A little less than 2 seconds is allowed, because the two times are read outside the page.
+        expect(sentAt[1] - sentAt[0]).toBeGreaterThanOrEqual(1900);
     });
 
     test('gets a new request digest once when the first one has run out', async function ({ page }) {
@@ -363,10 +385,17 @@ test.describe('A request that fails', function () {
         await openLocalSite(page, { standIn: made.standIn });
         await appHasStarted(page);
         made.standIn.expireDigests();
+        const before = made.standIn.requests.length;
         const added = await callApp(page, 'data.add', [LIST_NAME, { Title: 'Added after the digest ran out' }]);
         expect(added.ok).toBe(true);
         expect(added.value.row.Id).toBe(14);
         expect(made.list.rows).toHaveLength(14);
+        // The add that SharePoint refused, one request for a new digest, and the add again.
+        expect(made.standIn.requests.slice(before)).toEqual([
+            { method: 'POST', path: ROWS_PATH },
+            { method: 'POST', path: '/sites/example-site/_api/contextinfo' },
+            { method: 'POST', path: ROWS_PATH }
+        ]);
     });
 
     test('quoted, idOf, and listPath are the shared library\'s functions', async function ({ page }) {
@@ -560,36 +589,38 @@ test.describe('TrackMaster.data', function () {
         expectNothingPersonal(lines);
     });
 
-    test('save reads the row\'s Id again for the new version when the answer to the change has none', async function ({ page }) {
+    test('save gives no version, and reads nothing more, when the answer to the change has none', async function ({ page }) {
+        const lines = everyConsoleLine(page);
         const made = standInWithList({ saveGivesVersion: false });
         await openLocalSite(page, { standIn: made.standIn });
         await appHasStarted(page);
         const before = made.standIn.requests.length;
 
-        const saved = await callApp(page, 'data.save', [LIST_NAME, 2, { Status: 'New' }, '"1"']);
-        expect(saved).toEqual({ ok: true, value: { version: '"2"' } });
-        const rowPath = ROWS_PATH + '(2)';
-        expect(made.standIn.requests.slice(before)).toEqual([{ method: 'MERGE', path: rowPath }, { method: 'GET', path: rowPath }]);
-        // The version it gave is the one the next change needs.
-        const again = await callApp(page, 'data.save', [LIST_NAME, 2, { Status: 'Done' }, saved.value.version]);
-        expect(again).toEqual({ ok: true, value: { version: '"3"' } });
-    });
-
-    test('save says that the row was saved, with no version, when the read for the new version fails', async function ({ page }) {
-        const lines = everyConsoleLine(page);
-        const made = standInWithList({ saveGivesVersion: false });
-        await openLocalSite(page, { standIn: made.standIn, open: false });
-        // The read of the row's Id that follows the change does not get an answer from SharePoint.
-        await page.route(TENANT_ORIGIN + '/**/items(2)?*select=Id', function (route) {
-            return route.request().method() === 'GET' ? route.abort() : route.fallback();
-        });
-        await page.goto(PAGE_URL);
-        await appHasStarted(page);
-
+        // A second request for the version could give the version of another person's later
+        // save, so the app sends none. The screen reads the row before its next change.
         const saved = await callApp(page, 'data.save', [LIST_NAME, 2, { Status: 'New' }, '"1"']);
         expect(saved).toEqual({ ok: true, value: { version: null } });
         expect(made.list.rows[1].values.Status).toBe('New');
-        expect(appLines(lines)).toEqual(['TrackMaster: a request to SharePoint failed (no-answer, no HTTP status).']);
+        expect(made.standIn.requests.slice(before)).toEqual([{ method: 'MERGE', path: ROWS_PATH + '(2)' }]);
+        // A read of the row gives the version that the next change needs.
+        const read = await callApp(page, 'data.row', [LIST_NAME, 2, ['Id', 'Status']]);
+        expect(read.value.version).toBe('"2"');
+        const again = await callApp(page, 'data.save', [LIST_NAME, 2, { Status: 'Done' }, read.value.version]);
+        expect(again).toEqual({ ok: true, value: { version: null } });
+        expect(made.list.rows[1].values.Status).toBe('Done');
+        expect(lines).toEqual([]);
+    });
+
+    test('save with no column to change rejects and sends nothing', async function ({ page }) {
+        const made = standInWithList();
+        await openLocalSite(page, { standIn: made.standIn });
+        await appHasStarted(page);
+        const before = made.standIn.requests.length;
+        const saved = await callApp(page, 'data.save', [LIST_NAME, 1, {}, '"1"']);
+        expect([saved.ok, saved.kind, saved.userMessage]).toEqual([false, 'not-sent', MISTAKE_MESSAGE]);
+        expect(saved.message).toBe('TrackMaster did not send a request, because a change needs at least one column to change.');
+        expect(made.standIn.requests.length).toBe(before);
+        expect(made.list.rows[0].version).toBe(1);
     });
 
     test('save and recycle with no version reject and send nothing', async function ({ page }) {
@@ -602,12 +633,16 @@ test.describe('TrackMaster.data', function () {
         page.on('request', function (request) { requested.push(request.url()); });
 
         const message = 'TrackMaster did not send a request, because a change needs the version of the row that the person ' +
-            'started from. Read the row first. Tell the person who looks after TrackMaster.';
-        for (const version of [undefined, null, '', '*', 1, { overwrite: true }]) {
+            'started from.';
+        // A browser removes the spaces around the value of a header, so ' *' would arrive as *,
+        // which replaces the row whatever its version is.
+        for (const version of [undefined, null, '', '*', ' *', '* ', '   ', 1, { overwrite: true }]) {
             const saved = await callApp(page, 'data.save', [LIST_NAME, 1, { Title: 'Replaced' }, version]);
-            expect([saved.ok, saved.kind, saved.status, saved.userMessage]).toEqual([false, 'not-sent', 0, message]);
+            expect([saved.ok, saved.kind, saved.status, saved.message, saved.userMessage])
+                .toEqual([false, 'not-sent', 0, message, MISTAKE_MESSAGE]);
             const recycled = await callApp(page, 'data.recycle', [LIST_NAME, 1, version]);
-            expect([recycled.ok, recycled.kind, recycled.status, recycled.userMessage]).toEqual([false, 'not-sent', 0, message]);
+            expect([recycled.ok, recycled.kind, recycled.status, recycled.message, recycled.userMessage])
+                .toEqual([false, 'not-sent', 0, message, MISTAKE_MESSAGE]);
         }
         expect(requested).toEqual([]);
         expect(made.standIn.requests.length).toBe(before);
@@ -625,7 +660,7 @@ test.describe('TrackMaster.data', function () {
         page.on('request', function (request) { requested.push(request.url()); });
 
         const message = 'TrackMaster did not send a request, because the name of a list must have letters and digits only, ' +
-            'start with a letter, and have at most 64 characters, such as tmPeople. Tell the person who looks after TrackMaster.';
+            'start with a letter, and have at most 64 characters, such as tmPeople.';
         const names = ['x/../y', 'Members\')', '', '1tmExample', 'tm Example', 'tmExample?$top=1', '/Lists/tmExample',
             'tmExample/items(1)', 'tm_Example', 'a'.repeat(65), null, undefined, 7, ['tmExample'], { name: 'tmExample' }];
         for (const name of names) {
@@ -638,8 +673,8 @@ test.describe('TrackMaster.data', function () {
             ];
             for (const call of calls) {
                 const result = await callApp(page, call[0], call[1]);
-                expect([result.ok, result.name, result.kind, result.userMessage], call[0] + ' with the name ' + String(name))
-                    .toEqual([false, 'TrackMasterError', 'not-sent', message]);
+                expect([result.ok, result.name, result.kind, result.message, result.userMessage], call[0] + ' with the name ' + String(name))
+                    .toEqual([false, 'TrackMasterError', 'not-sent', message, MISTAKE_MESSAGE]);
             }
         }
         expect(requested).toEqual([]);
@@ -676,8 +711,13 @@ test.describe('TrackMaster.data', function () {
         for (const query of queries) {
             const result = await callApp(page, 'data.rows', [LIST_NAME, query]);
             expect([result.ok, result.kind, result.status], 'rows with the query ' + JSON.stringify(query)).toEqual([false, 'not-sent', 0]);
-            expect(result.userMessage).toContain('TrackMaster did not send a request, because');
+            expect(result.message).toContain('TrackMaster did not send a request, because');
+            expect(result.userMessage).toBe(MISTAKE_MESSAGE);
         }
+        // Half of a two-part character, such as half of an emoji, cannot be put into an address.
+        const halfCharacter = await callApp(page, 'data.rows', [LIST_NAME, { select: ['Id'], where: [{ column: 'Title', is: 'eq', value: 'Smile \uD83D' }] }]);
+        expect([halfCharacter.ok, halfCharacter.kind, typeof halfCharacter.userMessage]).toEqual([false, 'not-sent', 'string']);
+        expect(halfCharacter.userMessage).not.toContain('Smile');
         // A date that is not a date is made in the page, because a check cannot pass one to the page.
         const notADate = await page.evaluate(function (list) {
             return window.TrackMaster.data.rows(list, { select: ['Id'], where: [{ column: 'Created', is: 'ge', value: new Date(NaN) }] })
@@ -778,12 +818,12 @@ test.describe('TrackMaster.core.profile', function () {
         await openLocalSite(page);
         await appHasStarted(page);
         const message = 'TrackMaster did not read or keep a choice, because its name must have letters, digits, hyphens, ' +
-            'and periods only, such as current-team. Tell the person who looks after TrackMaster.';
+            'and periods only, such as current-team.';
         for (const name of ['team/current', '', 'current team', 'team:current', '../team', null, undefined, 7, ['team']]) {
             for (const action of ['get', 'set', 'remove']) {
                 const result = await callApp(page, 'core.profile.' + action, [name, 'value']);
-                expect([result.ok, result.name, result.kind, result.userMessage], action + ' with the name ' + String(name))
-                    .toEqual([false, 'TrackMasterError', 'not-sent', message]);
+                expect([result.ok, result.name, result.kind, result.message, result.userMessage], action + ' with the name ' + String(name))
+                    .toEqual([false, 'TrackMasterError', 'not-sent', message, MISTAKE_MESSAGE]);
             }
         }
         // A value that is not data is refused too, and the choice keeps its earlier value.
@@ -791,10 +831,10 @@ test.describe('TrackMaster.core.profile', function () {
         const notData = await page.evaluate(function () {
             return window.TrackMaster.core.profile.set('current-team', function () {}).then(
                 function () { return 'kept'; },
-                function (error) { return error.userMessage; });
+                function (error) { return [error.message, error.userMessage]; });
         });
-        expect(notData).toBe('TrackMaster did not keep a choice, because its value must be data, such as text, a number, ' +
-            'or a list. Tell the person who looks after TrackMaster.');
+        expect(notData).toEqual(['TrackMaster did not keep a choice, because its value must be data, such as text, a number, ' +
+            'or a list.', MISTAKE_MESSAGE]);
         expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: 4 });
     });
 

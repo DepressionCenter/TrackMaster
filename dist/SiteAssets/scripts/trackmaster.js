@@ -49,7 +49,7 @@ var TM_VERSION = '2.0-beta1';
 // The build code: a short checksum of every file the build read. The build replaces the next line,
 // so keep it exactly as written. The app adds the code to the address of each file it loads, as ?v=,
 // so a browser never pairs this file with an older copy of a style sheet or a library that it kept.
-var TM_BUILD = '616385561bea';
+var TM_BUILD = 'b811cf003277';
 
 // Id of the <div> in dist/SitePages/trackmaster.html.txt that holds the app.
 var TM_MOUNT_ID = 'trackmaster-app';
@@ -164,7 +164,7 @@ function startupError(consoleMessage, userMessage) {
 function missingFileMessage(fileName, folderName) {
     return 'TrackMaster could not load ' + fileName + ' from the ' + folderName + ' folder of this site\'s ' +
         'Site Assets library. The file may be missing, or you may not have permission to read it. ' +
-        'Ask a site owner to check both, then refresh this page.';
+        'Ask a site owner to check both, then reload this page.';
 }
 
 // Returns the address of a file in a folder, with ?v= and the build code when this file has one.
@@ -287,7 +287,7 @@ function loadScript(fileName, file) {
             }
             reject(startupError(address + ' loaded, but ' + (missingName || file.name) + ' is missing or incomplete',
                 'TrackMaster loaded ' + fileName + ', but another script on this page kept it from starting. ' +
-                'Ask a site owner to remove any other code from this page\'s web parts, then refresh the page.'));
+                'Ask a site owner to remove any other code from this page\'s web parts, then reload the page.'));
         });
         script.addEventListener('error', function () {
             restore();
@@ -313,7 +313,7 @@ function loadFile(fileName) {
     var name = String(fileName);
     if (!Object.prototype.hasOwnProperty.call(TM_FILES, name)) {
         return Promise.reject(startupError('TrackMaster.loadFile was asked for a file that is not in its table of files',
-            'TrackMaster does not have the file this screen asked for. Refresh this page. ' +
+            'TrackMaster does not have the file this screen asked for. Reload this page. ' +
             'If this message shows again, tell the person who looks after TrackMaster.'));
     }
     if (fileLoads[name]) { return fileLoads[name]; }
@@ -398,8 +398,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var FAILURE_KINDS = ['not-sent', 'no-answer', 'time-limit', 'busy', 'signed-out', 'refused',
         'not-found', 'changed', 'not-data', 'failed'];
     // What a person reads when a failure has no message of its own.
-    var GENERAL_MESSAGE = 'TrackMaster could not finish a request to SharePoint. Refresh this page. ' +
+    var GENERAL_MESSAGE = 'TrackMaster could not finish a request to SharePoint. Reload this page. ' +
         'If this message shows again, tell the person who looks after TrackMaster.';
+    // What a person reads when the app itself asked for something that cannot be done, such as
+    // a read of a list whose name is not a list name. The person cannot correct it, so the text
+    // says who can. The error's own message has the reason, for the developer.
+    var MISTAKE_MESSAGE = 'TrackMaster could not do this, because of a mistake in the app. ' +
+        'Tell the person who looks after TrackMaster.';
     // The name of the database for a person's own choices. Other apps on the same SharePoint
     // address share the browser's storage, so every name the app keeps there starts with trackmaster:.
     var PROFILE_DATABASE = 'trackmaster:profile';
@@ -470,7 +475,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * @param {*} value Any value.
      * @returns {string} The value as text. An empty value gives ''. A list gives its values with
      *     ', ' between them. A date gives its ISO 8601 text in UTC, such as 2026-12-11T15:30:00.000Z.
-     *     Any other object gives '', and so does a list that is inside more than five other lists.
+     *     Any other object gives '', and so does a list that is inside five or more other lists.
      *     The browser console then gets one line that names no value. The function never throws.
      */
     function text(value) {
@@ -488,13 +493,20 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * @param {string} reason The end of the sentence "TrackMaster did not send a request,
      *     because ...", with its period, such as 'a save needs the version of the row.'
      *     It must not hold a value that a person typed or that came from SharePoint.
-     * @returns {Error} The error, with name TrackMasterError, kind not-sent, status 0, empty
-     *     code and detail, and userMessage, the text to show to the person. It gets no line in
-     *     the browser console.
+     * @returns {Error} The error, with name TrackMasterError, kind not-sent, status 0, and empty
+     *     code and detail. Its message has the reason, for the developer. Its userMessage, the
+     *     text to show to the person, says that the app has a mistake and who to tell, because
+     *     the person cannot correct the reason. It gets no line in the browser console.
      */
     function notSent(reason) {
-        return problem('not-sent', 'TrackMaster did not send a request, because ' + reason +
-            ' Tell the person who looks after TrackMaster.');
+        return mistake(problem('not-sent', 'TrackMaster did not send a request, because ' + reason));
+    }
+
+    // Gives an error of the app's own the text for a mistake in the app as its userMessage, and
+    // returns it. The error's message keeps the reason.
+    function mistake(error) {
+        error.userMessage = MISTAKE_MESSAGE;
+        return error;
     }
 
     /**
@@ -521,7 +533,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // The error for a call that needs the site before the app has found it.
     function notStarted() {
         var error = notSent('it has not found this site yet.');
-        error.userMessage = 'TrackMaster has not found this site yet. Refresh this page. ' +
+        error.userMessage = 'TrackMaster has not found this site yet. Reload this page. ' +
             'If this message shows again, tell the person who looks after TrackMaster.';
         return error;
     }
@@ -627,7 +639,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      *     The person's ID on this site, their display name, their sign-in name, such as
      *     pat@example.org, the address of their picture on SharePoint's own picture page, and
      *     whether they are a site owner of this site. Use picture only as the address of an
-     *     image. It holds the account, so never write it to the browser console.
+     *     image. It holds the account, so never write it to the browser console. When the
+     *     picture does not load, the browser writes its own line to the console of the
+     *     person's own browser, and that line has the address. The app cannot stop that line.
      * @throws {Error} As start does.
      */
     function me() {
@@ -701,9 +715,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * Use it for every text value in a filter. It is the shared SharePoint library's function.
      * @param {*} value The value. An empty value gives ''.
      * @returns {string} The quoted and encoded text. Do not encode it again.
+     * @throws {Error} With kind not-sent and userMessage, when the text has a character that
+     *     cannot be put into an address, such as half of an emoji.
      */
     function quoted(value) {
-        return SPDev.quoted(value);
+        try { return SPDev.quoted(value); } catch (failure) { throw explained(failure); }
     }
 
     /**
@@ -779,12 +795,37 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return databaseLoad;
     }
 
-    // Does one thing with one choice in the page's own memory: get, set, or remove.
+    // Returns a copy of a value, as the database keeps one. The browser throws DataCloneError
+    // for a value that is not data, such as a function.
+    function copyOfValue(value) {
+        if (typeof structuredClone === 'function') { return structuredClone(value); }
+        if (typeof value === 'function' || typeof value === 'symbol') {
+            var notData = new Error('The value is not data.');
+            notData.name = 'DataCloneError';
+            throw notData;
+        }
+        return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+    }
+
+    // The error for a choice whose value the browser cannot copy.
+    function valueIsNotData() {
+        return mistake(problem('not-sent', 'TrackMaster did not keep a choice, because its value must be ' +
+            'data, such as text, a number, or a list.'));
+    }
+
+    // Does one thing with one choice in the page's own memory: get, set, or remove. It keeps
+    // and gives a copy, as the database does, so a screen works the same either way.
     function inMemory(action, key, value) {
         var keyText = JSON.stringify(key);
-        if (action === 'set') { keptUntilPageCloses[keyText] = value; return undefined; }
+        if (action === 'set') {
+            var copy;
+            try { copy = copyOfValue(value); } catch (failure) { throw valueIsNotData(); }
+            keptUntilPageCloses[keyText] = copy;
+            return undefined;
+        }
         if (action === 'remove') { delete keptUntilPageCloses[keyText]; return undefined; }
-        return Object.prototype.hasOwnProperty.call(keptUntilPageCloses, keyText) ? keptUntilPageCloses[keyText] : undefined;
+        return Object.prototype.hasOwnProperty.call(keptUntilPageCloses, keyText) ?
+            copyOfValue(keptUntilPageCloses[keyText]) : undefined;
     }
 
     // Does one thing with one choice in the database: get, set, or remove. Resolves with the
@@ -802,9 +843,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // Does one thing with one choice of the signed-in person on this site.
     function withChoice(action, name, value) {
         if (typeof name !== 'string' || !PROFILE_NAME.test(name)) {
-            return Promise.reject(problem('not-sent', 'TrackMaster did not read or keep a choice, because its ' +
-                'name must have letters, digits, hyphens, and periods only, such as current-team. ' +
-                'Tell the person who looks after TrackMaster.'));
+            return Promise.reject(mistake(problem('not-sent', 'TrackMaster did not read or keep a choice, because its ' +
+                'name must have letters, digits, hyphens, and periods only, such as current-team.')));
         }
         return start().then(function () {
             // The key has the site and the person, so that two sites, or two people who use one
@@ -814,10 +854,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 if (!database) { return inMemory(action, key, value); }
                 return inDatabase(database, action, key, value).then(null, function (failure) {
                     // A value that the browser cannot copy, such as a function, is the caller's mistake.
-                    if (failure && failure.name === 'DataCloneError') {
-                        throw problem('not-sent', 'TrackMaster did not keep a choice, because its value must be ' +
-                            'data, such as text, a number, or a list. Tell the person who looks after TrackMaster.');
-                    }
+                    if (failure && failure.name === 'DataCloneError') { throw valueIsNotData(); }
                     // The browser refused for another reason, such as a full disk.
                     useMemory();
                     return inMemory(action, key, value);
@@ -1043,8 +1080,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // Returns the row version that a change sends. SharePoint replaces a row whatever its version
     // is when a change has no version or has *, so both are refused here.
     function versionToSend(version) {
-        if (typeof version !== 'string' || !version || version === '*') {
-            throw core.notSent('a change needs the version of the row that the person started from. Read the row first.');
+        // A browser removes the spaces around the value of a header, so ' *' would arrive as *.
+        if (typeof version !== 'string' || version.trim() === '' || version.trim() === '*') {
+            throw core.notSent('a change needs the version of the row that the person started from.');
         }
         return version;
     }
@@ -1064,22 +1102,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return typeof version === 'string' && version !== '';
     }
 
-    // Returns the version of a row after a save: the one in the answer to the save, or the one
-    // from a read of the row's Id when the answer had none. The save has already happened, so a
-    // read that fails gives null and is not an error of the save.
-    function versionAfterSave(list, id, answerVersion) {
-        if (isVersion(answerVersion)) { return Promise.resolve(answerVersion); }
-        var read;
-        try {
-            read = core.send({ path: rowPath(list, id, '$select=Id') });
-        } catch (failure) {
-            return Promise.resolve(null);
-        }
-        return read.then(function (answer) {
-            return isVersion(answer.version) ? answer.version : null;
-        }, function () {
-            return null;
-        });
+    // Returns the version of a row after a save: the one in the answer to the save, or null
+    // when the answer had none. The version is not read in a second request, because another
+    // person can save between the two requests. The caller would then get that person's
+    // version, and its next save would replace their change without anyone seeing it.
+    function versionAfterSave(answerVersion) {
+        return isVersion(answerVersion) ? answerVersion : null;
     }
 
     // ### Read Rows ###
@@ -1133,7 +1161,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return core.send({ path: rowPath(list, id, query) }).then(function (answer) {
                 if (!answer.data || !isVersion(answer.version)) {
                     throw core.problem('not-data', 'SharePoint answered without the row or without its version. ' +
-                        'Refresh this page, then try again. If this message shows again, tell the person who ' +
+                        'Reload this page, then try again. If this message shows again, tell the person who ' +
                         'looks after TrackMaster.');
                 }
                 return { row: answer.data, version: answer.version };
@@ -1165,11 +1193,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return core.send({ path: rowsPath(list, ''), method: 'POST', body: bodyOf(values) }).then(function (answer) {
                 if (!answer.data || typeof answer.data.Id !== 'number') {
                     throw core.problem('not-data', 'SharePoint said it added the row, and answered without it. ' +
-                        'Refresh this page and look for the row before you add it again.');
+                        'Reload this page and look for the row before you add it again.');
                 }
-                return versionAfterSave(list, answer.data.Id, answer.version).then(function (version) {
-                    return { row: answer.data, version: version };
-                });
+                return { row: answer.data, version: versionAfterSave(answer.version) };
             });
         } catch (failure) {
             return Promise.reject(failure);
@@ -1193,10 +1219,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     function save(list, id, values, version) {
         try {
             var change = { path: rowPath(list, id, ''), method: 'MERGE', version: versionToSend(version), body: bodyOf(values) };
+            if (Object.keys(change.body).length === 0) {
+                throw core.notSent('a change needs at least one column to change.');
+            }
             return core.send(change).then(function (answer) {
-                return versionAfterSave(list, id, answer.version);
-            }).then(function (newVersion) {
-                return { version: newVersion };
+                return { version: versionAfterSave(answer.version) };
             });
         } catch (failure) {
             return Promise.reject(failure);
@@ -1266,7 +1293,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var text = TrackMaster.core.text;
 
     // What a person reads when the app cannot start and the failure has no message of its own.
-    var START_FAILED_MESSAGE = 'TrackMaster could not start. Refresh this page. If this message shows again, ' +
+    var START_FAILED_MESSAGE = 'TrackMaster could not start. Reload this page. If this message shows again, ' +
         'tell the person who looks after TrackMaster.';
 
     // Returns the line that says which copy of TrackMaster this is, such as
@@ -1292,8 +1319,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var pictureState = useState(true);
         var showsPicture = pictureState[0];
         var setShowsPicture = pictureState[1];
-        // A person whose display name is empty is shown by their sign-in name.
-        var name = text(person.name) || text(person.account);
+        // A person whose display name is empty, or only spaces, is shown by their sign-in name.
+        var name = text(person.name).trim() || text(person.account).trim();
+        // A name such as "Pat Example Jr." already ends the sentence.
+        var line = name ? 'Signed in as ' + name + (/[.!?]$/.test(name) ? '' : '.') : 'You are signed in.';
         var picture = text(person.picture);
 
         return h('div', { class: 'tm-person' },
@@ -1303,7 +1332,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 onError: function () { setShowsPicture(false); }
             }) : null,
             h('div', { class: 'tm-person-text' },
-                h('p', null, 'Signed in as ' + name + '.'),
+                h('p', null, line),
                 h('p', { class: 'tm-hint' }, person.isSiteOwner === true ?
                     'You are a site owner of this site.' : 'You are not a site owner of this site.')
             )
@@ -1425,7 +1454,7 @@ function startInMount(mount) {
             throw startupError('This copy of trackmaster.js has no parts in it',
                 'This copy of trackmaster.js does not include the app. Ask a site owner to copy trackmaster.js ' +
                 'from dist/SiteAssets/scripts into the scripts folder of this site\'s Site Assets library, ' +
-                'then refresh this page.');
+                'then reload this page.');
         }
         // The web part wrote a new <div>, so the app leaves the earlier one before it shows in this one.
         if (shownIn && shownIn !== mount) { window.preact.render(null, shownIn); }
@@ -1438,7 +1467,7 @@ function startInMount(mount) {
         // The start for the <div> that is on the page now shows the same problem there.
         if (!isCurrentMount(mount)) { return; }
         showStartupError(mount, (error && error.userMessage) ||
-            'TrackMaster could not start. Refresh this page. If this message shows again, ' +
+            'TrackMaster could not start. Reload this page. If this message shows again, ' +
             'tell the person who looks after TrackMaster, and mention the errors in the browser console.');
     });
 }

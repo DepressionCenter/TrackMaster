@@ -4,9 +4,9 @@ src/spdev/tests/site.test.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
 Last Modified: 2026-12-11
-Summary: Checks of the site part of spdev.js, the shared SharePoint library: where the first
-         guess of the site address comes from, what SharePoint has to confirm, how often start
-         asks, and what a page gets when it loads the library twice.
+Summary: Checks of the site part of spdev.js, the shared SharePoint library: where the guesses
+         of the site address come from, the order they are tried in, what SharePoint has to
+         confirm, how often start asks, and what a page gets when it loads the library twice.
 Notes: See README file for documentation and full license information.
        Run every check of the library from the top folder of the repository with:
          node --test "src/spdev/tests/*.test.js"
@@ -126,6 +126,230 @@ describe('The first guess of the site address', function () {
         const found = await page.SPDev.start();
         assert.strictEqual(found.address, SITE_URL);
         assert.strictEqual(found.path, SITE_PATH);
+    });
+});
+
+// ### A Site Whose Name Is the Name of a Folder ###
+
+describe('The guesses of the site address', function () {
+    // The two answers that have not been seen on a real site: a request from the address of a
+    // folder is answered for the nearest site, or it is not found.
+    const FOLDER_ANSWERS = [
+        { name: 'when a folder answers for its site', folderAnswersForSite: true },
+        { name: 'when a folder is not found', folderAnswersForSite: false }
+    ];
+
+    // Creates a stand-in that also has a subsite with the given name, and gives both.
+    function standInWithSubsite(name, options) {
+        const standIn = createStandIn(options);
+        const subsite = standIn.addSite(SITE_PATH + '/' + name, { collection: SITE_PATH, title: 'Subsite ' + name });
+        return { standIn: standIn, subsiteUrl: ORIGIN + subsite.path, subsitePath: subsite.path };
+    }
+
+    FOLDER_ANSWERS.forEach(function (folders) {
+        ['lists', 'pages', 'Lists', 'SitePages'].forEach(function (name) {
+            test('a subsite named ' + name + ' is found as itself from the page address, ' + folders.name, async function () {
+                const made = standInWithSubsite(name, { folderAnswersForSite: folders.folderAnswersForSite });
+                const page = loadLibrary({ standIn: made.standIn, pageAddress: made.subsiteUrl + '/SitePages/app.aspx', scriptAddress: '' });
+                const found = await page.SPDev.start();
+                assert.deepStrictEqual(tools.plain(found), {
+                    address: made.subsiteUrl, path: made.subsitePath, collection: SITE_URL, foundFrom: 'page address'
+                });
+                // The first guess was the subsite, so SharePoint was asked once, and a request goes to the subsite.
+                assert.deepStrictEqual(made.standIn.fetchCalls.map(function (call) { return call.url; }), [made.subsiteUrl + '/_api/contextinfo']);
+                assert.strictEqual((await page.SPDev.request({ path: '/_api/web?$select=Title' })).Title, 'Subsite ' + name);
+            });
+        });
+
+        test('a subsite named SiteAssets is found as itself from the script address, ' + folders.name, async function () {
+            const made = standInWithSubsite('SiteAssets', { folderAnswersForSite: folders.folderAnswersForSite });
+            const page = loadLibrary({
+                standIn: made.standIn,
+                pageAddress: made.subsiteUrl + '/custom/app.aspx',
+                scriptAddress: made.subsiteUrl + '/SiteAssets/scripts/spdev.js'
+            });
+            const found = await page.SPDev.start();
+            assert.strictEqual(found.address, made.subsiteUrl);
+            assert.strictEqual(found.foundFrom, 'script address');
+        });
+
+        test('a subsite named lists is found as itself with the page object, ' + folders.name, async function () {
+            const made = standInWithSubsite('lists', { folderAnswersForSite: folders.folderAnswersForSite });
+            const page = loadLibrary({
+                standIn: made.standIn,
+                pageAddress: made.subsiteUrl + '/SitePages/app.aspx',
+                pageObject: { webAbsoluteUrl: made.subsiteUrl }
+            });
+            const found = await page.SPDev.start();
+            assert.strictEqual(found.address, made.subsiteUrl);
+            assert.strictEqual(found.foundFrom, 'page object');
+            assert.strictEqual(made.standIn.fetchCalls.length, 1);
+        });
+
+        test('a page in a folder named Lists inside SitePages is still found, ' + folders.name, async function () {
+            const standIn = createStandIn({ folderAnswersForSite: folders.folderAnswersForSite });
+            const page = loadLibrary({ standIn: standIn, pageAddress: SITE_URL + '/SitePages/Lists/app.aspx', scriptAddress: '' });
+            const found = await page.SPDev.start();
+            assert.deepStrictEqual(tools.plain(found), {
+                address: SITE_URL, path: SITE_PATH, collection: SITE_URL, foundFrom: 'page address'
+            });
+            // The first guess is the SitePages folder. When SharePoint does not find it, the second guess is the site.
+            assert.deepStrictEqual(standIn.fetchCalls.map(function (call) { return call.url; }), folders.folderAnswersForSite ?
+                [SITE_URL + '/SitePages/_api/contextinfo'] :
+                [SITE_URL + '/SitePages/_api/contextinfo', SITE_URL + '/_api/contextinfo']);
+            assert.strictEqual(page.SPDev.site().address, SITE_URL);
+        });
+
+        test('a page in a folder named Lists inside SitePages is found with the page object, ' + folders.name, async function () {
+            const standIn = createStandIn({ folderAnswersForSite: folders.folderAnswersForSite });
+            const page = loadLibrary({
+                standIn: standIn, pageAddress: SITE_URL + '/SitePages/Lists/app.aspx', pageObject: { webAbsoluteUrl: SITE_URL }
+            });
+            assert.strictEqual((await page.SPDev.start()).foundFrom, 'page object');
+            assert.deepStrictEqual(standIn.fetchCalls.map(function (call) { return call.url; }), [SITE_URL + '/_api/contextinfo']);
+        });
+
+        test('a page in a folder named Lists inside SitePages of the site at /sites/pages is found, ' + folders.name, async function () {
+            // The page address has three of the folder names. The site is the one in the middle
+            // when SharePoint does not answer from the address of a folder.
+            const standIn = createStandIn({ folderAnswersForSite: folders.folderAnswersForSite });
+            standIn.addSite('/sites/pages', { title: 'A site named pages' });
+            const page = loadLibrary({ standIn: standIn, pageAddress: ORIGIN + '/sites/pages/SitePages/Lists/app.aspx', scriptAddress: '' });
+            const found = await page.SPDev.start();
+            assert.strictEqual(found.address, ORIGIN + '/sites/pages');
+            assert.strictEqual(found.foundFrom, 'page address');
+            const asked = standIn.fetchCalls.map(function (call) { return call.url; });
+            assert.deepStrictEqual(asked, folders.folderAnswersForSite ?
+                [ORIGIN + '/sites/pages/SitePages/_api/contextinfo'] :
+                [ORIGIN + '/sites/pages/SitePages/_api/contextinfo', ORIGIN + '/sites/pages/_api/contextinfo']);
+        });
+
+        test('the site at /sites/pages is found from the page address, ' + folders.name, async function () {
+            const standIn = createStandIn({ folderAnswersForSite: folders.folderAnswersForSite });
+            standIn.addSite('/sites/pages', { title: 'A site named pages' });
+            const page = loadLibrary({ standIn: standIn, pageAddress: ORIGIN + '/sites/pages/SitePages/Home.aspx', scriptAddress: '' });
+            const found = await page.SPDev.start();
+            assert.deepStrictEqual(tools.plain(found), {
+                address: ORIGIN + '/sites/pages', path: '/sites/pages', collection: ORIGIN + '/sites/pages', foundFrom: 'page address'
+            });
+            assert.deepStrictEqual(standIn.fetchCalls.map(function (call) { return call.url; }), [ORIGIN + '/sites/pages/_api/contextinfo']);
+        });
+
+        test('the site at /sites/pages is found from the script address and with the page object, ' + folders.name, async function () {
+            const standIn = createStandIn({ folderAnswersForSite: folders.folderAnswersForSite });
+            standIn.addSite('/sites/pages');
+            const fromScript = loadLibrary({
+                standIn: standIn, pageAddress: ORIGIN + '/sites/pages/custom/app.aspx',
+                scriptAddress: ORIGIN + '/sites/pages/SiteAssets/scripts/spdev.js'
+            });
+            assert.deepStrictEqual(tools.plain(await fromScript.SPDev.start()), {
+                address: ORIGIN + '/sites/pages', path: '/sites/pages', collection: ORIGIN + '/sites/pages', foundFrom: 'script address'
+            });
+            const fromObject = loadLibrary({
+                standIn: standIn, pageAddress: ORIGIN + '/sites/pages/SitePages/Home.aspx',
+                pageObject: { webAbsoluteUrl: ORIGIN + '/sites/pages' }
+            });
+            assert.strictEqual((await fromObject.SPDev.start()).address, ORIGIN + '/sites/pages');
+        });
+    });
+
+    test('the page address and the script address that give the same guess are asked once', async function () {
+        const page = loadLibrary({ pageAddress: SITE_URL + '/SitePages/app.aspx', scriptAddress: SITE_URL + '/SiteAssets/scripts/spdev.js' });
+        page.standIn.failNext(404, 'The site was not found.');
+        const error = await tools.failureOf(page.SPDev.start());
+        assert.strictEqual(error.kind, 'not-found');
+        assert.strictEqual(page.standIn.fetchCalls.length, 1);
+    });
+
+    test('a guess that SharePoint does not find is followed by the guess from the script address', async function () {
+        // The page is in a folder named Pages of a site that the stand-in does not have.
+        const page = loadLibrary({
+            pageAddress: ORIGIN + '/sites/example-site-2/Pages/app.aspx',
+            scriptAddress: SITE_URL + '/SiteAssets/scripts/spdev.js'
+        });
+        const found = await page.SPDev.start();
+        assert.strictEqual(found.address, SITE_URL);
+        assert.strictEqual(found.foundFrom, 'script address');
+        assert.deepStrictEqual(page.standIn.fetchCalls.map(function (call) { return call.url; }),
+            [ORIGIN + '/sites/example-site-2/_api/contextinfo', SITE_URL + '/_api/contextinfo']);
+    });
+
+    test('a guess that SharePoint does not confirm is followed by the next guess', async function () {
+        const standIn = createStandIn();
+        const page = loadLibrary({
+            standIn: tools.withFetch(standIn, function (url, init, sendOn) {
+                // The answer for the SitePages folder names no site. The answer for the site is whole.
+                if (url.indexOf('/SitePages/_api/') === -1) { return sendOn(); }
+                return tools.changedAnswer(sendOn, function (data) { delete data.WebFullUrl; });
+            }),
+            pageAddress: SITE_URL + '/SitePages/Lists/app.aspx',
+            scriptAddress: ''
+        });
+        const found = await page.SPDev.start();
+        assert.strictEqual(found.address, SITE_URL);
+        assert.strictEqual(standIn.fetchCalls.length, 2);
+    });
+
+    test('when no guess is confirmed, the error is the one of the last guess', async function () {
+        const standIn = createStandIn();
+        // The first guess is not confirmed (HTTP 200), and the second is not found (HTTP 404).
+        const page = loadLibrary({
+            standIn: tools.withFetch(standIn, function (url, init, sendOn) {
+                if (url.indexOf(SITE_URL + '/_api/') !== 0) { return sendOn(); }
+                return tools.changedAnswer(sendOn, function (data) { data.WebFullUrl = OTHER_HOST_SITE; });
+            }),
+            pageAddress: SITE_URL + '/SitePages/app.aspx',
+            scriptAddress: ORIGIN + '/sites/example-site-2/SiteAssets/scripts/spdev.js'
+        });
+        const error = await tools.failureOf(page.SPDev.start());
+        assert.strictEqual(error.kind, 'not-found');
+        assert.strictEqual(error.status, 404);
+        assert.deepStrictEqual(standIn.fetchCalls.map(function (call) { return call.url; }),
+            [SITE_URL + '/_api/contextinfo', ORIGIN + '/sites/example-site-2/_api/contextinfo']);
+        assert.strictEqual(tools.thrownBy(function () { return page.SPDev.site(); }).kind, 'not-sent');
+    });
+
+    test('when the last guess is not confirmed, the error says so', async function () {
+        const standIn = createStandIn();
+        const page = loadLibrary({
+            standIn: tools.withFetch(standIn, function (url, init, sendOn) {
+                if (url.indexOf(SITE_URL + '/_api/') !== 0) { return sendOn(); }
+                return tools.changedAnswer(sendOn, function (data) { data.SiteFullUrl = OTHER_HOST_SITE; });
+            }),
+            // The first guess is a site that the stand-in does not have (HTTP 404). The second is not confirmed.
+            pageAddress: ORIGIN + '/sites/example-site-2/Pages/app.aspx',
+            scriptAddress: SITE_URL + '/SiteAssets/scripts/spdev.js'
+        });
+        const error = await tools.failureOf(page.SPDev.start());
+        assert.strictEqual(error.kind, 'not-data');
+        assert.strictEqual(error.status, 200);
+        assert.match(error.message, /did not confirm the address of this site/);
+        assert.strictEqual(standIn.fetchCalls.length, 2);
+        assert.strictEqual(tools.thrownBy(function () { return page.SPDev.site(); }).kind, 'not-sent');
+    });
+
+    [
+        { name: 'a sign-in that ended (HTTP 401)', kind: 'signed-out', arrange: function (standIn) { standIn.signOut('401'); } },
+        { name: 'a sign-in page', kind: 'not-data', arrange: function (standIn) { standIn.signOut('page'); } },
+        { name: 'a refusal (HTTP 403)', kind: 'refused', arrange: function (standIn) { standIn.failNext(403, 'Access denied.'); } },
+        { name: 'a failure (HTTP 500)', kind: 'failed', arrange: function (standIn) { standIn.failNext(500, 'The server had a problem.'); } },
+        { name: 'a busy answer every time', kind: 'busy', arrange: function (standIn) { standIn.busyFor(100, 2); } },
+        { name: 'no answer within the time limit', kind: 'time-limit', arrange: function (standIn) { standIn.setNeverAnswers(true); } },
+        { name: 'a network that is down', kind: 'no-answer', arrange: function (standIn) { standIn.setNetworkDown(true); } }
+    ].forEach(function (failure) {
+        test('a first guess that ends with ' + failure.name + ' ends the search at once', async function () {
+            // The page address gives two guesses, and the script address gives a third.
+            const page = loadLibrary({
+                pageAddress: SITE_URL + '/SitePages/Lists/app.aspx',
+                scriptAddress: SUBSITE_URL + '/SiteAssets/scripts/spdev.js'
+            });
+            failure.arrange(page.standIn);
+            const error = await tools.failureOf(page.SPDev.start());
+            assert.strictEqual(error.kind, failure.kind);
+            // Every request went to the first guess. A busy answer is asked again at the same address.
+            assert.ok(page.standIn.fetchCalls.length >= 1);
+            page.standIn.fetchCalls.forEach(function (call) { assert.strictEqual(call.url, SITE_URL + '/SitePages/_api/contextinfo'); });
+        });
     });
 });
 
@@ -413,6 +637,21 @@ tools.PAGES.forEach(function (pageCase) {
             const other = await page.SPDev.findSite({ address: SUBSITE_URL + '/Lists/Members/' });
             assert.strictEqual(other.address, SUBSITE_URL);
             assert.strictEqual(other.collection, SITE_URL);
+        });
+
+        test('findSite from the address of a folder is an error when SharePoint does not answer from a folder', async function () {
+            // Whether SharePoint answers for the nearest site has not been seen on a real site.
+            const page = await tools.startedPage(pageCase, { standIn: createStandIn({ folderAnswersForSite: false }) });
+            const sentBefore = page.standIn.fetchCalls.length;
+            const error = await tools.failureOf(page.SPDev.findSite({ address: SUBSITE_URL + '/Lists/Members/' }));
+            assert.strictEqual(error.kind, 'not-found');
+            assert.strictEqual(error.status, 404);
+            assert.match(error.message, /HTTP 404/);
+            // An address that the caller gave is the only guess, and the page's own site is kept.
+            assert.strictEqual(page.standIn.fetchCalls.length, sentBefore + 1);
+            assert.strictEqual(page.SPDev.site().address, SITE_URL);
+            // The address of the site itself is still confirmed.
+            assert.strictEqual((await page.SPDev.findSite({ address: SUBSITE_URL })).address, SUBSITE_URL);
         });
 
         test('findSite keeps the request digest of the site it confirmed', async function () {

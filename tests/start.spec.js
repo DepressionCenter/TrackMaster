@@ -297,7 +297,7 @@ test.describe('A file that does not load', function () {
             const alert = page.getByRole('alert');
             await expect(alert).toHaveText('TrackMaster could not load ' + item.file + ' from the ' + item.folder +
                 ' folder of this site\'s Site Assets library. The file may be missing, or you may not have ' +
-                'permission to read it. Ask a site owner to check both, then refresh this page.');
+                'permission to read it. Ask a site owner to check both, then reload this page.');
             await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
             // The app did not start, so it sent no request to SharePoint.
             expect(standIn.requests).toEqual([]);
@@ -321,7 +321,7 @@ test.describe('TrackMaster.loadFile', function () {
                     function () { return 'loaded'; },
                     function (error) { return error.userMessage; });
             }, name);
-            expect(result).toBe('TrackMaster does not have the file this screen asked for. Refresh this page. ' +
+            expect(result).toBe('TrackMaster does not have the file this screen asked for. Reload this page. ' +
                 'If this message shows again, tell the person who looks after TrackMaster.');
         }
         expect(requested).toEqual([]);
@@ -507,9 +507,9 @@ test.describe('Accessibility of the first screen', function () {
         expect(scan.violations).toEqual([]);
     });
 
-    // The longest name the stand-in's person gets here has no space in it, so it can wrap only
-    // inside a word.
-    const LONG_NAME = 'Pat-Example-With-A-Very-Long-Hyphenated-Family-Name-That-Has-No-Space-In-It-At-All-Anywhere';
+    // The longest name the stand-in's person gets here has no space and no hyphen in it, so a
+    // browser can wrap it only inside the word, which it does only when the style sheet says so.
+    const LONG_NAME = 'Patexamplewithaverylongfamilynamethathasnospaceandnohypheninitatallanywhere';
 
     for (const width of [320, 640]) {
         test('needs no sideways scrolling in a window ' + width + ' pixels wide', async function ({ page }) {

@@ -34,7 +34,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test, describe } = require('node:test');
 const assert = require('node:assert');
-const { joinLibrary, libraryVersion, partFiles, LIBRARY_DIR } = require('./load-library');
+const { joinLibrary, libraryVersion, partFiles, partsIn, LIBRARY_DIR } = require('./load-library');
 
 // ### Load Configuration ###
 
@@ -100,6 +100,24 @@ function countOf(text, part) {
     return text.split(part).length - 1;
 }
 
+// Says what is wrong with how a file that the build reads was saved, and how to save it, or
+// gives '' for a file that is UTF-8 with no byte order mark. The build passes the bytes of a
+// file on unchanged, and the checks read the same file as UTF-8 text, so any other encoding
+// makes the two differ.
+function encodingProblemOf(name, bytes) {
+    const nextStep = ' Save it as UTF-8 without a byte order mark (in Visual Studio Code: Save with Encoding, UTF-8), ' +
+        'then run the checks again.';
+    if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
+        return 'src/spdev/' + name + ' starts with a byte order mark.' + nextStep;
+    }
+    // A byte that is not valid UTF-8 becomes another character when the file is read as text,
+    // so the text no longer gives the same bytes.
+    if (!Buffer.from(bytes.toString('utf8'), 'utf8').equals(bytes)) {
+        return 'src/spdev/' + name + ' is not saved as UTF-8.' + nextStep;
+    }
+    return '';
+}
+
 // ### The Source ###
 
 describe('The source of the library', function () {
@@ -111,6 +129,57 @@ describe('The source of the library', function () {
         // Every file in the folder of parts is a part.
         assert.deepStrictEqual(fs.readdirSync(path.join(LIBRARY_DIR, PARTS_FOLDER)).sort(),
             listed.map(function (name) { return name.slice(PARTS_FOLDER.length + 1); }).sort());
+    });
+
+    test('every file that the build reads is UTF-8 with no byte order mark', function () {
+        // The version and the list of parts are checked first, because reading the list of
+        // parts fails with another message when the list itself has a byte order mark.
+        const fixedFiles = ['version.txt', 'build-files.txt', FRAME_FILE];
+        fixedFiles.forEach(function (name) {
+            const problem = encodingProblemOf(name, fs.readFileSync(path.join(LIBRARY_DIR, name)));
+            assert.strictEqual(problem, '', problem);
+        });
+        const parts = partFiles();
+        assert.ok(parts.length >= 4);
+        parts.forEach(function (name) {
+            const problem = encodingProblemOf(name, fs.readFileSync(path.join(LIBRARY_DIR, name)));
+            assert.strictEqual(problem, '', problem);
+        });
+    });
+
+    test('the check of how a file was saved finds a byte order mark and a byte that is not UTF-8', function () {
+        const good = Buffer.from('// A café © 2026\n', 'utf8');
+        assert.strictEqual(encodingProblemOf('parts/people.js', good), '');
+        assert.strictEqual(encodingProblemOf('parts/people.js', Buffer.alloc(0)), '');
+
+        const withMark = Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), good]);
+        assert.strictEqual(encodingProblemOf('version.txt', withMark), 'src/spdev/version.txt starts with a byte order mark. ' +
+            'Save it as UTF-8 without a byte order mark (in Visual Studio Code: Save with Encoding, UTF-8), then run the checks again.');
+
+        // The same line saved as Windows-1252: the two letters are one byte each, E9 and A9.
+        const windows1252 = Buffer.from('// A café © 2026\n', 'latin1');
+        assert.strictEqual(encodingProblemOf('parts/people.js', windows1252), 'src/spdev/parts/people.js is not saved as UTF-8. ' +
+            'Save it as UTF-8 without a byte order mark (in Visual Studio Code: Save with Encoding, UTF-8), then run the checks again.');
+        // UTF-16, which starts with its own mark, is not UTF-8 either.
+        assert.match(encodingProblemOf('spdev.js', Buffer.from('﻿var a = 1;\n', 'utf16le')), /^src\/spdev\/spdev\.js is not saved as UTF-8\./);
+        // A file that was cut in the middle of a character.
+        assert.match(encodingProblemOf('build-files.txt', good.subarray(0, 9)), /is not saved as UTF-8\./);
+    });
+
+    test('a line of the list of parts that is not "spdev.js, space, source file" is an error with the line and the next step', function () {
+        assert.deepStrictEqual(partsIn(['# A comment.', '', '  spdev.js   parts/requests.js  ', 'spdev.js parts/site.js']),
+            ['parts/requests.js', 'parts/site.js']);
+        assert.deepStrictEqual(partsIn([]), []);
+        [
+            { lines: ['# A comment.', 'spdev.js parts/requests.js', 'spdev.js parts/site.js extra'], number: 3, text: 'spdev.js parts/site.js extra' },
+            { lines: ['other.js parts/requests.js'], number: 1, text: 'other.js parts/requests.js' },
+            { lines: ['# A comment.', '  parts/requests.js  '], number: 2, text: 'parts/requests.js' }
+        ].forEach(function (wrong) {
+            assert.throws(function () { partsIn(wrong.lines); }, {
+                message: 'Line ' + wrong.number + ' of src/spdev/build-files.txt is not "spdev.js, space, source file". ' +
+                    'The line is "' + wrong.text + '". Correct that line, then run the checks again.'
+            });
+        });
     });
 
     test('every source file starts with the file header', function () {

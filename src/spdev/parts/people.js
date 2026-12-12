@@ -63,8 +63,9 @@ function copyOfPerson(person) {
  * @returns {Promise<{id: number, name: string, loginName: string, signInName: string, email: string, isSiteAdmin: boolean}>}
  *     The person's ID in this site collection, display name, whole login name, sign-in name,
  *     email address, and whether they are an administrator of the site collection.
- * @throws {Error} Of the kind not-data, when the answer has no ID or no login name. Otherwise
- *     as send does. A call after a failure asks SharePoint again.
+ * @throws {Error} Of the kind not-data, when the ID in the answer is not a whole number above
+ *     0, or when its login name has no sign-in name. Otherwise as send does. A call after a
+ *     failure asks SharePoint again.
  */
 function me(options) {
     var opts = options || {};
@@ -76,14 +77,17 @@ function me(options) {
             path: '/_api/web/currentuser?$select=Id,Title,LoginName,Email,IsSiteAdmin',
             timeoutSeconds: opts.timeoutSeconds
         }).then(function (answer) {
-            if (!answer || typeof answer.Id !== 'number' || typeof answer.LoginName !== 'string' || !answer.LoginName) {
+            // An ID of 0 and a login name whose last part is empty or only spaces name nobody.
+            var hasId = !!answer && Number.isSafeInteger(answer.Id) && answer.Id >= 1;
+            var ownName = hasId && typeof answer.LoginName === 'string' ? signInName(answer.LoginName) : '';
+            if (ownName.trim() === '') {
                 throw problem('not-data', 200, 'SharePoint did not say who is signed in. Reload this page, then try again.');
             }
             return {
                 id: answer.Id,
                 name: typeof answer.Title === 'string' ? answer.Title : '',
                 loginName: answer.LoginName,
-                signInName: signInName(answer.LoginName),
+                signInName: ownName,
                 email: typeof answer.Email === 'string' ? answer.Email : '',
                 isSiteAdmin: answer.IsSiteAdmin === true
             };

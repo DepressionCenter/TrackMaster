@@ -74,9 +74,29 @@ $Bytewise = [System.Text.Encoding]::GetEncoding(28591)
 $script:FilesWritten = 0
 $script:OutDir = ''
 
+# Prints a message on the error output and stops the build with exit code 1. In $Message every character
+# is one byte, as in the text that Read-TextWithoutCr returns, so a name that came from a file is printed
+# with the bytes it has in that file. build.sh prints the same bytes. A text that PowerShell itself made,
+# such as a folder from the command line, goes through ConvertTo-BytewiseText before it goes into a message.
 function Stop-Build([string]$Message) {
-    [Console]::Error.WriteLine("Build failed: $Message")
+    $messageBytes = $Bytewise.GetBytes("Build failed: $Message" + [Environment]::NewLine)
+    if ([Console]::IsErrorRedirected) {
+        # A file or another program gets the bytes as they are. The console's own writer would change
+        # every character that is not ASCII to the code page of the console.
+        $errorOutput = [Console]::OpenStandardError()
+        $errorOutput.Write($messageBytes, 0, $messageBytes.Length)
+        $errorOutput.Flush()
+    } else {
+        # A console window shows characters, so it gets the bytes read as UTF-8.
+        [Console]::Error.Write([System.Text.Encoding]::UTF8.GetString($messageBytes))
+    }
     exit 1
+}
+
+# Returns a text that PowerShell itself made, such as the name of a folder, in the form that Stop-Build
+# takes: every byte of the text in UTF-8 becomes one character.
+function ConvertTo-BytewiseText([string]$Text) {
+    return $Bytewise.GetString([System.Text.Encoding]::UTF8.GetBytes($Text))
 }
 
 # Prints a file's path inside the output folder and counts it.
@@ -152,9 +172,26 @@ function Test-EndsWith([string]$Text, [string]$End) {
     return $Text.EndsWith($End, [System.StringComparison]::Ordinal)
 }
 
+# Stops the build when a file starts with a byte order mark, the three bytes EF BB BF that some editors
+# write before the text. The build would take those bytes as part of the first line, and the message
+# about that line would point at text that looks correct. $Label is the file's name in messages.
+function Assert-NoByteOrderMark([string]$Path, [string]$Label) {
+    $firstBytes = New-Object byte[] 3
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+        $bytesRead = $stream.Read($firstBytes, 0, 3)
+    } finally {
+        $stream.Dispose()
+    }
+    if ($bytesRead -eq 3 -and $firstBytes[0] -eq 0xEF -and $firstBytes[1] -eq 0xBB -and $firstBytes[2] -eq 0xBF) {
+        Stop-Build "$Label starts with a byte order mark. Save it as UTF-8 without a byte order mark, then run the build again."
+    }
+}
+
 # Reads the version in a version file: the first line that is not empty and does not start with #.
 # $Label is the file's name in messages, and $Example is an example of a version.
 function Read-Version([string]$Path, [string]$Label, [string]$Example) {
+    Assert-NoByteOrderMark $Path $Label
     $version = ''
     foreach ($versionLine in (Read-TextLines $Path)) {
         $trimmedVersion = Get-TrimmedLine $versionLine
@@ -163,7 +200,7 @@ function Read-Version([string]$Path, [string]$Label, [string]$Example) {
         break
     }
     if ($version -cnotmatch '^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$') {
-        Stop-Build "$Label must have one version, such as $Example, made of letters, digits, periods, hyphens, and plus signs. Correct that file and run the build again."
+        Stop-Build "$Label must have one version, such as $Example, made of letters, digits, periods, hyphens, and plus signs. A version starts with a letter or a digit and has at most 40 characters. Correct that file and run the build again."
     }
     return $version
 }
@@ -187,6 +224,7 @@ function Assert-MarkerLines([string[]]$Lines, [string]$Label, [string[]]$Markers
 function Read-BuildList([string]$ListFile, [string]$ListLabel, [string]$SourceDir, [string]$SourceLabel,
     [string]$AllowedBuiltFile, [string]$ExamplePart) {
     $listedFiles = New-Object System.Collections.Generic.List[string]
+    Assert-NoByteOrderMark $ListFile $ListLabel
     foreach ($listLine in (Read-TextLines $ListFile)) {
         $trimmedLine = Get-TrimmedLine $listLine
         if ($trimmedLine.Length -eq 0 -or (Test-StartsWith $trimmedLine '#')) { continue }
@@ -263,8 +301,10 @@ foreach ($sourceFile in @('app/trackmaster.js', 'app/trackmaster.css', 'app/trac
 $appVersion = Read-Version $VersionFile 'src/app/version.txt' '2.0-beta1'
 $spdevVersion = Read-Version $SpdevVersionFile 'src/spdev/version.txt' '0.1.0'
 
+Assert-NoByteOrderMark $EntryFile 'src/app/trackmaster.js'
 [string[]]$entryLines = Read-TextLines $EntryFile
 Assert-MarkerLines $entryLines 'src/app/trackmaster.js' @($VersionMarker, $BuildCodeMarker, $PartsMarker)
+Assert-NoByteOrderMark $SpdevFrameFile 'src/spdev/spdev.js'
 [string[]]$spdevFrameLines = Read-TextLines $SpdevFrameFile
 Assert-MarkerLines $spdevFrameLines 'src/spdev/spdev.js' @($SpdevTitleMarker, $SpdevVersionMarker, $SpdevPartsMarker)
 
@@ -305,7 +345,7 @@ foreach ($foundItem in @(Get-ChildItem -LiteralPath $LibDir -Force | Sort-Object
     $foundName = $foundItem.Name
     if ((Test-StartsWith $foundName '.') -or (Test-SameText $foundName 'sha256sums.txt')) { continue }
     if (-not $libraryFiles.Contains($foundName)) {
-        Stop-Build "src/lib/$foundName is not listed in src/lib/sha256sums.txt. Add its checksum to that file, or remove the file, then run the build again."
+        Stop-Build "src/lib/$(ConvertTo-BytewiseText $foundName) is not listed in src/lib/sha256sums.txt. Add its checksum to that file, or remove the file, then run the build again."
     }
 }
 
@@ -316,7 +356,7 @@ if ($OutputFolder.Length -gt 0) {
     if (Test-Path -LiteralPath $requestedFolder) {
         $isFolder = Test-Path -LiteralPath $requestedFolder -PathType Container
         if (-not $isFolder -or @(Get-ChildItem -LiteralPath $requestedFolder -Force).Count -gt 0) {
-            Stop-Build "the output folder $OutputFolder is a file, or it already has files in it. Give a folder that is empty or does not exist yet."
+            Stop-Build "the output folder $(ConvertTo-BytewiseText $OutputFolder) is a file, or it already has files in it. Give a folder that is empty or does not exist yet."
         }
     }
     New-Item -ItemType Directory -Path $requestedFolder -Force | Out-Null

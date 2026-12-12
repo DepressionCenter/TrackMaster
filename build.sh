@@ -94,12 +94,27 @@ copy_text_file() {
   report_written "$2"
 }
 
+# Stops the build when a file starts with a byte order mark, the three bytes EF BB BF that some editors
+# write before the text. The build would take those bytes as part of the first line, and the message
+# about that line would point at text that looks correct. $1 is the file, and $2 is its name in messages.
+# It uses bash alone, so it starts no other program.
+check_no_byte_order_mark() {
+  local first_bytes=''
+  # With an empty delimiter, read stops only at a zero byte, so a line ending counts as any other byte.
+  # It answers "not finished" for a file of fewer than three bytes, which is not a failure here.
+  IFS= read -r -d '' -n 3 first_bytes < "$1" || true
+  case "$first_bytes" in
+    $'\xEF\xBB\xBF'*) fail "$2 starts with a byte order mark. Save it as UTF-8 without a byte order mark, then run the build again." ;;
+  esac
+}
+
 # Reads the version in a version file: the first line that is not empty and does not start with #.
 # Puts it in version_read. $1 is the file, $2 is its name in messages, and $3 is an example of a version.
 read_version() {
+  check_no_byte_order_mark "$1" "$2"
   version_read="$(awk '{ gsub(/\r/, ""); sub(/^[ \t]+/, ""); sub(/[ \t]+$/, "") } $0 == "" || /^#/ { next } { print; exit }' "$1")"
   if ! [[ "$version_read" =~ ^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$ ]]; then
-    fail "$2 must have one version, such as $3, made of letters, digits, periods, hyphens, and plus signs. Correct that file and run the build again."
+    fail "$2 must have one version, such as $3, made of letters, digits, periods, hyphens, and plus signs. A version starts with a letter or a digit and has at most 40 characters. Correct that file and run the build again."
   fi
 }
 
@@ -107,6 +122,7 @@ read_version() {
 # $1 is the file, $2 is its name in messages, and $3, $4, and $5 are the three lines.
 check_markers() {
   local marker_file="$1" marker_label="$2" first_count second_count third_count
+  check_no_byte_order_mark "$marker_file" "$marker_label"
   # Counts the three lines in one pass over the file.
   read -r first_count second_count third_count < <(
     awk -v first="$3" -v second="$4" -v third="$5" '
@@ -133,6 +149,7 @@ read_build_list() {
   local list_file="$1" list_label="$2" source_dir="$3" source_label="$4" allowed_built_file="$5" example_part="$6"
   local list_line built_file part_file extra_word listed_part
   listed_files=()
+  check_no_byte_order_mark "$list_file" "$list_label"
   while IFS= read -r list_line || [ -n "$list_line" ]; do
     read -r built_file part_file extra_word <<< "$list_line" || true
     [ -n "${built_file:-}" ] || continue

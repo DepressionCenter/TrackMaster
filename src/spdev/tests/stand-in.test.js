@@ -233,6 +233,174 @@ describe('The stand-in\'s sites', function () {
         assert.strictEqual(answer.headers['Content-Type'], 'image/png');
         assert.ok(Buffer.isBuffer(answer.body));
     });
+
+    test('the picture page answers HTTP 404 when a check asks for that', function () {
+        const standIn = createStandIn({ pictureFound: false });
+        const answer = get(standIn, SITE_URL + '/_layouts/15/userphoto.aspx?size=M&accountname=pat%40example.org');
+        assert.strictEqual(answer.status, 404);
+        assert.match(answer.headers['Content-Type'], /^text\/html/);
+        assert.strictEqual(Buffer.isBuffer(answer.body), false);
+    });
+
+    test('the picture page never answers a picture after the sign-in ended', function () {
+        const standIn = createStandIn();
+        const url = SITE_URL + '/_layouts/15/userphoto.aspx?size=M&accountname=pat%40example.org';
+        standIn.signOut('401');
+        const refused = get(standIn, url);
+        assert.strictEqual(refused.status, 401);
+        assert.strictEqual(Buffer.isBuffer(refused.body), false);
+        standIn.signOut('page');
+        const page = get(standIn, url);
+        assert.strictEqual(page.status, 200);
+        assert.match(page.headers['Content-Type'], /^text\/html/);
+        assert.match(page.body, /^<!DOCTYPE html>/);
+        standIn.signIn();
+        assert.strictEqual(get(standIn, url).headers['Content-Type'], 'image/png');
+    });
+
+    test('a request from the address of a folder is HTTP 404 when a check asks for that', function () {
+        const standIn = createStandIn({ folderAnswersForSite: false });
+        [SUBSITE_URL + '/Lists/Members/_api/contextinfo', SITE_URL + '/SitePages/_api/contextinfo'].forEach(function (url) {
+            const answer = standIn.answer({ method: 'POST', url: url });
+            assert.strictEqual(answer.status, 404);
+            assert.match(answer.headers['Content-Type'], /^text\/html/);
+            assert.strictEqual(answer.body.indexOf('FormDigestValue'), -1);
+        });
+        assert.strictEqual(get(standIn, SITE_URL + '/SiteAssets/_api/web').status, 404);
+        assert.strictEqual(get(standIn, SITE_URL + '/SiteAssets/_layouts/15/userphoto.aspx?size=M').status, 404);
+        // The address of a site is answered as before, in any letter case.
+        assert.strictEqual(dataOf(standIn.answer({ method: 'POST', url: SUBSITE_URL + '/_api/contextinfo' })).WebFullUrl, SUBSITE_URL);
+        assert.strictEqual(dataOf(standIn.answer({ method: 'POST', url: ORIGIN + '/SITES/EXAMPLE-SITE/_api/contextinfo' })).WebFullUrl, SITE_URL);
+        assert.strictEqual(get(standIn, SITE_URL + '/_layouts/15/userphoto.aspx?size=M').status, 200);
+    });
+
+    test('a check can add a site, such as a subsite with the name of a folder', function () {
+        const standIn = createStandIn();
+        const subsite = standIn.addSite(SITE_PATH + '/lists', { collection: SITE_PATH, title: 'A subsite named lists' });
+        assert.deepStrictEqual(subsite, { path: SITE_PATH + '/lists', collection: SITE_PATH, title: 'A subsite named lists', lists: {} });
+        const info = dataOf(standIn.answer({ method: 'POST', url: SITE_URL + '/lists/_api/contextinfo' }));
+        assert.strictEqual(info.WebFullUrl, SITE_URL + '/lists');
+        assert.strictEqual(info.SiteFullUrl, SITE_URL);
+        assert.strictEqual(dataOf(get(standIn, SITE_URL + '/lists/_api/web')).Title, 'A subsite named lists');
+        // A list can be added to the new site, and the first site does not have it.
+        standIn.addList('/Lists/Members', { sitePath: SITE_PATH + '/lists', rows: [{ Title: 'Row 1' }] });
+        const address = encodeURIComponent('\'' + SITE_PATH + '/lists/Lists/Members\'');
+        assert.strictEqual(get(standIn, SITE_URL + '/lists/_api/web/GetList(@a)/items?@a=' + address + '&$top=5').status, 200);
+        assert.strictEqual(get(standIn, SITE_URL + '/_api/web/GetList(@a)/items?@a=' + address + '&$top=5').status, 404);
+
+        // With no options, the new site is the first site of its own site collection.
+        const collection = standIn.addSite('/sites/pages');
+        assert.deepStrictEqual(collection, { path: '/sites/pages', collection: '/sites/pages', title: 'pages', lists: {} });
+        assert.strictEqual(dataOf(standIn.answer({ method: 'POST', url: ORIGIN + '/sites/pages/_api/contextinfo' })).SiteFullUrl, ORIGIN + '/sites/pages');
+    });
+});
+
+// ### The Verbose Shape ###
+
+describe('The stand-in\'s answers in the verbose shape', function () {
+    // Sends a GET that asks for the verbose shape.
+    function getVerbose(standIn, url) {
+        return standIn.answer({ method: 'GET', url: url, headers: { Accept: JSON_VERBOSE } });
+    }
+
+    test('one object is in d, and the Content-Type says odata=verbose', function () {
+        const standIn = createStandIn();
+        const answer = getVerbose(standIn, SITE_URL + '/_api/web');
+        assert.strictEqual(answer.status, 200);
+        assert.match(answer.headers['Content-Type'], /^application\/json;odata=verbose/);
+        assert.deepStrictEqual(dataOf(answer), { d: { Title: 'Example Site', Url: SITE_URL, ServerRelativeUrl: SITE_PATH } });
+        assert.strictEqual(dataOf(getVerbose(standIn, SITE_URL + '/_api/web/currentuser')).d.Id, 7);
+        // The header is read in any letter case, as HTTP says.
+        const lower = standIn.answer({ method: 'GET', url: SITE_URL + '/_api/web', headers: { accept: 'application/json; ODATA=VERBOSE' } });
+        assert.strictEqual(dataOf(lower).d.Title, 'Example Site');
+    });
+
+    test('a collection is in d.results, with the link to the next page in d.__next', function () {
+        const standIn = createStandIn();
+        listWithRows(standIn, 7);
+        const first = dataOf(getVerbose(standIn, listUrl('/Lists/Members', '/items', '$select=Id&$top=5')));
+        assert.deepStrictEqual(Object.keys(first), ['d']);
+        assert.deepStrictEqual(first.d.results.map(function (row) { return row.Id; }), [1, 2, 3, 4, 5]);
+        assert.strictEqual(first.value, undefined);
+        assert.strictEqual(first['odata.nextLink'], undefined);
+        assert.strictEqual(typeof first.d.__next, 'string');
+        const second = dataOf(getVerbose(standIn, first.d.__next));
+        assert.deepStrictEqual(second.d.results.map(function (row) { return row.Id; }), [6, 7]);
+        assert.strictEqual(Object.prototype.hasOwnProperty.call(second.d, '__next'), false);
+        assert.deepStrictEqual(dataOf(getVerbose(standIn, SITE_URL + '/_api/web/associatedownergroup/users?$select=Id&$top=5000')),
+            { d: { results: [{ Id: 3 }] } });
+    });
+
+    test('the version of a row is in __metadata.etag, and the small shape has none in the body', function () {
+        const standIn = createStandIn();
+        const list = listWithRows(standIn, 2);
+        list.rows[1].version = 4;
+        const row = dataOf(getVerbose(standIn, listUrl('/Lists/Members', '/items(2)', '$select=Id,Title')));
+        assert.deepStrictEqual(row, { d: { Id: 2, Title: 'Row 2', __metadata: { etag: '"4"' } } });
+        const rows = dataOf(getVerbose(standIn, listUrl('/Lists/Members', '/items', '$select=Id&$top=5')));
+        assert.deepStrictEqual(rows.d.results, [{ Id: 1, __metadata: { etag: '"1"' } }, { Id: 2, __metadata: { etag: '"4"' } }]);
+        assert.deepStrictEqual(dataOf(get(standIn, listUrl('/Lists/Members', '/items(2)', '$select=Id,Title'))), { Id: 2, Title: 'Row 2' });
+        assert.deepStrictEqual(dataOf(get(standIn, listUrl('/Lists/Members', '/items', '$select=Id&$top=5'))).value, [{ Id: 1 }, { Id: 2 }]);
+    });
+
+    test('a column with several values is { results: [...] }, and a list in the small shape', function () {
+        const standIn = createStandIn();
+        standIn.addList('/Lists/Members', { columns: ['Title', 'ManagersId'], rows: [{ Title: 'Row 1', ManagersId: [15, 902] }] });
+        const url = listUrl('/Lists/Members', '/items(1)', '$select=ManagersId');
+        assert.deepStrictEqual(dataOf(getVerbose(standIn, url)).d.ManagersId, { results: [15, 902] });
+        assert.deepStrictEqual(dataOf(get(standIn, url)).ManagersId, [15, 902]);
+    });
+
+    test('contextinfo and a mask are one level down, under the names that SharePoint gives them', function () {
+        const standIn = createStandIn();
+        standIn.addList('/Lists/Members', { mask: MASKS.visitor });
+        const info = dataOf(standIn.answer({ method: 'POST', url: SITE_URL + '/_api/contextinfo', headers: { Accept: JSON_VERBOSE } }));
+        assert.deepStrictEqual(Object.keys(info.d), ['GetContextWebInformation']);
+        assert.match(info.d.GetContextWebInformation.FormDigestValue, /^0x[0-9A-F]+,/);
+        assert.strictEqual(info.d.GetContextWebInformation.WebFullUrl, SITE_URL);
+        assert.deepStrictEqual(dataOf(getVerbose(standIn, SITE_URL + '/_api/web/effectivebasepermissions')), { d: { EffectiveBasePermissions: MASKS.member } });
+        assert.deepStrictEqual(dataOf(getVerbose(standIn, listUrl('/Lists/Members', '/effectivebasepermissions'))),
+            { d: { EffectiveBasePermissions: MASKS.visitor } });
+    });
+
+    test('an error is in error, with the text in message.value', function () {
+        const standIn = createStandIn();
+        const missing = getVerbose(standIn, listUrl('/Lists/Members', '/items', '$top=5'));
+        assert.strictEqual(missing.status, 404);
+        const said = dataOf(missing);
+        assert.deepStrictEqual(Object.keys(said), ['error']);
+        assert.strictEqual(typeof said.error.code, 'string');
+        assert.match(said.error.message.value, /List does not exist/);
+
+        standIn.failNext(403, 'Access denied.', 'a made-up code');
+        assert.deepStrictEqual(dataOf(getVerbose(standIn, SITE_URL + '/_api/web')).error,
+            { code: 'a made-up code', message: { lang: 'en-US', value: 'Access denied.' } });
+        standIn.busyFor(1, 7);
+        const busy = getVerbose(standIn, SITE_URL + '/_api/web');
+        assert.strictEqual(busy.headers['Retry-After'], '7');
+        assert.match(dataOf(busy).error.message.value, /throttled/);
+    });
+
+    test('an answer with no body has none in either shape, and a page stays a page', function () {
+        const standIn = createStandIn();
+        listWithRows(standIn, 1);
+        const merged = change(standIn, 'MERGE', listUrl('/Lists/Members', '/items(1)'), { Status: 'Done' }, { 'If-Match': '"1"', Accept: JSON_VERBOSE });
+        assert.strictEqual(merged.status, 204);
+        assert.strictEqual(merged.body, '');
+        assert.strictEqual(merged.headers.ETag, '"2"');
+        const page = getVerbose(standIn, ORIGIN + '/sites/example-site-2/_api/web');
+        assert.strictEqual(page.status, 404);
+        assert.match(page.headers['Content-Type'], /^text\/html/);
+    });
+
+    test('a new row in the verbose shape is in d, with its version', function () {
+        const standIn = createStandIn();
+        const list = listWithRows(standIn, 1);
+        const added = change(standIn, 'POST', listUrl('/Lists/Members', '/items'),
+            { __metadata: { type: list.rowType }, Title: 'Sam Sample' }, { Accept: JSON_VERBOSE, 'Content-Type': JSON_VERBOSE });
+        assert.strictEqual(added.status, 201);
+        assert.deepStrictEqual(dataOf(added), { d: { Id: 2, Title: 'Sam Sample', Status: null, __metadata: { etag: '"1"' } } });
+    });
 });
 
 // ### Masks ###
@@ -358,6 +526,189 @@ describe('Reading rows from the stand-in', function () {
         // The word "and" inside a quoted value is part of the value.
         assert.deepStrictEqual(read('Title eq \'Salt and Pepper\''), [3]);
         assert.deepStrictEqual(read('Title eq \'Salt and Pepper\' and Status eq \'New\''), [3]);
+    });
+
+    // A list with text, numbers, a Yes/No value, a date and time, and one row with empty values.
+    function listOfKinds(standIn) {
+        return standIn.addList('/Lists/Members', {
+            columns: ['Title', 'Amount', 'Active', 'Joined'],
+            rows: [
+                { Title: 'Avery', Amount: 10, Active: true, Joined: '2026-12-01T09:00:00Z' },
+                { Title: 'blake', Amount: 2.5, Active: false, Joined: '2026-12-10T15:30:00Z' },
+                { Title: 'Casey', Amount: -3, Active: true, Joined: '2026-12-10T15:30:00.250Z' },
+                { Title: null, Amount: null, Active: null, Joined: null },
+                { Title: 'Drew', Amount: 10, Active: false, Joined: '2026-12-11T00:00:00Z' }
+            ]
+        });
+    }
+
+    // Reads the IDs of the rows that a query gives, in the order of the answer.
+    function idsFor(standIn, query) {
+        const answer = get(standIn, listUrl('/Lists/Members', '/items', '$select=Id&$top=50&' + query));
+        assert.strictEqual(answer.status, 200, 'The query was answered with HTTP ' + answer.status + ': ' + query);
+        return dataOf(answer).value.map(function (row) { return row.Id; });
+    }
+
+    // Reads the IDs of the rows that a filter gives.
+    function idsWhere(standIn, filter) {
+        return idsFor(standIn, '$filter=' + encodeURIComponent(filter));
+    }
+
+    // Gives the HTTP status of a read with a filter.
+    function statusWhere(standIn, filter) {
+        return get(standIn, listUrl('/Lists/Members', '/items', '$select=Id&$top=50&$filter=' + encodeURIComponent(filter))).status;
+    }
+
+    test('a filter compares numbers with eq, ne, gt, ge, lt, and le', function () {
+        const standIn = createStandIn();
+        listOfKinds(standIn);
+        assert.deepStrictEqual(idsWhere(standIn, 'Amount eq 10'), [1, 5]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Amount ne 10'), [2, 3, 4]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Amount gt 2.5'), [1, 5]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Amount ge 2.5'), [1, 2, 5]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Amount lt 2.5'), [3]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Amount le -3'), [3]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Amount le 2.5'), [2, 3]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Id gt 3'), [4, 5]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Id le 2'), [1, 2]);
+        // A number is not equal to text that looks the same.
+        assert.deepStrictEqual(idsWhere(standIn, 'Title eq 10'), []);
+    });
+
+    test('a filter compares text with eq, ne, gt, ge, lt, and le', function () {
+        const standIn = createStandIn();
+        listOfKinds(standIn);
+        assert.deepStrictEqual(idsWhere(standIn, 'Title eq \'Casey\''), [3]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Title ne \'Casey\''), [1, 2, 4, 5]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Title gt \'blake\''), [3, 5]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Title ge \'blake\''), [2, 3, 5]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Title lt \'Casey\''), [1, 2]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Title le \'Casey\''), [1, 2, 3]);
+        // A value with a symbol and the word "and" stays one value.
+        assert.deepStrictEqual(idsWhere(standIn, 'Title lt \'N & M and more\' and Amount gt 5'), [1, 5]);
+    });
+
+    test('a filter compares a date and time written as datetime\'...\'', function () {
+        const standIn = createStandIn();
+        listOfKinds(standIn);
+        assert.deepStrictEqual(idsWhere(standIn, 'Joined ge datetime\'2026-12-10T15:30:00Z\''), [2, 3, 5]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Joined gt datetime\'2026-12-10T15:30:00Z\''), [3, 5]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Joined eq datetime\'2026-12-10T15:30:00Z\''), [2]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Joined lt datetime\'2026-12-10T15:30:00Z\''), [1]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Joined le datetime\'2026-12-10T15:30:00Z\''), [1, 2]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Joined ne datetime\'2026-12-10T15:30:00Z\''), [1, 3, 4, 5]);
+        // The same moment written in another time zone is the same moment.
+        assert.deepStrictEqual(idsWhere(standIn, 'Joined eq datetime\'2026-12-10T10:30:00-05:00\''), [2]);
+        // A fraction of a second is compared too.
+        assert.deepStrictEqual(idsWhere(standIn, 'Joined ge datetime\'2026-12-10T15:30:00.250Z\''), [3, 5]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Joined gt datetime\'2026-12-10T15:30:00.100Z\' and Joined lt datetime\'2026-12-10T15:30:00.900Z\''), [3]);
+        // A date and time that the stand-in cannot read matches nothing.
+        assert.deepStrictEqual(idsWhere(standIn, 'Joined ge datetime\'yesterday\''), []);
+        assert.deepStrictEqual(idsWhere(standIn, 'Joined ge datetime\'2026-12-10\''), []);
+    });
+
+    test('a filter compares with null, and with true and false', function () {
+        const standIn = createStandIn();
+        listOfKinds(standIn);
+        assert.deepStrictEqual(idsWhere(standIn, 'Title eq null'), [4]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Title ne null'), [1, 2, 3, 5]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Amount ne null and Amount lt 5'), [2, 3]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Joined eq null'), [4]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Title gt null'), []);
+        assert.deepStrictEqual(idsWhere(standIn, 'Active eq true'), [1, 3]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Active eq false'), [2, 5]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Active ne true'), [2, 4, 5]);
+        // A Yes/No value written as a number.
+        assert.deepStrictEqual(idsWhere(standIn, 'Active eq 1'), [1, 3]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Active eq 0'), [2, 5]);
+        // The word null between apostrophes is text.
+        assert.deepStrictEqual(idsWhere(standIn, 'Title eq \'null\''), []);
+    });
+
+    test('ne gives the rows whose value is empty by default, and leaves them out when a check asks', function () {
+        const giving = createStandIn();
+        listOfKinds(giving);
+        assert.deepStrictEqual(idsWhere(giving, 'Title ne \'Casey\''), [1, 2, 4, 5]);
+        assert.deepStrictEqual(idsWhere(giving, 'Amount ne 10'), [2, 3, 4]);
+
+        const leavingOut = createStandIn({ neFindsEmpty: false });
+        listOfKinds(leavingOut);
+        assert.deepStrictEqual(idsWhere(leavingOut, 'Title ne \'Casey\''), [1, 2, 5]);
+        assert.deepStrictEqual(idsWhere(leavingOut, 'Amount ne 10'), [2, 3]);
+        assert.deepStrictEqual(idsWhere(leavingOut, 'Joined ne datetime\'2026-12-10T15:30:00Z\''), [1, 3, 5]);
+        // A comparison with null itself is not changed by that option.
+        assert.deepStrictEqual(idsWhere(leavingOut, 'Title ne null'), [1, 2, 3, 5]);
+    });
+
+    test('null, a fraction of a second, and a number for a Yes/No value are HTTP 400 when a check asks', function () {
+        const standIn = createStandIn({ filterAcceptsUnseenForms: false });
+        listOfKinds(standIn);
+        ['Title ne null', 'Title eq null', 'Joined ge datetime\'2026-12-10T15:30:00.250Z\'', 'Active eq 0', 'Active eq 1',
+            'Amount gt 5 and Title ne null'].forEach(function (filter) {
+            assert.strictEqual(statusWhere(standIn, filter), 400, filter);
+        });
+        // The forms that Microsoft documents are answered as before.
+        assert.deepStrictEqual(idsWhere(standIn, 'Joined ge datetime\'2026-12-10T15:30:00Z\''), [2, 3, 5]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Amount eq 10'), [1, 5]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Active eq true'), [1, 3]);
+        assert.deepStrictEqual(idsWhere(standIn, 'Title ne \'Casey\''), [1, 2, 4, 5]);
+    });
+
+    test('a filter is checked before the rows are, so an unknown column is HTTP 400 for a list with no rows', function () {
+        const standIn = createStandIn();
+        standIn.addList('/Lists/Members', { columns: ['Title', 'Amount'] });
+        assert.strictEqual(statusWhere(standIn, 'Nickname eq \'x\''), 400);
+        assert.strictEqual(statusWhere(standIn, 'Amount gt 5 and Nickname ne null'), 400);
+        assert.strictEqual(statusWhere(standIn, 'Amount between 1 and 5'), 400);
+        assert.strictEqual(statusWhere(standIn, 'Amount gt 5'), 200);
+        // A column of another row is a column that the list does not have.
+        const other = get(standIn, listUrl('/Lists/Members', '/items', '$top=5&$filter=' + encodeURIComponent('Manager/Title eq \'Pat Example\'')));
+        assert.strictEqual(other.status, 400);
+        assert.match(errorTextOf(other), /Manager\/Title/);
+    });
+
+    test('$orderby orders by one column, ascending unless it says desc', function () {
+        const standIn = createStandIn();
+        listOfKinds(standIn);
+        // An empty value comes first, and rows with the same value stay in the order of their IDs.
+        assert.deepStrictEqual(idsFor(standIn, '$orderby=Amount'), [4, 3, 2, 1, 5]);
+        assert.deepStrictEqual(idsFor(standIn, '$orderby=Amount%20asc'), [4, 3, 2, 1, 5]);
+        assert.deepStrictEqual(idsFor(standIn, '$orderby=Amount%20desc'), [1, 5, 2, 3, 4]);
+        assert.deepStrictEqual(idsFor(standIn, '$orderby=Title'), [4, 1, 2, 3, 5]);
+        assert.deepStrictEqual(idsFor(standIn, '$orderby=Title%20DESC'), [5, 3, 2, 1, 4]);
+        assert.deepStrictEqual(idsFor(standIn, '$orderby=Joined%20desc'), [5, 3, 2, 1, 4]);
+        assert.deepStrictEqual(idsFor(standIn, '$orderby=Id%20desc'), [5, 4, 3, 2, 1]);
+        // With a filter, the rows that pass are ordered.
+        assert.deepStrictEqual(idsFor(standIn, '$orderby=Title%20desc&$filter=' + encodeURIComponent('Amount ge 2.5')), [5, 2, 1]);
+    });
+
+    test('$orderby with an unknown column, two columns, or another word is HTTP 400', function () {
+        const standIn = createStandIn();
+        listOfKinds(standIn);
+        const statusFor = function (order) {
+            return get(standIn, listUrl('/Lists/Members', '/items', '$select=Id&$top=50&$orderby=' + encodeURIComponent(order))).status;
+        };
+        assert.strictEqual(statusFor('Nickname'), 400);
+        assert.strictEqual(statusFor('Manager/Title'), 400);
+        assert.strictEqual(statusFor('Title,Amount'), 400);
+        assert.strictEqual(statusFor('Title downward'), 400);
+        assert.strictEqual(statusFor('Title desc'), 200);
+    });
+
+    test('the pages of an ordered read follow the order, and give each row once', function () {
+        const standIn = createStandIn();
+        listOfKinds(standIn);
+        const ids = [];
+        const sizes = [];
+        let url = listUrl('/Lists/Members', '/items', '$select=Id&$top=2&$orderby=Amount%20desc');
+        while (url) {
+            const page = dataOf(get(standIn, url));
+            sizes.push(page.value.length);
+            page.value.forEach(function (row) { ids.push(row.Id); });
+            url = page['odata.nextLink'];
+        }
+        assert.deepStrictEqual(sizes, [2, 2, 1]);
+        assert.deepStrictEqual(ids, [1, 5, 2, 3, 4]);
     });
 
     test('a value that is encoded twice arrives with % codes in it and matches nothing', function () {
@@ -551,6 +902,88 @@ describe('Changes in the stand-in', function () {
             headers: { 'X-RequestDigest': digestOf(standIn), 'Content-Type': JSON_PLAIN }, body: 'Title=Sam'
         });
         assert.strictEqual(answer.status, 400);
+    });
+
+    test('a save with no type named is HTTP 400 when a check asks for that, and nothing is saved', function () {
+        const standIn = createStandIn({ saveNeedsType: true });
+        const list = listWithRows(standIn, 1);
+        const items = listUrl('/Lists/Members', '/items');
+        const row = listUrl('/Lists/Members', '/items(1)');
+        assert.strictEqual(change(standIn, 'POST', items, { Title: 'Sam Sample' }).status, 400);
+        assert.strictEqual(change(standIn, 'MERGE', row, { Status: 'Done' }, { 'If-Match': '"1"' }).status, 400);
+        assert.strictEqual(change(standIn, 'PUT', row, { Status: 'Done' }, { 'If-Match': '*' }).status, 400);
+        assert.deepStrictEqual(list.rows, [{ Id: 1, version: 1, values: { Title: 'Row 1', Status: 'New' } }]);
+        // A save that names the type is accepted, and a DELETE has no body to name one in.
+        const verbose = { 'Content-Type': JSON_VERBOSE };
+        assert.strictEqual(change(standIn, 'POST', items, { __metadata: { type: list.rowType }, Title: 'Sam Sample' }, verbose).status, 201);
+        assert.strictEqual(change(standIn, 'MERGE', row, { __metadata: { type: list.rowType }, Status: 'Done' },
+            Object.assign({ 'If-Match': '"1"' }, verbose)).status, 204);
+        assert.strictEqual(change(standIn, 'DELETE', row, undefined, { 'If-Match': '"2"' }).status, 200);
+        assert.deepStrictEqual(list.rows.map(function (kept) { return kept.Id; }), [2]);
+    });
+
+    test('a deleted row is in no recycle bin when a check asks for that', function () {
+        const standIn = createStandIn({ deleteRecycles: false });
+        const list = listWithRows(standIn, 2);
+        assert.strictEqual(change(standIn, 'DELETE', listUrl('/Lists/Members', '/items(1)'), undefined, { 'If-Match': '"1"' }).status, 200);
+        assert.deepStrictEqual(list.rows.map(function (row) { return row.Id; }), [2]);
+        assert.deepStrictEqual(standIn.recycleBin, []);
+        assert.deepStrictEqual(dataOf(get(standIn, SITE_URL + '/_api/web/recyclebin')).value, []);
+        assert.strictEqual(get(standIn, listUrl('/Lists/Members', '/items(1)')).status, 404);
+    });
+
+    test('a body whose Content-Type is not a JSON form is HTTP 415, and nothing is saved', function () {
+        const standIn = createStandIn();
+        const list = listWithRows(standIn, 1);
+        const send = function (method, url, contentType) {
+            const headers = { Accept: JSON_PLAIN, 'X-RequestDigest': digestOf(standIn), 'If-Match': '*' };
+            if (method !== 'POST') { headers['X-HTTP-Method'] = method; }
+            if (contentType !== null) { headers['Content-Type'] = contentType; }
+            return standIn.answer({ method: 'POST', url: url, headers: headers, body: JSON.stringify({ Title: 'Sam Sample' }) });
+        };
+        const items = listUrl('/Lists/Members', '/items');
+        const row = listUrl('/Lists/Members', '/items(1)');
+        [null, '', 'text/plain;charset=UTF-8', 'application/x-www-form-urlencoded', 'text/json', 'application/xml'].forEach(function (contentType) {
+            const added = send('POST', items, contentType);
+            assert.strictEqual(added.status, 415, String(contentType));
+            assert.strictEqual(typeof errorTextOf(added), 'string');
+            assert.strictEqual(send('MERGE', row, contentType).status, 415, String(contentType));
+            assert.strictEqual(send('PUT', row, contentType).status, 415, String(contentType));
+        });
+        assert.deepStrictEqual(list.rows, [{ Id: 1, version: 1, values: { Title: 'Row 1', Status: 'New' } }]);
+        // A JSON form is accepted in any letter case and with more after it. A DELETE has no body, so it needs none.
+        assert.strictEqual(send('POST', items, 'Application/JSON;odata=nometadata;charset=utf-8').status, 201);
+        assert.strictEqual(send('POST', items, 'application/json').status, 201);
+        assert.strictEqual(change(standIn, 'DELETE', row, undefined, { 'If-Match': '*' }).status, 200);
+    });
+
+    test('a request digest is accepted only on the site that gave it', function () {
+        const standIn = createStandIn();
+        const firstList = listWithRows(standIn, 1);
+        const subsiteList = standIn.addList('/Lists/Members', { sitePath: SUBSITE_PATH });
+        const firstUrl = listUrl('/Lists/Members', '/items');
+        const subsiteUrl = SUBSITE_URL + '/_api/web/GetList(@a)/items?@a=' + encodeURIComponent('\'' + SUBSITE_PATH + '/Lists/Members\'');
+        const post = function (url, digest) {
+            return standIn.answer({
+                method: 'POST', url: url, headers: { Accept: JSON_PLAIN, 'Content-Type': JSON_PLAIN, 'X-RequestDigest': digest },
+                body: JSON.stringify({ Title: 'Sam Sample' })
+            });
+        };
+        const firstDigest = digestOf(standIn, SITE_URL);
+        const subsiteDigest = digestOf(standIn, SUBSITE_URL);
+
+        const wrongSite = post(subsiteUrl, firstDigest);
+        assert.strictEqual(wrongSite.status, 403);
+        assert.match(errorTextOf(wrongSite), /security validation/);
+        assert.strictEqual(post(firstUrl, subsiteDigest).status, 403);
+        assert.strictEqual(subsiteList.rows.length, 0);
+        assert.strictEqual(firstList.rows.length, 1);
+
+        assert.strictEqual(post(subsiteUrl, subsiteDigest).status, 201);
+        assert.strictEqual(post(firstUrl, firstDigest).status, 201);
+        // A digest that was asked for from the address of a folder is the digest of the nearest site.
+        assert.strictEqual(post(subsiteUrl, digestOf(standIn, SUBSITE_URL + '/Lists/Members')).status, 201);
+        assert.strictEqual(subsiteList.rows.length, 2);
     });
 
     test('the answer to a save can leave out the row version, when a check asks for that', function () {

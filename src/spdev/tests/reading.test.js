@@ -355,6 +355,21 @@ tools.PAGES.forEach(function (pageCase) {
             assert.strictEqual((await page.SPDev.readAll({ path: itemsPath(page, filter) })).length, 0);
         });
 
+        test('quoted refuses text with half of a two-part character, which cannot be put into an address', function () {
+            const page = loadLibrary();
+            ['Smile \uD83D', '\uDE00 first'].forEach(function (value) {
+                let error = null;
+                try { page.SPDev.quoted(value); } catch (thrown) { error = thrown; }
+                assert.ok(error, 'quoted did not refuse the value');
+                assert.strictEqual(error.name, 'SPDevError');
+                assert.strictEqual(error.kind, 'not-sent');
+                // The message names the problem and never the value.
+                assert.ok(error.message.indexOf('Smile') === -1 && error.message.indexOf('first') === -1);
+            });
+            // A whole two-part character is encoded.
+            assert.strictEqual(page.SPDev.quoted('\uD83D\uDE00'), '\'%F0%9F%98%80\'');
+        });
+
         test('listPath gives a path that finds the list by its address, with the value quoted and encoded once', async function () {
             const page = await tools.startedPage(pageCase);
             assert.strictEqual(page.SPDev.listPath({ list: '/Lists/Members' }),
@@ -379,8 +394,13 @@ tools.PAGES.forEach(function (pageCase) {
             { name: 'with a question mark', list: '/Lists/Members?x=1' },
             { name: 'with a #', list: '/Lists/Members#top' },
             { name: 'with a backslash', list: '/Lists\\Members' },
-            { name: 'with a space', list: '/Lists/Team Members' },
+            { name: 'with a tab', list: '/Lists/Team\tMembers' },
             { name: 'with a line break', list: '/Lists/Members\n' },
+            { name: 'with a carriage return', list: '/Lists/Team\rMembers' },
+            { name: 'with a space that is not a plain space', list: '/Lists/Team Members' },
+            { name: 'with a line separator', list: '/Lists/Team Members' },
+            { name: 'with a space and ..', list: '/Shared Documents/../Lists/Members' },
+            { name: 'with a space and a question mark', list: '/Shared Documents?x=1' },
             { name: 'that does not start with /', list: 'Lists/Members' },
             { name: 'that is a whole address', list: SITE_URL + '/Lists/Members' },
             { name: 'that is only /', list: '/' },
@@ -394,6 +414,30 @@ tools.PAGES.forEach(function (pageCase) {
                 assert.strictEqual(error.kind, 'not-sent');
                 assert.match(error.message, /the address of a list must be in the form \/Lists\/Members\./);
             });
+        });
+
+        test('listPath takes a list address with a plain space, and encodes the space once', async function () {
+            const page = await tools.startedPage(pageCase);
+            assert.strictEqual(page.SPDev.listPath({ list: '/Shared Documents' }),
+                '/_api/web/GetList(@a)?@a=\'%2Fsites%2Fexample-site%2FShared%20Documents\'');
+            assert.strictEqual(page.SPDev.listPath({ list: '/Lists/Team Members', rest: '/items', query: '$select=Id&$top=5' }),
+                '/_api/web/GetList(@a)/items?@a=\'%2Fsites%2Fexample-site%2FLists%2FTeam%20Members\'&$select=Id&$top=5');
+            // The path has no space in it, so the library sends it.
+            assert.doesNotMatch(page.SPDev.listPath({ list: '/Shared Documents' }), /\s/);
+        });
+
+        test('a list whose address has a space is read, saved to, and asked for its permissions', async function () {
+            const page = await tools.startedPage(pageCase);
+            const list = page.standIn.addList('/Shared Documents', { rows: [{ Title: 'Notes' }] });
+            const items = page.SPDev.listPath({ list: '/Shared Documents', rest: '/items', query: '$select=Id,Title&$top=5' });
+            assert.deepStrictEqual(tools.plain(await page.SPDev.readAll({ path: items })), [{ Id: 1, Title: 'Notes' }]);
+            await page.SPDev.request({ method: 'POST', path: page.SPDev.listPath({ list: '/Shared Documents', rest: '/items' }), body: { Title: 'More notes' } });
+            assert.strictEqual(list.rows.length, 2);
+            const mask = await page.SPDev.permissions.read({ list: '/Shared Documents' });
+            assert.strictEqual(page.SPDev.permissions.has(mask, 'ViewListItems'), true);
+            // The same address written with %20 names another list, which the stand-in does not have.
+            const twice = page.SPDev.listPath({ list: '/Shared%20Documents', rest: '/items', query: '$select=Id&$top=5' });
+            assert.strictEqual((await tools.failureOf(page.SPDev.readAll({ path: twice }))).kind, 'not-found');
         });
 
         test('listPath refuses a site on another host and no options', async function () {

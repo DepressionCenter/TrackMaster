@@ -40,27 +40,63 @@ var startLoad = null;
 
 // ### Find the Site ###
 
-// Returns the path before the first of the named folders, or null when the path has none.
-function pathBefore(path, folders) {
-    var found = new RegExp('^(.*?)/(' + folders + ')/', 'i').exec(path);
-    return found ? found[1] : null;
+// Returns the paths that a path gives as guesses of the site: the path before each place
+// where one of the named folders is in it, the longest path first. A site can have the name
+// of one of the folders, such as a subsite named lists, so the longer path comes first:
+// SharePoint answers for the nearest site from an address that is too long, and it cannot
+// find a subsite from an address that is too short. Returns no path when the path has none
+// of the folders.
+function pathsBefore(path, folders) {
+    var folder = new RegExp('/(?:' + folders + ')/', 'ig');
+    var paths = [];
+    var found = folder.exec(path);
+    while (found) {
+        var before = path.slice(0, found.index);
+        if (paths.indexOf(before) === -1) { paths.unshift(before); }
+        // The next search starts inside this match, because two folder names can share a slash.
+        folder.lastIndex = found.index + 1;
+        found = folder.exec(path);
+    }
+    return paths;
 }
 
-// Returns a first guess of the site address, and where it came from, or null. Every value from
-// the page's own object is optional, because some modern pages do not have that object.
-function guessSite() {
+// Returns the guesses of the site address in the order to try them, each with where it came
+// from. The page's own object, when the page has one, gives the only guess. Every value from
+// that object is optional, because some modern pages do not have it.
+function guessSites() {
     var origin = window.location.origin;
     var context = window._spPageContextInfo;
     if (context && typeof context.webAbsoluteUrl === 'string' && context.webAbsoluteUrl) {
-        return { address: context.webAbsoluteUrl, from: 'page object' };
+        return [{ address: context.webAbsoluteUrl, from: 'page object' }];
     }
-    var pagePath = pathBefore(window.location.pathname, PAGE_FOLDERS);
-    if (pagePath !== null) { return { address: origin + pagePath, from: 'page address' }; }
+    var guesses = [];
+    pathsBefore(window.location.pathname, PAGE_FOLDERS).forEach(function (path) {
+        guesses.push({ address: origin + path, from: 'page address' });
+    });
     if (scriptAddress.indexOf(origin + '/') === 0) {
-        var scriptPath = pathBefore(new URL(scriptAddress).pathname, SCRIPT_FOLDERS);
-        if (scriptPath !== null) { return { address: origin + scriptPath, from: 'script address' }; }
+        pathsBefore(new URL(scriptAddress).pathname, SCRIPT_FOLDERS).forEach(function (path) {
+            guesses.push({ address: origin + path, from: 'script address' });
+        });
     }
-    return null;
+    return guesses;
+}
+
+// Asks SharePoint which site one address is in. Returns the site, or null when the answer
+// names no site on this host. Stops with an error when the request fails.
+async function askAbout(guessed, from, timeoutSeconds) {
+    var info = await readContextInfo(guessed, timeoutSeconds);
+    var address = '';
+    var collection = '';
+    try {
+        // cleanSite also refuses an address on another host.
+        address = cleanSite(info.WebFullUrl);
+        collection = cleanSite(info.SiteFullUrl);
+    } catch (notConfirmed) {
+        return null;
+    }
+    // The same answer has a request digest for the site.
+    keepDigest(address, info);
+    return { address: address, path: pathOf(address), collection: collection, foundFrom: from };
 }
 
 // Returns a copy of what the library knows about a site, so that a caller cannot change it.
@@ -70,44 +106,58 @@ function copyOfSite(found) {
 
 /**
  * Finds the address of a site and has SharePoint confirm it. With no options, it finds the
- * site the page is on: from the page's own object when the page has one, otherwise from the
- * page address, otherwise from the address of this script. With an address, it confirms
- * that address, which is the way to check the address of another site that a person typed.
- * It keeps nothing, so start is the function an app calls first.
+ * site the page is on. The page's own object, when the page has one, gives the only guess.
+ * Otherwise the guesses are tried in this order until SharePoint confirms one: the address
+ * before each folder that every site has (SitePages, Pages, Lists, or _layouts) in the page
+ * address, the longest address first, then the same from the address of this script, before
+ * SiteAssets. A guess that SharePoint does not find
+ * (HTTP 404) or does not confirm is followed by the next guess. Any other failure ends the
+ * search at once. With an address, it confirms that address, which is the way to check the
+ * address of another site that a person typed.
+ * It does not keep the site, so start is the function an app calls first. It keeps the
+ * request digest that came with the answer.
  * @param {Object} [options]
  * @param {string} [options.address] The address of a site on the same host to confirm.
  * @param {number} [options.timeoutSeconds] The time limit. The default is 90 seconds.
  * @returns {Promise<{address: string, path: string, collection: string, foundFrom: string}>}
  *     The site address that SharePoint confirmed, such as
  *     https://contoso.sharepoint.com/sites/example-site, its path from the host name on, the
- *     address of its site collection, and where the first guess came from: page object, page
- *     address, script address, or caller. No address ends in a slash.
+ *     address of its site collection, and where the guess that SharePoint confirmed came
+ *     from: page object, page address, script address, or caller. No address ends in a slash.
  * @throws {Error} Of the kind not-data when the page gives no address to start from, or when
- *     SharePoint does not confirm one on this host. Otherwise as send does.
+ *     SharePoint does not confirm one on this host. Otherwise as send does. When no guess is
+ *     confirmed, the error is the one of the last guess.
  */
 async function findSite(options) {
     var opts = options || {};
-    var guess = opts.address ? { address: opts.address, from: 'caller' } : guessSite();
-    if (!guess) {
+    var guesses = opts.address ? [{ address: opts.address, from: 'caller' }] : guessSites();
+    if (guesses.length === 0) {
         throw problem('not-data', 0, 'The address of this site could not be found. ' +
             'Open the app from its page on the SharePoint site.');
     }
-    var guessed = cleanSite(guess.address);
-    var info = await readContextInfo(guessed, timeLimitOf(opts));
-
-    var address = '';
-    var collection = '';
-    try {
-        // cleanSite also refuses an address on another host.
-        address = cleanSite(info.WebFullUrl);
-        collection = cleanSite(info.SiteFullUrl);
-    } catch (notConfirmed) {
-        throw problem('not-data', 200, 'SharePoint did not confirm the address of this site. Reload this page. ' +
+    var timeoutSeconds = timeLimitOf(opts);
+    var asked = {};
+    var lastError = null;
+    for (var i = 0; i < guesses.length; i += 1) {
+        var guessed = cleanSite(guesses[i].address);
+        // The page address and the script address often give the same guess. It is asked once.
+        if (asked[guessed]) { continue; }
+        asked[guessed] = true;
+        var found = null;
+        try {
+            found = await askAbout(guessed, guesses[i].from, timeoutSeconds);
+        } catch (error) {
+            // Only an address that SharePoint does not have is followed by the next guess. A
+            // sign-in that ended, a refusal, or a network failure would end the next guess too.
+            if (!error || error.kind !== 'not-found') { throw error; }
+            lastError = error;
+            continue;
+        }
+        if (found) { return found; }
+        lastError = problem('not-data', 200, 'SharePoint did not confirm the address of this site. Reload this page. ' +
             'If it happens again, tell the person who looks after the app.');
     }
-    // The same answer has a request digest for the site.
-    keepDigest(address, info);
-    return { address: address, path: pathOf(address), collection: collection, foundFrom: guess.from };
+    throw lastError;
 }
 
 /**
@@ -140,7 +190,7 @@ function start(options) {
  * Gives the site the page is on, which start found and SharePoint confirmed.
  * @returns {{address: string, path: string, collection: string, foundFrom: string}} The site
  *     address, its path from the host name on, the address of its site collection, and where
- *     the first guess came from.
+ *     the guess that SharePoint confirmed came from.
  * @throws {Error} Of the kind not-sent, when start has not finished yet.
  */
 function site() {

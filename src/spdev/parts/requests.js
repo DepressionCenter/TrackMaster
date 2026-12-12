@@ -53,6 +53,18 @@ var DETAIL_MAX_LENGTH = 500;
 var TIMER_MAX_MILLISECONDS = 2147483647;
 // The methods a caller may ask for. MERGE, PUT, and DELETE are sent as a POST with X-HTTP-Method.
 var METHODS = ['GET', 'POST', 'MERGE', 'PUT', 'DELETE'];
+// What a header that a caller gives may hold: printable ASCII. A browser refuses a line break
+// or a character outside Latin-1 in a header, and reports it as if the network had failed.
+var HEADER_VALUE = /^[\x20-\x7e]+$/;
+// The marks of an account inside one word: | or @, as they are or written as %7C or %40, and a
+// backslash between two names, such as contoso\pat.example.
+var ACCOUNT_MARKS = /[|@]|%40|%7c|[^\\]\\[^\\]/i;
+// The folder of a person's own site, in a path such as /personal/pat_example_org/Documents.
+// Its name is made from the person's sign-in name.
+var PERSONAL_FOLDER = /(\/personal\/)[^\/\s]+/gi;
+// A slash or a backslash written as a % code. In the path of an address it can stand for a
+// folder that new URL does not see.
+var ENCODED_SLASH = /%2f|%5c/i;
 
 // One request digest for each site address: { value, until }.
 var digests = {};
@@ -77,9 +89,16 @@ function parse(text) {
     try { return JSON.parse(text); } catch (notJson) { return null; }
 }
 
-// Replaces every word that has | or @ in it, the marks of a sign-in name or an email address.
+// Replaces every word that has the marks of a login name, a sign-in name, or an email address,
+// and the name of a person's own site in a path. It cannot find a display name or a value from
+// a row, so those stay in the text.
 function hideAccounts(text) {
-    return String(text).replace(/\S*[|@]\S*/g, 'the account');
+    // The text is split at its spaces and each word is tested once, so a long text takes no
+    // longer for each character than a short one.
+    var words = String(text).split(/(\s+)/).map(function (word) {
+        return ACCOUNT_MARKS.test(word) ? 'the account' : word;
+    });
+    return words.join('').replace(PERSONAL_FOLDER, '$1the account');
 }
 
 /**
@@ -93,7 +112,9 @@ function hideAccounts(text) {
  * @param {string} message What happened and what to do next. It has the status and no text of
  *     SharePoint's own, so it names no person and no account.
  * @param {Object} [more] code, SharePoint's own code for the error, and detail, SharePoint's own
- *     text with accounts removed.
+ *     text with accounts removed. detail can still hold a person's display name or a value
+ *     from a row, so a screen shows it only to the signed-in person, and never stores it or
+ *     writes it to the browser console.
  * @returns {Error} The error, with name, kind, status, code, and detail.
  */
 function problem(kind, status, message, more) {
@@ -157,10 +178,17 @@ function errorFrom(status, text) {
  * in a $filter and for every value of a parameter that starts with @.
  * @param {*} value The value. An empty value gives ''.
  * @returns {string} The quoted and encoded text. Do not encode it again.
+ * @throws {Error} Of the kind not-sent, when the text has half of a character that has two
+ *     parts, such as half of an emoji, which cannot be put into an address.
  */
 function quoted(value) {
     var text = String(value === null || value === undefined ? '' : value);
-    return encodeURIComponent('\'' + text.replace(/'/g, '\'\'') + '\'');
+    try {
+        return encodeURIComponent('\'' + text.replace(/'/g, '\'\'') + '\'');
+    } catch (cannotEncode) {
+        // Half of a character that has two parts, such as half of an emoji, cannot be encoded.
+        throw notSent('a value has a character that cannot be put into an address.');
+    }
 }
 
 /**
@@ -221,7 +249,9 @@ function siteOf(options) {
 }
 
 // Stops a request whose address is not under the site's /_api/ on the page's host.
-// new URL works out any .. in the address first, so an address cannot leave /_api/ that way.
+// new URL works out any .. between two slashes first, so an address cannot leave /_api/ that
+// way. It does not work out a slash that is written as %2f or %5c, so the path may hold none.
+// The query may: the value of a parameter that starts with @ is encoded and has %2F in it.
 function checkAddress(siteAddress, url) {
     var allowed = null;
     var asked = null;
@@ -233,9 +263,9 @@ function checkAddress(siteAddress, url) {
     }
     // SharePoint ignores letter case in an address, so the comparison does too.
     var inside = !!allowed && !!asked && asked.href.toLowerCase().indexOf(allowed.href.toLowerCase()) === 0;
-    if (!inside || /\s/.test(url) || !isSafeOrigin(allowed) || allowed.origin !== window.location.origin ||
-            asked.username || asked.password) {
-        throw notSent('its address is not under /_api/ on this site, or it has a space in it.');
+    if (!inside || /\s/.test(url) || ENCODED_SLASH.test(asked.pathname) || !isSafeOrigin(allowed) ||
+            allowed.origin !== window.location.origin || asked.username || asked.password) {
+        throw notSent('its address is not under /_api/ on this site, or it has a space or an encoded slash in it.');
     }
 }
 
@@ -250,7 +280,8 @@ function namesAType(value) {
  * Builds the part of an address that finds a list by its own address, which a site owner
  * cannot change, and not by its title, which they can.
  * @param {Object} options
- * @param {string} options.list The list's address after the site address, such as /Lists/Members.
+ * @param {string} options.list The list's address after the site address, such as /Lists/Members
+ *     or /Shared Documents. Write a space as a space, and not as %20.
  * @param {string} [options.rest] What follows the list, such as /items or /items(5).
  * @param {string} [options.query] Query options, already encoded, such as $select=Id,Title&$top=5000.
  * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
@@ -260,7 +291,8 @@ function namesAType(value) {
 function listPath(options) {
     var opts = options || {};
     var list = opts.list;
-    if (typeof list !== 'string' || list.charAt(0) !== '/' || list.length < 2 || /\.\.|[\\?#]|\s/.test(list)) {
+    // A plain space is allowed, because quoted encodes it. Any other white space is refused.
+    if (typeof list !== 'string' || list.charAt(0) !== '/' || list.length < 2 || /\.\.|[\\?#]|[^\S ]/.test(list)) {
         throw notSent('the address of a list must be in the form /Lists/Members.');
     }
     var rest = opts.rest === undefined || opts.rest === null ? '' : String(opts.rest);
@@ -404,11 +436,15 @@ async function sendTo(siteAddress, url, options) {
     checkAddress(siteAddress, url);
     var timeoutSeconds = timeLimitOf(opts);
 
-    var headers = { 'Accept': typeof opts.accept === 'string' && opts.accept ? opts.accept : JSON_PLAIN };
+    var hasOwnAccept = typeof opts.accept === 'string' && opts.accept !== '';
+    if (hasOwnAccept && !HEADER_VALUE.test(opts.accept)) {
+        throw notSent('its Accept header has a character that a header cannot hold.');
+    }
+    var headers = { 'Accept': hasOwnAccept ? opts.accept : JSON_PLAIN };
     var init = { method: method === 'GET' ? 'GET' : 'POST', credentials: 'same-origin', headers: headers };
     if (method === 'MERGE' || method === 'PUT' || method === 'DELETE') {
         headers['X-HTTP-Method'] = method;
-        if (typeof opts.version === 'string' && /^[\x20-\x7e]+$/.test(opts.version) && opts.version !== '*') {
+        if (typeof opts.version === 'string' && HEADER_VALUE.test(opts.version) && opts.version.trim() !== '' && opts.version.trim() !== '*') {
             headers['If-Match'] = opts.version;
         } else if (opts.overwrite === true && (opts.version === undefined || opts.version === null)) {
             // The caller said to replace the row, whatever another person saved since it was read.
@@ -447,6 +483,8 @@ async function sendTo(siteAddress, url, options) {
  * Sends one request to SharePoint as the signed-in person, and gives back the status and the
  * row version with the data. A busy answer is waited for and the request is sent again, up to
  * five times. A request digest that ran out is replaced once. Nothing else is sent again.
+ * A read of rows must have $top in its path, because SharePoint gives only the first 100 rows
+ * without it. send does not check that. readAll refuses a path with no $top.
  * @param {Object} options
  * @param {string} options.path The address after the site address. It starts with /_api/, and
  *     every value in it is already quoted and encoded, with quoted and idOf.
@@ -459,15 +497,18 @@ async function sendTo(siteAddress, url, options) {
  *     SharePoint refuses the change with HTTP 412 when someone else saved the row since then.
  * @param {boolean} [options.overwrite] True, with no version, to replace the row whatever its
  *     version is. Use it only when replacing the row is the purpose.
- * @param {string} [options.accept] Another Accept header, for the few calls that need one.
+ * @param {string} [options.accept] Another Accept header, for the few calls that need one. It
+ *     may hold printable ASCII only.
  * @param {number} [options.timeoutSeconds] The time limit for each time the request is sent.
  *     The default is 90 seconds.
  * @returns {Promise<{status: number, version: (string|null), data: (Object|null)}>} The HTTP
  *     status, the row version from the ETag header when the answer has one, and the data, which
  *     is null for an answer with no body.
  * @throws {Error} The promise is rejected with an Error that has kind, status, code, and detail.
- *     Its message says what happened and what to do next, and names no account. Never write
- *     detail to the browser console.
+ *     Its message says what happened and what to do next, and names no account. detail is
+ *     SharePoint's own text with accounts removed. It can still hold a person's display name
+ *     or a value from a row, so a screen shows it only to the signed-in person, and never
+ *     stores it or writes it to the browser console.
  */
 function send(options) {
     try {
@@ -484,6 +525,8 @@ function send(options) {
 
 /**
  * Sends one request to SharePoint the same way as send, and gives back only the data.
+ * A read of rows must have $top in its path, because SharePoint gives only the first 100 rows
+ * without it. request does not check that. readAll refuses a path with no $top.
  * @param {Object} options The options of send.
  * @returns {Promise<(Object|null)>} The data of the answer, or null for an answer with no body.
  * @throws {Error} As send does.

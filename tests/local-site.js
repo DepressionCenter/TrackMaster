@@ -354,7 +354,7 @@ if (require.main === module) {
         console.log('The page shows the name TrackMaster, its version and build code, a picture, and the lines ' +
             '"Signed in as ' + site.person + '." and "You are not a site owner of this site."');
         console.log('A stand-in answers in place of SharePoint, so the person and every row are made up. The made-up site ' +
-            'has one list, ' + site.list + ', with ' + site.rowCount + ' rows and the columns Title and Status.');
+            'has one list, ' + site.list + ', with ' + (site.rowCount === 1 ? '1 row' : site.rowCount + ' rows') + ' and the columns Title and Status.');
         console.log('To read its rows, paste this line into the browser console:');
         console.log('  TrackMaster.data.rows(\'' + EXAMPLE_LIST + '\', { select: [\'Id\', \'Title\', \'Status\'] }).then(console.table)');
         console.log('It serves the files in dist/, so run the build again after you change the source.');

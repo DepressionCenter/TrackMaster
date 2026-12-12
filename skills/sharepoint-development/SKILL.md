@@ -279,6 +279,10 @@ app's other requests. Copy it into a project that has no shared library.
   its `Indexed` property. Read it before you decide which way to filter.
 - **Not tested.** Whether `eq` in `$filter` ignores letter case. A comparison in the
   browser does not, unless the code makes both sides lowercase first.
+- **Not tested.** Three forms of value in `$filter`: a date and time with
+  milliseconds, such as `Created ge datetime'2026-12-11T15:30:00.000Z'`, a Yes/No
+  column compared with `0` or `1`, and `null`, such as `Title ne null`. Also not
+  tested: whether `ne` with a value finds the rows where the column is empty.
 - **Constraint (Microsoft Learn).** One query can join at most 12 lookup, person, or
   similar columns. Ask for fewer of them in one request.
 - **Default.** Read a lookup or person column as `<Name>Id`, such as `ManagerId`.

@@ -103,7 +103,15 @@ tools.PAGES.forEach(function (pageCase) {
             { name: 'an Id of null', change: function (person) { person.Id = null; } },
             { name: 'no LoginName', change: function (person) { delete person.LoginName; } },
             { name: 'an empty LoginName', change: function (person) { person.LoginName = ''; } },
-            { name: 'a LoginName that is not text', change: function (person) { person.LoginName = 7; } }
+            { name: 'a LoginName that is not text', change: function (person) { person.LoginName = 7; } },
+            { name: 'an Id of 0', change: function (person) { person.Id = 0; } },
+            { name: 'an Id below 0', change: function (person) { person.Id = -7; } },
+            { name: 'an Id that is not a whole number', change: function (person) { person.Id = 7.5; } },
+            { name: 'an Id too large to be a whole number', change: function (person) { person.Id = 1e300; } },
+            { name: 'a LoginName whose last part is empty', change: function (person) { person.LoginName = 'i:0#.f|membership|'; } },
+            { name: 'a LoginName whose last part is only spaces', change: function (person) { person.LoginName = 'i:0#.f|membership|   '; } },
+            { name: 'a LoginName that is only spaces', change: function (person) { person.LoginName = '   '; } },
+            { name: 'a LoginName that is only a tab and a line break', change: function (person) { person.LoginName = '\t\n'; } }
         ].forEach(function (wrong) {
             test('an answer with ' + wrong.name + ' is an error and never an empty identity, and the next call asks again', async function () {
                 const page = await tools.startedPage(pageCase);

@@ -107,7 +107,7 @@ uses it. The names of the other parts are planned names.
 
 | Part | What it does | Names | First checkpoint |
 |---|---|---|---|
-| Site | Finds the address of the site the page is on. It tries the page's own object, then the page address, then the script's address, and has SharePoint confirm the result. It also gives the address of the site collection, and it confirms the address of another site on the same host. | `start()`, `site()`, `findSite()` | 1.2 |
+| Site | Finds the address of the site the page is on. It tries the page's own object, then the page address, then the script's address, and has SharePoint confirm the result. A site can have the name of a folder that every site has, such as a subsite named `lists`, so from an address it tries the longest guess first and then each shorter one, until SharePoint confirms one. It also gives the address of the site collection, and it confirms the address of another site on the same host. | `start()`, `site()`, `findSite()` | 1.2 |
 | Requests | Sends one request and gives back the answer. It checks the address, asks for the small answer shape, gets a request digest for each site, and waits and tries again when SharePoint is busy. It stops after a time limit of 90 seconds, which a caller can change (decision 160). It turns an error into a message that has the status only, and keeps SharePoint's own text, with accounts removed, as a separate detail (decision 159). It sends the row version the caller read, and replaces a row only when the caller says so. Three small functions put a value into an address safely. | `request(options)`, `send(options)`, `readAll(options)`, `quoted(value)`, `idOf(value)`, `listPath(options)` | 1.2 |
 | People | Says who is signed in, and gives the address of a person's picture. Finds the same person on another site collection by sign-in name. Adds a person to a site and gives their ID there. Keeps the people it has read, and reads one more when an ID is not among them. Searches for people by the start of a name. | Built at 1.2: `people.me()`, `people.signInName()`, `people.pictureAddress()`. Planned: `people.ensure()`, `people.byId()`, `people.search()` | 1.2, 2.4, and 3.3 |
 | Permissions | Reads what the signed-in person may do on a site or a list, and tests one permission by its documented number. Says whether the person is a site owner. | `permissions.read()`, `permissions.has()`, `permissions.isSiteOwner()`, `permissions.kinds` | 1.2 |
@@ -169,7 +169,7 @@ SharePoint's own text, so it names no account (decision 159).
 | `kind` | One word that says what happened. See the next table. |
 | `status` | The HTTP status, or 0 when no answer arrived |
 | `code` | SharePoint's own code for the error, when it sent one |
-| `detail` | SharePoint's own text, with every account replaced by "the account", and at most 500 characters. A screen can show it. Never write it to the browser console. |
+| `detail` | SharePoint's own text, with every account replaced by "the account", and at most 500 characters. It can still hold a person's display name or a value from a row, because the library can only recognize an account. A screen can show it to the signed-in person. Never store it, and never write it to the browser console. |
 
 | `kind` | When |
 |---|---|
@@ -253,15 +253,17 @@ use it too (decision 153).
 - A request to another host, or outside the site's `/_api/`, is not sent.
 - A busy answer is waited for, and a request digest that ran out is replaced once.
 - A save with an old row version fails with a message, and replaces nothing.
-- A read with no row limit, the wrong answer shape, or an error page in place of
-  data fails with an error. None of them gives an empty result.
+- A read of every page with no row limit is not sent. The wrong answer shape, or
+  an error page in place of data, fails with an error. None of them gives an
+  empty result.
 - A value such as `O'Brien & Sons` is found by a filter, saved, and read back.
-- A list or column that SharePoint named differently is reported.
+- A list or column that SharePoint named differently is reported. This check
+  comes with the lists and columns part, at checkpoint 2.1.
 - No message holds an account name.
 
 From the top folder of the repository, run the checks with
 `node --test "src/spdev/tests/*.test.js"`. On 2026-12-11 the four parts of
-checkpoint 1.2 passed 744 checks against the stand-in. GitHub runs the same
+checkpoint 1.2 passed 932 checks against the stand-in. GitHub runs the same
 checks for each pull request that changes `src/spdev/`. The stand-in was written
 from the same rules as the library, so the checks cannot show that a rule is
 wrong. The library has not run against a real site.
@@ -288,6 +290,7 @@ site, and then updates the skill, with the date and what was seen.
 | The address of a person's picture, `/_layouts/15/userphoto.aspx` with the person's account | 1.2 |
 | Whether a delete of a row puts the row in the site's recycle bin (decision 156) | 1.2 |
 | The three checks for a site owner, each on its own | 1.2 |
+| A filter with a date and time that has milliseconds, a filter on a Yes/No column written as 0, and a filter with `null` | 1.2 |
 | What SharePoint answers after the sign-in ended: HTTP 401, a sign-in page, or something else (decision 158) | 1.2, if the administrator can try it, and otherwise 2.4 |
 | Creating each kind of column in two steps, and the internal name of each | 2.1 |
 | A token for Microsoft Graph, and what it may read | 2.2 |
@@ -377,7 +380,7 @@ changes one is recorded here and in the code in the same pull request.
 |---|---|
 | The library has a frame file, `src/spdev/spdev.js`, and the build puts the parts inside it, as it does for the app's entry point. The parts then share private functions, and the page gets one name. | The build writes the frame itself, or each part adds its private functions to the `SPDev` object |
 | The names that were added to the planned ones: `findSite()`, `idOf()`, `listPath()`, `people.pictureAddress()`, and `permissions.kinds` | Keep only the planned names, and leave these to each app |
-| `site()` gives an object with the site address, its path, the address of the site collection, and where the first guess came from | `site()` gives the address as text |
+| `site()` gives an object with the site address, its path, the address of the site collection, and where the guess that SharePoint confirmed came from | `site()` gives the address as text |
 | A request is allowed over `http` when the page is on the developer's own computer, at `localhost` or `127.0.0.1`, so that the local test page works. Every other address needs `https`. | `https` only, and a local test page that cannot send a request |
 | The time limit of 90 seconds is for each time a request is sent. A request that waits because SharePoint is busy starts a new limit when it is sent again. | One limit for the whole request, waits included |
 | When SharePoint asks for a wait of more than 10 minutes, the request ends with an error that says SharePoint is busy | Wait as long as SharePoint asks |
@@ -385,6 +388,8 @@ changes one is recorded here and in the code in the same pull request.
 | The third check for a site owner says "no" when SharePoint does not let the person read the owners group, because an owner can always read it | Report that as an error |
 | A person's picture is the address of SharePoint's own picture page with the person's email address | Leave the picture out until Microsoft Graph is there, at checkpoint 2.2 |
 | In the app, `TrackMaster.data.rows` takes its conditions as a list of column, comparison, and value, and puts each value into the address itself | A screen writes the text of the filter |
+| In the app, `TrackMaster.data.save` and `add` give no version when SharePoint's answer has none. The screen then reads the row before its next change. A second request for the version could give the version of another person's later save. | Read the version in a second request |
+| When the picture of the signed-in person does not load, the browser writes its own line to the console of that person's browser, and the line has the picture's address, which holds their account. The app cannot stop that line, and it is accepted. | Ask for the picture another way, or show no picture |
 
 ### Conclusion
 

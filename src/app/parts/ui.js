@@ -36,7 +36,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var text = TrackMaster.core.text;
 
     // What a person reads when the app cannot start and the failure has no message of its own.
-    var START_FAILED_MESSAGE = 'TrackMaster could not start. Refresh this page. If this message shows again, ' +
+    var START_FAILED_MESSAGE = 'TrackMaster could not start. Reload this page. If this message shows again, ' +
         'tell the person who looks after TrackMaster.';
 
     // Returns the line that says which copy of TrackMaster this is, such as
@@ -62,8 +62,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var pictureState = useState(true);
         var showsPicture = pictureState[0];
         var setShowsPicture = pictureState[1];
-        // A person whose display name is empty is shown by their sign-in name.
-        var name = text(person.name) || text(person.account);
+        // A person whose display name is empty, or only spaces, is shown by their sign-in name.
+        var name = text(person.name).trim() || text(person.account).trim();
+        // A name such as "Pat Example Jr." already ends the sentence.
+        var line = name ? 'Signed in as ' + name + (/[.!?]$/.test(name) ? '' : '.') : 'You are signed in.';
         var picture = text(person.picture);
 
         return h('div', { class: 'tm-person' },
@@ -73,7 +75,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 onError: function () { setShowsPicture(false); }
             }) : null,
             h('div', { class: 'tm-person-text' },
-                h('p', null, 'Signed in as ' + name + '.'),
+                h('p', null, line),
                 h('p', { class: 'tm-hint' }, person.isSiteOwner === true ?
                     'You are a site owner of this site.' : 'You are not a site owner of this site.')
             )

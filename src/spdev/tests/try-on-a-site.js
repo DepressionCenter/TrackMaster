@@ -10,7 +10,7 @@ Summary: A script to paste into the browser console on a test site. It tries, on
          counts, and yes or no answers only.
 Notes: See README file for documentation and full license information.
        It never prints an address, a name, an account, or what a row holds, so its output is
-       safe to copy into a pull request.
+       safe to share with other people.
        Before you run it:
          1. Use a test site, never a site that people use.
          2. On the test site, create one list by hand: Site contents, New, List, Blank list,
@@ -20,8 +20,10 @@ Notes: See README file for documentation and full license information.
          4. Open the browser's developer tools (F12), choose Console, paste this whole file,
             and press Enter. If the console asks you to allow pasting, follow what it says.
          5. Wait for the line "Finished." and copy everything from "Results" down to it.
-       The script adds about 16 rows to the list and moves each one to the site's recycle bin
-       before it ends. Delete the list when you no longer need it.
+       The script adds about 16 rows to the list and deletes each one before it ends. Step 22
+       shows whether a deleted row is then in the site's recycle bin. If the last step says
+       that a row could not be deleted, or that a row may still be in the list, delete what is
+       left by hand. Delete the list when you no longer need it.
 
 Copyright © 2026 The Regents of the University of Michigan
 
@@ -52,15 +54,25 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var TITLE_PLAIN = 'SpdevTry row';
     var TITLE_CASE = 'SpdevTry CaseCheck';
     var TITLE_SYMBOLS = 'O\'Brien & Sons #1 50%+';
+    // One day in milliseconds. The filter on Created asks for the rows of the last day.
+    var ONE_DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
+    // The kinds of failure after which SharePoint may have added the row all the same: no
+    // answer came, or the answer was not data.
+    var KINDS_WITH_NO_RESULT = ['time-limit', 'no-answer', 'not-data'];
 
     var lines = [];
     var addedIds = [];
+    // How many adds the script sent, and for how many of them it cannot tell whether SharePoint
+    // added a row.
+    var addsSent = 0;
+    var addsWithNoResult = 0;
     // The form of body that added a row: 'small' with no type named, or 'verbose' with the type.
     var workingForm = '';
     var rowType = '';
 
     // ### Small Functions ###
 
+    // Keeps one line of the results, with the number of its step.
     function say(step, text) {
         lines.push(step + '. ' + text);
     }
@@ -71,6 +83,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return 'failed in the script itself (' + (error && error.name ? error.name : 'unknown error') + ')';
     }
 
+    // Runs one try, and keeps its result or its failure, so that a failure never stops the script.
     async function step(number, title, work) {
         try {
             say(number, title + ': ' + await work());
@@ -79,24 +92,46 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         }
     }
 
+    // Writes true or false as yes or no.
     function yesNo(value) {
         return value ? 'yes' : 'no';
     }
 
+    // Writes a count of rows, such as "1 row" or "3 rows".
+    function rowsWord(count) {
+        return count + (count === 1 ? ' row' : ' rows');
+    }
+
+    // Gives the path of the rows of the list, with query options.
     function itemsPath(query) {
         return SPDev.listPath({ list: LIST, rest: '/items', query: query });
     }
 
+    // Gives the path of one row of the list, with query options.
     function rowPath(id, query) {
         return SPDev.listPath({ list: LIST, rest: '/items(' + SPDev.idOf(id) + ')', query: query });
     }
 
-    // Adds one row in the given form and gives the answer of send.
+    // Adds one row in the given form and gives the answer of send. It counts the add, and
+    // whether its result is known, so that the last step can say when a row may be left.
     async function addRow(title, form) {
         var body = { Title: title };
         if (form === 'verbose') { body.__metadata = { type: rowType }; }
-        var answer = await SPDev.send({ path: itemsPath(''), method: 'POST', body: body });
-        if (answer.data && typeof answer.data.Id === 'number') { addedIds.push(answer.data.Id); }
+        addsSent += 1;
+        var answer;
+        try {
+            answer = await SPDev.send({ path: itemsPath(''), method: 'POST', body: body });
+        } catch (error) {
+            var isLibraryError = !!error && error.name === 'SPDevError';
+            if (!isLibraryError || KINDS_WITH_NO_RESULT.indexOf(error.kind) !== -1) { addsWithNoResult += 1; }
+            throw error;
+        }
+        if (answer.data && typeof answer.data.Id === 'number') {
+            addedIds.push(answer.data.Id);
+        } else {
+            // SharePoint said it added a row and did not give its ID, so the script cannot delete it.
+            addsWithNoResult += 1;
+        }
         return answer;
     }
 
@@ -105,6 +140,25 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var body = { Title: title };
         if (workingForm === 'verbose') { body.__metadata = { type: rowType }; }
         return body;
+    }
+
+    // Reads the rows that a filter finds, and gives the HTTP status and two counts: the rows
+    // found, and the rows in the list. The filter is already encoded. No value is given.
+    async function countWhere(filter) {
+        var answer = await SPDev.send({ path: itemsPath('$select=Id&$top=5000&$filter=' + filter) });
+        var found = answer.data && Array.isArray(answer.data.value) ? answer.data.value.length : 0;
+        var all = await SPDev.readAll({ path: itemsPath('$select=Id&$top=5000') });
+        return 'HTTP ' + answer.status + '. ' + rowsWord(found) + ' found, of ' + all.length + ' in the list';
+    }
+
+    // Says how many adds the script sent, and what to do when it cannot tell whether some of
+    // them added a row.
+    function addsNote() {
+        var text = 'The script sent ' + addsSent + (addsSent === 1 ? ' add.' : ' adds.');
+        if (addsWithNoResult === 0) { return text; }
+        return text + ' It could not tell whether ' + addsWithNoResult + (addsWithNoResult === 1 ? ' add' : ' adds') +
+            ' added a row, so ' + (addsWithNoResult === 1 ? 'a row' : 'rows') + ' may still be in the list. ' +
+            'Open the list and delete what is left, or delete the list.';
     }
 
     // ### The Tries ###
@@ -204,7 +258,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     });
 
     if (!workingForm) {
-        console.log('Results\n' + lines.join('\n') + '\nStopped, because no row could be added.\nFinished.');
+        console.log('Results\n' + lines.join('\n') + '\nStopped, because no row could be added. ' + addsNote() + '\nFinished.');
         return;
     }
 
@@ -285,7 +339,23 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         }
     });
 
-    await step(19, 'A delete with the row version puts the row in the recycle bin', async function () {
+    // The next three tries use only the columns that every list has. The script added every
+    // row of its own within the last day, with a title and with no attachment, so each filter
+    // finds all of them when SharePoint accepts the form of its value.
+    await step(19, 'A filter on Created with a date and time that has milliseconds', function () {
+        var oneDayAgo = new Date(Date.now() - ONE_DAY_MILLISECONDS).toISOString();
+        return countWhere('Created%20ge%20datetime' + SPDev.quoted(oneDayAgo));
+    });
+
+    await step(20, 'A filter on the Yes/No column Attachments, with the value written as 0', function () {
+        return countWhere('Attachments%20eq%200');
+    });
+
+    await step(21, 'A filter that compares Title with null', function () {
+        return countWhere('Title%20ne%20null');
+    });
+
+    await step(22, 'A delete with the row version puts the row in the recycle bin', async function () {
         var binPath = '/_api/web/RecycleBin?$select=Id&$top=5000';
         var before = (await SPDev.readAll({ path: binPath })).length;
         var current = await SPDev.send({ path: rowPath(firstId, '$select=Id') });
@@ -295,15 +365,28 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return 'HTTP ' + answer.status + '. Items in the recycle bin before: ' + before + ', after: ' + after;
     });
 
-    await step(20, 'Clean up', async function () {
-        var recycled = 0;
+    await step(23, 'Clean up', async function () {
+        var deleted = 0;
+        var notDeleted = 0;
+        var lastFailure = '';
         var ids = addedIds.slice();
+        // A row that fails does not stop the others. Each row is tried once.
         for (var i = 0; i < ids.length; i += 1) {
-            var current = await SPDev.send({ path: rowPath(ids[i], '$select=Id') });
-            await SPDev.send({ path: rowPath(ids[i], ''), method: 'DELETE', version: current.version });
-            recycled += 1;
+            try {
+                var current = await SPDev.send({ path: rowPath(ids[i], '$select=Id') });
+                await SPDev.send({ path: rowPath(ids[i], ''), method: 'DELETE', version: current.version });
+                deleted += 1;
+            } catch (error) {
+                notDeleted += 1;
+                lastFailure = failureOf(error);
+            }
         }
-        return recycled + (recycled === 1 ? ' row' : ' rows') + ' moved to the recycle bin, of ' + ids.length + ' that the script still had';
+        var text = rowsWord(deleted) + ' deleted, of ' + ids.length + ' that the script still had.';
+        if (notDeleted > 0) {
+            text += ' ' + rowsWord(notDeleted) + ' could not be deleted. The ' + (notDeleted === 1 ? 'try ' : 'last try ') + lastFailure +
+                '. Delete ' + (notDeleted === 1 ? 'that row' : 'those rows') + ' by hand, or delete the list.';
+        }
+        return text + ' ' + addsNote();
     });
 
     console.log('Results (spdev.js ' + SPDev.version + ', body form used for changes: ' + workingForm + ')\n' + lines.join('\n') + '\nFinished.');

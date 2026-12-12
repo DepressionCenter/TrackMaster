@@ -164,7 +164,7 @@ function startupError(consoleMessage, userMessage) {
 function missingFileMessage(fileName, folderName) {
     return 'TrackMaster could not load ' + fileName + ' from the ' + folderName + ' folder of this site\'s ' +
         'Site Assets library. The file may be missing, or you may not have permission to read it. ' +
-        'Ask a site owner to check both, then refresh this page.';
+        'Ask a site owner to check both, then reload this page.';
 }
 
 // Returns the address of a file in a folder, with ?v= and the build code when this file has one.
@@ -287,7 +287,7 @@ function loadScript(fileName, file) {
             }
             reject(startupError(address + ' loaded, but ' + (missingName || file.name) + ' is missing or incomplete',
                 'TrackMaster loaded ' + fileName + ', but another script on this page kept it from starting. ' +
-                'Ask a site owner to remove any other code from this page\'s web parts, then refresh the page.'));
+                'Ask a site owner to remove any other code from this page\'s web parts, then reload the page.'));
         });
         script.addEventListener('error', function () {
             restore();
@@ -313,7 +313,7 @@ function loadFile(fileName) {
     var name = String(fileName);
     if (!Object.prototype.hasOwnProperty.call(TM_FILES, name)) {
         return Promise.reject(startupError('TrackMaster.loadFile was asked for a file that is not in its table of files',
-            'TrackMaster does not have the file this screen asked for. Refresh this page. ' +
+            'TrackMaster does not have the file this screen asked for. Reload this page. ' +
             'If this message shows again, tell the person who looks after TrackMaster.'));
     }
     if (fileLoads[name]) { return fileLoads[name]; }
@@ -418,7 +418,7 @@ function startInMount(mount) {
             throw startupError('This copy of trackmaster.js has no parts in it',
                 'This copy of trackmaster.js does not include the app. Ask a site owner to copy trackmaster.js ' +
                 'from dist/SiteAssets/scripts into the scripts folder of this site\'s Site Assets library, ' +
-                'then refresh this page.');
+                'then reload this page.');
         }
         // The web part wrote a new <div>, so the app leaves the earlier one before it shows in this one.
         if (shownIn && shownIn !== mount) { window.preact.render(null, shownIn); }
@@ -431,7 +431,7 @@ function startInMount(mount) {
         // The start for the <div> that is on the page now shows the same problem there.
         if (!isCurrentMount(mount)) { return; }
         showStartupError(mount, (error && error.userMessage) ||
-            'TrackMaster could not start. Refresh this page. If this message shows again, ' +
+            'TrackMaster could not start. Reload this page. If this message shows again, ' +
             'tell the person who looks after TrackMaster, and mention the errors in the browser console.');
     });
 }

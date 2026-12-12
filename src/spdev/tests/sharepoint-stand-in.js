@@ -53,6 +53,24 @@ const ONE_PIXEL_PNG = Buffer.from(
 // The text SharePoint sends when a request digest is missing or has run out.
 const DIGEST_ERROR_TEXT = 'The security validation for this page is invalid and might be corrupted. ' +
     'Please use your web browser\'s Back button to try your operation again.';
+// The Content-Type of a JSON answer in each of the two shapes. The Accept header of a request
+// chooses the shape.
+const SMALL_SHAPE = 'application/json;odata=nometadata;streaming=true;charset=utf-8';
+const VERBOSE_SHAPE = 'application/json;odata=verbose;charset=utf-8';
+// Where the stand-in keeps the version of a row until an answer is written in its shape.
+const ROW_VERSION = 'odata.etag';
+// One part of a filter: a column, one of the six comparisons, and a value. The parts are
+// joined with "and". Microsoft documents these comparisons and the datetime'...' form.
+const FILTER_PART = /^\s*([\w\/]+)\s+(eq|ne|gt|ge|lt|le)\s+(datetime'[^']*'|'(?:[^']|'')*'|[^\s']+)(?:\s+and\s+|\s*$)/i;
+// A date and time in a filter, such as datetime'2026-12-11T15:30:00Z'. The fraction of a
+// second is optional.
+const FILTER_TIME = /^datetime'(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(?:Z|[+-]\d{2}:\d{2}))'$/;
+// A date and time in a row, such as 2026-12-11T15:30:00Z, in the form SharePoint gives it.
+const ROW_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+// A number in a filter, such as 5, -3, or 2.5.
+const FILTER_NUMBER = /^-?\d+(?:\.\d+)?$/;
+// The one column and the optional direction of $orderby, such as "Title desc".
+const ORDER_BY = /^\s*([\w\/]+)(?:\s+(asc|desc))?\s*$/i;
 
 // ### Masks ###
 
@@ -112,6 +130,30 @@ function queryOf(search) {
     return query;
 }
 
+// Compares two values of the same kind with one of the six comparisons of a filter.
+function holds(left, comparison, right) {
+    if (comparison === 'eq') { return left === right; }
+    if (comparison === 'ne') { return left !== right; }
+    if (comparison === 'gt') { return left > right; }
+    if (comparison === 'ge') { return left >= right; }
+    if (comparison === 'lt') { return left < right; }
+    return left <= right;
+}
+
+// Reads the value of one part of a filter: quoted text, null, true or false, a date and time,
+// or a number. Anything else is a value of the kind unknown, which matches no row, as a value
+// that was encoded twice does.
+function filterValue(written) {
+    const text = unquoted(written);
+    if (text !== null) { return { kind: 'text', value: text }; }
+    if (written === 'null') { return { kind: 'null' }; }
+    if (written === 'true' || written === 'false') { return { kind: 'yesNo', value: written === 'true' }; }
+    const time = FILTER_TIME.exec(written);
+    if (time) { return { kind: 'time', value: Date.parse(time[1]), hasFraction: !!time[2] }; }
+    if (FILTER_NUMBER.test(written)) { return { kind: 'number', value: Number(written) }; }
+    return { kind: 'unknown' };
+}
+
 // ### The Stand-In ###
 
 /**
@@ -124,10 +166,26 @@ function queryOf(search) {
  * @param {boolean} [options.ownersGroupReadable] False to refuse a read of the owners group
  *     with HTTP 403, as a site does when only its owners may see who is in the group.
  * @param {number} [options.digestSeconds] How long a request digest is good for. The default is 1800.
- * @param {boolean} [options.filterIgnoresCase] False to make eq in a filter compare letter case.
- *     Whether SharePoint ignores letter case there has not been seen on a real site.
+ * @param {boolean} [options.filterIgnoresCase] False to make a filter and $orderby compare
+ *     letter case. Whether SharePoint ignores letter case there has not been seen on a real site.
  * @param {boolean} [options.saveGivesVersion] False to leave the ETag header out of the answer
  *     to a change. Whether SharePoint sends it has not been seen on a real site.
+ * @param {boolean} [options.saveNeedsType] True to refuse, with HTTP 400, a save whose body
+ *     names no type. Whether SharePoint accepts such a save has not been seen on a real site.
+ * @param {boolean} [options.deleteRecycles] False to delete a row without putting it in the
+ *     recycle bin. Where a deleted row goes has not been seen on a real site.
+ * @param {boolean} [options.folderAnswersForSite] False to answer HTTP 404 to a request that
+ *     is sent from the address of a folder or library, and not from the address of a site.
+ *     Whether SharePoint answers such a request for the nearest site has not been seen on a
+ *     real site.
+ * @param {boolean} [options.pictureFound] False to answer HTTP 404 from the picture page. What
+ *     that page answers has not been seen on a real site.
+ * @param {boolean} [options.filterAcceptsUnseenForms] False to refuse, with HTTP 400, three
+ *     forms of a value in a filter: null, a date and time with a fraction of a second, and a
+ *     number compared with a Yes/No value. Whether SharePoint accepts them has not been seen
+ *     on a real site.
+ * @param {boolean} [options.neFindsEmpty] False to make ne in a filter leave out the rows
+ *     whose value is empty. Whether SharePoint gives those rows has not been seen on a real site.
  * @returns {Object} The stand-in. See the end of this function for what it has.
  */
 function createStandIn(options) {
@@ -162,20 +220,89 @@ function createStandIn(options) {
         ownersGroupReadable: opts.ownersGroupReadable !== false,
         digestSeconds: opts.digestSeconds === undefined ? 1800 : opts.digestSeconds,
         filterIgnoresCase: opts.filterIgnoresCase !== false,
-        saveGivesVersion: opts.saveGivesVersion !== false
+        saveGivesVersion: opts.saveGivesVersion !== false,
+        saveNeedsType: opts.saveNeedsType === true,
+        deleteRecycles: opts.deleteRecycles !== false,
+        folderAnswersForSite: opts.folderAnswersForSite !== false,
+        pictureFound: opts.pictureFound !== false,
+        filterAcceptsUnseenForms: opts.filterAcceptsUnseenForms !== false,
+        neFindsEmpty: opts.neFindsEmpty !== false
     };
 
     // ### Answers ###
 
-    function jsonAnswer(status, data, moreHeaders) {
-        const headers = Object.assign({ 'Content-Type': 'application/json;odata=nometadata;streaming=true;charset=utf-8' },
-            moreHeaders || {});
-        return { status: status, headers: headers, body: data === null ? '' : JSON.stringify(data) };
+    // Inside the stand-in, an answer with data is { status, headers, json }, where json says
+    // what the data is. shaped writes it in the shape that the request asked for.
+
+    // An answer with one object, or with no body when data is null. In the verbose shape
+    // SharePoint puts some objects one level down, under a name, and verboseName is that name.
+    function jsonAnswer(status, data, moreHeaders, verboseName) {
+        return { status: status, headers: moreHeaders || {}, json: { one: data, verboseName: verboseName || '' } };
     }
 
-    // The form of an error in the small answer shape.
+    // An answer with a collection, and with the link to the next page when there is one.
+    function collectionAnswer(items, nextLink) {
+        return { status: 200, headers: {}, json: { many: items, next: nextLink || '' } };
+    }
+
+    // An answer with an error: SharePoint's own code and SharePoint's own text.
     function errorAnswer(status, code, text, moreHeaders) {
-        return jsonAnswer(status, { 'odata.error': { code: code, message: { lang: 'en-US', value: text } } }, moreHeaders);
+        return { status: status, headers: moreHeaders || {}, json: { error: { code: code, text: text } } };
+    }
+
+    // Returns one object as the verbose shape has it: a column with several values is
+    // { results: [...] }, and the version of a row is in __metadata.etag.
+    function verboseOf(item) {
+        if (!item || typeof item !== 'object') { return item; }
+        const shown = {};
+        Object.keys(item).forEach(function (name) {
+            if (name === ROW_VERSION) {
+                shown.__metadata = { etag: item[name] };
+            } else {
+                shown[name] = Array.isArray(item[name]) ? { results: item[name] } : item[name];
+            }
+        });
+        return shown;
+    }
+
+    // Returns one object as the small shape has it. That shape has no version of a row in the body.
+    function smallOf(item) {
+        if (!item || typeof item !== 'object' || !Object.prototype.hasOwnProperty.call(item, ROW_VERSION)) { return item; }
+        const shown = Object.assign({}, item);
+        delete shown[ROW_VERSION];
+        return shown;
+    }
+
+    // Writes an answer in the shape that the Accept header of the request asked for: the
+    // verbose shape for odata=verbose, and the small shape otherwise. The stand-in does not
+    // know the shape of odata=minimalmetadata, and answers it in the small shape.
+    function shaped(result, isVerbose) {
+        if (!result.json) { return result; }
+        const form = result.json;
+        let data = null;
+        if (form.error) {
+            const said = { code: form.error.code, message: { lang: 'en-US', value: form.error.text } };
+            data = isVerbose ? { error: said } : { 'odata.error': said };
+        } else if (form.many) {
+            if (isVerbose) {
+                data = { d: { results: form.many.map(verboseOf) } };
+                if (form.next) { data.d.__next = form.next; }
+            } else {
+                data = { value: form.many.map(smallOf) };
+                if (form.next) { data['odata.nextLink'] = form.next; }
+            }
+        } else if (form.one !== null && form.one !== undefined) {
+            if (!isVerbose) {
+                data = smallOf(form.one);
+            } else if (form.verboseName) {
+                data = { d: {} };
+                data.d[form.verboseName] = verboseOf(form.one);
+            } else {
+                data = { d: verboseOf(form.one) };
+            }
+        }
+        const headers = Object.assign({ 'Content-Type': isVerbose ? VERBOSE_SHAPE : SMALL_SHAPE }, result.headers);
+        return { status: result.status, headers: headers, body: data === null ? '' : JSON.stringify(data) };
     }
 
     // The page SharePoint sends, with HTTP 200, in place of data when the sign-in has ended.
@@ -186,6 +313,31 @@ function createStandIn(options) {
             body: '<!DOCTYPE html><html lang="en"><head><title>Sign in to your account</title></head>' +
                 '<body><p>Sign in</p></body></html>'
         };
+    }
+
+    // The page SharePoint sends, with HTTP 404, for an address that it does not have.
+    function notFoundPage() {
+        return {
+            status: 404,
+            headers: { 'Content-Type': 'text/html; charset=utf-8' },
+            body: '<!DOCTYPE html><html lang="en"><head><title>Not found</title></head><body><p>404 FILE NOT FOUND</p></body></html>'
+        };
+    }
+
+    // What the stand-in answers after the sign-in ended: HTTP 401, or a sign-in page with HTTP 200.
+    function signedOutAnswer() {
+        if (state.signedOutAs === 'page') { return signInPage(); }
+        return { status: 401, headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: '401 UNAUTHORIZED' };
+    }
+
+    // The answer for a column that a list does not have.
+    function unknownColumn(name) {
+        return errorAnswer(400, '-1, Microsoft.SharePoint.SPException', 'The field or property \'' + name + '\' does not exist.');
+    }
+
+    // The answer for a query that the stand-in was told to refuse, or cannot read.
+    function queryNotValid() {
+        return errorAnswer(400, '-1, Microsoft.SharePoint.Client.InvalidClientQueryException', 'The query is not valid.');
     }
 
     // ### Sites and Lists ###
@@ -202,6 +354,17 @@ function createStandIn(options) {
         return found;
     }
 
+    // Finds the site that answers a request: the site at the address before /_api/, or the
+    // nearest site when that address is a folder or library inside a site.
+    function siteFor(pathBeforeApi) {
+        const site = nearestSite(pathBeforeApi);
+        // Whether SharePoint answers a request from the address of a folder has not been seen
+        // on a real site. The other answer is that the address is not found.
+        if (site && !settings.folderAnswersForSite && pathBeforeApi.toLowerCase() !== site.path.toLowerCase()) { return null; }
+        return site;
+    }
+
+    // Finds a list of a site by its address from the host name on, in any letter case.
     function listAt(site, serverRelativeAddress) {
         const wanted = String(serverRelativeAddress).toLowerCase();
         let found = null;
@@ -211,108 +374,206 @@ function createStandIn(options) {
         return found;
     }
 
+    // The version of a row in the form of an ETag header: a number between double quotes.
     function versionTag(row) {
         return '"' + row.version + '"';
     }
 
+    // True when a list has a column. Every list has Id.
+    function hasColumn(list, name) {
+        return name === 'Id' || list.columns.indexOf(name) !== -1;
+    }
+
+    // The value of one column of a row.
+    function valueIn(row, column) {
+        return column === 'Id' ? row.Id : row.values[column];
+    }
+
     // Returns a row with only the columns that $select names. Without $select, every column.
+    // The version of the row is kept with it, and shaped puts it where the verbose shape has
+    // it and leaves it out of the small shape.
     function selected(list, row, select) {
         const names = select ? select.split(',').map(function (name) { return name.trim(); }) : ['Id'].concat(list.columns);
         const shown = {};
         for (let i = 0; i < names.length; i++) {
-            if (names[i] !== 'Id' && list.columns.indexOf(names[i]) === -1) { return { unknown: names[i] }; }
-            shown[names[i]] = names[i] === 'Id' ? row.Id : (row.values[names[i]] === undefined ? null : row.values[names[i]]);
+            if (!hasColumn(list, names[i])) { return { unknown: names[i] }; }
+            const value = valueIn(row, names[i]);
+            shown[names[i]] = value === undefined ? null : value;
         }
+        shown[ROW_VERSION] = versionTag(row);
         return { row: shown };
     }
 
-    // Tests one row against a filter made of "Column eq value" parts joined with "and".
-    // Returns true or false, or the name of a column the list does not have.
-    function passesFilter(list, row, filter) {
+    // ### Filter and Order ###
+
+    // Text in the form that a filter and $orderby compare it in.
+    function comparable(text) {
+        return settings.filterIgnoresCase ? text.toLowerCase() : text;
+    }
+
+    // Reads a filter made of "Column comparison value" parts joined with "and". Returns its
+    // parts, or the answer that refuses it. A column of another row, such as Manager/Title,
+    // is a column that the list does not have.
+    function filterParts(list, filter) {
+        const parts = [];
         // One part at a time, so that the word "and" inside a quoted value stays part of the value.
-        const onePart = /^\s*(\w+)\s+eq\s+('(?:[^']|'')*'|[^\s']+)(?:\s+and\s+|\s*$)/i;
         let rest = filter;
         while (rest) {
-            const found = onePart.exec(rest);
-            if (!found) { return { unknown: rest }; }
+            const found = FILTER_PART.exec(rest);
+            if (!found) { return { refused: unknownColumn(rest) }; }
             rest = rest.slice(found[0].length);
-            const column = found[1];
-            if (column !== 'Id' && list.columns.indexOf(column) === -1) { return { unknown: column }; }
-            const actual = column === 'Id' ? row.Id : row.values[column];
-            const text = unquoted(found[2]);
-            if (text === null) {
-                if (Number(found[2]) !== actual) { return { passes: false }; }
-            } else {
-                const left = settings.filterIgnoresCase ? String(actual).toLowerCase() : String(actual);
-                const right = settings.filterIgnoresCase ? text.toLowerCase() : text;
-                if (actual === null || actual === undefined || left !== right) { return { passes: false }; }
-            }
+            if (!hasColumn(list, found[1])) { return { refused: unknownColumn(found[1]) }; }
+            const wanted = filterValue(found[3]);
+            // Whether SharePoint accepts null, or a fraction of a second, in a filter has not
+            // been seen on a real site. The other answer refuses the query.
+            const isUnseenForm = wanted.kind === 'null' || (wanted.kind === 'time' && wanted.hasFraction);
+            if (isUnseenForm && !settings.filterAcceptsUnseenForms) { return { refused: queryNotValid() }; }
+            parts.push({ column: found[1], comparison: found[2].toLowerCase(), wanted: wanted });
         }
-        return { passes: true };
+        return { parts: parts };
+    }
+
+    // Tests the value of one row against one part of a filter. Returns true or false, or null
+    // for a comparison that the stand-in was told to refuse.
+    function partHolds(actual, part) {
+        const wanted = part.wanted;
+        const isEmpty = actual === null || actual === undefined;
+        if (wanted.kind === 'unknown') { return false; }
+        if (wanted.kind === 'null') {
+            if (part.comparison === 'eq') { return isEmpty; }
+            return part.comparison === 'ne' && !isEmpty;
+        }
+        // Whether ne gives the rows whose value is empty has not been seen on a real site.
+        if (isEmpty) { return part.comparison === 'ne' && settings.neFindsEmpty; }
+        // A value of another kind than the one in the filter is never equal to it.
+        const forOtherKind = part.comparison === 'ne';
+        if (wanted.kind === 'text') {
+            // How SharePoint orders text for gt, ge, lt, and le has not been seen on a real
+            // site. The stand-in compares it one character at a time.
+            return holds(comparable(String(actual)), part.comparison, comparable(wanted.value));
+        }
+        if (wanted.kind === 'yesNo') {
+            if (typeof actual !== 'boolean') { return forOtherKind; }
+            return (part.comparison === 'eq' || part.comparison === 'ne') && holds(actual, part.comparison, wanted.value);
+        }
+        if (wanted.kind === 'time') {
+            const actualTime = typeof actual === 'string' ? Date.parse(actual) : NaN;
+            return isNaN(actualTime) ? forOtherKind : holds(actualTime, part.comparison, wanted.value);
+        }
+        if (typeof actual === 'boolean') {
+            // Whether SharePoint accepts 0 and 1 for a Yes/No value has not been seen on a real
+            // site. The other answer refuses the query.
+            return settings.filterAcceptsUnseenForms ? holds(actual ? 1 : 0, part.comparison, wanted.value) : null;
+        }
+        return typeof actual === 'number' ? holds(actual, part.comparison, wanted.value) : forOtherKind;
+    }
+
+    // Compares two values for $orderby. An empty value comes first, numbers are compared as
+    // numbers, two dates and times as moments, and everything else as text. Where SharePoint
+    // puts an empty value, and how it orders text that differs only in letter case or accents,
+    // has not been seen on a real site, so a check must not depend on either.
+    function orderOf(first, second) {
+        const firstEmpty = first === null || first === undefined;
+        const secondEmpty = second === null || second === undefined;
+        if (firstEmpty || secondEmpty) { return firstEmpty === secondEmpty ? 0 : (firstEmpty ? -1 : 1); }
+        if (typeof first === 'number' && typeof second === 'number') { return first - second; }
+        if (ROW_TIME.test(String(first)) && ROW_TIME.test(String(second))) { return Date.parse(first) - Date.parse(second); }
+        const left = comparable(String(first));
+        const right = comparable(String(second));
+        return left === right ? 0 : (left < right ? -1 : 1);
     }
 
     // ### Rows ###
 
+    // Answers a read of the rows of a list, with $filter, $orderby, $top, $select, and the
+    // mark of the page before.
     function readRows(list, query, address) {
         let rows = list.rows.slice();
         if (query.$filter) {
+            const filter = filterParts(list, query.$filter);
+            if (filter.refused) { return filter.refused; }
             const kept = [];
             for (let i = 0; i < rows.length; i++) {
-                const result = passesFilter(list, rows[i], query.$filter);
-                if (result.unknown) {
-                    return errorAnswer(400, '-1, Microsoft.SharePoint.SPException',
-                        'The field or property \'' + result.unknown + '\' does not exist.');
+                let passes = true;
+                for (let j = 0; j < filter.parts.length && passes; j++) {
+                    const result = partHolds(valueIn(rows[i], filter.parts[j].column), filter.parts[j]);
+                    if (result === null) { return queryNotValid(); }
+                    passes = result;
                 }
-                if (result.passes) { kept.push(rows[i]); }
+                if (passes) { kept.push(rows[i]); }
             }
             rows = kept;
         }
-        // The link to the next page says which row the last page ended with.
-        const token = /p_ID=(\d+)/.exec(query.$skiptoken || '');
-        if (token) { rows = rows.filter(function (row) { return row.Id > Number(token[1]); }); }
-        const top = query.$top === undefined ? ROWS_WITHOUT_TOP : Number(query.$top);
-        if (!Number.isInteger(top) || top < 1) {
-            return errorAnswer(400, '-1, Microsoft.SharePoint.Client.InvalidClientQueryException', 'The query is not valid.');
+        if (query.$orderby) {
+            // The stand-in knows one column and an optional asc or desc.
+            const order = ORDER_BY.exec(query.$orderby);
+            if (!order) { return queryNotValid(); }
+            if (!hasColumn(list, order[1])) { return unknownColumn(order[1]); }
+            const direction = (order[2] || 'asc').toLowerCase() === 'desc' ? -1 : 1;
+            rows.sort(function (first, second) {
+                const byValue = orderOf(valueIn(first, order[1]), valueIn(second, order[1]));
+                // Rows with the same value stay in the order of their IDs.
+                return byValue !== 0 ? direction * byValue : first.Id - second.Id;
+            });
         }
+        // The link to the next page says which row the last page ended with. The next page
+        // starts after that row, in the order of this read.
+        const token = /p_ID=(\d+)/.exec(query.$skiptoken || '');
+        if (token) {
+            const lastId = Number(token[1]);
+            const at = rows.findIndex(function (row) { return row.Id === lastId; });
+            rows = at !== -1 ? rows.slice(at + 1) : rows.filter(function (row) { return row.Id > lastId; });
+        }
+        const top = query.$top === undefined ? ROWS_WITHOUT_TOP : Number(query.$top);
+        if (!Number.isInteger(top) || top < 1) { return queryNotValid(); }
         const page = rows.slice(0, top);
         const shown = [];
         for (let i = 0; i < page.length; i++) {
             const result = selected(list, page[i], query.$select);
-            if (result.unknown) {
-                return errorAnswer(400, '-1, Microsoft.SharePoint.SPException',
-                    'The field or property \'' + result.unknown + '\' does not exist.');
-            }
+            if (result.unknown) { return unknownColumn(result.unknown); }
             shown.push(result.row);
         }
-        const answer = { value: shown };
+        let nextLink = '';
         if (rows.length > top) {
             // The link keeps the query as it was sent, without the mark of an earlier page.
             const kept = address.search.replace(/^\?/, '').split('&').filter(function (pair) {
                 return pair && !/^(\$|%24)skiptoken=/i.test(pair);
             });
             kept.push('%24skiptoken=' + encodeURIComponent('Paged=TRUE&p_ID=' + page[page.length - 1].Id));
-            answer['odata.nextLink'] = address.origin + address.pathname + '?' + kept.join('&');
+            nextLink = address.origin + address.pathname + '?' + kept.join('&');
         }
-        return jsonAnswer(200, answer);
+        return collectionAnswer(shown, nextLink);
     }
 
     // Reads the body of a save. Returns the values, or an answer that refuses the body.
     function valuesOf(list, request) {
+        // The documented body has a JSON Content-Type. Which status SharePoint answers for
+        // another one has not been seen on a real site. The library reports HTTP 415 and
+        // HTTP 400 the same way, as a failure, so the stand-in has no option for the other one.
+        const contentType = headerOf(request.headers, 'Content-Type').toLowerCase();
+        if (contentType.indexOf('application/json') !== 0) {
+            return { refused: errorAnswer(415, '-1, Microsoft.SharePoint.Client.ClientServiceException',
+                'The Content-Type of the request is not a JSON form.') };
+        }
         let body;
         try { body = JSON.parse(request.body || ''); } catch (notJson) { body = null; }
         if (!body || typeof body !== 'object' || Array.isArray(body)) {
             return { refused: errorAnswer(400, '-1, Microsoft.SharePoint.Client.InvalidClientQueryException', 'The body is not valid JSON.') };
         }
-        const contentType = headerOf(request.headers, 'Content-Type').toLowerCase();
         const isVerbose = contentType.indexOf('odata=verbose') !== -1;
         if (isVerbose && (!body.__metadata || body.__metadata.type !== list.rowType)) {
             return { refused: errorAnswer(400, '-1, Microsoft.SharePoint.Client.InvalidClientQueryException',
                 'A type named \'' + (body.__metadata ? body.__metadata.type : '') + '\' could not be resolved by the model.') };
         }
-        // A body with no type, in the small form. This has not been seen on a real site yet.
         if (!isVerbose && body.__metadata) {
             return { refused: errorAnswer(400, '-1, Microsoft.SharePoint.Client.InvalidClientQueryException',
                 'The property \'__metadata\' does not exist on type \'' + list.rowType + '\'.') };
+        }
+        // A body with no type, in the small form. Whether SharePoint accepts it has not been
+        // seen on a real site. The other answer refuses the save.
+        if (!isVerbose && settings.saveNeedsType) {
+            return { refused: errorAnswer(400, '-1, Microsoft.SharePoint.Client.InvalidClientQueryException',
+                'The body names no type for a row of the list.') };
         }
         const values = {};
         const names = Object.keys(body).filter(function (name) { return name !== '__metadata'; });
@@ -326,6 +587,8 @@ function createStandIn(options) {
         return { values: values };
     }
 
+    // Answers a request for the rows of a list or for one row. Returns null for an address
+    // after the list that the stand-in does not know.
     function answerItems(site, list, rest, method, request, query, address) {
         if (rest === '/items') {
             if (method === 'GET') { return readRows(list, query, address); }
@@ -347,10 +610,7 @@ function createStandIn(options) {
         const row = list.rows[index];
         if (method === 'GET') {
             const result = selected(list, row, query.$select);
-            if (result.unknown) {
-                return errorAnswer(400, '-1, Microsoft.SharePoint.SPException',
-                    'The field or property \'' + result.unknown + '\' does not exist.');
-            }
+            if (result.unknown) { return unknownColumn(result.unknown); }
             return jsonAnswer(200, result.row, { ETag: versionTag(row) });
         }
         if (method !== 'MERGE' && method !== 'PUT' && method !== 'DELETE') {
@@ -364,7 +624,9 @@ function createStandIn(options) {
         }
         if (method === 'DELETE') {
             list.rows.splice(index, 1);
-            state.recycleBin.push({ list: list.address, Id: row.Id });
+            // Where a deleted row goes has not been seen on a real site. The other answer
+            // deletes the row and puts nothing in the recycle bin.
+            if (settings.deleteRecycles) { state.recycleBin.push({ list: list.address, Id: row.Id }); }
             return jsonAnswer(200, null);
         }
         const read = valuesOf(list, request);
@@ -376,6 +638,7 @@ function createStandIn(options) {
 
     // ### One Request ###
 
+    // Answers a request to an address under /_api/ of a site.
     function answerApi(site, apiPath, method, request, address) {
         const query = queryOf(address.search);
         const lowerPath = apiPath.toLowerCase();
@@ -385,17 +648,21 @@ function createStandIn(options) {
             if (method !== 'POST') { return errorAnswer(405, '-1, System.NotSupportedException', 'The method is not allowed.'); }
             state.digestCount += 1;
             const digest = '0x' + String(state.digestCount).padStart(8, '0') + 'ABCDEF,11 Dec 2026 12:00:00 -0000';
-            state.goodDigests[digest] = true;
+            // A digest is good on the site that gave it.
+            state.goodDigests[digest] = site.path;
+            // The names WebFullUrl and SiteFullUrl in the small shape have not been seen on a
+            // real site. The library's own checks leave each one out to try the other answer.
             return jsonAnswer(200, {
                 FormDigestTimeoutSeconds: settings.digestSeconds,
                 FormDigestValue: digest,
                 LibraryVersion: '16.0.0.0',
                 SiteFullUrl: ORIGIN + site.collection,
                 WebFullUrl: ORIGIN + site.path
-            });
+            }, {}, 'GetContextWebInformation');
         }
-        // Every other POST needs a request digest that is still good.
-        if (request.method === 'POST' && !state.goodDigests[headerOf(request.headers, 'X-RequestDigest')]) {
+        // Every other POST needs a request digest that is still good and that this site gave.
+        const isPost = String(request.method || 'GET').toUpperCase() === 'POST';
+        if (isPost && state.goodDigests[headerOf(request.headers, 'X-RequestDigest')] !== site.path) {
             return errorAnswer(403, '-2130575251, Microsoft.SharePoint.SPException', DIGEST_ERROR_TEXT);
         }
         if (lowerPath === 'web') {
@@ -408,17 +675,17 @@ function createStandIn(options) {
             });
         }
         if (lowerPath === 'web/effectivebasepermissions') {
-            return jsonAnswer(200, { High: settings.siteMask.High, Low: settings.siteMask.Low });
+            return jsonAnswer(200, { High: settings.siteMask.High, Low: settings.siteMask.Low }, {}, 'EffectiveBasePermissions');
         }
         if (lowerPath === 'web/associatedownergroup/users') {
             if (!settings.ownersGroupReadable) {
                 return errorAnswer(403, '-2147024891, System.UnauthorizedAccessException',
                     'Access denied. You do not have permission to perform this action or access this resource.');
             }
-            return jsonAnswer(200, { value: settings.owners.map(function (id) { return { Id: id }; }) });
+            return collectionAnswer(settings.owners.map(function (id) { return { Id: id }; }));
         }
         if (lowerPath === 'web/recyclebin') {
-            return jsonAnswer(200, { value: state.recycleBin.map(function (item, index) { return { Id: 'recycled-' + (index + 1) }; }) });
+            return collectionAnswer(state.recycleBin.map(function (item, index) { return { Id: 'recycled-' + (index + 1) }; }));
         }
         const listCall = /^web\/getlist\(([^)]*)\)(\/.*)?$/i.exec(apiPath);
         if (listCall) {
@@ -436,7 +703,7 @@ function createStandIn(options) {
             }
             if (rest === '/effectivebasepermissions') {
                 const mask = list.mask || settings.siteMask;
-                return jsonAnswer(200, { High: mask.High, Low: mask.Low });
+                return jsonAnswer(200, { High: mask.High, Low: mask.Low }, {}, 'EffectiveBasePermissions');
             }
             const itemsAnswer = answerItems(site, list, rest, method, request, query, address);
             if (itemsAnswer) { return itemsAnswer; }
@@ -445,40 +712,22 @@ function createStandIn(options) {
             'Cannot find resource for the request ' + apiPath.split('/').pop() + '.');
     }
 
-    /**
-     * Answers one request the way SharePoint does.
-     * @param {Object} request
-     * @param {string} request.method GET or POST. A MERGE, PUT, or DELETE arrives as a POST with
-     *     the X-HTTP-Method header, as the library sends it.
-     * @param {string} request.url The full address.
-     * @param {Object} [request.headers] The headers of the request.
-     * @param {string} [request.body] The body, as text.
-     * @returns {{status: number, headers: Object, body: (string|Buffer)}} The answer.
-     */
-    function answer(request) {
-        const address = new URL(request.url);
-        const sent = String(request.method || 'GET').toUpperCase();
-        const method = sent === 'POST' && headerOf(request.headers, 'X-HTTP-Method') ?
-            headerOf(request.headers, 'X-HTTP-Method').toUpperCase() : sent;
-        const path = decodeURIComponent(address.pathname);
-        // The log has the method and the path only, and never the query, which can hold a value.
-        state.requests.push({ method: method, path: path });
-
+    // Finds the answer to one request, before it is written in the shape that the request asked for.
+    function answerInside(request, address, method, path) {
         if (address.origin !== ORIGIN) { return errorAnswer(404, '-1, System.Exception', 'This host is not known.'); }
         const pictureAt = path.toLowerCase().indexOf('/_layouts/15/userphoto.aspx');
-        if (pictureAt !== -1 && nearestSite(path.slice(0, pictureAt))) {
+        if (pictureAt !== -1 && siteFor(path.slice(0, pictureAt))) {
+            // The picture page is a page of the site, so it gives no picture after the sign-in
+            // ended. What it answers for a person has not been seen on a real site. The other
+            // answer is that it finds no picture.
+            if (!state.signedIn) { return signedOutAnswer(); }
+            if (!settings.pictureFound) { return notFoundPage(); }
             return { status: 200, headers: { 'Content-Type': 'image/png' }, body: ONE_PIXEL_PNG };
         }
         const apiAt = path.toLowerCase().indexOf('/_api/');
-        const site = apiAt === -1 ? null : nearestSite(path.slice(0, apiAt));
-        if (!site) {
-            return { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' },
-                body: '<!DOCTYPE html><html lang="en"><head><title>Not found</title></head><body><p>404 FILE NOT FOUND</p></body></html>' };
-        }
-        if (!state.signedIn) {
-            if (state.signedOutAs === 'page') { return signInPage(); }
-            return { status: 401, headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: '401 UNAUTHORIZED' };
-        }
+        const site = apiAt === -1 ? null : siteFor(path.slice(0, apiAt));
+        if (!site) { return notFoundPage(); }
+        if (!state.signedIn) { return signedOutAnswer(); }
         if (state.busy && state.busy.times > 0) {
             state.busy.times -= 1;
             const busyHeaders = state.busy.retryAfter === null ? {} : { 'Retry-After': String(state.busy.retryAfter) };
@@ -491,6 +740,31 @@ function createStandIn(options) {
             return errorAnswer(failure.status, failure.code, failure.text);
         }
         return answerApi(site, path.slice(apiAt + '/_api/'.length), method, request, address);
+    }
+
+    /**
+     * Answers one request the way SharePoint does.
+     * @param {Object} request
+     * @param {string} request.method GET or POST. A MERGE, PUT, or DELETE arrives as a POST with
+     *     the X-HTTP-Method header, as the library sends it.
+     * @param {string} request.url The full address.
+     * @param {Object} [request.headers] The headers of the request. An Accept header with
+     *     odata=verbose asks for the verbose shape. A save needs a Content-Type that starts
+     *     with application/json, and a POST needs the request digest of its own site.
+     * @param {string} [request.body] The body, as text.
+     * @returns {{status: number, headers: Object, body: (string|Buffer)}} The answer. Data is
+     *     in the small shape unless the request asked for the verbose shape.
+     */
+    function answer(request) {
+        const address = new URL(request.url);
+        const sent = String(request.method || 'GET').toUpperCase();
+        const method = sent === 'POST' && headerOf(request.headers, 'X-HTTP-Method') ?
+            headerOf(request.headers, 'X-HTTP-Method').toUpperCase() : sent;
+        const path = decodeURIComponent(address.pathname);
+        // The log has the method and the path only, and never the query, which can hold a value.
+        state.requests.push({ method: method, path: path });
+        const isVerbose = /odata=verbose/i.test(headerOf(request.headers, 'Accept'));
+        return shaped(answerInside(request, address, method, path), isVerbose);
     }
 
     /**
@@ -531,6 +805,24 @@ function createStandIn(options) {
     }
 
     /**
+     * Adds a made-up site, such as a subsite whose name is the name of a folder that every
+     * site has.
+     * @param {string} path The path of the site from the host name on, such as
+     *     /sites/example-site/lists. It has no slash at the end.
+     * @param {Object} [site]
+     * @param {string} [site.collection] The path of its site collection. The default is the
+     *     site's own path, which makes it the first site of a site collection.
+     * @param {string} [site.title] Its title. The default is the last part of its path.
+     * @returns {Object} The site, with path, collection, title, and lists.
+     */
+    function addSite(path, site) {
+        const given = site || {};
+        const added = { path: path, collection: given.collection || path, title: given.title || path.split('/').pop(), lists: {} };
+        sites.push(added);
+        return added;
+    }
+
+    /**
      * Adds a made-up list to one of the sites.
      * @param {string} address The list's address after the site address, such as /Lists/Members.
      * @param {Object} [list]
@@ -566,6 +858,7 @@ function createStandIn(options) {
         answer: answer,
         fetch: fetchStandIn,
         addList: addList,
+        addSite: addSite,
         // The signed-in person, as SharePoint describes them. A check can change a value.
         person: person,
         // What the stand-in answers with. A check can change a value, such as siteMask.
@@ -574,7 +867,7 @@ function createStandIn(options) {
         requests: state.requests,
         // Every call of the stand-in for fetch, as { url, method, credentials, headers }, in order.
         fetchCalls: state.fetchCalls,
-        // The rows that were deleted, as { list, Id }.
+        // The rows that were deleted and went to the recycle bin, as { list, Id }.
         recycleBin: state.recycleBin,
         /** Makes the next requests answer that SharePoint is busy. retryAfter is in seconds, or null for no header. */
         busyFor: function (times, retryAfter, status) {
@@ -584,6 +877,7 @@ function createStandIn(options) {
         expireDigests: function () { state.goodDigests = {}; },
         /** Ends the sign-in. how is '401' for HTTP 401, or 'page' for a sign-in page with HTTP 200. */
         signOut: function (how) { state.signedIn = false; state.signedOutAs = how === 'page' ? 'page' : '401'; },
+        /** Starts the sign-in again after signOut. */
         signIn: function () { state.signedIn = true; state.signedOutAs = ''; },
         /** Makes the next request fail with a status, SharePoint's own code, and SharePoint's own text. */
         failNext: function (status, text, code) {

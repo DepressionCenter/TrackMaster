@@ -44,6 +44,29 @@ const OTHER_HOST_SITE = 'https://other.example.org/sites/example-site';
 const TEXT_WITH_ACCOUNTS = 'Access denied for i:0#.f|membership|pat@example.org and pat@example.org.';
 // What no message may hold: the parts of the account in the text above.
 const PERSONAL = ['pat@example.org', 'example.org', 'membership', 'i:0#', '@', '|'];
+// The other forms an account takes in SharePoint's own text: a login name with | and no @, an
+// account written with % codes, the folder of a person's own site, and a domain and an account
+// with a backslash between them. Each has the text the library must give in its place, and the
+// parts that must be gone, in any letter case.
+const ACCOUNT_FORMS = [
+    { name: 'a login name with | and no @', text: 'Access denied for c:0(.s|true.',
+        cleaned: 'Access denied for the account', gone: ['c:0', '|', 'true'] },
+    { name: 'a login name with | and a domain', text: 'Access denied for i:0#.w|contoso\\pat.example today.',
+        cleaned: 'Access denied for the account today.', gone: ['i:0#', '|', 'contoso', 'pat.example'] },
+    { name: 'an email address with %40', text: 'Cannot find resource for the request userphoto.aspx?accountname=pat%40example.org.',
+        cleaned: 'Cannot find resource for the request the account', gone: ['pat', '%40', 'example.org', 'accountname'] },
+    { name: 'a login name with %7C', text: 'Cannot find the user i%3A0%23.f%7Cmembership%7Cpat here.',
+        cleaned: 'Cannot find the user the account here.', gone: ['%7C', 'membership', 'pat'] },
+    { name: 'a login name with %7c in small letters', text: 'Cannot find the user i%3a0%23.f%7cmembership%7cpat here.',
+        cleaned: 'Cannot find the user the account here.', gone: ['%7c', 'membership', 'pat'] },
+    { name: 'the folder of a person\'s own site', text: 'The file /personal/pat_example_org/Documents/Notes.docx does not exist.',
+        cleaned: 'The file /personal/the account/Documents/Notes.docx does not exist.', gone: ['pat_example_org', 'pat'] },
+    { name: 'the folder of a person\'s own site in capital letters, at the end of an address',
+        text: 'Open https://contoso.sharepoint.com/PERSONAL/pat_example_org to see it.',
+        cleaned: 'Open https://contoso.sharepoint.com/PERSONAL/the account to see it.', gone: ['pat_example_org', 'pat'] },
+    { name: 'a domain and an account with a backslash', text: 'The user contoso\\pat.example does not exist.',
+        cleaned: 'The user the account does not exist.', gone: ['contoso', 'pat.example', '\\'] }
+];
 // The longest detail an error keeps.
 const DETAIL_MAX_LENGTH = 500;
 // The text SharePoint sends when a request digest is missing or has run out.
@@ -121,6 +144,16 @@ tools.PAGES.forEach(function (pageCase) {
             { name: 'a path with .. written as %2e%2e', options: { path: '/_api/%2e%2e/_layouts/15/settings.aspx' } },
             { name: 'a path with .. and a backslash', options: { path: '/_api/..\\_layouts/15/settings.aspx' } },
             { name: 'a path with .. that leaves the site', options: { path: '/_api/../../example-site-2/_api/web' } },
+            { name: 'a path with .. and a slash written as %2f', options: { path: '/_api/..%2f..%2f_layouts/15/userphoto.aspx' } },
+            { name: 'a path with .. and a slash written as %2F', options: { path: '/_api/..%2F..%2F_layouts/15/userphoto.aspx' } },
+            { name: 'a path with .. and a backslash written as %5c', options: { path: '/_api/..%5c..%5c_layouts/15/settings.aspx' } },
+            { name: 'a path with .. and a backslash written as %5C', options: { path: '/_api/..%5C..%5C_layouts/15/settings.aspx' } },
+            { name: 'a path with a slash written as %2f and no ..', options: { path: '/_api/web%2flists?$top=5' } },
+            { name: 'an Accept header with a line break', options: { path: '/_api/web', accept: 'application/json;\nodata=verbose' } },
+            { name: 'an Accept header with a carriage return and a second header', options: { path: '/_api/web', accept: JSON_PLAIN + '\r\nX-Other: 1' } },
+            { name: 'an Accept header with a tab', options: { path: '/_api/web', accept: 'application/json;\todata=verbose' } },
+            { name: 'an Accept header with a letter outside ASCII', options: { path: '/_api/web', accept: 'applicatiön/json' } },
+            { name: 'an Accept header with a character outside Latin-1', options: { path: '/_api/web', accept: JSON_PLAIN + ' ' } },
             { name: 'an unknown method', options: { path: '/_api/web', method: 'PATCH' } },
             { name: 'a GET with a body', options: { path: '/_api/web', body: { Title: 'Pat Example' } } },
             { name: 'a timeoutSeconds of 0', options: { path: '/_api/web', timeoutSeconds: 0 } },
@@ -153,6 +186,34 @@ tools.PAGES.forEach(function (pageCase) {
             const page = await tools.startedPage(pageCase);
             const person = await page.SPDev.request({ path: '/_api/web/lists/../currentuser' });
             assert.strictEqual(person.Id, 7);
+        });
+
+        test('a slash written as %2F in the query is sent, because the address of a list is written that way', async function () {
+            const page = await tools.startedPage(pageCase);
+            membersOf(page);
+            const path = '/_api/web/GetList(@a)/items?@a=\'%2Fsites%2Fexample-site%2FLists%2FMembers\'&$select=Id&$top=5';
+            const rows = await page.SPDev.request({ path: path });
+            assert.strictEqual(rows.value.length, 1);
+            // The same text in the path is refused.
+            assertNotSent(await tools.failureOf(page.SPDev.request({ path: '/_api/web/GetList(\'%2Fsites%2Fexample-site%2FLists%2FMembers\')/items?$top=5' })));
+        });
+
+        test('an Accept header that a browser would refuse is not sent, and the message says why', async function () {
+            const page = await tools.startedPage(pageCase);
+            const members = membersOf(page);
+            const sentBefore = page.standIn.fetchCalls.length;
+            const error = await tools.failureOf(page.SPDev.request({
+                method: 'POST', path: members.items, body: { Title: 'Sam Sample' }, accept: 'application/json;\nodata=verbose'
+            }));
+            assertNotSent(error);
+            assert.match(error.message, /its Accept header has a character that a header cannot hold\./);
+            // Nothing was sent, not even a request for a digest, and nothing was saved.
+            assert.strictEqual(page.standIn.fetchCalls.length, sentBefore);
+            assert.strictEqual(members.list.rows.length, 1);
+            // An Accept value that is not text, or is empty, is the usual one.
+            await page.SPDev.request({ path: '/_api/web', accept: 5 });
+            await page.SPDev.request({ path: '/_api/web', accept: '' });
+            page.standIn.fetchCalls.slice(sentBefore).forEach(function (call) { assert.strictEqual(call.headers.Accept, JSON_PLAIN); });
         });
 
         test('a request with no options is not sent and is not a crash', async function () {
@@ -292,6 +353,99 @@ tools.PAGES.forEach(function (pageCase) {
             assert.notStrictEqual(calls[0].headers['X-RequestDigest'], calls[2].headers['X-RequestDigest']);
             // The row was saved one time.
             assert.strictEqual(members.list.rows.length, 2);
+        });
+
+        [
+            { name: 'the usual Accept header', accept: undefined, sent: JSON_PLAIN },
+            { name: 'the caller\'s own Accept header', accept: JSON_VERBOSE, sent: JSON_VERBOSE }
+        ].forEach(function (header) {
+            test('a request that is sent again after a digest that ran out still has ' + header.name, async function () {
+                const page = await tools.startedPage(pageCase);
+                const members = membersOf(page);
+                page.standIn.expireDigests();
+                const sentBefore = page.standIn.fetchCalls.length;
+                await page.SPDev.send({ method: 'POST', path: members.items, body: { Title: 'Sam Sample' }, accept: header.accept });
+                const calls = page.standIn.fetchCalls.slice(sentBefore);
+                assert.deepStrictEqual(calls.map(function (call) { return call.url; }),
+                    [SITE_URL + members.items, SITE_URL + '/_api/contextinfo', SITE_URL + members.items]);
+                assert.deepStrictEqual(calls.map(function (call) { return call.headers.Accept; }), [header.sent, JSON_PLAIN, header.sent]);
+                assert.strictEqual(calls[2].headers['Content-Type'], JSON_PLAIN);
+                assert.strictEqual(members.list.rows.length, 2);
+            });
+
+            test('a request that is sent again after a busy answer still has ' + header.name, async function () {
+                const page = await tools.startedPage(pageCase);
+                const members = membersOf(page);
+                page.standIn.busyFor(2, 3);
+                const sentBefore = page.standIn.fetchCalls.length;
+                await page.SPDev.send({ method: 'POST', path: members.items, body: { Title: 'Sam Sample' }, accept: header.accept });
+                await page.SPDev.send({ path: '/_api/web', accept: header.accept });
+                const calls = page.standIn.fetchCalls.slice(sentBefore);
+                assert.strictEqual(calls.length, 4);
+                calls.forEach(function (call) { assert.strictEqual(call.headers.Accept, header.sent); });
+                calls.slice(0, 3).forEach(function (call) {
+                    assert.strictEqual(call.headers['Content-Type'], JSON_PLAIN);
+                    assert.match(call.headers['X-RequestDigest'], /^0x/);
+                });
+                assert.strictEqual(members.list.rows.length, 2);
+            });
+        });
+
+        // How long a digest is kept: 60 seconds less than SharePoint says it is good for.
+        [
+            { name: 'a digest that is good for 1,800 seconds', digestSeconds: 1800, keptFor: 1740 },
+            { name: 'a digest that is good for 600 seconds', digestSeconds: 600, keptFor: 540 },
+            { name: 'a digest whose answer has no FormDigestTimeoutSeconds', digestSeconds: null, keptFor: 1740 }
+        ].forEach(function (kept) {
+            // Starts the library on a stand-in whose digests are good for a number of seconds,
+            // or whose contextinfo answers do not say how long.
+            async function pageWithDigest() {
+                const standIn = createStandIn({ digestSeconds: kept.digestSeconds === null ? 30 : kept.digestSeconds });
+                const page = await tools.startedPage(pageCase, {
+                    standIn: kept.digestSeconds !== null ? standIn : tools.withFetch(standIn, function (url, init, sendOn) {
+                        if (!tools.isContextInfo(url)) { return sendOn(); }
+                        return tools.changedAnswer(sendOn, function (data) { delete data.FormDigestTimeoutSeconds; });
+                    })
+                });
+                return { page: page, standIn: standIn, members: membersOf(page) };
+            }
+
+            test(kept.name + ' is used for a POST sent ' + (kept.keptFor - 1) + ' seconds after it was given', async function () {
+                const made = await pageWithDigest();
+                made.page.moveTime(kept.keptFor - 1);
+                const added = await made.page.SPDev.send({ method: 'POST', path: made.members.items, body: { Title: 'Sam Sample' } });
+                assert.strictEqual(added.status, 201);
+                assert.strictEqual(contextInfoCount(made.standIn, SITE_PATH), 1);
+            });
+
+            test(kept.name + ' is replaced before a POST sent ' + (kept.keptFor + 1) + ' seconds after it was given', async function () {
+                const made = await pageWithDigest();
+                made.page.moveTime(kept.keptFor + 1);
+                const sentBefore = made.standIn.fetchCalls.length;
+                const added = await made.page.SPDev.send({ method: 'POST', path: made.members.items, body: { Title: 'Sam Sample' } });
+                assert.strictEqual(added.status, 201);
+                assert.strictEqual(contextInfoCount(made.standIn, SITE_PATH), 2);
+                // The new digest was asked for first, so the POST was sent one time.
+                assert.deepStrictEqual(made.standIn.fetchCalls.slice(sentBefore).map(function (call) { return call.url; }),
+                    [SITE_URL + '/_api/contextinfo', SITE_URL + made.members.items]);
+                // The new digest is kept in its turn.
+                await made.page.SPDev.send({ method: 'POST', path: made.members.items, body: { Title: 'Lee Example' } });
+                assert.strictEqual(contextInfoCount(made.standIn, SITE_PATH), 2);
+            });
+        });
+
+        test('a digest is used on the site that gave it, and another site gets its own', async function () {
+            const page = await tools.startedPage(pageCase);
+            const members = membersOf(page);
+            const subsiteList = page.standIn.addList('/Lists/Members', { sitePath: SUBSITE_PATH });
+            const subsitePath = page.SPDev.listPath({ site: SUBSITE_URL, list: '/Lists/Members', rest: '/items' });
+            const sentBefore = page.standIn.fetchCalls.length;
+            await page.SPDev.request({ method: 'POST', path: members.items, body: { Title: 'Sam Sample' } });
+            await page.SPDev.request({ site: SUBSITE_URL, method: 'POST', path: subsitePath, body: { Title: 'Row 1' } });
+            // The stand-in refuses the digest of one site on another, so the second POST needed its own.
+            assert.deepStrictEqual(page.standIn.fetchCalls.slice(sentBefore).map(function (call) { return call.url; }),
+                [SITE_URL + members.items, SUBSITE_URL + '/_api/contextinfo', SUBSITE_URL + subsitePath]);
+            assert.strictEqual(subsiteList.rows.length, 1);
         });
 
         test('when the second try is refused the same way, the error is refused and nothing is sent a third time', async function () {
@@ -579,7 +733,10 @@ tools.PAGES.forEach(function (pageCase) {
             const page = await tools.startedPage(pageCase);
             const web = await page.SPDev.request({ path: '/_api/web', timeoutSeconds: 1 });
             assert.strictEqual(web.Title, 'Example Site');
-            await tools.settle();
+            // A timer of the made-up page ends only when the event loop gets a turn. After two
+            // turns, a timer that the library did not clear has ended and is in page.waits.
+            await new Promise(function (resolve) { setImmediate(resolve); });
+            await new Promise(function (resolve) { setImmediate(resolve); });
             assert.deepStrictEqual(page.waits, []);
         });
 
@@ -635,7 +792,65 @@ tools.PAGES.forEach(function (pageCase) {
             assert.strictEqual(lastCall().headers['X-HTTP-Method'], 'DELETE');
             assert.strictEqual(lastCall().headers['If-Match'], '"3"');
             assert.strictEqual(members.list.rows.length, 0);
-            assert.deepStrictEqual(page.standIn.recycleBin, [{ list: '/Lists/Members', Id: 1 }]);
+        });
+
+        // Where a deleted row goes has not been seen on a real site, so the check runs both ways.
+        [true, false].forEach(function (deleteRecycles) {
+            test('a DELETE removes the row and gives no data, ' + (deleteRecycles ? 'when the row goes to' : 'when nothing goes to') + ' the recycle bin', async function () {
+                const page = await tools.startedPage(pageCase, { standIn: createStandIn({ deleteRecycles: deleteRecycles }) });
+                const members = membersOf(page);
+                const deleted = await page.SPDev.send({ method: 'DELETE', path: members.row(1), version: '"1"' });
+                assert.strictEqual(deleted.status, 200);
+                assert.strictEqual(deleted.data, null);
+                assert.strictEqual(members.list.rows.length, 0);
+                assert.strictEqual(page.standIn.recycleBin.length, deleteRecycles ? 1 : 0);
+                // The row is gone either way, so a read of it is not-found.
+                assert.strictEqual((await tools.failureOf(page.SPDev.request({ path: members.row(1) }))).kind, 'not-found');
+            });
+        });
+
+        test('a MERGE or a PUT that is answered with no row version gives a version of null', async function () {
+            const page = await tools.startedPage(pageCase, { standIn: createStandIn({ saveGivesVersion: false }) });
+            const members = membersOf(page);
+            const read = await page.SPDev.send({ path: members.row(1, '$select=Id') });
+            assert.strictEqual(read.version, '"1"');
+            const merged = await page.SPDev.send({ method: 'MERGE', path: members.row(1), version: read.version, body: { Status: 'Done' } });
+            assert.strictEqual(merged.status, 204);
+            // The version that was sent in If-Match is not the version of the saved row.
+            assert.strictEqual(merged.version, null);
+            assert.strictEqual(merged.data, null);
+            const replaced = await page.SPDev.send({ method: 'PUT', path: members.row(1), overwrite: true, body: { Status: 'Closed' } });
+            assert.strictEqual(replaced.version, null);
+            assert.deepStrictEqual(members.list.rows[0], { Id: 1, version: 3, values: { Title: 'Pat Example', Status: 'Closed' } });
+        });
+
+        test('a save with no type named, when SharePoint refuses it, is an error of the kind failed and changes nothing', async function () {
+            const page = await tools.startedPage(pageCase, { standIn: createStandIn({ saveNeedsType: true }) });
+            const members = membersOf(page);
+            const rowBefore = tools.plain(members.list.rows[0]);
+            const saves = [
+                { method: 'POST', path: members.items, body: { Title: 'Sam Sample' } },
+                { method: 'MERGE', path: members.row(1), version: '"1"', body: { Status: 'Done' } },
+                { method: 'PUT', path: members.row(1), overwrite: true, body: { Status: 'Done' } }
+            ];
+            for (const save of saves) {
+                const sentBefore = page.standIn.fetchCalls.length;
+                const error = await tools.failureOf(page.SPDev.send(save));
+                assert.strictEqual(error.kind, 'failed');
+                assert.strictEqual(error.status, 400);
+                assert.strictEqual(error.message, 'SharePoint could not do what was asked (HTTP 400). ' +
+                    'Try again. If it happens again, tell the person who looks after the app.');
+                // The save was sent one time.
+                assert.strictEqual(page.standIn.fetchCalls.length, sentBefore + 1);
+            }
+            assert.deepStrictEqual(members.list.rows, [rowBefore]);
+
+            // The same save with the type named is accepted.
+            const added = await page.SPDev.send({
+                method: 'POST', path: members.items, body: { __metadata: { type: members.list.rowType }, Title: 'Sam Sample' }
+            });
+            assert.strictEqual(added.status, 201);
+            assert.strictEqual(members.list.rows.length, 2);
         });
 
         ['MERGE', 'PUT', 'DELETE'].forEach(function (method) {
@@ -646,6 +861,9 @@ tools.PAGES.forEach(function (pageCase) {
                 const refusedOptions = [
                     {},
                     { version: '*' },
+                    { version: ' *' },
+                    { version: '* ' },
+                    { version: '   ' },
                     { version: '*', overwrite: true },
                     { version: '' },
                     { version: 1 },
@@ -833,6 +1051,63 @@ tools.PAGES.forEach(function (pageCase) {
             const error = await tools.failureOf(page.SPDev.request({ path: '/_api/web' }));
             assert.strictEqual(error.code, 'Denied for the account');
             assertNothingPersonal(error.code);
+        });
+
+        ACCOUNT_FORMS.forEach(function (form) {
+            test('the detail and the code of an error hold no account written as ' + form.name, async function () {
+                const page = await tools.startedPage(pageCase);
+                page.standIn.failNext(403, form.text, form.text);
+                const error = await tools.failureOf(page.SPDev.request({ path: '/_api/web' }));
+                assert.strictEqual(error.detail, form.cleaned);
+                assert.strictEqual(error.code, form.cleaned);
+                form.gone.forEach(function (part) {
+                    [error.detail, error.code, error.message, String(error)].forEach(function (text) {
+                        assert.strictEqual(text.toLowerCase().indexOf(part.toLowerCase()), -1, 'The text holds "' + part + '".');
+                    });
+                });
+            });
+        });
+
+        test('the detail is at most 500 characters after an account in any form is replaced', async function () {
+            const page = await tools.startedPage(pageCase);
+            const longTexts = [
+                'x'.repeat(DETAIL_MAX_LENGTH - 20) + ' /personal/pat_example_org/Documents/Notes.docx ' + 'y'.repeat(300),
+                ('contoso\\pat.example ').repeat(100),
+                ('/personal/pat_example_org/a ').repeat(100),
+                ('accountname=pat%40example.org ').repeat(100),
+                'z'.repeat(498) + ' contoso\\pat.example'
+            ];
+            for (const text of longTexts) {
+                page.standIn.failNext(403, text, text);
+                const error = await tools.failureOf(page.SPDev.request({ path: '/_api/web' }));
+                [error.detail, error.code].forEach(function (cleaned) {
+                    assert.ok(cleaned.length <= DETAIL_MAX_LENGTH, 'The text has ' + cleaned.length + ' characters.');
+                    assert.ok(cleaned.length > 0);
+                    ['pat_example_org', 'pat.example', 'pat%40', 'example.org', 'contoso\\'].forEach(function (part) {
+                        assert.strictEqual(cleaned.indexOf(part), -1, 'The text holds "' + part + '".');
+                    });
+                });
+            }
+        });
+
+        test('the detail keeps a display name and a value from a row, which the library cannot tell from other words', async function () {
+            const page = await tools.startedPage(pageCase);
+            // A screen may show these texts only to the signed-in person, and never stores them.
+            const texts = [
+                'The file is checked out for editing by Pat Example.',
+                'The expression "LastName eq \'Example\' and FirstName eq \'Pat" is not valid.'
+            ];
+            for (const text of texts) {
+                page.standIn.failNext(403, text);
+                const error = await tools.failureOf(page.SPDev.request({ path: '/_api/web' }));
+                assert.strictEqual(error.detail, text);
+                // The message still has no text of SharePoint's own.
+                assert.strictEqual(error.message.indexOf('Pat'), -1);
+                assert.strictEqual(error.message.indexOf('Example'), -1);
+            }
+            // The name next to an account stays, and the account does not.
+            page.standIn.failNext(403, 'Access denied for Pat Example <pat@example.org>.');
+            assert.strictEqual((await tools.failureOf(page.SPDev.request({ path: '/_api/web' }))).detail, 'Access denied for Pat Example the account');
         });
 
         test('an error answer whose body is not JSON still gives the status', async function () {

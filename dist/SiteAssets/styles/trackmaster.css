@@ -100,9 +100,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-btn-small { min-height: 2rem; padding: 0.1875rem 0.625rem; font-size: 0.875rem; }
 
 /* --- Messages inside a screen --- */
-/* Each kind of message also starts with a word or an icon, so the color is never the only sign. */
+/* Each kind of message has its own border and background, and its text says what happened, so the
+   color is never the only sign. The width has a limit, so a line stays short enough to read. */
 #trackmaster-app .tm-callout {
     display: flex; align-items: flex-start; gap: 0.625rem; padding: 0.625rem 0.875rem; background: var(--tm-tint);
+    max-width: 44rem;
     border: 1px solid var(--tm-field); border-left-width: 4px; border-radius: var(--tm-radius);
 }
 #trackmaster-app .tm-callout-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }

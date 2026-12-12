@@ -60,19 +60,35 @@ function libraryVersion() {
 }
 
 /**
+ * Reads the source files of the library from the lines of a list of parts.
+ * @param {Array<string>} lines The lines of src/spdev/build-files.txt. A line that is empty
+ *     or starts with # names no file.
+ * @returns {Array<string>} The source files in the order of the list, such as parts/requests.js.
+ * @throws {Error} When a line is not "spdev.js, space, source file". The message has the
+ *     number and the text of the line, and says what to do next.
+ */
+function partsIn(lines) {
+    const parts = [];
+    lines.forEach(function (line, index) {
+        const words = line.trim().split(/\s+/);
+        if (!words[0] || words[0].charAt(0) === '#') { return; }
+        if (words.length !== 2 || words[0] !== BUILT_FILE) {
+            throw new Error('Line ' + (index + 1) + ' of src/spdev/build-files.txt is not "' + BUILT_FILE +
+                ', space, source file". The line is "' + line.trim() + '". Correct that line, then run the checks again.');
+        }
+        parts.push(words[1]);
+    });
+    return parts;
+}
+
+/**
  * Reads src/spdev/build-files.txt.
  * @returns {Array<string>} The source files of the library in the order the build joins them,
  *     such as parts/requests.js.
+ * @throws {Error} As partsIn does.
  */
 function partFiles() {
-    return linesOf(path.join(LIBRARY_DIR, 'build-files.txt')).map(function (line) { return line.trim().split(/\s+/); })
-        .filter(function (words) { return words[0] && words[0].charAt(0) !== '#'; })
-        .map(function (words) {
-            if (words.length !== 2 || words[0] !== BUILT_FILE) {
-                throw new Error('src/spdev/build-files.txt has a line that is not "' + BUILT_FILE + ', space, source file".');
-            }
-            return words[1];
-        });
+    return partsIn(linesOf(path.join(LIBRARY_DIR, 'build-files.txt')));
 }
 
 /**
@@ -119,10 +135,13 @@ function joinLibrary() {
  * @param {boolean} [options.realTimers] True to wait for real time. By default a wait ends
  *     without waiting, the wait that is due first ends first, and its length in seconds is
  *     added to waits when it ends.
- * @returns {{SPDev: Object, window: Object, standIn: Object, waits: Array<number>, loadAgain: Function}}
+ * @returns {{SPDev: Object, window: Object, standIn: Object, waits: Array<number>, loadAgain: Function, moveTime: Function}}
  *     The library's object, the made-up page's window, the stand-in, the waits that ended, in
- *     seconds and in the order they ended, and loadAgain, which runs the built file once more
- *     on the same page, as a web part can, and gives back the page's SPDev object.
+ *     seconds and in the order they ended, loadAgain, which runs the built file once more
+ *     on the same page, as a web part can, and gives back the page's SPDev object, and
+ *     moveTime, which takes a number of seconds and makes the date and time of the page that
+ *     much later, or earlier for a number below 0. Until a check calls moveTime, the page has
+ *     the real date and time. moveTime ends no wait.
  */
 function loadLibrary(options) {
     const opts = options || {};
@@ -136,6 +155,21 @@ function loadLibrary(options) {
     const timers = [];
     let madeUpTime = 0;
     let isEndingATimer = false;
+    // How far a check has moved the date and time of the page, in milliseconds.
+    let timeMovedBy = 0;
+
+    // The Date of the made-up page. It is the real Date, with the time that a check added.
+    class PageDate extends Date {
+        // With no value, the date is the page's own time. With values, it is the date they name.
+        constructor(...values) {
+            if (values.length === 0) { super(Date.now() + timeMovedBy); } else { super(...values); }
+        }
+
+        // The page's own time, in milliseconds.
+        static now() {
+            return Date.now() + timeMovedBy;
+        }
+    }
 
     // Sets the timer that is due first to end once everything that is ready to run has run.
     function endTimersInOrder() {
@@ -167,6 +201,7 @@ function loadLibrary(options) {
         fetch: standIn.fetch,
         URL: URL,
         AbortController: AbortController,
+        Date: PageDate,
         console: console,
         // A wait ends without waiting, unless the check asked for real time. A time limit is not a
         // wait: it is a timer that is cleared when the answer arrives, so it never ends early here.
@@ -194,7 +229,8 @@ function loadLibrary(options) {
         loadAgain: function () {
             vm.runInContext(builtText, page, { filename: 'spdev.js' });
             return window.SPDev;
-        }
+        },
+        moveTime: function (seconds) { timeMovedBy += seconds * 1000; }
     };
 }
 
@@ -202,6 +238,7 @@ module.exports = {
     joinLibrary: joinLibrary,
     libraryVersion: libraryVersion,
     partFiles: partFiles,
+    partsIn: partsIn,
     loadLibrary: loadLibrary,
     LIBRARY_DIR: LIBRARY_DIR
 };

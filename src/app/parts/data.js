@@ -163,8 +163,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // Returns the row version that a change sends. SharePoint replaces a row whatever its version
     // is when a change has no version or has *, so both are refused here.
     function versionToSend(version) {
-        if (typeof version !== 'string' || !version || version === '*') {
-            throw core.notSent('a change needs the version of the row that the person started from. Read the row first.');
+        // A browser removes the spaces around the value of a header, so ' *' would arrive as *.
+        if (typeof version !== 'string' || version.trim() === '' || version.trim() === '*') {
+            throw core.notSent('a change needs the version of the row that the person started from.');
         }
         return version;
     }
@@ -184,22 +185,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return typeof version === 'string' && version !== '';
     }
 
-    // Returns the version of a row after a save: the one in the answer to the save, or the one
-    // from a read of the row's Id when the answer had none. The save has already happened, so a
-    // read that fails gives null and is not an error of the save.
-    function versionAfterSave(list, id, answerVersion) {
-        if (isVersion(answerVersion)) { return Promise.resolve(answerVersion); }
-        var read;
-        try {
-            read = core.send({ path: rowPath(list, id, '$select=Id') });
-        } catch (failure) {
-            return Promise.resolve(null);
-        }
-        return read.then(function (answer) {
-            return isVersion(answer.version) ? answer.version : null;
-        }, function () {
-            return null;
-        });
+    // Returns the version of a row after a save: the one in the answer to the save, or null
+    // when the answer had none. The version is not read in a second request, because another
+    // person can save between the two requests. The caller would then get that person's
+    // version, and its next save would replace their change without anyone seeing it.
+    function versionAfterSave(answerVersion) {
+        return isVersion(answerVersion) ? answerVersion : null;
     }
 
     // ### Read Rows ###
@@ -253,7 +244,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return core.send({ path: rowPath(list, id, query) }).then(function (answer) {
                 if (!answer.data || !isVersion(answer.version)) {
                     throw core.problem('not-data', 'SharePoint answered without the row or without its version. ' +
-                        'Refresh this page, then try again. If this message shows again, tell the person who ' +
+                        'Reload this page, then try again. If this message shows again, tell the person who ' +
                         'looks after TrackMaster.');
                 }
                 return { row: answer.data, version: answer.version };
@@ -285,11 +276,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return core.send({ path: rowsPath(list, ''), method: 'POST', body: bodyOf(values) }).then(function (answer) {
                 if (!answer.data || typeof answer.data.Id !== 'number') {
                     throw core.problem('not-data', 'SharePoint said it added the row, and answered without it. ' +
-                        'Refresh this page and look for the row before you add it again.');
+                        'Reload this page and look for the row before you add it again.');
                 }
-                return versionAfterSave(list, answer.data.Id, answer.version).then(function (version) {
-                    return { row: answer.data, version: version };
-                });
+                return { row: answer.data, version: versionAfterSave(answer.version) };
             });
         } catch (failure) {
             return Promise.reject(failure);
@@ -313,10 +302,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     function save(list, id, values, version) {
         try {
             var change = { path: rowPath(list, id, ''), method: 'MERGE', version: versionToSend(version), body: bodyOf(values) };
+            if (Object.keys(change.body).length === 0) {
+                throw core.notSent('a change needs at least one column to change.');
+            }
             return core.send(change).then(function (answer) {
-                return versionAfterSave(list, id, answer.version);
-            }).then(function (newVersion) {
-                return { version: newVersion };
+                return { version: versionAfterSave(answer.version) };
             });
         } catch (failure) {
             return Promise.reject(failure);
