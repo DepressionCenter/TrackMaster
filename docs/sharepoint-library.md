@@ -25,20 +25,21 @@ page needs to call SharePoint as the person who is signed in: finding the site,
 sending requests, reading people and permissions, creating lists and columns,
 and working with files. The TrackMaster app is the first app that uses it, and
 the app's phases build it. The page is written for the developer who builds the
-library and for developers of other apps who may use it. The library has no code
-yet. Its first parts are built at checkpoint 1.2 of the
-[implementation plan](implementation-plan.md).
+library and for developers of other apps who may use it. Its first four parts
+are built: the site address, requests, the signed-in person, and permissions.
+They came at checkpoint 1.2 of the [implementation plan](implementation-plan.md).
+Nobody has run them on a SharePoint site yet.
 
 ### Status
 
 | Item | State |
 |---|---|
-| The library | Planned. No code exists. It starts at checkpoint 1.2. Checkpoint 1.1 of the app is built without it (decision 150 of the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11)). |
+| The library | Its first four parts are built, at checkpoint 1.2: the site address, requests, the signed-in person, and permissions (decision 150 of the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11)). Their checks pass against the stand-in for SharePoint. On 2026-12-12 the administrator opened the app on the test site, and the library found the site, the signed-in person, and their picture, with and without `?csp=enforce`. The other tries are still to do. See [things to try on the test site](#things-to-try-on-the-test-site). The other parts are planned. |
 | Where its code is | In this repository, in `src/spdev/`. It can move once the administrator creates a project for it (decision 147). |
 | Its version | Set by hand in one place, `src/spdev/version.txt`. It starts at 0.1.0, and only the administrator changes it (decision 149). |
 | Its rules | The [SharePoint development skill](../skills/sharepoint-development/SKILL.md), which was added with this page |
 | When it is built | In the phases of the [implementation plan](implementation-plan.md), each part with the first screen that needs it |
-| Its choices | The administrator confirmed all six on 2026-12-11 (decision 147). See [confirmed choices](#confirmed-choices). |
+| Its choices | The administrator confirmed the first six on 2026-12-11 (decision 147). See [confirmed choices](#confirmed-choices). The choices the developer made while building checkpoint 1.2 wait for an answer. See [choices of checkpoint 1.2](#choices-of-checkpoint-12). |
 
 ### Authors
 
@@ -99,16 +100,17 @@ those rules as code.
 
 ### Parts of the library
 
-Each part is built at the checkpoint of the first screen that needs it. The names
-are planned names. Checkpoint 1.2 sets the first ones, and a later change to a
-name means changing every app that uses it.
+Each part is built at the checkpoint of the first screen that needs it.
+Checkpoint 1.2 built the first four parts, and the table has the names they
+have now. A later change to one of those names means changing every app that
+uses it. The names of the other parts are planned names.
 
-| Part | What it does | Planned names | First checkpoint |
+| Part | What it does | Names | First checkpoint |
 |---|---|---|---|
-| Site | Finds the address of the site the page is on. It tries the page's own object, then the page address, then the script's address, and has SharePoint confirm the result. It also gives the address of the site collection. | `start()`, `site()` | 1.2 |
-| Requests | Sends one request and gives back the answer. It checks the address, asks for the small answer shape, gets a request digest for each site, and waits and tries again when SharePoint is busy. It stops after a time limit of 90 seconds, which a caller can change (decision 160). It turns an error into a message that has the status only, and keeps SharePoint's own text, with accounts removed, as a separate detail (decision 159). It sends the row version the caller read, and replaces a row only when the caller says so. | `request(options)`, `send(options)`, `readAll(options)`, `quoted(value)` | 1.2 |
-| People | Says who is signed in. Finds the same person on another site collection by sign-in name. Adds a person to a site and gives their ID there. Keeps the people it has read, and reads one more when an ID is not among them. Searches for people by the start of a name. | `people.me()`, `people.signInName()`, `people.ensure()`, `people.byId()`, `people.search()` | 1.2, 2.4, and 3.3 |
-| Permissions | Reads what the signed-in person may do on a site or a list, and tests one permission by its documented number. Says whether the person is a site owner. | `permissions.read()`, `permissions.has()`, `permissions.isSiteOwner()` | 1.2 |
+| Site | Finds the address of the site the page is on. It tries the page's own object, then the page address, then the script's address, and has SharePoint confirm the result. A site can have the name of a folder that every site has, such as a subsite named `lists`, so from an address it tries the longest guess first and then each shorter one, until SharePoint confirms one. It also gives the address of the site collection, and it confirms the address of another site on the same host. | `start()`, `site()`, `findSite()` | 1.2 |
+| Requests | Sends one request and gives back the answer. It checks the address, asks for the small answer shape, gets a request digest for each site, and waits and tries again when SharePoint is busy. It stops after a time limit of 90 seconds, which a caller can change (decision 160). It turns an error into a message that has the status only, and keeps SharePoint's own text, with accounts removed, as a separate detail (decision 159). It sends the row version the caller read, and replaces a row only when the caller says so. Three small functions put a value into an address safely. | `request(options)`, `send(options)`, `readAll(options)`, `quoted(value)`, `idOf(value)`, `listPath(options)` | 1.2 |
+| People | Says who is signed in, and gives the address of a person's picture. Finds the same person on another site collection by sign-in name. Adds a person to a site and gives their ID there. Keeps the people it has read, and reads one more when an ID is not among them. Searches for people by the start of a name. | Built at 1.2: `people.me()`, `people.signInName()`, `people.pictureAddress()`. Planned: `people.ensure()`, `people.byId()`, `people.search()` | 1.2, 2.4, and 3.3 |
+| Permissions | Reads what the signed-in person may do on a site or a list, and tests one permission by its documented number. Says whether the person is a site owner. | `permissions.read()`, `permissions.has()`, `permissions.isSiteOwner()`, `permissions.kinds` | 1.2 |
 | Lists and columns | Reads the lists and columns of a site. Creates a list or a column under its internal name, then gives it its display name, and reports a problem when SharePoint gave it any other name. | `lists.read()`, `lists.columns()`, `lists.create()`, `lists.createColumn()` | 2.1 |
 | Microsoft Graph | Tries to get a token for Microsoft Graph and sends a read request with it. It answers "not available" when no token comes back, so the app can keep working without it. | `graph.read()` | 2.2 |
 | Files | Downloads and uploads a file, makes a folder, and moves a file or folder to the recycle bin. It never replaces a file unless the caller says so. | `files.download()`, `files.upload()`, `files.addFolder()`, `files.recycle()` | 2.7 |
@@ -123,6 +125,71 @@ Three things are left out on purpose:
   code, and it moves here if Sitenalyzer starts to use the library.
 - **Anything a person sees.** The library draws nothing. Screens, dialogs, and
   messages belong to each app.
+
+### Using the library
+
+A page loads the built file with a `script` tag, calls `SPDev.start()`, and
+waits for it. Every other function then uses the site that `start` found. This
+example reads rows of a made-up list and changes one of them:
+
+```js
+// These lines belong inside an async function.
+var site = await SPDev.start();        // { address, path, collection, foundFrom }
+var me = await SPDev.people.me();      // { id, name, loginName, signInName, email, isSiteAdmin }
+
+// Every page of a list that is found by its address. $top is required.
+var rows = await SPDev.readAll({
+    path: SPDev.listPath({
+        list: '/Lists/Members',
+        rest: '/items',
+        query: '$select=Id,Title&$top=5000&$filter=LastName%20eq%20' + SPDev.quoted("O'Brien")
+    })
+});
+
+// One row with its version, then a change that sends the version back.
+var rowPath = SPDev.listPath({ list: '/Lists/Members', rest: '/items(' + SPDev.idOf(rows[0].Id) + ')' });
+var read = await SPDev.send({ path: rowPath });
+await SPDev.send({ path: rowPath, method: 'MERGE', version: read.version, body: { Title: 'New title' } });
+```
+
+`request` gives back the data only. `send` gives back the status and the row
+version with the data. A change needs the row version that was read, or
+`overwrite: true` when replacing the row is the purpose. Each function has its
+options and results in a comment above it in `src/spdev/parts/`.
+
+### Errors
+
+Every failure is an `Error` that the app can show. Its `message` says what
+happened and what to do next. It has the HTTP status, and it never has
+SharePoint's own text, so it names no account (decision 159).
+
+| Property | What it holds |
+|---|---|
+| `name` | `SPDevError` |
+| `kind` | One word that says what happened. See the next table. |
+| `status` | The HTTP status, or 0 when no answer arrived |
+| `code` | SharePoint's own code for the error, when it sent one |
+| `detail` | SharePoint's own text, with every account replaced by "the account", and at most 500 characters. It can still hold a person's display name or a value from a row, because the library can only recognize an account. A screen can show it to the signed-in person. Never store it, and never write it to the browser console. |
+
+| `kind` | When |
+|---|---|
+| `not-sent` | The library refused to send the request, such as for an address on another host or a change with no row version |
+| `no-answer` | The request did not reach SharePoint |
+| `time-limit` | No answer came within the time limit, which is 90 seconds unless the caller gave another (decision 160) |
+| `busy` | SharePoint still said it was busy after five more tries, or asked for a wait of more than 10 minutes |
+| `signed-out` | HTTP 401 |
+| `refused` | HTTP 403 |
+| `not-found` | HTTP 404 |
+| `changed` | HTTP 412. Someone else saved the row first, and nothing was saved. |
+| `not-data` | The answer was not in the form the library reads, such as a sign-in page in place of data, or an answer with no list of rows |
+| `failed` | Any other status |
+
+The library sends a request again in two cases only. After a busy answer it
+waits as long as SharePoint asked, and every other request of the page waits
+too. After a request digest ran out it gets a new one, once. It sends nothing
+again after a time limit, a network failure, or an answer that says the
+sign-in ended, because SharePoint may have saved the first request
+(decision 158).
 
 ### Names, internal and display
 
@@ -145,15 +212,17 @@ has the functions this part starts from.
 
 | File or folder | Purpose |
 |---|---|
+| `src/spdev/spdev.js` | The frame of the library: its file header, the `SPDev` object, and the marker lines where the build puts the version and the parts |
 | `src/spdev/parts/` | The source, one file for each part in the table above |
 | `src/spdev/build-files.txt` | The parts in the order the build joins them. It has one line for each part: the built file, a space, and the source file (decision 154). |
 | `src/spdev/version.txt` | The library's version. It is the one place where the version is set. It starts at 0.1.0, and only the administrator changes it (decision 149). |
 | `src/spdev/README.md` | A short page: what the library is, its authors, its license, and links to this page and to the skill |
-| `src/spdev/tests/` | The library's automated checks and the one stand-in for SharePoint. The app's checks in `tests/` use the same stand-in (decision 153). |
+| `src/spdev/tests/` | The library's automated checks, in the files named `*.test.js`, and the one stand-in for SharePoint, `sharepoint-stand-in.js`. The app's checks in `tests/` use the same stand-in (decision 153). `load-library.js` joins the parts the way the build does and runs the library on a made-up page. `try-on-a-site.js` is the script for the tries on a test site (decision 161). |
 | `dist/SiteAssets/scripts/spdev.js` | The one file the build writes, from checkpoint 1.2 (decision 150). A site owner uploads it with the app's other files. |
 
 `build.ps1` and `build.sh` join the parts into the one file, the same way they
-build the app. They need nothing installed. The file says its version, in a
+build the app: they put the parts inside the frame, at a marker line. They need
+nothing installed. The file says its version, in a
 comment on its first line and as `SPDev.version`. That version is the number in
 `src/spdev/version.txt`. The build reads it and never changes it (decision 149).
 
@@ -184,15 +253,20 @@ use it too (decision 153).
 - A request to another host, or outside the site's `/_api/`, is not sent.
 - A busy answer is waited for, and a request digest that ran out is replaced once.
 - A save with an old row version fails with a message, and replaces nothing.
-- A read with no row limit, the wrong answer shape, or an error page in place of
-  data fails with an error. None of them gives an empty result.
+- A read of every page with no row limit is not sent. The wrong answer shape, or
+  an error page in place of data, fails with an error. None of them gives an
+  empty result.
 - A value such as `O'Brien & Sons` is found by a filter, saved, and read back.
-- A list or column that SharePoint named differently is reported.
+- A list or column that SharePoint named differently is reported. This check
+  comes with the lists and columns part, at checkpoint 2.1.
 - No message holds an account name.
 
-The functions in the skill's reference pages were run against such a stand-in on
-2026-12-11, with 81 checks that passed. They are the code the library starts
-from. They have not run against a real site.
+From the top folder of the repository, run the checks with
+`node --test "src/spdev/tests/*.test.js"`. On 2026-12-11 the four parts of
+checkpoint 1.2 passed 932 checks against the stand-in. GitHub runs the same
+checks for each pull request that changes `src/spdev/`. The stand-in was written
+from the same rules as the library, so the checks cannot show that a rule is
+wrong. The library has not run against a real site.
 
 ### Things to try on the test site
 
@@ -212,6 +286,12 @@ site, and then updates the skill, with the date and what was seen.
 | Whether `eq` in a filter ignores the case of letters | 1.2 |
 | A filter whose value is encoded once with `encodeURIComponent` | 1.2 |
 | A time limit for one request | 1.2 |
+| `contextinfo` from the address of a library, which Microsoft says answers with the nearest site | 1.2 |
+| The address of a person's picture, `/_layouts/15/userphoto.aspx` with the person's account | 1.2 |
+| Whether a delete of a row puts the row in the site's recycle bin (decision 156) | 1.2 |
+| The three checks for a site owner, each on its own | 1.2 |
+| A filter with a date and time that has milliseconds, a filter on a Yes/No column written as 0, and a filter with `null` | 1.2 |
+| What SharePoint answers after the sign-in ended: HTTP 401, a sign-in page, or something else (decision 158) | 1.2, if the administrator can try it, and otherwise 2.4 |
 | Creating each kind of column in two steps, and the internal name of each | 2.1 |
 | A token for Microsoft Graph, and what it may read | 2.2 |
 | Adding a person to a site with the small body form | 2.4 |
@@ -290,12 +370,33 @@ page is waiting for an answer.
 | Permissions are tested by their documented numbers | The level bits from Gluskin and Boa's code, which the skill keeps as an observation |
 | The screens call `TrackMaster.core.request`, which calls the library | The screens call `SPDev.request` themselves |
 
+### Choices of checkpoint 1.2
+
+The developer made these choices while building checkpoint 1.2, because the
+pages did not say. They wait for the administrator's answer. An answer that
+changes one is recorded here and in the code in the same pull request.
+
+| Choice | The other way |
+|---|---|
+| The library has a frame file, `src/spdev/spdev.js`, and the build puts the parts inside it, as it does for the app's entry point. The parts then share private functions, and the page gets one name. | The build writes the frame itself, or each part adds its private functions to the `SPDev` object |
+| The names that were added to the planned ones: `findSite()`, `idOf()`, `listPath()`, `people.pictureAddress()`, and `permissions.kinds` | Keep only the planned names, and leave these to each app |
+| `site()` gives an object with the site address, its path, the address of the site collection, and where the guess that SharePoint confirmed came from | `site()` gives the address as text |
+| A request is allowed over `http` when the page is on the developer's own computer, at `localhost` or `127.0.0.1`, so that the local test page works. Every other address needs `https`. | `https` only, and a local test page that cannot send a request |
+| The time limit of 90 seconds is for each time a request is sent. A request that waits because SharePoint is busy starts a new limit when it is sent again. | One limit for the whole request, waits included |
+| When SharePoint asks for a wait of more than 10 minutes, the request ends with an error that says SharePoint is busy | Wait as long as SharePoint asks |
+| While one request waits because SharePoint is busy, every other request of the page waits too | Only the request that got the busy answer waits |
+| The third check for a site owner says "no" when SharePoint does not let the person read the owners group, because an owner can always read it | Report that as an error |
+| A person's picture is the address of SharePoint's own picture page with the person's email address | Leave the picture out until Microsoft Graph is there, at checkpoint 2.2 |
+| In the app, `TrackMaster.data.rows` takes its conditions as a list of column, comparison, and value, and puts each value into the address itself | A screen writes the text of the filter |
+| In the app, `TrackMaster.data.save` and `add` give no version when SharePoint's answer has none. The screen then reads the row before its next change. A second request for the version could give the version of another person's later save. | Read the version in a second request |
+| When the picture of the signed-in person does not load, the browser writes its own line to the console of that person's browser, and the line has the picture's address, which holds their account. The app cannot stop that line, and it is accepted. | Ask for the picture another way, or show no picture |
+
 ### Conclusion
 
 `spdev.js` puts what four sets of code learned about SharePoint into
-one file with three authors. The administrator confirmed its choices on
-2026-12-11. TrackMaster builds it part by part, starting at checkpoint 1.2, and
-each part is tried on the test site before a screen depends on it. Read the [SharePoint development skill](../skills/sharepoint-development/SKILL.md)
+one file with three authors. The administrator confirmed its first choices on
+2026-12-11. TrackMaster builds it part by part. Checkpoint 1.2 built the first
+four parts, and each part is tried on the test site before a screen depends on it. Read the [SharePoint development skill](../skills/sharepoint-development/SKILL.md)
 for the rules, and the [implementation plan](implementation-plan.md) for the order
 of the work.
 

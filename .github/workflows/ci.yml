@@ -56,6 +56,7 @@ jobs:
       build: ${{ steps.pick.outputs.build }}
       preact: ${{ steps.pick.outputs.preact }}
       browser: ${{ steps.pick.outputs.browser }}
+      library: ${{ steps.pick.outputs.library }}
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,7 +74,7 @@ jobs:
         run: |
           # A run that is not for a pull request checks everything: a run started by hand, and a release.
           if [ "$EVENT_NAME" != "pull_request" ]; then
-            printf '%s=true\n' build preact browser >> "$GITHUB_OUTPUT"
+            printf '%s=true\n' build preact browser library >> "$GITHUB_OUTPUT"
             echo "This run is not for a pull request, so every check runs."
             exit 0
           fi
@@ -89,7 +90,7 @@ jobs:
           # A change to a workflow, or to the settings that every check shares, runs every check.
           shared='^(\.github/workflows/|\.gitattributes$|tests/package(-lock)?\.json$|tests/playwright\.config\.js$|tests/files\.js$)'
           if [ "$(changed "$shared")" = "true" ]; then
-            printf '%s=true\n' build preact browser >> "$GITHUB_OUTPUT"
+            printf '%s=true\n' build preact browser library >> "$GITHUB_OUTPUT"
             echo "A workflow or a shared setting changed, so every check runs."
             exit 0
           fi
@@ -105,12 +106,16 @@ jobs:
           else
             browser=false
           fi
+          # The shared SharePoint library and its own checks, which are in src/spdev/tests/. A change
+          # there also runs the checks of the build and the checks in a browser, by the patterns above.
+          library="$(changed '^src/spdev/')"
           {
             echo "build=$build"
             echo "preact=$preact"
             echo "browser=$browser"
+            echo "library=$library"
           } >> "$GITHUB_OUTPUT"
-          echo "Checks of the build: $build. Checks of the Preact file: $preact. Checks in a browser: $browser."
+          echo "Checks of the build: $build. Checks of the Preact file: $preact. Checks in a browser: $browser. Checks of the shared SharePoint library: $library."
 
   build-linux:
     name: Build with bash and PowerShell 7
@@ -250,11 +255,40 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  library:
+    name: Check the shared SharePoint library
+    needs: changes
+    if: needs.changes.outputs.library == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      # These checks use the test runner that comes with Node.js, so this job installs no package
+      # and keeps no copy of packages for a later run.
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Run the library's own checks
+        run: |
+          # With no check file, the test runner would run nothing and report that every check passed.
+          if ! ls src/spdev/tests/*.test.js > /dev/null 2>&1; then
+            echo "::error::No file named *.test.js is in src/spdev/tests, so the library's checks did not run. Restore the check files, or change the command in this job to match their names."
+            exit 1
+          fi
+          node --test "src/spdev/tests/*.test.js"
+
   all-checks:
     name: All checks
     # Runs even when a job above failed or was skipped, so that one job always reports the result.
     if: always()
-    needs: [changes, build-linux, build-windows, preact, browser]
+    needs: [changes, build-linux, build-windows, preact, browser, library]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -49,6 +49,18 @@ APP_BUILT_FILE='trackmaster.js'
 VERSION_MARKER="var TM_VERSION = '';"
 BUILD_CODE_MARKER="var TM_BUILD = '';"
 PARTS_MARKER='// The build puts the parts of the app here.'
+# The shared SharePoint library, spdev.js. Its parts go inside its frame, src/spdev/spdev.js.
+SPDEV_DIR="$SRC_DIR/spdev"
+SPDEV_VERSION_FILE="$SPDEV_DIR/version.txt"
+SPDEV_BUILD_LIST_FILE="$SPDEV_DIR/build-files.txt"
+SPDEV_FRAME_FILE="$SPDEV_DIR/spdev.js"
+# The one built file that src/spdev/build-files.txt may name.
+SPDEV_BUILT_FILE='spdev.js'
+# The build replaces each of these exact lines in src/spdev/spdev.js. build.ps1 and
+# src/spdev/tests/load-library.js have the same three lines.
+SPDEV_TITLE_MARKER='// spdev.js: the build puts the version of the library on this line.'
+SPDEV_VERSION_MARKER="var SPDEV_VERSION = '';"
+SPDEV_PARTS_MARKER='// The build puts the parts of the library here.'
 # How many characters of the checksum make the build code.
 BUILD_CODE_LENGTH=12
 FILES_WRITTEN=0
@@ -82,6 +94,116 @@ copy_text_file() {
   report_written "$2"
 }
 
+# Stops the build when a file starts with a byte order mark, the three bytes EF BB BF that some editors
+# write before the text. The build would take those bytes as part of the first line, and the message
+# about that line would point at text that looks correct. $1 is the file, and $2 is its name in messages.
+# It uses bash alone, so it starts no other program.
+check_no_byte_order_mark() {
+  local first_bytes=''
+  # With an empty delimiter, read stops only at a zero byte, so a line ending counts as any other byte.
+  # It answers "not finished" for a file of fewer than three bytes, which is not a failure here.
+  IFS= read -r -d '' -n 3 first_bytes < "$1" || true
+  case "$first_bytes" in
+    $'\xEF\xBB\xBF'*) fail "$2 starts with a byte order mark. Save it as UTF-8 without a byte order mark, then run the build again." ;;
+  esac
+}
+
+# Reads the version in a version file: the first line that is not empty and does not start with #.
+# Puts it in version_read. $1 is the file, $2 is its name in messages, and $3 is an example of a version.
+read_version() {
+  check_no_byte_order_mark "$1" "$2"
+  version_read="$(awk '{ gsub(/\r/, ""); sub(/^[ \t]+/, ""); sub(/[ \t]+$/, "") } $0 == "" || /^#/ { next } { print; exit }' "$1")"
+  if ! [[ "$version_read" =~ ^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$ ]]; then
+    fail "$2 must have one version, such as $3, made of letters, digits, periods, hyphens, and plus signs. A version starts with a letter or a digit and has at most 40 characters. Correct that file and run the build again."
+  fi
+}
+
+# Stops the build unless a file has each of three exact lines once, because the build replaces those lines.
+# $1 is the file, $2 is its name in messages, and $3, $4, and $5 are the three lines.
+check_markers() {
+  local marker_file="$1" marker_label="$2" first_count second_count third_count
+  check_no_byte_order_mark "$marker_file" "$marker_label"
+  # Counts the three lines in one pass over the file.
+  read -r first_count second_count third_count < <(
+    awk -v first="$3" -v second="$4" -v third="$5" '
+      { gsub(/\r/, "") }
+      $0 == first { a++ } $0 == second { b++ } $0 == third { c++ }
+      END { print a + 0, b + 0, c + 0 }' "$marker_file")
+  check_marker "$marker_label" "$3" "$first_count"
+  check_marker "$marker_label" "$4" "$second_count"
+  check_marker "$marker_label" "$5" "$third_count"
+}
+
+# Stops the build unless a line was counted once. $1 is the file's name in messages, $2 is the line, and
+# $3 is how many times the file has it.
+check_marker() {
+  [ "$3" = "1" ] || fail "$1 must contain the line \"$2\" exactly once, but it appears $3 times. Keep that one line as it is written, then run the build again."
+}
+
+# Reads a list of the source files that go into one built file. Each line of the list has the built file,
+# a space, and the source file. A line that starts with # is a comment. Puts the source files in
+# listed_files, in the order of the list. $1 is the list, $2 is its name in messages, $3 is the folder of
+# the source files, $4 is that folder's name in messages, $5 is the one built file that the list may name,
+# and $6 is an example of a source file.
+read_build_list() {
+  local list_file="$1" list_label="$2" source_dir="$3" source_label="$4" allowed_built_file="$5" example_part="$6"
+  local list_line built_file part_file extra_word listed_part
+  listed_files=()
+  check_no_byte_order_mark "$list_file" "$list_label"
+  while IFS= read -r list_line || [ -n "$list_line" ]; do
+    read -r built_file part_file extra_word <<< "$list_line" || true
+    [ -n "${built_file:-}" ] || continue
+    case "$built_file" in '#'*) continue ;; esac
+    if [ -z "${part_file:-}" ] || [ -n "${extra_word:-}" ]; then
+      fail "$list_label has a line that is not \"built file, space, source file\": $list_line. Correct that line, then run the build again."
+    fi
+    if [ "$built_file" != "$allowed_built_file" ]; then
+      fail "$list_label names the built file $built_file, and the only built file that this list may name is $allowed_built_file. Correct the line, or add the new built file to both build.sh and build.ps1."
+    fi
+    if ! [[ "$part_file" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ ]] || [[ "$part_file" == *..* ]]; then
+      fail "$list_label names the source file $part_file. A source file is a path inside $source_label/, such as $example_part, with letters, digits, periods, hyphens, and underscores. Correct that line, then run the build again."
+    fi
+    [ -f "$source_dir/$part_file" ] || fail "$source_label/$part_file is listed in $list_label but the file is missing. Restore it from git, or remove its line, then run the build again."
+    [ -s "$source_dir/$part_file" ] || fail "$source_label/$part_file is listed in $list_label but the file is empty. Restore it from git, or remove its line, then run the build again."
+    for listed_part in "${listed_files[@]+"${listed_files[@]}"}"; do
+      [ "$listed_part" != "$part_file" ] || fail "$list_label lists $part_file twice. Remove one of the two lines, then run the build again."
+    done
+    listed_files+=("$part_file")
+  done < <(tr -d '\r' < "$list_file")
+  [ "${#listed_files[@]}" -gt 0 ] || fail "$list_label lists no source file for $allowed_built_file. Add a line such as \"$allowed_built_file $example_part\", then run the build again."
+}
+
+# Prints files joined as they are, with carriage returns removed and one empty line between files. Every
+# line ends in LF, including a last line that has no line ending in its file. build.ps1 joins them the
+# same way. $1 is the folder of the files, and the other values are the files in the order to join them.
+join_parts() {
+  local source_dir="$1" parts_count=0 part_file
+  shift
+  for part_file in "$@"; do
+    [ "$parts_count" -eq 0 ] || echo
+    print_lines_without_cr "$source_dir/$part_file"
+    parts_count=$((parts_count + 1))
+  done
+}
+
+# Writes a built file: a copy of a source file with three of its lines replaced. $1 is the source file,
+# $2 is a file with the joined parts, and $3 is the file to write. The line $4 becomes the line $5, the
+# line $6 becomes the line $7, and the line $8 becomes the lines of the joined parts.
+write_built_file() {
+  tr -d '\r' < "$1" \
+    | awk -v first_marker="$4" -v first_line="$5" -v second_marker="$6" -v second_line="$7" \
+          -v parts_marker="$8" -v parts_file="$2" '
+        $0 == parts_marker {
+          while ((getline parts_line < parts_file) > 0) { print parts_line }
+          next
+        }
+        $0 == first_marker { print first_line; next }
+        $0 == second_marker { print second_line; next }
+        { print }' \
+    > "$3"
+  report_written "$3"
+}
+
 if command -v sha256sum > /dev/null 2>&1; then
   files_sha256() { sha256sum -- "$@"; }
   stdin_sha256() { sha256sum | cut -d ' ' -f 1; }
@@ -97,52 +219,23 @@ if [ "$#" -gt 1 ]; then
   fail "build.sh takes at most one value, the output folder, and it got $#. Run: bash build.sh [output folder]"
 fi
 
-for source_file in app/trackmaster.js app/trackmaster.css app/trackmaster.html.txt app/version.txt app/build-files.txt lib/sha256sums.txt; do
+for source_file in app/trackmaster.js app/trackmaster.css app/trackmaster.html.txt app/version.txt app/build-files.txt lib/sha256sums.txt \
+    spdev/spdev.js spdev/version.txt spdev/build-files.txt; do
   [ -f "$SRC_DIR/$source_file" ] || fail "src/$source_file is missing. Restore it from git and run the build again."
 done
 
-# The version is the first line of version.txt that is not empty and does not start with #.
-app_version="$(awk '{ gsub(/\r/, ""); sub(/^[ \t]+/, ""); sub(/[ \t]+$/, "") } $0 == "" || /^#/ { next } { print; exit }' "$VERSION_FILE")"
-if ! [[ "$app_version" =~ ^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$ ]]; then
-  fail "src/app/version.txt must have one version, such as 2.0-beta1, made of letters, digits, periods, hyphens, and plus signs. Correct that file and run the build again."
-fi
+read_version "$VERSION_FILE" 'src/app/version.txt' '2.0-beta1'
+app_version="$version_read"
+read_version "$SPDEV_VERSION_FILE" 'src/spdev/version.txt' '0.1.0'
+spdev_version="$version_read"
 
-# Counts the three marker lines in one pass over the entry point.
-read -r version_marker_count code_marker_count parts_marker_count < <(
-  awk -v first="$VERSION_MARKER" -v second="$BUILD_CODE_MARKER" -v third="$PARTS_MARKER" '
-    { gsub(/\r/, "") }
-    $0 == first { a++ } $0 == second { b++ } $0 == third { c++ }
-    END { print a + 0, b + 0, c + 0 }' "$ENTRY_FILE")
-check_marker() {
-  [ "$2" = "1" ] || fail "src/app/trackmaster.js must contain the line \"$1\" exactly once, but it appears $2 times. Keep that one line as it is written, then run the build again."
-}
-check_marker "$VERSION_MARKER" "$version_marker_count"
-check_marker "$BUILD_CODE_MARKER" "$code_marker_count"
-check_marker "$PARTS_MARKER" "$parts_marker_count"
+check_markers "$ENTRY_FILE" 'src/app/trackmaster.js' "$VERSION_MARKER" "$BUILD_CODE_MARKER" "$PARTS_MARKER"
+check_markers "$SPDEV_FRAME_FILE" 'src/spdev/spdev.js' "$SPDEV_TITLE_MARKER" "$SPDEV_VERSION_MARKER" "$SPDEV_PARTS_MARKER"
 
-# Each line of build-files.txt has the built file, a space, and the source file. A line that starts with # is a comment.
-part_files=()
-while IFS= read -r list_line || [ -n "$list_line" ]; do
-  read -r built_file part_file extra_word <<< "$list_line" || true
-  [ -n "${built_file:-}" ] || continue
-  case "$built_file" in '#'*) continue ;; esac
-  if [ -z "${part_file:-}" ] || [ -n "${extra_word:-}" ]; then
-    fail "src/app/build-files.txt has a line that is not \"built file, space, source file\": $list_line. Correct that line, then run the build again."
-  fi
-  if [ "$built_file" != "$APP_BUILT_FILE" ]; then
-    fail "src/app/build-files.txt names the built file $built_file, and this build writes only $APP_BUILT_FILE. Correct the line or add the new built file to both build.sh and build.ps1."
-  fi
-  if ! [[ "$part_file" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ ]] || [[ "$part_file" == *..* ]]; then
-    fail "src/app/build-files.txt names the source file $part_file. A source file is a path inside src/app/, such as parts/core.js, with letters, digits, periods, hyphens, and underscores. Correct that line, then run the build again."
-  fi
-  [ -f "$APP_DIR/$part_file" ] || fail "src/app/$part_file is listed in src/app/build-files.txt but the file is missing. Restore it from git, or remove its line, then run the build again."
-  [ -s "$APP_DIR/$part_file" ] || fail "src/app/$part_file is listed in src/app/build-files.txt but the file is empty. Restore it from git, or remove its line, then run the build again."
-  for listed_part in "${part_files[@]+"${part_files[@]}"}"; do
-    [ "$listed_part" != "$part_file" ] || fail "src/app/build-files.txt lists $part_file twice. Remove one of the two lines, then run the build again."
-  done
-  part_files+=("$part_file")
-done < <(tr -d '\r' < "$BUILD_LIST_FILE")
-[ "${#part_files[@]}" -gt 0 ] || fail "src/app/build-files.txt lists no source file for $APP_BUILT_FILE. Add a line such as \"$APP_BUILT_FILE parts/core.js\", then run the build again."
+read_build_list "$BUILD_LIST_FILE" 'src/app/build-files.txt' "$APP_DIR" 'src/app' "$APP_BUILT_FILE" 'parts/core.js'
+part_files=("${listed_files[@]}")
+read_build_list "$SPDEV_BUILD_LIST_FILE" 'src/spdev/build-files.txt' "$SPDEV_DIR" 'src/spdev' "$SPDEV_BUILT_FILE" 'parts/requests.js'
+spdev_part_files=("${listed_files[@]}")
 
 # Only files listed in sha256sums.txt are copied, so an unexpected or changed library never reaches the output.
 library_files=()
@@ -203,19 +296,24 @@ mkdir -p "$SCRIPTS_OUT" "$STYLES_OUT" "$PAGES_OUT"
 
 ### Work Out the Build Code ###
 # The build code is the first characters of the SHA-256 checksum of every file the build reads, in this
-# order, with carriage returns removed: the version, the list of parts, the entry point, each part, the
-# style sheet, the web part's markup, and the checksums of the libraries. It changes whenever any of them
-# changes, and it is never a date, so two builds of the same files give the same code. build.ps1 computes
-# the same value.
+# order, with carriage returns removed: the app's version, its list of parts, its entry point, each of its
+# parts, the style sheet, the web part's markup, and the checksums of the libraries, and then the shared
+# SharePoint library's version, its list of parts, its frame, and each of its parts. It changes whenever
+# any of them changes, and it is never a date, so two builds of the same files give the same code.
+# build.ps1 computes the same value.
 code_files=("$VERSION_FILE" "$BUILD_LIST_FILE" "$ENTRY_FILE")
 for part_file in "${part_files[@]}"; do
   code_files+=("$APP_DIR/$part_file")
 done
 code_files+=("$APP_DIR/trackmaster.css" "$APP_DIR/trackmaster.html.txt" "$CHECKSUM_FILE")
+code_files+=("$SPDEV_VERSION_FILE" "$SPDEV_BUILD_LIST_FILE" "$SPDEV_FRAME_FILE")
+for part_file in "${spdev_part_files[@]}"; do
+  code_files+=("$SPDEV_DIR/$part_file")
+done
 build_code="$(cat -- "${code_files[@]}" | tr -d '\r' | stdin_sha256)"
 build_code="${build_code:0:$BUILD_CODE_LENGTH}"
 
-echo "Building TrackMaster $app_version (build $build_code) into $out_label..."
+echo "Building TrackMaster $app_version (build $build_code) and spdev.js $spdev_version into $out_label..."
 
 ### Copy Libraries ###
 # Libraries are copied byte for byte into the scripts folder, and style sheets into the styles folder.
@@ -250,38 +348,25 @@ done
 [ "${#scripts_copies[@]}" -eq 0 ] || cp -- "${scripts_copies[@]}" "$SCRIPTS_OUT/"
 [ "${#styles_copies[@]}" -eq 0 ] || cp -- "${styles_copies[@]}" "$STYLES_OUT/"
 
-### Build trackmaster.js ###
+### Build spdev.js ###
+# The joined parts of each built file go through one temporary file, which the script removes when it ends.
 parts_lines="$(mktemp)"
 trap 'rm -f "$parts_lines"' EXIT
 
-# Join the parts as they are, with carriage returns removed and one empty line between files. Every line
-# ends in LF, including a last line that has no line ending in its file. build.ps1 joins them the same way.
-parts_count=0
-for part_file in "${part_files[@]}"; do
-  [ "$parts_count" -eq 0 ] || echo
-  print_lines_without_cr "$APP_DIR/$part_file"
-  parts_count=$((parts_count + 1))
-done > "$parts_lines"
+# The first line of the built file says which version of the library it is. build.ps1 and
+# src/spdev/tests/load-library.js write the same line.
+join_parts "$SPDEV_DIR" "${spdev_part_files[@]}" > "$parts_lines"
+write_built_file "$SPDEV_FRAME_FILE" "$parts_lines" "$SCRIPTS_OUT/$SPDEV_BUILT_FILE" \
+  "$SPDEV_TITLE_MARKER" "// spdev.js $spdev_version, the shared SharePoint library of Automators Anonymous. License: GNU GPL v3 or later, in the notice below." \
+  "$SPDEV_VERSION_MARKER" "var SPDEV_VERSION = '$spdev_version';" \
+  "$SPDEV_PARTS_MARKER"
 
-tr -d '\r' < "$ENTRY_FILE" \
-  | awk -v version_marker="$VERSION_MARKER" -v version="$app_version" \
-        -v code_marker="$BUILD_CODE_MARKER" -v code="$build_code" \
-        -v parts_marker="$PARTS_MARKER" -v parts_file="$parts_lines" -v quote="'" '
-      $0 == parts_marker {
-        while ((getline parts_line < parts_file) > 0) { print parts_line }
-        next
-      }
-      $0 == version_marker {
-        print "var TM_VERSION = " quote version quote ";"
-        next
-      }
-      $0 == code_marker {
-        print "var TM_BUILD = " quote code quote ";"
-        next
-      }
-      { print }' \
-  > "$SCRIPTS_OUT/$APP_BUILT_FILE"
-report_written "$SCRIPTS_OUT/$APP_BUILT_FILE"
+### Build trackmaster.js ###
+join_parts "$APP_DIR" "${part_files[@]}" > "$parts_lines"
+write_built_file "$ENTRY_FILE" "$parts_lines" "$SCRIPTS_OUT/$APP_BUILT_FILE" \
+  "$VERSION_MARKER" "var TM_VERSION = '$app_version';" \
+  "$BUILD_CODE_MARKER" "var TM_BUILD = '$build_code';" \
+  "$PARTS_MARKER"
 
 ### Copy App Styles and Markup ###
 copy_text_file "$APP_DIR/trackmaster.css" "$STYLES_OUT/trackmaster.css"

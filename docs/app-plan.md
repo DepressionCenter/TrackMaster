@@ -33,9 +33,9 @@ phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 170 came after it. They confirm the choices that came with decisions 141 to 145 and answer the questions of phase 1. No question is open. See [open questions](#open-questions). |
-| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 171 too. See the [implementation plan](implementation-plan.md). |
-| Code | Phase 1 is in progress on the branch `feature/app-phase-1-shell-and-build`. Checkpoint 1.1 is built. On 2026-12-11 the administrator opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again is still to do. The shared SharePoint library has no code yet. It starts at checkpoint 1.2. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
+| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. No question is open. See [open questions](#open-questions). |
+| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 172 too. See the [implementation plan](implementation-plan.md). |
+| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again is still to do, and it is now one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. Nobody has tried it on a SharePoint site yet. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
 The [implementation plan](implementation-plan.md) says how the work is
 split into branches, commits, and pull requests.
@@ -203,7 +203,7 @@ answer questions that page and this one asked. Decision 138 says where
 the app's icons come from. Decision 139 answers the last open question,
 and decision 140 says where the libraries are credited. Decisions 141 to
 145 came with the choice of Preact for the screens and of a shared
-library for calling SharePoint. Decisions 146 to 171 came after pull
+library for calling SharePoint. Decisions 146 to 172 came after pull
 request 13 was merged. Decisions 146 to 148 confirm the choices that
 came with decisions 141 to 145, and two earlier ones. Decisions 149 to
 155 are about versions, the build, and the test tools. Decisions 156 to
@@ -211,7 +211,8 @@ came with decisions 141 to 145, and two earlier ones. Decisions 149 to
 the tries of checkpoint 1.2. Decisions 165 to 169 are about the shell
 of phase 1, decision 171 is about the license of the shared library,
 and decision 170 is about the files that Git ignores and
-the developer's tools.
+the developer's tools. Decision 172 came when checkpoint 1.1 was
+merged, and it says which branches phase 1 uses.
 
 98. The migration sets every referral to Completed, including the ones
     that are open today, and adds no to-dos for them.
@@ -566,6 +567,13 @@ the developer's tools.
      center's own code in Sitenalyzer, DataLaVista, and
      `create-lists.js`, and that code already has this license. See the
      [shared SharePoint library](sharepoint-library.md#license).
+172. Phase 1 has four branches and four pull requests, in place of the
+     one branch and one pull request of decision 129. Checkpoint 1.1
+     has its own, and so does checkpoint 1.2. Checkpoints 1.3 and 1.4
+     share one. Checkpoint 1.5 has its own. Each branch starts from the
+     newest `main`, after the administrator merged the pull request
+     before it. The administrator can then merge a checkpoint as soon
+     as it has been tried.
 
 ### Findings that change the request
 
@@ -3118,7 +3126,8 @@ writing them down. The administrator confirmed all of them on
 Decision 148 confirms two earlier choices, about the current team and
 about the Failed status and the Result column of
 `tmAutomationRequests`. Decisions 149 to 171 answer the questions that
-came up when phase 1 started.
+came up when phase 1 started, and decision 172 says which branches
+phase 1 uses.
 
 ### Conclusion
 
@@ -3128,12 +3137,12 @@ formatting are checked against the new lists, and no field is missing.
 The screens are built with Preact, and the app calls SharePoint through
 a shared library that this project builds. The administrator confirmed
 the choices that came with Preact and the library (decisions 146 and
-147), and no question is open. Phase 1 is in progress on the branch
-`feature/app-phase-1-shell-and-build`. Checkpoint 1.1 is built, with
-the build scripts, the Preact file, the entry point, and the style
-sheet in direction A. The next step is for the administrator to try it
-on the test site. Checkpoint 1.2 then starts the shared SharePoint
-library. The administrator can also run the updated `create-lists.js`
+147), and no question is open. Phase 1 is in progress. Checkpoint 1.1
+is merged, with the build scripts, the Preact file, the entry point,
+and the style sheet in direction A. Checkpoint 1.2 is built on its own
+branch, with the first parts of the shared SharePoint library. The
+next step is for the administrator to try it on the test site. The
+administrator can also run the updated `create-lists.js`
 on the test site. Read the implementation plan next.
 
 ### Additional resources

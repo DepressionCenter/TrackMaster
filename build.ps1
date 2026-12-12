@@ -54,6 +54,18 @@ $AppBuiltFile = 'trackmaster.js'
 $VersionMarker = "var TM_VERSION = '';"
 $BuildCodeMarker = "var TM_BUILD = '';"
 $PartsMarker = '// The build puts the parts of the app here.'
+# The shared SharePoint library, spdev.js. Its parts go inside its frame, src/spdev/spdev.js.
+$SpdevDir = Join-Path $SrcDir 'spdev'
+$SpdevVersionFile = Join-Path $SpdevDir 'version.txt'
+$SpdevBuildListFile = Join-Path $SpdevDir 'build-files.txt'
+$SpdevFrameFile = Join-Path $SpdevDir 'spdev.js'
+# The one built file that src/spdev/build-files.txt may name.
+$SpdevBuiltFile = 'spdev.js'
+# The build replaces each of these exact lines in src/spdev/spdev.js. build.sh and
+# src/spdev/tests/load-library.js have the same three lines.
+$SpdevTitleMarker = '// spdev.js: the build puts the version of the library on this line.'
+$SpdevVersionMarker = "var SPDEV_VERSION = '';"
+$SpdevPartsMarker = '// The build puts the parts of the library here.'
 # How many characters of the checksum make the build code.
 $BuildCodeLength = 12
 # Files are read and written through this encoding, in which every byte is one character. A file's bytes
@@ -62,9 +74,29 @@ $Bytewise = [System.Text.Encoding]::GetEncoding(28591)
 $script:FilesWritten = 0
 $script:OutDir = ''
 
+# Prints a message on the error output and stops the build with exit code 1. In $Message every character
+# is one byte, as in the text that Read-TextWithoutCr returns, so a name that came from a file is printed
+# with the bytes it has in that file. build.sh prints the same bytes. A text that PowerShell itself made,
+# such as a folder from the command line, goes through ConvertTo-BytewiseText before it goes into a message.
 function Stop-Build([string]$Message) {
-    [Console]::Error.WriteLine("Build failed: $Message")
+    $messageBytes = $Bytewise.GetBytes("Build failed: $Message" + [Environment]::NewLine)
+    if ([Console]::IsErrorRedirected) {
+        # A file or another program gets the bytes as they are. The console's own writer would change
+        # every character that is not ASCII to the code page of the console.
+        $errorOutput = [Console]::OpenStandardError()
+        $errorOutput.Write($messageBytes, 0, $messageBytes.Length)
+        $errorOutput.Flush()
+    } else {
+        # A console window shows characters, so it gets the bytes read as UTF-8.
+        [Console]::Error.Write([System.Text.Encoding]::UTF8.GetString($messageBytes))
+    }
     exit 1
+}
+
+# Returns a text that PowerShell itself made, such as the name of a folder, in the form that Stop-Build
+# takes: every byte of the text in UTF-8 becomes one character.
+function ConvertTo-BytewiseText([string]$Text) {
+    return $Bytewise.GetString([System.Text.Encoding]::UTF8.GetBytes($Text))
 }
 
 # Prints a file's path inside the output folder and counts it.
@@ -140,64 +172,144 @@ function Test-EndsWith([string]$Text, [string]$End) {
     return $Text.EndsWith($End, [System.StringComparison]::Ordinal)
 }
 
+# Stops the build when a file starts with a byte order mark, the three bytes EF BB BF that some editors
+# write before the text. The build would take those bytes as part of the first line, and the message
+# about that line would point at text that looks correct. $Label is the file's name in messages.
+function Assert-NoByteOrderMark([string]$Path, [string]$Label) {
+    $firstBytes = New-Object byte[] 3
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+        $bytesRead = $stream.Read($firstBytes, 0, 3)
+    } finally {
+        $stream.Dispose()
+    }
+    if ($bytesRead -eq 3 -and $firstBytes[0] -eq 0xEF -and $firstBytes[1] -eq 0xBB -and $firstBytes[2] -eq 0xBF) {
+        Stop-Build "$Label starts with a byte order mark. Save it as UTF-8 without a byte order mark, then run the build again."
+    }
+}
+
+# Reads the version in a version file: the first line that is not empty and does not start with #.
+# $Label is the file's name in messages, and $Example is an example of a version.
+function Read-Version([string]$Path, [string]$Label, [string]$Example) {
+    Assert-NoByteOrderMark $Path $Label
+    $version = ''
+    foreach ($versionLine in (Read-TextLines $Path)) {
+        $trimmedVersion = Get-TrimmedLine $versionLine
+        if ($trimmedVersion.Length -eq 0 -or (Test-StartsWith $trimmedVersion '#')) { continue }
+        $version = $trimmedVersion
+        break
+    }
+    if ($version -cnotmatch '^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$') {
+        Stop-Build "$Label must have one version, such as $Example, made of letters, digits, periods, hyphens, and plus signs. A version starts with a letter or a digit and has at most 40 characters. Correct that file and run the build again."
+    }
+    return $version
+}
+
+# Stops the build unless the lines of a file have each of three exact lines once, because the build
+# replaces those lines. $Label is the file's name in messages.
+function Assert-MarkerLines([string[]]$Lines, [string]$Label, [string[]]$Markers) {
+    foreach ($marker in $Markers) {
+        $markerCount = @($Lines | Where-Object { Test-SameText $_ $marker }).Count
+        if ($markerCount -ne 1) {
+            Stop-Build "$Label must contain the line `"$marker`" exactly once, but it appears $markerCount times. Keep that one line as it is written, then run the build again."
+        }
+    }
+}
+
+# Reads a list of the source files that go into one built file, and returns the source files in the order
+# of the list. Each line of the list has the built file, a space, and the source file. A line that starts
+# with # is a comment. $ListLabel is the list's name in messages, $SourceDir is the folder of the source
+# files, $SourceLabel is that folder's name in messages, $AllowedBuiltFile is the one built file that the
+# list may name, and $ExamplePart is an example of a source file.
+function Read-BuildList([string]$ListFile, [string]$ListLabel, [string]$SourceDir, [string]$SourceLabel,
+    [string]$AllowedBuiltFile, [string]$ExamplePart) {
+    $listedFiles = New-Object System.Collections.Generic.List[string]
+    Assert-NoByteOrderMark $ListFile $ListLabel
+    foreach ($listLine in (Read-TextLines $ListFile)) {
+        $trimmedLine = Get-TrimmedLine $listLine
+        if ($trimmedLine.Length -eq 0 -or (Test-StartsWith $trimmedLine '#')) { continue }
+        $words = @($trimmedLine -split '[ \t]+')
+        if ($words.Count -ne 2) {
+            Stop-Build "$ListLabel has a line that is not `"built file, space, source file`": $listLine. Correct that line, then run the build again."
+        }
+        $builtFile = $words[0]
+        $partFile = $words[1]
+        if (-not (Test-SameText $builtFile $AllowedBuiltFile)) {
+            Stop-Build "$ListLabel names the built file $builtFile, and the only built file that this list may name is $AllowedBuiltFile. Correct the line, or add the new built file to both build.sh and build.ps1."
+        }
+        if ($partFile -cnotmatch '^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$' -or $partFile.Contains('..')) {
+            Stop-Build "$ListLabel names the source file $partFile. A source file is a path inside $SourceLabel/, such as $ExamplePart, with letters, digits, periods, hyphens, and underscores. Correct that line, then run the build again."
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $SourceDir $partFile) -PathType Leaf)) {
+            Stop-Build "$SourceLabel/$partFile is listed in $ListLabel but the file is missing. Restore it from git, or remove its line, then run the build again."
+        }
+        if ((Get-Item -LiteralPath (Join-Path $SourceDir $partFile)).Length -eq 0) {
+            Stop-Build "$SourceLabel/$partFile is listed in $ListLabel but the file is empty. Restore it from git, or remove its line, then run the build again."
+        }
+        if ($listedFiles.Contains($partFile)) {
+            Stop-Build "$ListLabel lists $partFile twice. Remove one of the two lines, then run the build again."
+        }
+        $listedFiles.Add($partFile)
+    }
+    if ($listedFiles.Count -eq 0) {
+        Stop-Build "$ListLabel lists no source file for $AllowedBuiltFile. Add a line such as `"$AllowedBuiltFile $ExamplePart`", then run the build again."
+    }
+    # The comma keeps a list of one file a list.
+    return ,$listedFiles.ToArray()
+}
+
+# Returns the lines of files joined as they are, with carriage returns removed and one empty line between
+# files. Every line ends in LF when it is written, including a last line that has no line ending in its
+# file. build.sh joins them the same way. $PartFiles are the files in $SourceDir, in the order to join them.
+function Join-Parts([string]$SourceDir, [string[]]$PartFiles) {
+    $joinedLines = New-Object System.Collections.Generic.List[string]
+    for ($i = 0; $i -lt $PartFiles.Count; $i++) {
+        if ($i -gt 0) { $joinedLines.Add('') }
+        foreach ($partLine in (Read-TextLines (Join-Path $SourceDir $PartFiles[$i]))) { $joinedLines.Add($partLine) }
+    }
+    return ,$joinedLines.ToArray()
+}
+
+# Writes a built file: the lines of a source file with three of them replaced. The line $FirstMarker
+# becomes $FirstLine, the line $SecondMarker becomes $SecondLine, and the line $PartsMarker becomes the
+# lines of the joined parts.
+function Write-BuiltFile([string[]]$SourceLines, [string[]]$PartsLines, [string]$Destination,
+    [string]$FirstMarker, [string]$FirstLine, [string]$SecondMarker, [string]$SecondLine, [string]$PartsMarker) {
+    $builtLines = New-Object System.Collections.Generic.List[string]
+    foreach ($line in $SourceLines) {
+        if (Test-SameText $line $PartsMarker) {
+            foreach ($partLine in $PartsLines) { $builtLines.Add($partLine) }
+        } elseif (Test-SameText $line $FirstMarker) {
+            $builtLines.Add($FirstLine)
+        } elseif (Test-SameText $line $SecondMarker) {
+            $builtLines.Add($SecondLine)
+        } else {
+            $builtLines.Add($line)
+        }
+    }
+    Write-TextLines $Destination $builtLines.ToArray()
+}
+
 ### Validate Inputs ###
-foreach ($sourceFile in @('app/trackmaster.js', 'app/trackmaster.css', 'app/trackmaster.html.txt', 'app/version.txt', 'app/build-files.txt', 'lib/sha256sums.txt')) {
+foreach ($sourceFile in @('app/trackmaster.js', 'app/trackmaster.css', 'app/trackmaster.html.txt', 'app/version.txt', 'app/build-files.txt', 'lib/sha256sums.txt',
+        'spdev/spdev.js', 'spdev/version.txt', 'spdev/build-files.txt')) {
     if (-not (Test-Path -LiteralPath (Join-Path $SrcDir $sourceFile) -PathType Leaf)) {
         Stop-Build "src/$sourceFile is missing. Restore it from git and run the build again."
     }
 }
 
-# The version is the first line of version.txt that is not empty and does not start with #.
-$appVersion = ''
-foreach ($versionLine in (Read-TextLines $VersionFile)) {
-    $trimmedVersion = Get-TrimmedLine $versionLine
-    if ($trimmedVersion.Length -eq 0 -or (Test-StartsWith $trimmedVersion '#')) { continue }
-    $appVersion = $trimmedVersion
-    break
-}
-if ($appVersion -cnotmatch '^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$') {
-    Stop-Build 'src/app/version.txt must have one version, such as 2.0-beta1, made of letters, digits, periods, hyphens, and plus signs. Correct that file and run the build again.'
-}
+$appVersion = Read-Version $VersionFile 'src/app/version.txt' '2.0-beta1'
+$spdevVersion = Read-Version $SpdevVersionFile 'src/spdev/version.txt' '0.1.0'
 
-$entryLines = Read-TextLines $EntryFile
-foreach ($marker in @($VersionMarker, $BuildCodeMarker, $PartsMarker)) {
-    $markerCount = @($entryLines | Where-Object { Test-SameText $_ $marker }).Count
-    if ($markerCount -ne 1) {
-        Stop-Build "src/app/trackmaster.js must contain the line `"$marker`" exactly once, but it appears $markerCount times. Keep that one line as it is written, then run the build again."
-    }
-}
+Assert-NoByteOrderMark $EntryFile 'src/app/trackmaster.js'
+[string[]]$entryLines = Read-TextLines $EntryFile
+Assert-MarkerLines $entryLines 'src/app/trackmaster.js' @($VersionMarker, $BuildCodeMarker, $PartsMarker)
+Assert-NoByteOrderMark $SpdevFrameFile 'src/spdev/spdev.js'
+[string[]]$spdevFrameLines = Read-TextLines $SpdevFrameFile
+Assert-MarkerLines $spdevFrameLines 'src/spdev/spdev.js' @($SpdevTitleMarker, $SpdevVersionMarker, $SpdevPartsMarker)
 
-# Each line of build-files.txt has the built file, a space, and the source file. A line that starts with # is a comment.
-$partFiles = New-Object System.Collections.Generic.List[string]
-foreach ($listLine in (Read-TextLines $BuildListFile)) {
-    $trimmedLine = Get-TrimmedLine $listLine
-    if ($trimmedLine.Length -eq 0 -or (Test-StartsWith $trimmedLine '#')) { continue }
-    $words = @($trimmedLine -split '[ \t]+')
-    if ($words.Count -ne 2) {
-        Stop-Build "src/app/build-files.txt has a line that is not `"built file, space, source file`": $listLine. Correct that line, then run the build again."
-    }
-    $builtFile = $words[0]
-    $partFile = $words[1]
-    if (-not (Test-SameText $builtFile $AppBuiltFile)) {
-        Stop-Build "src/app/build-files.txt names the built file $builtFile, and this build writes only $AppBuiltFile. Correct the line or add the new built file to both build.sh and build.ps1."
-    }
-    if ($partFile -cnotmatch '^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$' -or $partFile.Contains('..')) {
-        Stop-Build "src/app/build-files.txt names the source file $partFile. A source file is a path inside src/app/, such as parts/core.js, with letters, digits, periods, hyphens, and underscores. Correct that line, then run the build again."
-    }
-    if (-not (Test-Path -LiteralPath (Join-Path $AppDir $partFile) -PathType Leaf)) {
-        Stop-Build "src/app/$partFile is listed in src/app/build-files.txt but the file is missing. Restore it from git, or remove its line, then run the build again."
-    }
-    if ((Get-Item -LiteralPath (Join-Path $AppDir $partFile)).Length -eq 0) {
-        Stop-Build "src/app/$partFile is listed in src/app/build-files.txt but the file is empty. Restore it from git, or remove its line, then run the build again."
-    }
-    if ($partFiles.Contains($partFile)) {
-        Stop-Build "src/app/build-files.txt lists $partFile twice. Remove one of the two lines, then run the build again."
-    }
-    $partFiles.Add($partFile)
-}
-if ($partFiles.Count -eq 0) {
-    Stop-Build "src/app/build-files.txt lists no source file for $AppBuiltFile. Add a line such as `"$AppBuiltFile parts/core.js`", then run the build again."
-}
+[string[]]$partFiles = Read-BuildList $BuildListFile 'src/app/build-files.txt' $AppDir 'src/app' $AppBuiltFile 'parts/core.js'
+[string[]]$spdevPartFiles = Read-BuildList $SpdevBuildListFile 'src/spdev/build-files.txt' $SpdevDir 'src/spdev' $SpdevBuiltFile 'parts/requests.js'
 
 # Only files listed in sha256sums.txt are copied, so an unexpected or changed library never reaches the output.
 $libraryFiles = New-Object System.Collections.Generic.List[string]
@@ -233,7 +345,7 @@ foreach ($foundItem in @(Get-ChildItem -LiteralPath $LibDir -Force | Sort-Object
     $foundName = $foundItem.Name
     if ((Test-StartsWith $foundName '.') -or (Test-SameText $foundName 'sha256sums.txt')) { continue }
     if (-not $libraryFiles.Contains($foundName)) {
-        Stop-Build "src/lib/$foundName is not listed in src/lib/sha256sums.txt. Add its checksum to that file, or remove the file, then run the build again."
+        Stop-Build "src/lib/$(ConvertTo-BytewiseText $foundName) is not listed in src/lib/sha256sums.txt. Add its checksum to that file, or remove the file, then run the build again."
     }
 }
 
@@ -244,7 +356,7 @@ if ($OutputFolder.Length -gt 0) {
     if (Test-Path -LiteralPath $requestedFolder) {
         $isFolder = Test-Path -LiteralPath $requestedFolder -PathType Container
         if (-not $isFolder -or @(Get-ChildItem -LiteralPath $requestedFolder -Force).Count -gt 0) {
-            Stop-Build "the output folder $OutputFolder is a file, or it already has files in it. Give a folder that is empty or does not exist yet."
+            Stop-Build "the output folder $(ConvertTo-BytewiseText $OutputFolder) is a file, or it already has files in it. Give a folder that is empty or does not exist yet."
         }
     }
     New-Item -ItemType Directory -Path $requestedFolder -Force | Out-Null
@@ -265,10 +377,11 @@ foreach ($folder in @($ScriptsOut, $StylesOut, $PagesOut)) {
 
 ### Work Out the Build Code ###
 # The build code is the first characters of the SHA-256 checksum of every file the build reads, in this
-# order, with carriage returns removed: the version, the list of parts, the entry point, each part, the
-# style sheet, the web part's markup, and the checksums of the libraries. It changes whenever any of them
-# changes, and it is never a date, so two builds of the same files give the same code. build.sh computes
-# the same value.
+# order, with carriage returns removed: the app's version, its list of parts, its entry point, each of its
+# parts, the style sheet, the web part's markup, and the checksums of the libraries, and then the shared
+# SharePoint library's version, its list of parts, its frame, and each of its parts. It changes whenever
+# any of them changes, and it is never a date, so two builds of the same files give the same code.
+# build.sh computes the same value.
 $codeFiles = New-Object System.Collections.Generic.List[string]
 $codeFiles.Add($VersionFile)
 $codeFiles.Add($BuildListFile)
@@ -277,11 +390,15 @@ foreach ($partFile in $partFiles) { $codeFiles.Add((Join-Path $AppDir $partFile)
 $codeFiles.Add((Join-Path $AppDir 'trackmaster.css'))
 $codeFiles.Add((Join-Path $AppDir 'trackmaster.html.txt'))
 $codeFiles.Add($ChecksumFile)
+$codeFiles.Add($SpdevVersionFile)
+$codeFiles.Add($SpdevBuildListFile)
+$codeFiles.Add($SpdevFrameFile)
+foreach ($partFile in $spdevPartFiles) { $codeFiles.Add((Join-Path $SpdevDir $partFile)) }
 $codeText = New-Object System.Text.StringBuilder
 foreach ($codeFile in $codeFiles) { [void]$codeText.Append((Read-TextWithoutCr $codeFile)) }
 $buildCode = (Get-Sha256 ($Bytewise.GetBytes($codeText.ToString()))).Substring(0, $BuildCodeLength)
 
-Write-Host "Building TrackMaster $appVersion (build $buildCode) into $outLabel..."
+Write-Host "Building TrackMaster $appVersion (build $buildCode) and spdev.js $spdevVersion into $outLabel..."
 
 ### Copy Libraries ###
 # Libraries are copied byte for byte into the scripts folder, and style sheets into the styles folder.
@@ -305,28 +422,35 @@ foreach ($libraryName in $libraryFiles) {
     }
 }
 
-### Build trackmaster.js ###
-# Join the parts as they are, with carriage returns removed and one empty line between files. Every line
-# ends in LF, including a last line that has no line ending in its file. build.sh joins them the same way.
-$partsLines = New-Object System.Collections.Generic.List[string]
-for ($i = 0; $i -lt $partFiles.Count; $i++) {
-    if ($i -gt 0) { $partsLines.Add('') }
-    foreach ($partLine in (Read-TextLines (Join-Path $AppDir $partFiles[$i]))) { $partsLines.Add($partLine) }
+### Build spdev.js ###
+# The first line of the built file says which version of the library it is. build.sh and
+# src/spdev/tests/load-library.js write the same line.
+[string[]]$spdevPartsLines = Join-Parts $SpdevDir $spdevPartFiles
+$builtLibrary = @{
+    SourceLines  = $spdevFrameLines
+    PartsLines   = $spdevPartsLines
+    Destination  = Join-Path $ScriptsOut $SpdevBuiltFile
+    FirstMarker  = $SpdevTitleMarker
+    FirstLine    = "// spdev.js $spdevVersion, the shared SharePoint library of Automators Anonymous. License: GNU GPL v3 or later, in the notice below."
+    SecondMarker = $SpdevVersionMarker
+    SecondLine   = "var SPDEV_VERSION = '$spdevVersion';"
+    PartsMarker  = $SpdevPartsMarker
 }
+Write-BuiltFile @builtLibrary
 
-$builtApp = New-Object System.Collections.Generic.List[string]
-foreach ($line in $entryLines) {
-    if (Test-SameText $line $PartsMarker) {
-        foreach ($partLine in $partsLines) { $builtApp.Add($partLine) }
-    } elseif (Test-SameText $line $VersionMarker) {
-        $builtApp.Add("var TM_VERSION = '$appVersion';")
-    } elseif (Test-SameText $line $BuildCodeMarker) {
-        $builtApp.Add("var TM_BUILD = '$buildCode';")
-    } else {
-        $builtApp.Add($line)
-    }
+### Build trackmaster.js ###
+[string[]]$partsLines = Join-Parts $AppDir $partFiles
+$builtApp = @{
+    SourceLines  = $entryLines
+    PartsLines   = $partsLines
+    Destination  = Join-Path $ScriptsOut $AppBuiltFile
+    FirstMarker  = $VersionMarker
+    FirstLine    = "var TM_VERSION = '$appVersion';"
+    SecondMarker = $BuildCodeMarker
+    SecondLine   = "var TM_BUILD = '$buildCode';"
+    PartsMarker  = $PartsMarker
 }
-Write-TextLines (Join-Path $ScriptsOut $AppBuiltFile) $builtApp.ToArray()
+Write-BuiltFile @builtApp
 
 ### Copy App Styles and Markup ###
 Copy-TextFile (Join-Path $AppDir 'trackmaster.css') (Join-Path $StylesOut 'trackmaster.css')

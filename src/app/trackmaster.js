@@ -5,8 +5,9 @@ Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
 Last Modified: 2026-12-11
 Summary: The entry point of the TrackMaster app. The Modern Script Editor web part loads this one file.
-         It finds its own folder in the site's Site Assets library, adds the style sheet, loads Preact,
-         and then starts the app. It loads each other library the first time a screen needs it.
+         It finds its own folder in the site's Site Assets library, adds the style sheet, loads Preact
+         and spdev.js, the shared SharePoint library, and then starts the app. It loads each other
+         library the first time a screen needs it.
          The build puts the files from src/app/parts/ inside this file and writes the result to
          dist/SiteAssets/scripts/trackmaster.js.
 Notes: See README file for documentation and full license information.
@@ -61,8 +62,9 @@ var TM_MOUNT_CHECK_MS = 100;
 // The app's own style sheet, in the styles folder next to the scripts folder.
 var TM_STYLE_FILE = 'trackmaster.css';
 
-// The files the app loads before it starts, in this order.
-var TM_START_FILES = ['preact.min.js'];
+// The files the app loads before it starts, in this order: Preact, which draws the screens, and
+// spdev.js, the shared SharePoint library, which sends every request to SharePoint.
+var TM_START_FILES = ['preact.min.js', 'spdev.js'];
 
 // Every file that TrackMaster.loadFile may load. A name that is not in this table is refused,
 // so no screen can load a script from another address.
@@ -77,6 +79,10 @@ var TM_FILES = {
         name: 'preact',
         alsoAdds: ['preactHooks'],
         isUsable: function (lib) { return !!lib && typeof lib.h === 'function' && typeof lib.render === 'function'; }
+    },
+    'spdev.js': {
+        name: 'SPDev',
+        isUsable: function (lib) { return !!lib && typeof lib.start === 'function' && typeof lib.request === 'function'; }
     },
     'xlsx.full.min.js': {
         name: 'XLSX',
@@ -119,6 +125,7 @@ var TrackMaster = {
     loadFile: loadFile,
     start: start,
     core: {},
+    data: {},
     ui: {}
 };
 window.TrackMaster = TrackMaster;
@@ -157,7 +164,7 @@ function startupError(consoleMessage, userMessage) {
 function missingFileMessage(fileName, folderName) {
     return 'TrackMaster could not load ' + fileName + ' from the ' + folderName + ' folder of this site\'s ' +
         'Site Assets library. The file may be missing, or you may not have permission to read it. ' +
-        'Ask a site owner to check both, then refresh this page.';
+        'Ask a site owner to check both, then reload this page.';
 }
 
 // Returns the address of a file in a folder, with ?v= and the build code when this file has one.
@@ -280,7 +287,7 @@ function loadScript(fileName, file) {
             }
             reject(startupError(address + ' loaded, but ' + (missingName || file.name) + ' is missing or incomplete',
                 'TrackMaster loaded ' + fileName + ', but another script on this page kept it from starting. ' +
-                'Ask a site owner to remove any other code from this page\'s web parts, then refresh the page.'));
+                'Ask a site owner to remove any other code from this page\'s web parts, then reload the page.'));
         });
         script.addEventListener('error', function () {
             restore();
@@ -295,7 +302,8 @@ function loadScript(fileName, file) {
  * the first time it needs a library, such as TrackMaster.loadFile('xlsx.full.min.js').
  * A style sheet that the library needs is loaded with it.
  * @param {string} fileName The name of a file in the scripts folder. Only the files in the
- *     app's own table of files are allowed: preact.min.js, xlsx.full.min.js, and tabulator.min.js.
+ *     app's own table of files are allowed: preact.min.js, spdev.js, xlsx.full.min.js, and
+ *     tabulator.min.js. The app has already loaded the first two when a screen runs.
  * @returns {Promise<Object|Function>} The library the file adds to the page, such as XLSX.
  * @throws {Error} The promise is rejected with an Error when the name is not in the table, or
  *     when the file does not load. Its userMessage says which file and folder, and what to do
@@ -305,7 +313,7 @@ function loadFile(fileName) {
     var name = String(fileName);
     if (!Object.prototype.hasOwnProperty.call(TM_FILES, name)) {
         return Promise.reject(startupError('TrackMaster.loadFile was asked for a file that is not in its table of files',
-            'TrackMaster does not have the file this screen asked for. Refresh this page. ' +
+            'TrackMaster does not have the file this screen asked for. Reload this page. ' +
             'If this message shows again, tell the person who looks after TrackMaster.'));
     }
     if (fileLoads[name]) { return fileLoads[name]; }
@@ -343,7 +351,7 @@ function loadFile(fileName) {
 // ### The Parts of the App ###
 
 // Runs the parts of the app. The entry point calls this once, after the files in TM_START_FILES
-// have loaded, so a part can use preact, preactHooks, and TrackMaster as soon as it runs.
+// have loaded, so a part can use preact, preactHooks, SPDev, and TrackMaster as soon as it runs.
 // The build puts the files that src/app/build-files.txt lists for trackmaster.js in place of the
 // next line, in the order of that list, so keep it exactly as written.
 function runParts() {
@@ -410,7 +418,7 @@ function startInMount(mount) {
             throw startupError('This copy of trackmaster.js has no parts in it',
                 'This copy of trackmaster.js does not include the app. Ask a site owner to copy trackmaster.js ' +
                 'from dist/SiteAssets/scripts into the scripts folder of this site\'s Site Assets library, ' +
-                'then refresh this page.');
+                'then reload this page.');
         }
         // The web part wrote a new <div>, so the app leaves the earlier one before it shows in this one.
         if (shownIn && shownIn !== mount) { window.preact.render(null, shownIn); }
@@ -423,7 +431,7 @@ function startInMount(mount) {
         // The start for the <div> that is on the page now shows the same problem there.
         if (!isCurrentMount(mount)) { return; }
         showStartupError(mount, (error && error.userMessage) ||
-            'TrackMaster could not start. Refresh this page. If this message shows again, ' +
+            'TrackMaster could not start. Reload this page. If this message shows again, ' +
             'tell the person who looks after TrackMaster, and mention the errors in the browser console.');
     });
 }

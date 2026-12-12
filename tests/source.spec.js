@@ -5,8 +5,9 @@ Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
 Last Modified: 2026-12-11
 Summary: Checks of the app's source files. They have nothing that SharePoint blocks or that the project
-         rules forbid, they send no request outside the shared SharePoint library, they name no tenant
-         and no site, they have no icon file, and each one starts with the file header.
+         rules forbid, they send no request outside the shared SharePoint library, only one part of
+         the app calls that library, they name no tenant and no site, they have no icon file, and each
+         one starts with the file header.
 Notes: See README file for documentation and full license information.
 
 Copyright © 2026 The Regents of the University of Michigan
@@ -46,6 +47,8 @@ test.describe('The app\'s source', function () {
     ];
     // The one file that may add a script element to the page. It loads only the files in its own table.
     const ENTRY_POINT = 'src/app/trackmaster.js';
+    // The one part of the app that may call the shared SharePoint library.
+    const CORE_PART = 'src/app/parts/core.js';
 
     test('has nothing that SharePoint blocks or the project rules forbid', function () {
         const files = sourceFiles();
@@ -77,6 +80,24 @@ test.describe('The app\'s source', function () {
             return file.name.indexOf('src/app/') === 0 && /\bfetch\b|XMLHttpRequest|sendBeacon|WebSocket|EventSource/.test(file.text);
         }).map(function (file) { return file.name; });
         expect(callers).toEqual([]);
+    });
+
+    test('calls the shared SharePoint library only in core.js', function () {
+        const appFiles = sourceFiles().filter(function (file) { return file.name.indexOf('src/app/') === 0; });
+        expect(appFiles.length).toBeGreaterThan(3);
+        // The entry point names the library in its table of files, so that it can load it. No
+        // other file of the app names it, in a comment either, besides core.js.
+        const mentions = appFiles.filter(function (file) { return /\bSPDev\b/.test(file.text); })
+            .map(function (file) { return file.name; }).sort();
+        expect(mentions).toEqual([CORE_PART, ENTRY_POINT]);
+        // Only core.js uses a function of the library. Every screen and every other part calls
+        // TrackMaster.core, which gives a failed request its message and its console line.
+        const callers = appFiles.filter(function (file) { return /\bSPDev\s*[.\[]/.test(file.text); })
+            .map(function (file) { return file.name; });
+        expect(callers).toEqual([CORE_PART]);
+        // The library is started in one place, so the site is found once.
+        const starts = appFiles.find(function (file) { return file.name === CORE_PART; }).text.match(/\bSPDev\.start\(/g);
+        expect(starts).toHaveLength(1);
     });
 
     test('names no tenant and has no icon file', function () {

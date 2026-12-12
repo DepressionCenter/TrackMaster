@@ -80,6 +80,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-lead { margin-top: 0.125rem; color: var(--tm-muted); max-width: 44rem; }
 #trackmaster-app .tm-hint { margin-top: 0.25rem; font-size: 0.875rem; color: var(--tm-muted); }
 
+/* --- The signed-in person --- */
+/* The picture keeps its size, and a long name wraps inside the space that is left. */
+#trackmaster-app .tm-person { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+#trackmaster-app .tm-person-picture {
+    flex: 0 0 auto; width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; background: var(--tm-tint);
+}
+#trackmaster-app .tm-person-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+
 /* --- Buttons --- */
 #trackmaster-app .tm-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.5rem; padding: 0.375rem 0.875rem;
@@ -92,12 +100,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-btn-small { min-height: 2rem; padding: 0.1875rem 0.625rem; font-size: 0.875rem; }
 
 /* --- Messages inside a screen --- */
-/* Each kind of message also starts with a word or an icon, so the color is never the only sign. */
+/* Each kind of message has its own border and background, and its text says what happened, so the
+   color is never the only sign. The width has a limit, so a line stays short enough to read. */
 #trackmaster-app .tm-callout {
     display: flex; align-items: flex-start; gap: 0.625rem; padding: 0.625rem 0.875rem; background: var(--tm-tint);
+    max-width: 44rem;
     border: 1px solid var(--tm-field); border-left-width: 4px; border-radius: var(--tm-radius);
 }
-#trackmaster-app .tm-callout-text { flex: 1 1 auto; min-width: 0; }
+#trackmaster-app .tm-callout-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 #trackmaster-app .tm-callout-warn { background: var(--tm-warn-bg); border-color: var(--tm-warn); color: var(--tm-warn); }
 #trackmaster-app .tm-callout-red { background: var(--tm-red-bg); border-color: var(--tm-red); color: var(--tm-red); }
 

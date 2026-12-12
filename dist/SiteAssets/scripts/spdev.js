@@ -1,0 +1,1143 @@
+// spdev.js 0.1.0, the shared SharePoint library of Automators Anonymous. License: GNU GPL v3 or later, in the notice below.
+/*
+This file is part of TrackMaster
+src/spdev/spdev.js
+Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
+Created: 2026-12-11
+Last Modified: 2026-12-11
+Summary: spdev.js, Automators Anonymous' SharePoint Dev Library: one file with the functions that
+         an app on a SharePoint Online page needs to call SharePoint as the person who is signed in.
+         This file is the frame of the library. The build puts the files from src/spdev/parts/
+         inside it and writes the result to dist/SiteAssets/scripts/spdev.js.
+Notes: See README file for documentation and full license information.
+       The library adds one name to the page, SPDev. It needs no other library. It names no
+       tenant, site, list, or app. Load the built file with a script tag, then call SPDev.start()
+       and wait for it before any other function.
+       src/spdev/README.md says what the library has. Its rules are in
+       skills/sharepoint-development/SKILL.md.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+(function () {
+'use strict';
+
+// A page can load this file more than once. The first copy stays, with what it has found.
+if (window.SPDev && typeof window.SPDev.request === 'function') { return; }
+
+// ### Load Configuration ###
+
+// The version of the library. The build replaces the next line with the version in
+// src/spdev/version.txt, so keep it exactly as written.
+var SPDEV_VERSION = '0.1.0';
+
+// The address of this file. The browser gives it only while the file first runs. The site part
+// uses it to find the site when the page gives nothing else to start from.
+var scriptAddress = document.currentScript && document.currentScript.src ? document.currentScript.src : '';
+
+// ### The SPDev Object ###
+
+// Every part of the library adds its functions to this one object.
+var SPDev = { version: SPDEV_VERSION };
+
+// The build puts the files that src/spdev/build-files.txt lists in place of the next line, in the
+// order of that list, so keep it exactly as written.
+/*
+This file is part of TrackMaster
+src/spdev/parts/requests.js
+Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
+Created: 2026-12-11
+Last Modified: 2026-12-11
+Summary: The requests part of spdev.js, the shared SharePoint library. It sends one request to
+         SharePoint as the signed-in person, checks the address first, gets the request digest,
+         waits while SharePoint is busy, stops after a time limit, and turns a failure into an error.
+Notes: See README file for documentation and full license information.
+       The build puts this file inside src/spdev/spdev.js, so it shares one function with the
+       other parts. The rules it follows are in skills/sharepoint-development/SKILL.md.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+// ### Load Configuration ###
+
+// The small answer shape, which every reader in this library expects.
+var JSON_PLAIN = 'application/json;odata=nometadata';
+// The shape of a body that names a type with __metadata.
+var JSON_VERBOSE = 'application/json;odata=verbose';
+// How many times a request is sent again after SharePoint says it is busy (HTTP 429 or 503).
+var BUSY_TRIES = 5;
+// SharePoint says how long to wait in the Retry-After header. The library waits at least this long.
+var BUSY_WAIT_MIN_SECONDS = 2;
+// The wait when SharePoint sends no Retry-After header.
+var BUSY_WAIT_DEFAULT_SECONDS = 10;
+// The longest wait the library accepts. A longer one ends the request with an error that says
+// SharePoint is busy, because nobody should watch a page that waits longer than this.
+var BUSY_WAIT_MAX_SECONDS = 600;
+// How long a request digest is good for when SharePoint does not say.
+var DIGEST_DEFAULT_SECONDS = 1800;
+// A new digest is asked for this long before the old one ends.
+var DIGEST_EARLY_SECONDS = 60;
+// The time limit for one request, in seconds. A caller can give another with timeoutSeconds.
+var TIME_LIMIT_SECONDS = 90;
+// The longest text of SharePoint's own that an error keeps as its detail.
+var DETAIL_MAX_LENGTH = 500;
+// The longest time a browser timer holds, in milliseconds. A browser ends a longer timer at once.
+var TIMER_MAX_MILLISECONDS = 2147483647;
+// The methods a caller may ask for. MERGE, PUT, and DELETE are sent as a POST with X-HTTP-Method.
+var METHODS = ['GET', 'POST', 'MERGE', 'PUT', 'DELETE'];
+// What a header that a caller gives may hold: printable ASCII. A browser refuses a line break
+// or a character outside Latin-1 in a header, and reports it as if the network had failed.
+var HEADER_VALUE = /^[\x20-\x7e]+$/;
+// The marks of an account inside one word: | or @, as they are or written as %7C or %40, and a
+// backslash between two names, such as contoso\pat.example.
+var ACCOUNT_MARKS = /[|@]|%40|%7c|[^\\]\\[^\\]/i;
+// The folder of a person's own site, in a path such as /personal/pat_example_org/Documents.
+// Its name is made from the person's sign-in name.
+var PERSONAL_FOLDER = /(\/personal\/)[^\/\s]+/gi;
+// A slash or a backslash written as a % code. In the path of an address it can stand for a
+// folder that new URL does not see.
+var ENCODED_SLASH = /%2f|%5c/i;
+
+// One request digest for each site address: { value, until }.
+var digests = {};
+// One promise for each site whose digest is being asked for, so that requests that start
+// together ask once.
+var digestLoads = {};
+// A promise while SharePoint has asked the page to wait, and null otherwise. Every request waits
+// for it, so that the page sends nothing else while SharePoint is busy.
+var busyGate = null;
+
+// ### Small Functions ###
+
+// Waits for a number of seconds.
+function wait(seconds) {
+    return new Promise(function (resolve) { setTimeout(resolve, seconds * 1000); });
+}
+
+// Turns the text of an answer into an object. Returns null for empty text, and for text that
+// is not JSON, such as an error page.
+function parse(text) {
+    if (!text) { return null; }
+    try { return JSON.parse(text); } catch (notJson) { return null; }
+}
+
+// Replaces every word that has the marks of a login name, a sign-in name, or an email address,
+// and the name of a person's own site in a path. It cannot find a display name or a value from
+// a row, so those stay in the text.
+function hideAccounts(text) {
+    // The text is split at its spaces and each word is tested once, so a long text takes no
+    // longer for each character than a short one.
+    var words = String(text).split(/(\s+)/).map(function (word) {
+        return ACCOUNT_MARKS.test(word) ? 'the account' : word;
+    });
+    return words.join('').replace(PERSONAL_FOLDER, '$1the account');
+}
+
+/**
+ * Builds the Error that every failure in this library becomes.
+ * @param {string} kind What happened, as one of these words: not-sent (the library refused to
+ *     send the request), no-answer (the request did not reach SharePoint), time-limit, busy,
+ *     signed-out (HTTP 401), refused (HTTP 403), not-found (HTTP 404), changed (HTTP 412, someone
+ *     else saved first), not-data (the answer was not in the form the library reads), and failed
+ *     (any other status).
+ * @param {number} status The HTTP status, or 0 when no answer arrived.
+ * @param {string} message What happened and what to do next. It has the status and no text of
+ *     SharePoint's own, so it names no person and no account.
+ * @param {Object} [more] code, SharePoint's own code for the error, and detail, SharePoint's own
+ *     text with accounts removed. detail can still hold a person's display name or a value
+ *     from a row, so a screen shows it only to the signed-in person, and never stores it or
+ *     writes it to the browser console.
+ * @returns {Error} The error, with name, kind, status, code, and detail.
+ */
+function problem(kind, status, message, more) {
+    var error = new Error(message);
+    error.name = 'SPDevError';
+    error.kind = kind;
+    error.status = status;
+    error.code = more && more.code ? String(more.code) : '';
+    error.detail = more && more.detail ? String(more.detail) : '';
+    return error;
+}
+
+// The error for a request that the library did not send, because the request itself is wrong.
+function notSent(reason) {
+    return problem('not-sent', 0, 'The request was not sent, because ' + reason +
+        ' Report this to the person who looks after the app.');
+}
+
+// Builds the error for an answer that failed. SharePoint's own text is kept as the detail,
+// with accounts removed, and is not part of the message.
+function errorFrom(status, text) {
+    var data = parse(text);
+    var said = data && (data['odata.error'] || data.error);
+    var saidText = said && said.message;
+    if (saidText && typeof saidText === 'object') { saidText = saidText.value; }
+    var more = {
+        // SharePoint's code is not known to name an account. It is cleaned the same way as the
+        // text all the same, because a screen may show both.
+        code: said && said.code ? hideAccounts(said.code).slice(0, DETAIL_MAX_LENGTH) : '',
+        detail: typeof saidText === 'string' ? hideAccounts(saidText).slice(0, DETAIL_MAX_LENGTH) : ''
+    };
+    var http = ' (HTTP ' + status + ').';
+    if (status === 401) {
+        return problem('signed-out', status, 'SharePoint did not accept your sign-in' + http +
+            ' Sign in to SharePoint again, then reload this page.', more);
+    }
+    if (status === 403) {
+        return problem('refused', status, 'SharePoint did not allow the request' + http +
+            ' You may not have permission for it. Ask a site owner to check.', more);
+    }
+    if (status === 404) {
+        return problem('not-found', status, 'SharePoint did not find what was asked for' + http +
+            ' It may have been moved or deleted. Reload this page, then try again. If it happens again, ' +
+            'tell the person who looks after the app.', more);
+    }
+    if (status === 412) {
+        return problem('changed', status, 'Someone else changed this row first' + http +
+            ' Nothing was saved. Read the row again, then decide what to save.', more);
+    }
+    if (status === 429 || status === 503) {
+        return problem('busy', status, 'SharePoint is too busy to answer' + http +
+            ' Wait a few minutes, then try again.', more);
+    }
+    return problem('failed', status, 'SharePoint could not do what was asked' + http +
+        ' Try again. If it happens again, tell the person who looks after the app.', more);
+}
+
+/**
+ * Returns a value as quoted text for an address, such as 'O''Brien%20%26%20Sons'. Each
+ * apostrophe is written twice, and the whole value is encoded once. Use it for every value
+ * in a $filter and for every value of a parameter that starts with @.
+ * @param {*} value The value. An empty value gives ''.
+ * @returns {string} The quoted and encoded text. Do not encode it again.
+ * @throws {Error} Of the kind not-sent, when the text has half of a character that has two
+ *     parts, such as half of an emoji, which cannot be put into an address.
+ */
+function quoted(value) {
+    var text = String(value === null || value === undefined ? '' : value);
+    try {
+        return encodeURIComponent('\'' + text.replace(/'/g, '\'\'') + '\'');
+    } catch (cannotEncode) {
+        // Half of a character that has two parts, such as half of an emoji, cannot be encoded.
+        throw notSent('a value has a character that cannot be put into an address.');
+    }
+}
+
+/**
+ * Returns a value as a whole number above 0, so that the ID of a row or a person cannot
+ * change the meaning of an address.
+ * @param {*} value The ID, as a number or as text that holds one.
+ * @returns {number} The ID.
+ * @throws {Error} Of the kind not-sent, when the value is not a whole number above 0.
+ */
+function idOf(value) {
+    var isNumberText = typeof value === 'string' && /^[0-9]+$/.test(value);
+    var id = typeof value === 'number' || isNumberText ? Number(value) : NaN;
+    if (!Number.isSafeInteger(id) || id < 1) {
+        throw notSent('it needs the number of a row or a person, and it got something else.');
+    }
+    return id;
+}
+
+// Returns the path of a site address from the host name on, such as /sites/example-site.
+function pathOf(address) {
+    return decodeURIComponent(new URL(address).pathname).replace(/\/+$/, '');
+}
+
+// True for https, and for http on this computer itself, which a developer's local test page uses.
+function isSafeOrigin(address) {
+    if (address.protocol === 'https:') { return true; }
+    var local = address.hostname === 'localhost' || address.hostname === '127.0.0.1' || address.hostname === '[::1]';
+    return address.protocol === 'http:' && local;
+}
+
+// Returns a site address in one form: on the page's host, with no slash at the end.
+// Stops with an error for an address on another host, and for one with a space, a question
+// mark, or a # in it.
+function cleanSite(address) {
+    var parsed = null;
+    if (typeof address === 'string' && address && !/[\s?#]/.test(address)) {
+        try {
+            parsed = new URL(address);
+            // pathOf decodes the path, and a path with a % that starts no code cannot be decoded.
+            decodeURIComponent(parsed.pathname);
+        } catch (notAnAddress) {
+            parsed = null;
+        }
+    }
+    if (!parsed || parsed.origin !== window.location.origin || !isSafeOrigin(parsed) ||
+            parsed.username || parsed.password) {
+        throw notSent('the site address it was given is not a site on this page\'s host.');
+    }
+    return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+}
+
+// Returns the site a call is for: the one in its options, or the site the page is on.
+function siteOf(options) {
+    if (options && options.site !== undefined && options.site !== null && options.site !== '') {
+        return cleanSite(options.site);
+    }
+    return site().address;
+}
+
+// Stops a request whose address is not under the site's /_api/ on the page's host.
+// new URL works out any .. between two slashes first, so an address cannot leave /_api/ that
+// way. It does not work out a slash that is written as %2f or %5c, so the path may hold none.
+// The query may: the value of a parameter that starts with @ is encoded and has %2F in it.
+function checkAddress(siteAddress, url) {
+    var allowed = null;
+    var asked = null;
+    try {
+        allowed = new URL(siteAddress + '/_api/');
+        asked = new URL(url);
+    } catch (notAnAddress) {
+        allowed = null;
+    }
+    // SharePoint ignores letter case in an address, so the comparison does too.
+    var inside = !!allowed && !!asked && asked.href.toLowerCase().indexOf(allowed.href.toLowerCase()) === 0;
+    if (!inside || /\s/.test(url) || ENCODED_SLASH.test(asked.pathname) || !isSafeOrigin(allowed) ||
+            allowed.origin !== window.location.origin || asked.username || asked.password) {
+        throw notSent('its address is not under /_api/ on this site, or it has a space or an encoded slash in it.');
+    }
+}
+
+// True when a body names a type with __metadata, at any depth. Such a body is in the verbose form.
+function namesAType(value) {
+    if (!value || typeof value !== 'object') { return false; }
+    if (Object.prototype.hasOwnProperty.call(value, '__metadata')) { return true; }
+    return Object.keys(value).some(function (key) { return namesAType(value[key]); });
+}
+
+/**
+ * Builds the part of an address that finds a list by its own address, which a site owner
+ * cannot change, and not by its title, which they can.
+ * @param {Object} options
+ * @param {string} options.list The list's address after the site address, such as /Lists/Members
+ *     or /Shared Documents. Write a space as a space, and not as %20.
+ * @param {string} [options.rest] What follows the list, such as /items or /items(5).
+ * @param {string} [options.query] Query options, already encoded, such as $select=Id,Title&$top=5000.
+ * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
+ * @returns {string} The path, such as /_api/web/GetList(@a)/items?@a='%2Fsites%2Fexample-site%2FLists%2FMembers'&$top=5000.
+ * @throws {Error} Of the kind not-sent, when the list address is not in that form.
+ */
+function listPath(options) {
+    var opts = options || {};
+    var list = opts.list;
+    // A plain space is allowed, because quoted encodes it. Any other white space is refused.
+    if (typeof list !== 'string' || list.charAt(0) !== '/' || list.length < 2 || /\.\.|[\\?#]|[^\S ]/.test(list)) {
+        throw notSent('the address of a list must be in the form /Lists/Members.');
+    }
+    var rest = opts.rest === undefined || opts.rest === null ? '' : String(opts.rest);
+    var query = opts.query === undefined || opts.query === null ? '' : String(opts.query);
+    return '/_api/web/GetList(@a)' + rest + '?@a=' + quoted(pathOf(siteOf(opts)) + list) + (query ? '&' + query : '');
+}
+
+// ### Send and Wait ###
+
+// Sends one request and reads the whole answer as text, inside the time limit.
+// Nothing is sent again here: after a time limit or a network error, SharePoint may have
+// saved the first request.
+async function fetchText(url, init, timeoutSeconds) {
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timedOut = false;
+    var timer = null;
+    var settings = {};
+    Object.keys(init).forEach(function (key) { settings[key] = init[key]; });
+    if (controller) {
+        settings.signal = controller.signal;
+        timer = setTimeout(function () {
+            timedOut = true;
+            controller.abort();
+        }, Math.min(timeoutSeconds * 1000, TIMER_MAX_MILLISECONDS));
+    }
+    try {
+        var answer = await fetch(url, settings);
+        var text = await answer.text();
+        return { status: answer.status, ok: answer.ok, headers: answer.headers, text: text };
+    } catch (noAnswer) {
+        if (timedOut) {
+            throw problem('time-limit', 0, 'SharePoint did not answer within ' + timeoutSeconds +
+                (timeoutSeconds === 1 ? ' second.' : ' seconds.') +
+                ' If you were saving, check whether the change was saved before you try again.');
+        }
+        throw problem('no-answer', 0, 'The request did not reach SharePoint. Check your connection. ' +
+            'If you have been away for a while, sign in to SharePoint again, then reload this page.');
+    } finally {
+        if (timer !== null) { clearTimeout(timer); }
+    }
+}
+
+// Sends one request, and sends it again after a wait while SharePoint is busy. While it waits,
+// every other request of the page waits too.
+async function fetchWhenNotBusy(url, init, timeoutSeconds) {
+    for (var tries = 0; ; tries += 1) {
+        while (busyGate) { await busyGate; }
+        var answer = await fetchText(url, init, timeoutSeconds);
+        var busy = answer.status === 429 || answer.status === 503;
+        if (!busy || tries >= BUSY_TRIES) { return answer; }
+        var asked = Number(answer.headers.get('Retry-After'));
+        var seconds = Math.max(BUSY_WAIT_MIN_SECONDS, asked > 0 ? asked : BUSY_WAIT_DEFAULT_SECONDS);
+        if (seconds > BUSY_WAIT_MAX_SECONDS) { return answer; }
+        holdRequests(seconds);
+    }
+}
+
+// Makes every request wait for a number of seconds, because SharePoint asked for that. A wait
+// that is already running is waited for too, so that a short wait which starts later does not
+// end a longer one early.
+function holdRequests(seconds) {
+    var gate = Promise.all([busyGate, wait(seconds)]).then(function () {
+        if (busyGate === gate) { busyGate = null; }
+    });
+    busyGate = gate;
+}
+
+// The time limit a call asked for, or the usual one.
+function timeLimitOf(options) {
+    var asked = options ? options.timeoutSeconds : undefined;
+    if (asked === undefined || asked === null) { return TIME_LIMIT_SECONDS; }
+    if (typeof asked !== 'number' || !isFinite(asked) || asked <= 0) {
+        throw notSent('timeoutSeconds must be a number above 0.');
+    }
+    return asked;
+}
+
+// ### Request Digest ###
+
+// Keeps the digest from a contextinfo answer until shortly before it ends.
+function keepDigest(siteAddress, info) {
+    if (!info || typeof info.FormDigestValue !== 'string' || !info.FormDigestValue) {
+        throw problem('not-data', 200, 'SharePoint gave no request digest, the short-lived code that a ' +
+            'change needs. Reload this page, then try again.');
+    }
+    var seconds = Number(info.FormDigestTimeoutSeconds) > 0 ? Number(info.FormDigestTimeoutSeconds) : DIGEST_DEFAULT_SECONDS;
+    digests[siteAddress] = {
+        value: info.FormDigestValue,
+        until: Date.now() + (seconds - DIGEST_EARLY_SECONDS) * 1000
+    };
+    return info.FormDigestValue;
+}
+
+// Asks SharePoint for the contextinfo of a site address: the nearest site, its site collection,
+// and a request digest.
+async function readContextInfo(siteAddress, timeoutSeconds) {
+    var url = siteAddress + '/_api/contextinfo';
+    checkAddress(siteAddress, url);
+    var answer = await fetchWhenNotBusy(url, {
+        method: 'POST', credentials: 'same-origin', headers: { 'Accept': JSON_PLAIN }
+    }, timeoutSeconds);
+    if (!answer.ok) { throw errorFrom(answer.status, answer.text); }
+    var info = parse(answer.text);
+    if (info === null) { throw pageInPlaceOfData(answer.status); }
+    return info;
+}
+
+// Returns the request digest of a site. Asks SharePoint when it has none that is still good.
+function getDigest(siteAddress, timeoutSeconds) {
+    var kept = digests[siteAddress];
+    if (kept && Date.now() < kept.until) { return Promise.resolve(kept.value); }
+    if (!digestLoads[siteAddress]) {
+        var forget = function () { delete digestLoads[siteAddress]; };
+        digestLoads[siteAddress] = readContextInfo(siteAddress, timeoutSeconds).then(function (info) {
+            forget();
+            return keepDigest(siteAddress, info);
+        }, function (error) {
+            forget();
+            throw error;
+        });
+    }
+    return digestLoads[siteAddress];
+}
+
+// The error for an answer that says it worked and holds a page, not data. SharePoint sends a
+// sign-in page that way.
+function pageInPlaceOfData(status) {
+    return problem('not-data', status, 'SharePoint answered with a page in place of data (HTTP ' + status +
+        '). Sign in to SharePoint again, then reload this page.');
+}
+
+// ### The Request Function ###
+
+// Sends one request to a full address on a site. See send for the options.
+async function sendTo(siteAddress, url, options) {
+    var opts = options || {};
+    var method = String(opts.method || 'GET').toUpperCase();
+    if (METHODS.indexOf(method) === -1) {
+        throw notSent('the method must be GET, POST, MERGE, PUT, or DELETE.');
+    }
+    checkAddress(siteAddress, url);
+    var timeoutSeconds = timeLimitOf(opts);
+
+    var hasOwnAccept = typeof opts.accept === 'string' && opts.accept !== '';
+    if (hasOwnAccept && !HEADER_VALUE.test(opts.accept)) {
+        throw notSent('its Accept header has a character that a header cannot hold.');
+    }
+    var headers = { 'Accept': hasOwnAccept ? opts.accept : JSON_PLAIN };
+    var init = { method: method === 'GET' ? 'GET' : 'POST', credentials: 'same-origin', headers: headers };
+    if (method === 'MERGE' || method === 'PUT' || method === 'DELETE') {
+        headers['X-HTTP-Method'] = method;
+        if (typeof opts.version === 'string' && HEADER_VALUE.test(opts.version) && opts.version.trim() !== '' && opts.version.trim() !== '*') {
+            headers['If-Match'] = opts.version;
+        } else if (opts.overwrite === true && (opts.version === undefined || opts.version === null)) {
+            // The caller said to replace the row, whatever another person saved since it was read.
+            headers['If-Match'] = '*';
+        } else {
+            throw notSent('a change needs the row version that was read, or overwrite: true to replace the row.');
+        }
+    }
+    if (opts.body !== undefined && opts.body !== null) {
+        if (method === 'GET') { throw notSent('a GET request has no body.'); }
+        try { init.body = JSON.stringify(opts.body); } catch (notJson) { init.body = undefined; }
+        if (typeof init.body !== 'string') { throw notSent('its body cannot be written as JSON.'); }
+        // A body that names a type is in the verbose form, and SharePoint must be told so.
+        headers['Content-Type'] = namesAType(opts.body) ? JSON_VERBOSE : JSON_PLAIN;
+    }
+
+    var newDigestTried = false;
+    for (;;) {
+        if (init.method === 'POST') { headers['X-RequestDigest'] = await getDigest(siteAddress, timeoutSeconds); }
+        var answer = await fetchWhenNotBusy(url, init, timeoutSeconds);
+        // The digest ran out early. Get a new one and send the request once more. SharePoint
+        // refused the first one, so it saved nothing.
+        if (answer.status === 403 && init.method === 'POST' && !newDigestTried && /security validation/i.test(answer.text)) {
+            newDigestTried = true;
+            delete digests[siteAddress];
+            continue;
+        }
+        if (!answer.ok) { throw errorFrom(answer.status, answer.text); }
+        var data = parse(answer.text);
+        if (answer.text && data === null) { throw pageInPlaceOfData(answer.status); }
+        return { status: answer.status, version: answer.headers.get('ETag') || null, data: data };
+    }
+}
+
+/**
+ * Sends one request to SharePoint as the signed-in person, and gives back the status and the
+ * row version with the data. A busy answer is waited for and the request is sent again, up to
+ * five times. A request digest that ran out is replaced once. Nothing else is sent again.
+ * A read of rows must have $top in its path, because SharePoint gives only the first 100 rows
+ * without it. send does not check that. readAll refuses a path with no $top.
+ * @param {Object} options
+ * @param {string} options.path The address after the site address. It starts with /_api/, and
+ *     every value in it is already quoted and encoded, with quoted and idOf.
+ * @param {string} [options.site] Another site on the same host, with no slash at the end. The
+ *     default is the site the page is on, which start found.
+ * @param {string} [options.method] GET (the default), POST, MERGE, PUT, or DELETE.
+ * @param {Object} [options.body] The body, as an object. A body that names a type with __metadata
+ *     is sent in the verbose form, and any other body in the small form.
+ * @param {string} [options.version] The row version that was read, for MERGE, PUT, and DELETE.
+ *     SharePoint refuses the change with HTTP 412 when someone else saved the row since then.
+ * @param {boolean} [options.overwrite] True, with no version, to replace the row whatever its
+ *     version is. Use it only when replacing the row is the purpose.
+ * @param {string} [options.accept] Another Accept header, for the few calls that need one. It
+ *     may hold printable ASCII only.
+ * @param {number} [options.timeoutSeconds] The time limit for each time the request is sent.
+ *     The default is 90 seconds.
+ * @returns {Promise<{status: number, version: (string|null), data: (Object|null)}>} The HTTP
+ *     status, the row version from the ETag header when the answer has one, and the data, which
+ *     is null for an answer with no body.
+ * @throws {Error} The promise is rejected with an Error that has kind, status, code, and detail.
+ *     Its message says what happened and what to do next, and names no account. detail is
+ *     SharePoint's own text with accounts removed. It can still hold a person's display name
+ *     or a value from a row, so a screen shows it only to the signed-in person, and never
+ *     stores it or writes it to the browser console.
+ */
+function send(options) {
+    try {
+        var opts = options || {};
+        var siteAddress = siteOf(opts);
+        if (typeof opts.path !== 'string' || opts.path.indexOf('/_api/') !== 0) {
+            throw notSent('its path must start with /_api/.');
+        }
+        return sendTo(siteAddress, siteAddress + opts.path, opts);
+    } catch (error) {
+        return Promise.reject(error);
+    }
+}
+
+/**
+ * Sends one request to SharePoint the same way as send, and gives back only the data.
+ * A read of rows must have $top in its path, because SharePoint gives only the first 100 rows
+ * without it. request does not check that. readAll refuses a path with no $top.
+ * @param {Object} options The options of send.
+ * @returns {Promise<(Object|null)>} The data of the answer, or null for an answer with no body.
+ * @throws {Error} As send does.
+ */
+function request(options) {
+    return send(options).then(function (answer) { return answer.data; });
+}
+
+/**
+ * Reads every page of a collection, such as the rows of a list, and gives back all of them.
+ * @param {Object} options
+ * @param {string} options.path The address after the site address. It starts with /_api/ and
+ *     must have $top in it, because SharePoint gives only the first 100 rows without it.
+ * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
+ * @param {number} [options.timeoutSeconds] The time limit for each page. The default is 90 seconds.
+ * @returns {Promise<Array<Object>>} The rows of every page, in the order SharePoint gave them.
+ * @throws {Error} As send does. Also of the kind not-data, when an answer has no list of rows,
+ *     or when the link to the next page is one that was already read.
+ */
+async function readAll(options) {
+    var opts = options || {};
+    var siteAddress = siteOf(opts);
+    if (typeof opts.path !== 'string' || opts.path.indexOf('/_api/') !== 0) {
+        throw notSent('its path must start with /_api/.');
+    }
+    if (!/[?&](\$|%24)top=[0-9]+(&|$)/i.test(opts.path)) {
+        throw notSent('a read of every page must have $top in its path, such as $top=5000.');
+    }
+    var rows = [];
+    var seen = {};
+    var next = siteAddress + opts.path;
+    while (next) {
+        seen[next] = true;
+        // sendTo checks that the link to the next page is still under this site's /_api/.
+        var page = (await sendTo(siteAddress, next, { timeoutSeconds: opts.timeoutSeconds })).data;
+        if (!page || !Array.isArray(page.value)) {
+            throw problem('not-data', 200, 'SharePoint answered without a list of rows. Reload this page, ' +
+                'then try again. If it happens again, tell the person who looks after the app.');
+        }
+        rows = rows.concat(page.value);
+        next = page['odata.nextLink'] || page['@odata.nextLink'] || null;
+        if (next !== null && (typeof next !== 'string' || seen[next])) {
+            throw problem('not-data', 200, 'SharePoint gave a link to the next page that cannot be followed. ' +
+                'Reload this page, then try again.');
+        }
+    }
+    return rows;
+}
+
+SPDev.request = request;
+SPDev.send = send;
+SPDev.readAll = readAll;
+SPDev.quoted = quoted;
+SPDev.idOf = idOf;
+SPDev.listPath = listPath;
+
+/*
+This file is part of TrackMaster
+src/spdev/parts/site.js
+Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
+Created: 2026-12-11
+Last Modified: 2026-12-11
+Summary: The site part of spdev.js, the shared SharePoint library. It finds the address of the
+         site the page is on, without depending on the page's own object, and has SharePoint
+         confirm it. It also confirms the address of another site on the same host.
+Notes: See README file for documentation and full license information.
+       The build puts this file inside src/spdev/spdev.js, after parts/requests.js, so it can
+       use the functions of that part.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+// ### Load Configuration ###
+
+// The folders that SharePoint gives every site. The site address is what comes before one of
+// them in the address of a page, and before SiteAssets in the address of a script.
+var PAGE_FOLDERS = 'SitePages|Pages|Lists|_layouts';
+var SCRIPT_FOLDERS = 'SiteAssets';
+
+// The site the page is on, once SharePoint has confirmed it, and null before that.
+var foundSite = null;
+// The promise of a start that has not finished, and null otherwise.
+var startLoad = null;
+
+// ### Find the Site ###
+
+// Returns the paths that a path gives as guesses of the site: the path before each place
+// where one of the named folders is in it, the longest path first. A site can have the name
+// of one of the folders, such as a subsite named lists, so the longer path comes first:
+// SharePoint answers for the nearest site from an address that is too long, and it cannot
+// find a subsite from an address that is too short. Returns no path when the path has none
+// of the folders.
+function pathsBefore(path, folders) {
+    var folder = new RegExp('/(?:' + folders + ')/', 'ig');
+    var paths = [];
+    var found = folder.exec(path);
+    while (found) {
+        var before = path.slice(0, found.index);
+        if (paths.indexOf(before) === -1) { paths.unshift(before); }
+        // The next search starts inside this match, because two folder names can share a slash.
+        folder.lastIndex = found.index + 1;
+        found = folder.exec(path);
+    }
+    return paths;
+}
+
+// Returns the guesses of the site address in the order to try them, each with where it came
+// from. The page's own object, when the page has one, gives the only guess. Every value from
+// that object is optional, because some modern pages do not have it.
+function guessSites() {
+    var origin = window.location.origin;
+    var context = window._spPageContextInfo;
+    if (context && typeof context.webAbsoluteUrl === 'string' && context.webAbsoluteUrl) {
+        return [{ address: context.webAbsoluteUrl, from: 'page object' }];
+    }
+    var guesses = [];
+    pathsBefore(window.location.pathname, PAGE_FOLDERS).forEach(function (path) {
+        guesses.push({ address: origin + path, from: 'page address' });
+    });
+    if (scriptAddress.indexOf(origin + '/') === 0) {
+        pathsBefore(new URL(scriptAddress).pathname, SCRIPT_FOLDERS).forEach(function (path) {
+            guesses.push({ address: origin + path, from: 'script address' });
+        });
+    }
+    return guesses;
+}
+
+// Asks SharePoint which site one address is in. Returns the site, or null when the answer
+// names no site on this host. Stops with an error when the request fails.
+async function askAbout(guessed, from, timeoutSeconds) {
+    var info = await readContextInfo(guessed, timeoutSeconds);
+    var address = '';
+    var collection = '';
+    try {
+        // cleanSite also refuses an address on another host.
+        address = cleanSite(info.WebFullUrl);
+        collection = cleanSite(info.SiteFullUrl);
+    } catch (notConfirmed) {
+        return null;
+    }
+    // The same answer has a request digest for the site.
+    keepDigest(address, info);
+    return { address: address, path: pathOf(address), collection: collection, foundFrom: from };
+}
+
+// Returns a copy of what the library knows about a site, so that a caller cannot change it.
+function copyOfSite(found) {
+    return { address: found.address, path: found.path, collection: found.collection, foundFrom: found.foundFrom };
+}
+
+/**
+ * Finds the address of a site and has SharePoint confirm it. With no options, it finds the
+ * site the page is on. The page's own object, when the page has one, gives the only guess.
+ * Otherwise the guesses are tried in this order until SharePoint confirms one: the address
+ * before each folder that every site has (SitePages, Pages, Lists, or _layouts) in the page
+ * address, the longest address first, then the same from the address of this script, before
+ * SiteAssets. A guess that SharePoint does not find
+ * (HTTP 404) or does not confirm is followed by the next guess. Any other failure ends the
+ * search at once. With an address, it confirms that address, which is the way to check the
+ * address of another site that a person typed.
+ * It does not keep the site, so start is the function an app calls first. It keeps the
+ * request digest that came with the answer.
+ * @param {Object} [options]
+ * @param {string} [options.address] The address of a site on the same host to confirm.
+ * @param {number} [options.timeoutSeconds] The time limit. The default is 90 seconds.
+ * @returns {Promise<{address: string, path: string, collection: string, foundFrom: string}>}
+ *     The site address that SharePoint confirmed, such as
+ *     https://contoso.sharepoint.com/sites/example-site, its path from the host name on, the
+ *     address of its site collection, and where the guess that SharePoint confirmed came
+ *     from: page object, page address, script address, or caller. No address ends in a slash.
+ * @throws {Error} Of the kind not-data when the page gives no address to start from, or when
+ *     SharePoint does not confirm one on this host. Otherwise as send does. When no guess is
+ *     confirmed, the error is the one of the last guess.
+ */
+async function findSite(options) {
+    var opts = options || {};
+    var guesses = opts.address ? [{ address: opts.address, from: 'caller' }] : guessSites();
+    if (guesses.length === 0) {
+        throw problem('not-data', 0, 'The address of this site could not be found. ' +
+            'Open the app from its page on the SharePoint site.');
+    }
+    var timeoutSeconds = timeLimitOf(opts);
+    var asked = {};
+    var lastError = null;
+    for (var i = 0; i < guesses.length; i += 1) {
+        var guessed = cleanSite(guesses[i].address);
+        // The page address and the script address often give the same guess. It is asked once.
+        if (asked[guessed]) { continue; }
+        asked[guessed] = true;
+        var found = null;
+        try {
+            found = await askAbout(guessed, guesses[i].from, timeoutSeconds);
+        } catch (error) {
+            // Only an address that SharePoint does not have is followed by the next guess. A
+            // sign-in that ended, a refusal, or a network failure would end the next guess too.
+            if (!error || error.kind !== 'not-found') { throw error; }
+            lastError = error;
+            continue;
+        }
+        if (found) { return found; }
+        lastError = problem('not-data', 200, 'SharePoint did not confirm the address of this site. Reload this page. ' +
+            'If it happens again, tell the person who looks after the app.');
+    }
+    throw lastError;
+}
+
+/**
+ * Finds the site the page is on, once, and keeps it. Call it and wait for it before any other
+ * function of the library. A call after the first gives the same site without asking again.
+ * A start that failed can be called again.
+ * @param {Object} [options]
+ * @param {number} [options.timeoutSeconds] The time limit. The default is 90 seconds.
+ * @returns {Promise<{address: string, path: string, collection: string, foundFrom: string}>}
+ *     What findSite gives for the site the page is on.
+ * @throws {Error} As findSite does.
+ */
+function start(options) {
+    if (foundSite) { return Promise.resolve(copyOfSite(foundSite)); }
+    if (!startLoad) {
+        var opts = options || {};
+        startLoad = findSite({ timeoutSeconds: opts.timeoutSeconds }).then(function (found) {
+            foundSite = found;
+            startLoad = null;
+            return copyOfSite(found);
+        }, function (error) {
+            startLoad = null;
+            throw error;
+        });
+    }
+    return startLoad;
+}
+
+/**
+ * Gives the site the page is on, which start found and SharePoint confirmed.
+ * @returns {{address: string, path: string, collection: string, foundFrom: string}} The site
+ *     address, its path from the host name on, the address of its site collection, and where
+ *     the guess that SharePoint confirmed came from.
+ * @throws {Error} Of the kind not-sent, when start has not finished yet.
+ */
+function site() {
+    if (!foundSite) {
+        throw notSent('the library has not found the site yet. Call SPDev.start() and wait for it first.');
+    }
+    return copyOfSite(foundSite);
+}
+
+SPDev.start = start;
+SPDev.site = site;
+SPDev.findSite = findSite;
+
+/*
+This file is part of TrackMaster
+src/spdev/parts/people.js
+Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
+Created: 2026-12-11
+Last Modified: 2026-12-11
+Summary: The people part of spdev.js, the shared SharePoint library. It asks SharePoint who is
+         signed in, gives the sign-in name in a login name, and gives the address of a
+         person's picture.
+Notes: See README file for documentation and full license information.
+       The build puts this file inside src/spdev/spdev.js, after parts/site.js, so it can use
+       the functions of the parts before it.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+// ### Load Configuration ###
+
+// The sizes of picture that SharePoint's own picture page gives: small, medium, and large.
+var PICTURE_SIZES = ['S', 'M', 'L'];
+
+// One promise for each site whose signed-in person is being read or has been read.
+var meLoads = {};
+
+// ### The Signed-In Person ###
+
+/**
+ * Gives the sign-in name in a login name: its last part, in lowercase. The same person has the
+ * same sign-in name in every site collection, and a different ID in each.
+ * @param {string} loginName A login name, such as i:0#.f|membership|pat@example.org.
+ * @returns {string} The sign-in name, such as pat@example.org, or '' for an empty value.
+ */
+function signInName(loginName) {
+    return String(loginName === null || loginName === undefined ? '' : loginName).split('|').pop().toLowerCase();
+}
+
+// Returns a copy of a person, so that a caller cannot change the one the library keeps.
+function copyOfPerson(person) {
+    return {
+        id: person.id, name: person.name, loginName: person.loginName,
+        signInName: person.signInName, email: person.email, isSiteAdmin: person.isSiteAdmin
+    };
+}
+
+/**
+ * Asks SharePoint who is signed in, once for each site, and keeps the answer for later calls.
+ * It never reads the person from the page, and it never gives an empty identity.
+ * @param {Object} [options]
+ * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
+ * @param {number} [options.timeoutSeconds] The time limit. The default is 90 seconds.
+ * @returns {Promise<{id: number, name: string, loginName: string, signInName: string, email: string, isSiteAdmin: boolean}>}
+ *     The person's ID in this site collection, display name, whole login name, sign-in name,
+ *     email address, and whether they are an administrator of the site collection.
+ * @throws {Error} Of the kind not-data, when the ID in the answer is not a whole number above
+ *     0, or when its login name has no sign-in name. Otherwise as send does. A call after a
+ *     failure asks SharePoint again.
+ */
+function me(options) {
+    var opts = options || {};
+    var siteAddress;
+    try { siteAddress = siteOf(opts); } catch (error) { return Promise.reject(error); }
+    if (!meLoads[siteAddress]) {
+        meLoads[siteAddress] = request({
+            site: siteAddress,
+            path: '/_api/web/currentuser?$select=Id,Title,LoginName,Email,IsSiteAdmin',
+            timeoutSeconds: opts.timeoutSeconds
+        }).then(function (answer) {
+            // An ID of 0 and a login name whose last part is empty or only spaces name nobody.
+            var hasId = !!answer && Number.isSafeInteger(answer.Id) && answer.Id >= 1;
+            var ownName = hasId && typeof answer.LoginName === 'string' ? signInName(answer.LoginName) : '';
+            if (ownName.trim() === '') {
+                throw problem('not-data', 200, 'SharePoint did not say who is signed in. Reload this page, then try again.');
+            }
+            return {
+                id: answer.Id,
+                name: typeof answer.Title === 'string' ? answer.Title : '',
+                loginName: answer.LoginName,
+                signInName: ownName,
+                email: typeof answer.Email === 'string' ? answer.Email : '',
+                isSiteAdmin: answer.IsSiteAdmin === true
+            };
+        }).then(null, function (error) {
+            delete meLoads[siteAddress];
+            throw error;
+        });
+    }
+    return meLoads[siteAddress].then(copyOfPerson);
+}
+
+/**
+ * Gives the address of a person's picture on SharePoint's own picture page. The address holds
+ * the person's account, so use it only as the address of an image, and never write it to the
+ * browser console.
+ * @param {Object} options
+ * @param {string} options.account The person's email address or sign-in name.
+ * @param {string} [options.size] S, M (the default), or L.
+ * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
+ * @returns {string} The address, such as
+ *     https://contoso.sharepoint.com/sites/example-site/_layouts/15/userphoto.aspx?size=M&accountname=pat%40example.org.
+ * @throws {Error} Of the kind not-sent, when the account is empty or the size is not one of the three.
+ */
+function pictureAddress(options) {
+    var opts = options || {};
+    var size = opts.size === undefined || opts.size === null ? 'M' : String(opts.size).toUpperCase();
+    if (typeof opts.account !== 'string' || !opts.account || PICTURE_SIZES.indexOf(size) === -1) {
+        throw notSent('a picture needs an account, and a size of S, M, or L.');
+    }
+    return siteOf(opts) + '/_layouts/15/userphoto.aspx?size=' + size + '&accountname=' + encodeURIComponent(opts.account);
+}
+
+SPDev.people = {
+    me: me,
+    signInName: signInName,
+    pictureAddress: pictureAddress
+};
+
+/*
+This file is part of TrackMaster
+src/spdev/parts/permissions.js
+Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
+Created: 2026-12-11
+Last Modified: 2026-12-11
+Summary: The permissions part of spdev.js, the shared SharePoint library. It reads what the
+         signed-in person may do on a site or a list, tests one permission by the number that
+         Microsoft documents for it, and says whether the person is a site owner.
+Notes: See README file for documentation and full license information.
+       The build puts this file inside src/spdev/spdev.js, after parts/people.js, so it can
+       use the functions of the parts before it.
+       A check here only tells a screen what to offer. SharePoint decides what is allowed.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+// ### Load Configuration ###
+
+// The permissions an app asks about. The numbers are Microsoft's PermissionKind. Permission n
+// is bit n - 1 of the mask. FullMask is a mask of its own, which only Full Control has.
+var PERMISSION_KINDS = {
+    ViewListItems: 1, AddListItems: 2, EditListItems: 3, DeleteListItems: 4,
+    OpenItems: 6, ViewVersions: 7, ManageLists: 12, ViewFormPages: 13, Open: 17, ViewPages: 18,
+    AddAndCustomizePages: 19, ManagePermissions: 26, BrowseUserInfo: 28, ManageWeb: 31,
+    UseClientIntegration: 37, UseRemoteAPIs: 38, CreateAlerts: 40, FullMask: 65
+};
+// The two halves of the mask that only Full Control has.
+var FULL_MASK_HIGH = 0x7FFFFFFF;
+var FULL_MASK_LOW = 0xFFFFFFFF;
+// How many people of the site's owners group are read in one page.
+var OWNERS_PAGE_SIZE = 5000;
+
+// ### Permissions ###
+
+// Returns one half of a mask as a whole number from 0 to 4294967295, or null when it is not one.
+// SharePoint sends each half as text, such as "134418529".
+function maskHalf(value) {
+    var isNumberText = typeof value === 'string' && /^[0-9]+$/.test(value);
+    var half = typeof value === 'number' || isNumberText ? Number(value) : NaN;
+    return Number.isInteger(half) && half >= 0 && half <= 0xFFFFFFFF ? half : null;
+}
+
+/**
+ * Reads what the signed-in person may do on a site, or on one list of it.
+ * @param {Object} [options]
+ * @param {string} [options.list] The list's address after the site address, such as
+ *     /Lists/Members. With no list, the answer is for the site itself.
+ * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
+ * @param {number} [options.timeoutSeconds] The time limit. The default is 90 seconds.
+ * @returns {Promise<{high: number, low: number}>} The mask, as two whole numbers. Test it with has.
+ * @throws {Error} Of the kind not-data, when the answer is not a mask, so that an answer in an
+ *     unknown form is never read as "no permission". Otherwise as send does.
+ */
+async function readPermissions(options) {
+    var opts = options || {};
+    var siteAddress = siteOf(opts);
+    var path = opts.list === undefined || opts.list === null ?
+        '/_api/web/effectivebasepermissions' :
+        listPath({ site: siteAddress, list: opts.list, rest: '/effectivebasepermissions' });
+    var answer = await request({ site: siteAddress, path: path, timeoutSeconds: opts.timeoutSeconds });
+    var high = answer ? maskHalf(answer.High) : null;
+    var low = answer ? maskHalf(answer.Low) : null;
+    if (high === null || low === null) {
+        throw problem('not-data', 200, 'SharePoint did not say what you may do here. Reload this page, then try again.');
+    }
+    return { high: high, low: low };
+}
+
+/**
+ * Tests one permission in a mask that read gave.
+ * @param {{high: number, low: number}} mask The mask from read.
+ * @param {(number|string)} kind The permission, as its PermissionKind number or as its name in
+ *     SPDev.permissions.kinds, such as 'ManageLists'.
+ * @returns {boolean} True when the mask has the permission. False for a mask that cannot be
+ *     read, which is the safe answer for a permission.
+ * @throws {Error} Of the kind not-sent, when kind is not a name in the table or a whole number
+ *     from 1 to 65.
+ */
+function hasPermission(mask, kind) {
+    var number = typeof kind === 'string' && Object.prototype.hasOwnProperty.call(PERMISSION_KINDS, kind) ?
+        PERMISSION_KINDS[kind] : kind;
+    if (typeof number !== 'number' || !Number.isInteger(number) || number < 1 || number > PERMISSION_KINDS.FullMask) {
+        throw notSent('it asked about a permission that is not in the table of permissions.');
+    }
+    var high = mask ? maskHalf(mask.high) : null;
+    var low = mask ? maskHalf(mask.low) : null;
+    if (high === null || low === null) { return false; }
+    if (number === PERMISSION_KINDS.FullMask) { return high === FULL_MASK_HIGH && low === FULL_MASK_LOW; }
+    var bit = number - 1;
+    // 1 << 31 is a negative number, so the bits are read with >>> and never compared with > 0.
+    if (bit < 32) { return ((low >>> bit) & 1) === 1; }
+    return ((high >>> (bit - 32)) & 1) === 1;
+}
+
+/**
+ * Says whether the signed-in person is an owner of a site. It tries three checks in order and
+ * stops at the first that says yes: the person is an administrator of the site collection,
+ * the person has Full Control on the site, or the person is in the site's owners group.
+ * Prefer a test of the one permission an action needs, with read and has.
+ * @param {Object} [options]
+ * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
+ * @param {number} [options.timeoutSeconds] The time limit of each request. The default is 90 seconds.
+ * @returns {Promise<boolean>} True when one of the three checks says yes.
+ * @throws {Error} As send does. Also of the kind not-data, when a person of the owners group
+ *     has no ID in the answer. When SharePoint does not let the person read the owners group,
+ *     or the site has none, the third check says no and is not an error, because an owner can
+ *     always read that group.
+ */
+async function isSiteOwner(options) {
+    var opts = options || {};
+    var siteAddress = siteOf(opts);
+    var person = await me({ site: siteAddress, timeoutSeconds: opts.timeoutSeconds });
+    if (person.isSiteAdmin) { return true; }
+    var mask = await readPermissions({ site: siteAddress, timeoutSeconds: opts.timeoutSeconds });
+    if (hasPermission(mask, PERMISSION_KINDS.FullMask)) { return true; }
+    var owners;
+    try {
+        owners = await readAll({
+            site: siteAddress,
+            path: '/_api/web/associatedownergroup/users?$select=Id&$top=' + OWNERS_PAGE_SIZE,
+            timeoutSeconds: opts.timeoutSeconds
+        });
+    } catch (error) {
+        if (error && (error.kind === 'refused' || error.kind === 'not-found')) { return false; }
+        throw error;
+    }
+    var isOwner = false;
+    owners.forEach(function (owner) {
+        // A row with no ID is an answer in an unknown form. It is an error, and never "not an owner".
+        if (!owner || typeof owner.Id !== 'number') {
+            throw problem('not-data', 200, 'SharePoint did not say who the owners of this site are. ' +
+                'Reload this page, then try again.');
+        }
+        if (owner.Id === person.id) { isOwner = true; }
+    });
+    return isOwner;
+}
+
+// Returns a copy of the table of permissions, so that a caller cannot change it.
+function copyOfKinds() {
+    var kinds = {};
+    Object.keys(PERMISSION_KINDS).forEach(function (name) { kinds[name] = PERMISSION_KINDS[name]; });
+    return kinds;
+}
+
+SPDev.permissions = {
+    read: readPermissions,
+    has: hasPermission,
+    isSiteOwner: isSiteOwner,
+    kinds: copyOfKinds()
+};
+
+window.SPDev = SPDev;
+
+})();

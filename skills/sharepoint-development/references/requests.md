@@ -245,8 +245,10 @@ async function request(site, path, options) {
 - **Default.** A network error or a time limit ends the request with an error.
   The function does not send it again, because SharePoint may have saved the
   first one.
-- **Not tested.** A time limit for one request. The shared library plans one with
-  `AbortController`. None of the source projects has one.
+- **Not tested.** A time limit for one request. The shared library has one, with
+  `AbortController`: 90 seconds for each time a request is sent, unless the caller
+  gives another. Its checks pass against a stand-in. None of the source projects
+  has one, and nobody has seen it stop a request on a real site.
 
 ### Reading every page
 
@@ -347,9 +349,11 @@ async function findSite() {
 
 - **Default.** Call `findSite` once, when the app starts, and pass the site address
   to every other function. Do not read the address from the page again later.
-- **Not tested.** The names `WebFullUrl` and `SiteFullUrl` in a `nometadata`
-  answer. Microsoft Learn shows them in the XML form of the answer. Check them
-  the first time you run this on a test site.
+- **Observation (2026-12-12, TrackMaster: one test site).** A `nometadata` answer
+  of `contextinfo` has the names `WebFullUrl` and `SiteFullUrl`. The shared
+  library needs both to confirm a site, and it confirmed the test site and then
+  read who is signed in. Microsoft Learn shows the names in the XML form of the
+  answer.
 
 ### The signed-in person
 
