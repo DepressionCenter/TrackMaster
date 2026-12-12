@@ -1,0 +1,324 @@
+/*
+This file is part of TrackMaster
+tests/start.spec.js
+Author(s): Gabriel Mongefranco.
+Created: 2026-12-11
+Last Modified: 2026-12-11
+Summary: Checks, in a browser, that the TrackMaster app starts on the local test site: it shows its name
+         and version, loads its files under a Content Security Policy, says which file is missing when
+         one does not load, loads each library once, shows a value as text, and passes an accessibility
+         scan. The checks run against the files in dist/.
+Notes: See README file for documentation and full license information.
+       Every name and address here is made up.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+const fs = require('fs');
+const path = require('path');
+const { test, expect } = require('@playwright/test');
+const { AxeBuilder } = require('@axe-core/playwright');
+const { openLocalSite, TENANT_ORIGIN, DIST_DIR } = require('./local-site');
+
+const REPO_ROOT = path.resolve(__dirname, '..');
+// The accessibility rules that the scan applies: WCAG 2.0, 2.1, and 2.2, levels A and AA.
+const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+// Returns the version in src/app/version.txt: the first line that is not empty and does not start with #.
+function versionInSource() {
+    const lines = fs.readFileSync(path.join(REPO_ROOT, 'src', 'app', 'version.txt'), 'utf8').split('\n');
+    for (const line of lines) {
+        const trimmed = line.replace(/\r/g, '').trim();
+        if (trimmed && !trimmed.startsWith('#')) { return trimmed; }
+    }
+    return '';
+}
+
+// Returns the build code that the build wrote into dist/SiteAssets/scripts/trackmaster.js.
+function buildCodeInDist() {
+    const built = fs.readFileSync(path.join(DIST_DIR, 'SiteAssets', 'scripts', 'trackmaster.js'), 'utf8');
+    const found = /^var TM_BUILD = '([0-9a-f]{12})';$/m.exec(built);
+    return found ? found[1] : '';
+}
+
+// Collects what the page writes to the browser console as errors and warnings, and the errors
+// it does not catch. A script or a style sheet that the page's policy blocks shows up here.
+function watchConsole(page) {
+    const problems = [];
+    page.on('console', function (message) {
+        if (message.type() === 'error' || message.type() === 'warning') { problems.push(message.text()); }
+    });
+    page.on('pageerror', function (error) { problems.push(String(error)); });
+    return problems;
+}
+
+// Answers one file of the site with another answer, such as a page in place of a script.
+async function answerFileWith(page, fileName, answer) {
+    await page.route(TENANT_ORIGIN + '/**/' + fileName + '*', function (route) { return route.fulfill(answer); });
+}
+
+const SIGN_IN_PAGE = {
+    status: 200,
+    contentType: 'text/html; charset=utf-8',
+    headers: { 'X-Content-Type-Options': 'nosniff' },
+    body: '<!DOCTYPE html><html lang="en"><head><title>Sign in</title></head><body><p>Sign in to your account</p></body></html>'
+};
+const NOT_FOUND_PAGE = {
+    status: 404,
+    contentType: 'text/html; charset=utf-8',
+    body: '<!DOCTYPE html><html lang="en"><head><title>Not found</title></head><body><p>404 FILE NOT FOUND</p></body></html>'
+};
+
+test.describe('The app starts', function () {
+    test('shows its name, its version, and its build code, with nothing blocked', async function ({ page }) {
+        const problems = watchConsole(page);
+        await openLocalSite(page);
+
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        const version = versionInSource();
+        const buildCode = buildCodeInDist();
+        expect(version).not.toBe('');
+        expect(buildCode).toMatch(/^[0-9a-f]{12}$/);
+        await expect(page.getByText('Version ' + version + ', build ' + buildCode, { exact: true })).toBeVisible();
+
+        // The same two values are on the TrackMaster object, for the screens that come later.
+        expect(await page.evaluate(function () { return [window.TrackMaster.version, window.TrackMaster.build]; }))
+            .toEqual([version, buildCode]);
+        // The loading line is gone, and the page's policy blocked nothing.
+        await expect(page.getByText('TrackMaster is loading.')).toHaveCount(0);
+        expect(problems).toEqual([]);
+    });
+
+    test('adds the build code to the address of each file it loads, and not to its own', async function ({ page }) {
+        await openLocalSite(page);
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        const buildCode = buildCodeInDist();
+        const addresses = await page.evaluate(function () {
+            return {
+                styles: Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(function (link) { return link.href; }),
+                scripts: Array.from(document.querySelectorAll('script[src]')).map(function (script) { return script.src; })
+            };
+        });
+        expect(addresses.styles).toContain(TENANT_ORIGIN + '/sites/example-site/SiteAssets/styles/trackmaster.css?v=' + buildCode);
+        expect(addresses.scripts).toContain(TENANT_ORIGIN + '/sites/example-site/SiteAssets/scripts/preact.min.js?v=' + buildCode);
+        // The web part adds its own ?pnp= to the entry point, and the app adds nothing to it.
+        const entryPoints = addresses.scripts.filter(function (address) { return address.indexOf('/trackmaster.js') !== -1; });
+        expect(entryPoints).toHaveLength(1);
+        expect(entryPoints[0]).toMatch(/\/SiteAssets\/scripts\/trackmaster\.js\?pnp=\d+$/);
+    });
+
+    test('starts once when the web part runs the file twice', async function ({ page }) {
+        const problems = watchConsole(page);
+        await openLocalSite(page, { runTwice: true });
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toHaveCount(1);
+        expect(await page.locator('script[src*="trackmaster.js"]').count()).toBe(2);
+        expect(await page.locator('script[src*="preact.min.js"]').count()).toBe(1);
+        expect(await page.locator('link[href*="trackmaster.css"]').count()).toBe(1);
+        expect(problems).toEqual([]);
+    });
+
+    test('works on a page that has a module loader', async function ({ page }) {
+        const problems = watchConsole(page);
+        await openLocalSite(page, { moduleLoader: true });
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        expect(problems).toEqual([]);
+    });
+});
+
+test.describe('A file that does not load', function () {
+    const cases = [
+        { title: 'a missing script', file: 'preact.min.js', folder: 'scripts', answer: NOT_FOUND_PAGE },
+        { title: 'a sign-in page in place of a script', file: 'preact.min.js', folder: 'scripts', answer: SIGN_IN_PAGE },
+        { title: 'a missing style sheet', file: 'trackmaster.css', folder: 'styles', answer: NOT_FOUND_PAGE }
+    ];
+    for (const item of cases) {
+        test('says which file and folder, and what to do next: ' + item.title, async function ({ page }) {
+            await openLocalSite(page, { open: false });
+            await answerFileWith(page, item.file, item.answer);
+            await page.goto(TENANT_ORIGIN + '/sites/example-site/SitePages/trackmaster.aspx');
+
+            const alert = page.getByRole('alert');
+            await expect(alert).toHaveText('TrackMaster could not load ' + item.file + ' from the ' + item.folder +
+                ' folder of this site\'s Site Assets library. The file may be missing, or you may not have ' +
+                'permission to read it. Ask a site owner to check both, then refresh this page.');
+            await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
+
+            const scan = await new AxeBuilder({ page }).withTags(WCAG_TAGS).include('#trackmaster-app').analyze();
+            expect(scan.violations).toEqual([]);
+        });
+    }
+});
+
+test.describe('TrackMaster.loadFile', function () {
+    test('refuses a name that is not in the app\'s table of files, and sends nothing', async function ({ page }) {
+        await openLocalSite(page);
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        const requested = [];
+        page.on('request', function (request) { requested.push(request.url()); });
+
+        for (const name of ['https://example.org/other.js', '../other.js', 'constructor', 'toString', '']) {
+            const result = await page.evaluate(function (fileName) {
+                return window.TrackMaster.loadFile(fileName).then(
+                    function () { return 'loaded'; },
+                    function (error) { return error.userMessage; });
+            }, name);
+            expect(result).toBe('TrackMaster does not have the file this screen asked for. Refresh this page. ' +
+                'If this message shows again, tell the person who looks after TrackMaster.');
+        }
+        expect(requested).toEqual([]);
+    });
+
+    test('loads SheetJS and Tabulator once each, on a page that has a module loader', async function ({ page }) {
+        const problems = watchConsole(page);
+        await openLocalSite(page, { moduleLoader: true });
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+
+        const result = await page.evaluate(async function () {
+            // Both are asked for at the same time, and each one twice, as two screens could do.
+            const loaded = await Promise.all([
+                window.TrackMaster.loadFile('xlsx.full.min.js'),
+                window.TrackMaster.loadFile('tabulator.min.js'),
+                window.TrackMaster.loadFile('xlsx.full.min.js'),
+                window.TrackMaster.loadFile('tabulator.min.js')
+            ]);
+            const sheet = loaded[0].utils.aoa_to_sheet([['Name'], ['Pat Example']]);
+            return {
+                sheetJsVersion: loaded[0].version,
+                cell: sheet.A2.v,
+                sameSheetJs: loaded[0] === loaded[2],
+                tabulatorIsFunction: typeof loaded[1] === 'function',
+                sameTabulator: loaded[1] === loaded[3],
+                // The page's module loader is back as it was, and no library registered with it.
+                loaderIsBack: !!(window.define && window.define.amd && window.define.amd.pretend === true),
+                registeredWithLoader: window.pretendDefineCalls || 0
+            };
+        });
+        expect(result).toEqual({
+            sheetJsVersion: '0.20.3',
+            cell: 'Pat Example',
+            sameSheetJs: true,
+            tabulatorIsFunction: true,
+            sameTabulator: true,
+            loaderIsBack: true,
+            registeredWithLoader: 0
+        });
+        expect(await page.locator('script[src*="xlsx.full.min.js"]').count()).toBe(1);
+        expect(await page.locator('script[src*="tabulator.min.js"]').count()).toBe(1);
+        expect(await page.locator('link[href*="tabulator_simple.min.css"]').count()).toBe(1);
+        expect(problems).toEqual([]);
+    });
+
+    test('tries a file again after it did not load', async function ({ page }) {
+        await openLocalSite(page);
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await answerFileWith(page, 'xlsx.full.min.js', NOT_FOUND_PAGE);
+        const first = await page.evaluate(function () {
+            return window.TrackMaster.loadFile('xlsx.full.min.js').then(
+                function () { return 'loaded'; },
+                function (error) { return error.userMessage; });
+        });
+        expect(first).toContain('TrackMaster could not load xlsx.full.min.js from the scripts folder');
+
+        await page.unroute(TENANT_ORIGIN + '/**/xlsx.full.min.js*');
+        const second = await page.evaluate(function () {
+            return window.TrackMaster.loadFile('xlsx.full.min.js').then(function (library) { return typeof library.read; });
+        });
+        expect(second).toBe('function');
+    });
+});
+
+test.describe('Values are text', function () {
+    test('a value that looks like markup shows as those characters', async function ({ page }) {
+        const problems = watchConsole(page);
+        await openLocalSite(page);
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+
+        const shown = await page.evaluate(function () {
+            const value = '<img src=x onerror="window.markupRan = true">O\'Brien & Sons';
+            const holder = document.createElement('div');
+            document.getElementById('trackmaster-app').appendChild(holder);
+            window.preact.render(window.preact.h('p', { id: 'tm-probe' }, window.TrackMaster.core.text(value)), holder);
+            const probe = document.getElementById('tm-probe');
+            return { text: probe.textContent, elements: probe.children.length, ran: window.markupRan === true };
+        });
+        expect(shown).toEqual({
+            text: '<img src=x onerror="window.markupRan = true">O\'Brien & Sons',
+            elements: 0,
+            ran: false
+        });
+        expect(problems).toEqual([]);
+    });
+
+    test('TrackMaster.core.text gives text for every kind of value, and never an object', async function ({ page }) {
+        await openLocalSite(page);
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        const results = await page.evaluate(function () {
+            const text = window.TrackMaster.core.text;
+            return [
+                text(null), text(undefined), text(''), text('Pat Example'), text(0), text(42.5), text(NaN),
+                text(true), text(['a', 3, null, 'b']), text(new Date(Date.UTC(2026, 11, 11, 15, 30))),
+                text(new Date('not a date')), text({ type: 'img', props: { src: 'x' } }), text(function () {})
+            ];
+        });
+        expect(results).toEqual([
+            '', '', '', 'Pat Example', '0', '42.5', '',
+            'true', 'a, 3, , b', '2026-12-11T15:30:00.000Z',
+            '', '', ''
+        ]);
+    });
+});
+
+test.describe('Accessibility of the first screen', function () {
+    test('passes the automated scan', async function ({ page }) {
+        await openLocalSite(page);
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        const scan = await new AxeBuilder({ page }).withTags(WCAG_TAGS).include('#trackmaster-app').analyze();
+        expect(scan.violations).toEqual([]);
+        // The app is a named region inside the page's own main region, and adds no second one.
+        await expect(page.getByRole('region', { name: 'TrackMaster' })).toBeVisible();
+        await expect(page.getByRole('main')).toHaveCount(1);
+    });
+
+    for (const width of [320, 640]) {
+        test('needs no sideways scrolling in a window ' + width + ' pixels wide', async function ({ page }) {
+            await page.setViewportSize({ width: width, height: 800 });
+            await openLocalSite(page);
+            await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+            const sizes = await page.evaluate(function () {
+                return { content: document.documentElement.scrollWidth, window: document.documentElement.clientWidth };
+            });
+            expect(sizes.content).toBeLessThanOrEqual(sizes.window);
+        });
+    }
+
+    test('needs no sideways scrolling at 200% text size', async function ({ page }) {
+        await page.setViewportSize({ width: 640, height: 800 });
+        await openLocalSite(page);
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        const sizes = await page.evaluate(function () {
+            const before = parseFloat(getComputedStyle(document.querySelector('#trackmaster-app h1')).fontSize);
+            document.documentElement.style.fontSize = '200%';
+            const after = parseFloat(getComputedStyle(document.querySelector('#trackmaster-app h1')).fontSize);
+            return {
+                grew: after / before,
+                content: document.documentElement.scrollWidth,
+                window: document.documentElement.clientWidth
+            };
+        });
+        // The app's sizes follow the text size a person set, so the heading is twice as large.
+        expect(sizes.grew).toBeCloseTo(2, 1);
+        expect(sizes.content).toBeLessThanOrEqual(sizes.window);
+    });
+});

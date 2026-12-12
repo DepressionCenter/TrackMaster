@@ -1,0 +1,265 @@
+# This file is part of TrackMaster
+# .github/workflows/ci.yml
+# Author(s): Gabriel Mongefranco.
+# Created: 2026-12-11
+# Last Modified: 2026-12-11
+# Summary: Runs the automated checks for a pull request. A first job lists the files the pull request
+#          changed, and each later job runs only when those files need it, so a change to a page in
+#          docs/ starts no build and installs nothing. The release workflow calls this file to run
+#          every check. Nothing here commits, pushes, publishes, or needs a secret.
+# Notes: See README file for documentation and full license information.
+#        To require these checks before a merge, require the one job named "All checks" in the
+#        branch rule. A job that was skipped because its files did not change counts as passed.
+#
+# Copyright © 2026 The Regents of the University of Michigan
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License along
+# with this program. If not, see <https://www.gnu.org/licenses/>.
+
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+  # The release workflow calls this file. Every check then runs, whatever changed.
+  workflow_call:
+    inputs:
+      ref:
+        description: The tag or commit to check. Empty means the commit that started the workflow.
+        type: string
+        default: ''
+
+# Every job only reads the repository.
+permissions:
+  contents: read
+
+# A newer run for the same pull request replaces an older one that is still running.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: List what changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.pick.outputs.build }}
+      preact: ${{ steps.pick.outputs.preact }}
+      browser: ${{ steps.pick.outputs.browser }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          # The whole history, so that the pull request can be compared with the branch it goes into.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Decide which checks this change needs
+        id: pick
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # A run that is not for a pull request checks everything: a run started by hand, and a release.
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            printf '%s=true\n' build preact browser >> "$GITHUB_OUTPUT"
+            echo "This run is not for a pull request, so every check runs."
+            exit 0
+          fi
+
+          # If the list cannot be made, this step fails, so no check is skipped by mistake.
+          files="$(git diff --name-only "origin/$BASE_REF"...HEAD)"
+          changed() {
+            if printf '%s\n' "$files" | grep -qE "$1"; then echo true; else echo false; fi
+          }
+
+          # A change to a workflow, or to the settings that every check shares, runs every check.
+          shared='^(\.github/workflows/|\.gitattributes$|tests/package(-lock)?\.json$|tests/playwright\.config\.js$|tests/files\.js$)'
+          if [ "$(changed "$shared")" = "true" ]; then
+            printf '%s=true\n' build preact browser >> "$GITHUB_OUTPUT"
+            echo "A workflow or a shared setting changed, so every check runs."
+            exit 0
+          fi
+
+          # The two build scripts, what they read, what they write, and the checks of them.
+          build="$(changed '^(build\.sh$|build\.ps1$|src/app/|src/lib/|dist/|tests/(build|source)\.spec\.js$)')"
+          # The tool that builds the Preact file, the file it writes, and the check of it.
+          preact="$(changed '^(tools/preact/|src/lib/|tests/preact\.spec\.js$)')"
+          # What the app is built from, what a site owner uploads, and every check in a browser.
+          browser="$(changed '^(src/app/|src/lib/|dist/|tests/)')"
+          {
+            echo "build=$build"
+            echo "preact=$preact"
+            echo "browser=$browser"
+          } >> "$GITHUB_OUTPUT"
+          echo "Checks of the build: $build. Checks of the Preact file: $preact. Checks in a browser: $browser."
+
+  build-linux:
+    name: Build with bash and PowerShell 7
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Check build.sh with ShellCheck
+        run: shellcheck build.sh
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      - name: Install the test tools
+        working-directory: tests
+        run: npm ci
+
+      - name: Check that both builds write the same files as dist, and check the source
+        working-directory: tests
+        run: npx playwright test --project=build
+
+  build-windows:
+    name: Build with Windows PowerShell 5.1
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      - name: Install the test tools
+        working-directory: tests
+        run: npm ci
+
+      # On Windows the same checks also run build.ps1 with Windows PowerShell 5.1 and build.sh with Git Bash.
+      - name: Check that all three builds write the same files as dist
+        working-directory: tests
+        run: npx playwright test --project=build
+
+  preact:
+    name: Check the Preact file
+    needs: changes
+    if: needs.changes.outputs.preact == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            tools/preact/package-lock.json
+            tests/package-lock.json
+
+      - name: Install the packages of the Preact tool
+        working-directory: tools/preact
+        run: npm ci
+
+      - name: Look for published security problems in Preact and esbuild
+        working-directory: tools/preact
+        run: npm audit
+
+      - name: Install the test tools
+        working-directory: tests
+        run: npm ci
+
+      - name: Check that the Preact file is the same as a new build
+        working-directory: tests
+        run: npx playwright test --project=preact
+
+  browser:
+    name: Check the app in a browser
+    needs: changes
+    if: needs.changes.outputs.browser == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      - name: Install the test tools and the browser
+        working-directory: tests
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      # These checks use dist/ as it is in the repository. The build jobs fail when dist/ is not a new build.
+      - name: Run the checks in a browser
+        working-directory: tests
+        run: npx playwright test --project=browser
+
+      - name: Save what the failed checks recorded
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-check-results
+          path: tests/test-results
+          retention-days: 14
+          if-no-files-found: ignore
+
+  all-checks:
+    name: All checks
+    # Runs even when a job above failed or was skipped, so that one job always reports the result.
+    if: always()
+    needs: [changes, build-linux, build-windows, preact, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail when a check failed or was stopped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results of the jobs: $RESULTS"
+          case " $RESULTS " in
+            *" failure "*|*" cancelled "*)
+              echo "::error::A check failed or was stopped. Open the job above that failed to see why."
+              exit 1
+              ;;
+          esac
+          echo "Every check that this change needs passed."

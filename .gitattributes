@@ -1,0 +1,17 @@
+# .gitattributes - tells Git how to store and check out files in this repository.
+# See README file for documentation and full license information.
+
+# The app's source files always use LF line endings, so builds on Windows and Linux read the same bytes.
+src/app/** text eol=lf
+src/spdev/** text eol=lf
+tools/preact/*.js text eol=lf
+tools/preact/*.json text eol=lf
+tests/*.js text eol=lf
+tests/*.json text eol=lf
+*.sh text eol=lf
+
+# Library copies must stay byte for byte, because the build checks them against src/lib/sha256sums.txt.
+src/lib/** -text
+
+# Build results are stored exactly as the build writes them.
+dist/** -text

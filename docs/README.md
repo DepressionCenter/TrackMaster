@@ -44,18 +44,20 @@ lives in the Depression Center knowledge base, linked at the end of this page.
 - [Migration scripts](../migration/README.md): the script that creates the
   new lists and columns on a SharePoint site, and how to run it.
 
-### TrackMaster app (planned)
+### TrackMaster app
+
+The app is being built one phase at a time. The implementation plan says
+which checkpoint is built.
 
 - [TrackMaster app plan](app-plan.md): what the app does and how it
-  migrates the current data, with the decisions, risks, and open
-  questions. Nothing in it is built yet.
+  migrates the current data, with the decisions and the risks.
 - [TrackMaster app implementation plan](implementation-plan.md): the order
   of the build, in 12 phases. Each phase has checkpoints where the work
   can stop and the app can be tried.
 - [Shared SharePoint library](sharepoint-library.md): the plan for
   `spdev.js`, one JavaScript file with the functions that an app
   on a SharePoint page needs to call SharePoint. The app's phases build it,
-  and other projects can use it. Nothing in it is built yet.
+  and other projects can use it. Its first parts come at checkpoint 1.2.
 - [App design mockups](app-mockups/README.md): three design directions to
   choose from, with made-up people and schools.
 
@@ -77,6 +79,8 @@ flow impact page is a checklist to work through once the new lists exist.
 - [Project instructions](../AGENTS.md): the rules that people and coding
   assistants follow when they change this repository.
 - [Skills index](../SKILLS.md): the skills this repository has.
+- [Third-party notices](../THIRD-PARTY-NOTICES.md): the libraries the app
+  includes, with the version and the license of each one.
 - [SharePoint development skill](../skills/sharepoint-development/SKILL.md):
   the rules for scripts that call SharePoint from a page, which the shared
   library follows.
