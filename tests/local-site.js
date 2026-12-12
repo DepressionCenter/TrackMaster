@@ -5,17 +5,18 @@ Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
 Last Modified: 2026-12-11
 Summary: The local server for the local test page of the TrackMaster app. It answers the way a SharePoint
-         site does for the app's own files: a page that holds the markup from
-         dist/SitePages/trackmaster.html.txt, and the files of dist/SiteAssets. The page is sent with a Content Security Policy that blocks inline
+         site does: a page that holds the markup from dist/SitePages/trackmaster.html.txt, the files
+         of dist/SiteAssets, and the app's requests to SharePoint, which the one stand-in for
+         SharePoint in src/spdev/tests/sharepoint-stand-in.js answers from made-up rows and a made-up
+         signed-in person. The page is sent with a Content Security Policy that blocks inline
          scripts, as SharePoint Online does. The automated checks use it through Playwright, and a
-         person can open it in a browser. It answers no request to SharePoint's REST service.
-         Every name and address here is made up.
+         person can open it in a browser. Every name and address here is made up.
 Notes: See README file for documentation and full license information.
        Run the build first, because the local server serves the files in dist/.
        Usage, from the top folder of the repository, to look at the app in your own browser:
          node tests/local-site.js [port]
        Then open the address it prints. The port is 8377 unless you give another one.
-       Nothing here is uploaded to a SharePoint site.
+       Nothing here is uploaded to a SharePoint site, and nothing is sent to the internet.
 
 Copyright © 2026 The Regents of the University of Michigan
 
@@ -37,6 +38,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const { createStandIn } = require('../src/spdev/tests/sharepoint-stand-in.js');
 
 // ### Load Configuration ###
 // The automated checks open the site at this made-up address. Playwright answers every request
@@ -51,6 +53,7 @@ const DIST_DIR = path.resolve(__dirname, '..', 'dist');
 const DEFAULT_PORT = 8377;
 // Stricter than SharePoint Online, which also allows eval. A script or a style sheet runs only when
 // it is a file on the site's own address. Inline scripts, inline handlers, and <style> elements do not.
+// img-src 'self' allows a person's picture, which is on SharePoint's own picture page on the same host.
 const CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; " +
     "img-src 'self' data:; object-src 'none'; base-uri 'self'";
 // The number that the web part adds to the address of a script, as ?pnp=.
@@ -60,6 +63,13 @@ const CONTENT_TYPES = {
     '.css': 'text/css',
     '.txt': 'text/plain; charset=utf-8'
 };
+// The two kinds of address that the stand-in for SharePoint answers: the REST service, and
+// SharePoint's own picture page.
+const SHAREPOINT_PATHS = ['/_api/', '/_layouts/15/userphoto.aspx'];
+// The made-up list that a person finds on the site when they start the local server themselves.
+const EXAMPLE_LIST = 'tmExample';
+// The largest body of a request that the local server reads, in bytes. The app's own requests are far smaller.
+const BODY_MAX_BYTES = 1048576;
 
 // ### Build the Page ###
 
@@ -78,6 +88,9 @@ function webPartMarkup() {
  *     as a SharePoint page has. A library in module form then needs the app to hide it.
  * @param {boolean} [options.runTwice] True to put the web part's script tag on the page twice,
  *     because the web part can run the file again for the same element.
+ * @param {boolean} [options.pageObject] True to give the page window._spPageContextInfo with
+ *     webAbsoluteUrl, as some SharePoint pages have. By default the page has no such object,
+ *     as some modern pages do not.
  * @returns {string} The page's markup.
  */
 function pageMarkup(options) {
@@ -93,6 +106,8 @@ function pageMarkup(options) {
         '<title>trackmaster - Example Site</title>',
         '<link rel="stylesheet" href="' + SITE_PATH + '/_pretend/page.css">',
         opts.moduleLoader ? '<script src="' + SITE_PATH + '/_pretend/module-loader.js"></script>' : '',
+        // The page's policy blocks a script written into the page, so the object comes from a file.
+        opts.pageObject ? '<script src="' + SITE_PATH + '/_pretend/page-object.js"></script>' : '',
         '</head>',
         '<body>',
         '<header><p>Example Site</p></header>',
@@ -129,7 +144,8 @@ function notFound() {
 }
 
 /**
- * Answers one request to the local server.
+ * Answers one request for the page or for one of the app's files. It answers no request to
+ * SharePoint itself. answerSharePoint does that.
  * @param {string} requestPath The path and query of the request, such as
  *     /sites/example-site/SiteAssets/scripts/trackmaster.js?pnp=1.
  * @param {Object} [options] The options of pageMarkup.
@@ -156,6 +172,12 @@ function answer(requestPath, options) {
             'window.define.amd = { pretend: true };\n' +
             'setInterval(function () { try { window.define.amd = { pretend: true }; } catch (cannotSet) { /* Stays as it is. */ } }, 5);\n');
     }
+    if (pathname === SITE_PATH + '/_pretend/page-object.js') {
+        // The site address is on the host the page is open on, which is the made-up host in the
+        // automated checks and this computer when a person starts the local server.
+        return textAnswer(200, 'application/javascript',
+            'window._spPageContextInfo = { webAbsoluteUrl: window.location.origin + \'' + SITE_PATH + '\' };\n');
+    }
     if (pathname.indexOf(ASSETS_PATH) === 0) {
         // Only scripts/<name> and styles/<name>, with a plain file name, so no request can leave dist/.
         const parts = pathname.slice(ASSETS_PATH.length).split('/');
@@ -172,48 +194,144 @@ function answer(requestPath, options) {
 }
 
 /**
+ * Says whether a request is one that SharePoint itself answers, and not a page or a file.
+ * @param {string} pathname The path of the request, without its query.
+ * @returns {boolean} True for the REST service and for SharePoint's own picture page.
+ */
+function isForSharePoint(pathname) {
+    const lower = pathname.toLowerCase();
+    return SHAREPOINT_PATHS.some(function (part) { return lower.indexOf(part) !== -1; });
+}
+
+/**
+ * Answers one request to SharePoint with the stand-in.
+ * @param {Object} standIn A stand-in from createStandIn in src/spdev/tests/sharepoint-stand-in.js.
+ * @param {Object} request
+ * @param {string} request.method GET or POST.
+ * @param {string} request.url The full address of the request.
+ * @param {Object} [request.headers] The headers of the request.
+ * @param {string} [request.body] The body of the request, as text.
+ * @param {string} [localOrigin] The address the page is really open on, such as
+ *     http://127.0.0.1:8377, when that is not the made-up host. The stand-in knows only the
+ *     made-up host, so the request is given to it as a request to that host. The made-up host
+ *     in a JSON answer is then written as the local address, because the shared SharePoint
+ *     library accepts a site address only on the host the page is open on.
+ * @returns {{status: number, headers: Object, body: (string|Buffer)}} The answer.
+ */
+function answerSharePoint(standIn, request, localOrigin) {
+    const asked = new URL(request.url);
+    const url = localOrigin ? TENANT_ORIGIN + asked.pathname + asked.search : request.url;
+    const result = standIn.answer({ method: request.method, url: url, headers: request.headers || {}, body: request.body || '' });
+    const headers = Object.assign({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }, result.headers);
+    let body = result.body;
+    const isJson = String(result.headers['Content-Type'] || '').indexOf('application/json') === 0;
+    if (localOrigin && isJson && typeof body === 'string') { body = body.split(TENANT_ORIGIN).join(localOrigin); }
+    return { status: result.status, headers: headers, body: body };
+}
+
+/**
  * Opens the local test page in a Playwright page. Playwright answers every request itself:
- * requests to the made-up site get the answers above, and every other request is stopped.
+ * requests to the made-up site get the answers above, requests to SharePoint get the answers
+ * of the stand-in, and every other request is stopped.
  * @param {import('@playwright/test').Page} page The Playwright page.
- * @param {Object} [options] The options of pageMarkup.
+ * @param {Object} [options] The options of pageMarkup, and these.
+ * @param {Object} [options.standIn] A stand-in that the check created with createStandIn, so
+ *     that the check can choose the signed-in person and the lists. The default is a new one.
  * @param {boolean} [options.open] False to set up the answers without opening the page.
- * @returns {Promise<void>}
+ * @returns {Promise<Object>} The stand-in that answers the page's requests to SharePoint.
  */
 async function openLocalSite(page, options) {
     const opts = options || {};
+    const standIn = opts.standIn || createStandIn();
     await page.route('**/*', function (route) { return route.abort(); });
     await page.route(TENANT_ORIGIN + '/**', function (route) {
-        const address = new URL(route.request().url());
-        const result = answer(address.pathname + address.search, opts);
+        const request = route.request();
+        const address = new URL(request.url());
+        const result = isForSharePoint(address.pathname) ?
+            answerSharePoint(standIn, {
+                method: request.method(), url: request.url(), headers: request.headers(), body: request.postData() || ''
+            }) :
+            answer(address.pathname + address.search, opts);
         return route.fulfill({ status: result.status, headers: result.headers, body: result.body });
     });
     if (opts.open !== false) { await page.goto(PAGE_URL); }
+    return standIn;
 }
 
 // ### Serve the Site to a Person ###
 
-// Serves the same answers over HTTP on this computer only, for a person to look at.
+// Reads the body of a request to the local server, as text. Resolves with null for a body
+// that is larger than the local server reads.
+function readBody(request) {
+    return new Promise(function (resolve, reject) {
+        const chunks = [];
+        let size = 0;
+        request.on('data', function (chunk) {
+            size += chunk.length;
+            if (size <= BODY_MAX_BYTES) { chunks.push(chunk); }
+        });
+        request.on('end', function () { resolve(size > BODY_MAX_BYTES ? null : Buffer.concat(chunks).toString('utf8')); });
+        request.on('error', reject);
+    });
+}
+
+/**
+ * Serves the same answers over HTTP on this computer only, for a person to look at. One stand-in
+ * for SharePoint answers the app's requests, so a row that the person adds stays until the
+ * local server stops. The made-up site has one list, with three rows.
+ * @param {number} port The port to listen on, or 0 for any port that is free.
+ * @returns {Promise<{pageAddress: string, person: string, list: string, rowCount: number, close: Function}>}
+ *     The address to open in a browser, the display name of the made-up signed-in person, the
+ *     address of the made-up list after the site address, how many rows it has, and a function
+ *     that stops the local server and returns a promise.
+ * @throws {Error} The promise is rejected when the local server cannot listen on the port.
+ */
 function serve(port) {
-    const server = http.createServer(function (request, response) {
+    // Set once the local server listens, because port 0 becomes a real port only then.
+    let localOrigin = '';
+    const standIn = createStandIn();
+    const exampleRows = [{ Title: 'First example row', Status: 'New' }, { Title: 'Second example row', Status: 'Done' },
+        { Title: 'Third example row', Status: 'New' }];
+    standIn.addList('/Lists/' + EXAMPLE_LIST, { columns: ['Title', 'Status'], rows: exampleRows });
+
+    const server = http.createServer(async function (request, response) {
         let result;
         try {
-            result = answer(request.url || '/', { moduleLoader: true });
+            const address = new URL(request.url || '/', localOrigin);
+            if (isForSharePoint(address.pathname)) {
+                // The body of a POST arrives after its headers, so it is read before the stand-in answers.
+                const body = await readBody(request);
+                result = body === null ?
+                    textAnswer(413, 'text/plain; charset=utf-8', 'The body of the request is too large for the local server.') :
+                    answerSharePoint(standIn, { method: request.method, url: address.href, headers: request.headers, body: body },
+                        localOrigin);
+            } else {
+                result = answer(request.url || '/', { moduleLoader: true });
+            }
         } catch (problem) {
             result = notFound();
         }
         response.writeHead(result.status, result.headers);
         response.end(result.body);
     });
-    server.on('error', function (problem) {
-        console.error('The local server could not start on port ' + port + ' (' + problem.code + '). ' +
-            'Give another port, such as: node tests/local-site.js 8400');
-        process.exit(1);
-    });
-    server.listen(port, '127.0.0.1', function () {
-        console.log('The local test page is ready. Open this address in your browser:');
-        console.log('  http://127.0.0.1:' + port + PAGE_PATH);
-        console.log('It serves the files in dist/, so run the build again after you change the source.');
-        console.log('Press Ctrl+C to stop it.');
+    return new Promise(function (resolve, reject) {
+        server.on('error', reject);
+        server.listen(port, '127.0.0.1', function () {
+            localOrigin = 'http://127.0.0.1:' + server.address().port;
+            resolve({
+                pageAddress: localOrigin + PAGE_PATH,
+                person: standIn.person.Title,
+                list: '/Lists/' + EXAMPLE_LIST,
+                rowCount: exampleRows.length,
+                close: function () {
+                    return new Promise(function (closed) {
+                        server.close(closed);
+                        // A browser keeps its connections open, and the local server would wait for them.
+                        server.closeAllConnections();
+                    });
+                }
+            });
+        });
     });
 }
 
@@ -230,13 +348,32 @@ if (require.main === module) {
             'Run: node tests/local-site.js 8377');
         process.exit(1);
     }
-    serve(port);
+    serve(port).then(function (site) {
+        console.log('The local test page is ready. Open this address in your browser:');
+        console.log('  ' + site.pageAddress);
+        console.log('The page shows the name TrackMaster, its version and build code, a picture, and the lines ' +
+            '"Signed in as ' + site.person + '." and "You are not a site owner of this site."');
+        console.log('A stand-in answers in place of SharePoint, so the person and every row are made up. The made-up site ' +
+            'has one list, ' + site.list + ', with ' + site.rowCount + ' rows and the columns Title and Status.');
+        console.log('To read its rows, paste this line into the browser console:');
+        console.log('  TrackMaster.data.rows(\'' + EXAMPLE_LIST + '\', { select: [\'Id\', \'Title\', \'Status\'] }).then(console.table)');
+        console.log('It serves the files in dist/, so run the build again after you change the source.');
+        console.log('Press Ctrl+C to stop it.');
+    }, function (problem) {
+        console.error('The local server could not start on port ' + port + ' (' + problem.code + '). ' +
+            'Give another port, such as: node tests/local-site.js 8400');
+        process.exit(1);
+    });
 }
 
 module.exports = {
     openLocalSite: openLocalSite,
     answer: answer,
+    answerSharePoint: answerSharePoint,
+    isForSharePoint: isForSharePoint,
     pageMarkup: pageMarkup,
+    serve: serve,
+    EXAMPLE_LIST: EXAMPLE_LIST,
     TENANT_ORIGIN: TENANT_ORIGIN,
     SITE_PATH: SITE_PATH,
     SITE_URL: SITE_URL,

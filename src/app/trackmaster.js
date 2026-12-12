@@ -5,8 +5,9 @@ Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
 Last Modified: 2026-12-11
 Summary: The entry point of the TrackMaster app. The Modern Script Editor web part loads this one file.
-         It finds its own folder in the site's Site Assets library, adds the style sheet, loads Preact,
-         and then starts the app. It loads each other library the first time a screen needs it.
+         It finds its own folder in the site's Site Assets library, adds the style sheet, loads Preact
+         and spdev.js, the shared SharePoint library, and then starts the app. It loads each other
+         library the first time a screen needs it.
          The build puts the files from src/app/parts/ inside this file and writes the result to
          dist/SiteAssets/scripts/trackmaster.js.
 Notes: See README file for documentation and full license information.
@@ -61,8 +62,9 @@ var TM_MOUNT_CHECK_MS = 100;
 // The app's own style sheet, in the styles folder next to the scripts folder.
 var TM_STYLE_FILE = 'trackmaster.css';
 
-// The files the app loads before it starts, in this order.
-var TM_START_FILES = ['preact.min.js'];
+// The files the app loads before it starts, in this order: Preact, which draws the screens, and
+// spdev.js, the shared SharePoint library, which sends every request to SharePoint.
+var TM_START_FILES = ['preact.min.js', 'spdev.js'];
 
 // Every file that TrackMaster.loadFile may load. A name that is not in this table is refused,
 // so no screen can load a script from another address.
@@ -77,6 +79,10 @@ var TM_FILES = {
         name: 'preact',
         alsoAdds: ['preactHooks'],
         isUsable: function (lib) { return !!lib && typeof lib.h === 'function' && typeof lib.render === 'function'; }
+    },
+    'spdev.js': {
+        name: 'SPDev',
+        isUsable: function (lib) { return !!lib && typeof lib.start === 'function' && typeof lib.request === 'function'; }
     },
     'xlsx.full.min.js': {
         name: 'XLSX',
@@ -119,6 +125,7 @@ var TrackMaster = {
     loadFile: loadFile,
     start: start,
     core: {},
+    data: {},
     ui: {}
 };
 window.TrackMaster = TrackMaster;
@@ -295,7 +302,8 @@ function loadScript(fileName, file) {
  * the first time it needs a library, such as TrackMaster.loadFile('xlsx.full.min.js').
  * A style sheet that the library needs is loaded with it.
  * @param {string} fileName The name of a file in the scripts folder. Only the files in the
- *     app's own table of files are allowed: preact.min.js, xlsx.full.min.js, and tabulator.min.js.
+ *     app's own table of files are allowed: preact.min.js, spdev.js, xlsx.full.min.js, and
+ *     tabulator.min.js. The app has already loaded the first two when a screen runs.
  * @returns {Promise<Object|Function>} The library the file adds to the page, such as XLSX.
  * @throws {Error} The promise is rejected with an Error when the name is not in the table, or
  *     when the file does not load. Its userMessage says which file and folder, and what to do
@@ -343,7 +351,7 @@ function loadFile(fileName) {
 // ### The Parts of the App ###
 
 // Runs the parts of the app. The entry point calls this once, after the files in TM_START_FILES
-// have loaded, so a part can use preact, preactHooks, and TrackMaster as soon as it runs.
+// have loaded, so a part can use preact, preactHooks, SPDev, and TrackMaster as soon as it runs.
 // The build puts the files that src/app/build-files.txt lists for trackmaster.js in place of the
 // next line, in the order of that list, so keep it exactly as written.
 function runParts() {

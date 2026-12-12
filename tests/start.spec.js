@@ -4,10 +4,11 @@ tests/start.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
 Last Modified: 2026-12-11
-Summary: Checks, in a browser, that the TrackMaster app starts on the local test page: it shows its name
-         and version, loads its files under a Content Security Policy, says which file is missing when
-         one does not load, loads each library once, shows a value as text, and passes an accessibility
-         scan. The checks run against the files in dist/.
+Summary: Checks, in a browser, that the TrackMaster app starts on the local test page: it shows its name,
+         its version, and who is signed in, loads its files under a Content Security Policy, says which
+         file is missing when one does not load, loads each library once, shows a value as text, and
+         passes an accessibility scan. The checks run against the files in dist/, and the one stand-in
+         for SharePoint answers the app's requests.
 Notes: See README file for documentation and full license information.
        Every name and address here is made up.
 
@@ -26,42 +27,26 @@ You should have received a copy of the GNU General Public License along
 with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
-const fs = require('fs');
-const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { AxeBuilder } = require('@axe-core/playwright');
-const { openLocalSite, TENANT_ORIGIN, DIST_DIR } = require('./local-site');
+const { openLocalSite, TENANT_ORIGIN, SITE_URL, PAGE_URL } = require('./local-site');
+const { createStandIn } = require('../src/spdev/tests/sharepoint-stand-in.js');
+const { libraryVersion } = require('../src/spdev/tests/load-library.js');
+const { WCAG_TAGS, versionInSource, buildCodeInDist, watchConsole, appHasStarted } = require('./page-tools');
 
-const REPO_ROOT = path.resolve(__dirname, '..');
-// The accessibility rules that the scan applies: WCAG 2.0, 2.1, and 2.2, levels A and AA.
-const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+// The address of the signed-in person's picture, as the page shows it.
+const PICTURE_ADDRESS = SITE_URL + '/_layouts/15/userphoto.aspx?size=M&accountname=pat%40example.org';
+// The checks that depend on how the app finds the site run on both kinds of page.
+const KINDS_OF_PAGE = [
+    { title: 'on a page without the page object', pageObject: false, foundFrom: 'page address' },
+    { title: 'on a page with the page object', pageObject: true, foundFrom: 'page object' }
+];
 
-// Returns the version in src/app/version.txt: the first line that is not empty and does not start with #.
-function versionInSource() {
-    const lines = fs.readFileSync(path.join(REPO_ROOT, 'src', 'app', 'version.txt'), 'utf8').split('\n');
-    for (const line of lines) {
-        const trimmed = line.replace(/\r/g, '').trim();
-        if (trimmed && !trimmed.startsWith('#')) { return trimmed; }
-    }
-    return '';
-}
-
-// Returns the build code that the build wrote into dist/SiteAssets/scripts/trackmaster.js.
-function buildCodeInDist() {
-    const built = fs.readFileSync(path.join(DIST_DIR, 'SiteAssets', 'scripts', 'trackmaster.js'), 'utf8');
-    const found = /^var TM_BUILD = '([0-9a-f]{12})';$/m.exec(built);
-    return found ? found[1] : '';
-}
-
-// Collects what the page writes to the browser console as errors and warnings, and the errors
-// it does not catch. A script or a style sheet that the page's policy blocks shows up here.
-function watchConsole(page) {
-    const problems = [];
-    page.on('console', function (message) {
-        if (message.type() === 'error' || message.type() === 'warning') { problems.push(message.text()); }
-    });
-    page.on('pageerror', function (error) { problems.push(String(error)); });
-    return problems;
+// Returns how many requests the stand-in answered for one address after /_api/, such as web/currentuser.
+function countOf(standIn, apiPath) {
+    return standIn.requests.filter(function (request) {
+        return request.path.toLowerCase() === ('/sites/example-site/_api/' + apiPath).toLowerCase();
+    }).length;
 }
 
 // Answers one file of the site with another answer, such as a page in place of a script.
@@ -82,28 +67,84 @@ const NOT_FOUND_PAGE = {
 };
 
 test.describe('The app starts', function () {
-    test('shows its name, its version, and its build code, with nothing blocked', async function ({ page }) {
-        const problems = watchConsole(page);
+    for (const kind of KINDS_OF_PAGE) {
+        test('shows its name, its version, its build code, and who is signed in, with nothing blocked, ' + kind.title, async function ({ page }) {
+            const problems = watchConsole(page);
+            await openLocalSite(page, { pageObject: kind.pageObject });
+
+            await appHasStarted(page);
+            const version = versionInSource();
+            const buildCode = buildCodeInDist();
+            expect(version).not.toBe('');
+            expect(buildCode).toMatch(/^[0-9a-f]{12}$/);
+            await expect(page.getByText('Version ' + version + ', build ' + buildCode, { exact: true })).toBeVisible();
+            await expect(page.getByText('You are not a site owner of this site.', { exact: true })).toBeVisible();
+            await expect(page.getByText('TrackMaster started. Its screens are not built yet.', { exact: true })).toBeVisible();
+
+            // The picture loaded from SharePoint's own picture page. Its alt text is empty, because
+            // the person's name is in the text next to it.
+            const picture = page.locator('#trackmaster-app img');
+            await expect(picture).toHaveCount(1);
+            await expect(picture).toHaveAttribute('src', PICTURE_ADDRESS);
+            await expect(picture).toHaveAttribute('alt', '');
+            expect(await picture.evaluate(function (image) { return image.complete && image.naturalWidth > 0; })).toBe(true);
+
+            // The same two values are on the TrackMaster object, where a screen can read them.
+            expect(await page.evaluate(function () { return [window.TrackMaster.version, window.TrackMaster.build]; }))
+                .toEqual([version, buildCode]);
+            // The page has the page object only when the check asked for it, and the library says
+            // where it found the site.
+            const found = await page.evaluate(function () {
+                return { hasPageObject: typeof window._spPageContextInfo === 'object', from: window.SPDev.site().foundFrom };
+            });
+            expect(found).toEqual({ hasPageObject: kind.pageObject, from: kind.foundFrom });
+            // The two lines that show while the app starts are gone, and the page's policy blocked nothing.
+            await expect(page.getByText('TrackMaster is loading.')).toHaveCount(0);
+            await expect(page.getByText('TrackMaster is finding out who is signed in.')).toHaveCount(0);
+            expect(problems).toEqual([]);
+        });
+    }
+
+    test('says that it is finding out who is signed in while SharePoint has not answered yet', async function ({ page }) {
+        await openLocalSite(page, { open: false });
+        // The answer about the signed-in person arrives late.
+        await page.route(TENANT_ORIGIN + '/**/_api/web/currentuser*', async function (route) {
+            await new Promise(function (resolve) { setTimeout(resolve, 800); });
+            await route.fallback();
+        });
+        await page.goto(PAGE_URL);
+        await expect(page.getByRole('status')).toHaveText('TrackMaster is finding out who is signed in.');
+        await appHasStarted(page);
+        await expect(page.getByRole('status')).toHaveCount(0);
+    });
+
+    test('loads spdev.js once, before the app starts, with the build code in its address', async function ({ page }) {
+        const requested = [];
+        page.on('request', function (request) { requested.push(request.url()); });
         await openLocalSite(page);
+        await appHasStarted(page);
 
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
-        const version = versionInSource();
         const buildCode = buildCodeInDist();
-        expect(version).not.toBe('');
-        expect(buildCode).toMatch(/^[0-9a-f]{12}$/);
-        await expect(page.getByText('Version ' + version + ', build ' + buildCode, { exact: true })).toBeVisible();
-
-        // The same two values are on the TrackMaster object, where a screen can read them.
-        expect(await page.evaluate(function () { return [window.TrackMaster.version, window.TrackMaster.build]; }))
-            .toEqual([version, buildCode]);
-        // The loading line is gone, and the page's policy blocked nothing.
-        await expect(page.getByText('TrackMaster is loading.')).toHaveCount(0);
-        expect(problems).toEqual([]);
+        const libraryAddress = SITE_URL + '/SiteAssets/scripts/spdev.js?v=' + buildCode;
+        expect(requested.filter(function (address) { return address.indexOf('/spdev.js') !== -1; })).toEqual([libraryAddress]);
+        // The library arrived before the app sent its first request to SharePoint.
+        const firstToSharePoint = requested.findIndex(function (address) { return address.indexOf('/_api/') !== -1; });
+        expect(firstToSharePoint).toBeGreaterThan(requested.indexOf(libraryAddress));
+        // The page has the library after Preact, and the library says its version.
+        const loaded = await page.evaluate(function () {
+            const scripts = Array.from(document.querySelectorAll('script[src]')).map(function (script) {
+                return script.src.split('/').pop().split('?')[0];
+            });
+            return { scripts: scripts, version: window.SPDev.version };
+        });
+        expect(loaded.scripts).toEqual(['preact.min.js', 'spdev.js', 'trackmaster.js']);
+        expect(libraryVersion()).not.toBe('');
+        expect(loaded.version).toBe(libraryVersion());
     });
 
     test('adds the build code to the address of each file it loads, and not to its own', async function ({ page }) {
         await openLocalSite(page);
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await appHasStarted(page);
         const buildCode = buildCodeInDist();
         const addresses = await page.evaluate(function () {
             return {
@@ -113,6 +154,7 @@ test.describe('The app starts', function () {
         });
         expect(addresses.styles).toContain(TENANT_ORIGIN + '/sites/example-site/SiteAssets/styles/trackmaster.css?v=' + buildCode);
         expect(addresses.scripts).toContain(TENANT_ORIGIN + '/sites/example-site/SiteAssets/scripts/preact.min.js?v=' + buildCode);
+        expect(addresses.scripts).toContain(TENANT_ORIGIN + '/sites/example-site/SiteAssets/scripts/spdev.js?v=' + buildCode);
         // The web part adds its own ?pnp= to the entry point, and the app adds nothing to it.
         const entryPoints = addresses.scripts.filter(function (address) { return address.indexOf('/trackmaster.js') !== -1; });
         expect(entryPoints).toHaveLength(1);
@@ -121,26 +163,30 @@ test.describe('The app starts', function () {
 
     test('starts once when the web part runs the file twice', async function ({ page }) {
         const problems = watchConsole(page);
-        await openLocalSite(page, { runTwice: true });
+        const standIn = await openLocalSite(page, { runTwice: true });
+        await appHasStarted(page);
         await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toHaveCount(1);
         expect(await page.locator('script[src*="trackmaster.js"]').count()).toBe(2);
         expect(await page.locator('script[src*="preact.min.js"]').count()).toBe(1);
+        expect(await page.locator('script[src*="spdev.js"]').count()).toBe(1);
         expect(await page.locator('link[href*="trackmaster.css"]').count()).toBe(1);
+        // The app asked SharePoint once who is signed in.
+        expect(countOf(standIn, 'web/currentuser')).toBe(1);
         // The second copy of the file left the first TrackMaster object as it was, with its parts.
         const kept = await page.evaluate(function () {
             return window.TrackMaster.loadFile('preact.min.js').then(function () {
-                return [typeof window.TrackMaster.core.text, typeof window.TrackMaster.ui.App];
+                return [typeof window.TrackMaster.core.text, typeof window.TrackMaster.data.rows, typeof window.TrackMaster.ui.App];
             });
         });
-        expect(kept).toEqual(['function', 'function']);
+        expect(kept).toEqual(['function', 'function', 'function']);
         expect(await page.locator('script[src*="preact.min.js"]').count()).toBe(1);
         expect(problems).toEqual([]);
     });
 
     test('starts again in a new div when the web part writes its markup again', async function ({ page }) {
         const problems = watchConsole(page);
-        await openLocalSite(page);
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        const standIn = await openLocalSite(page);
+        await appHasStarted(page);
 
         // The web part sets its markup again, which makes a new, empty div, and then loads the
         // file again with a new number in its address.
@@ -158,7 +204,12 @@ test.describe('The app starts', function () {
 
         await expect(page.locator('#trackmaster-app').getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
         await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+        // The new div shows the signed-in person, and the app did not ask SharePoint for them again.
+        await expect(page.locator('#trackmaster-app').getByText('Signed in as Pat Example.', { exact: true })).toBeVisible();
+        expect(countOf(standIn, 'web/currentuser')).toBe(1);
+        expect(countOf(standIn, 'contextinfo')).toBe(1);
         expect(await page.locator('script[src*="preact.min.js"]').count()).toBe(1);
+        expect(await page.locator('script[src*="spdev.js"]').count()).toBe(1);
         expect(await page.locator('link[href*="trackmaster.css"]').count()).toBe(1);
         expect(problems).toEqual([]);
     });
@@ -175,7 +226,7 @@ test.describe('The app starts', function () {
             return response.url().indexOf('/trackmaster.css') !== -1;
         });
         // The page counts as open before the style sheet has loaded, so the check can act while the app still waits.
-        await page.goto(TENANT_ORIGIN + '/sites/example-site/SitePages/trackmaster.aspx', { waitUntil: 'commit' });
+        await page.goto(PAGE_URL, { waitUntil: 'commit' });
         await page.locator('link[href*="trackmaster.css"]').waitFor({ state: 'attached' });
 
         const startedBefore = await page.evaluate(function () {
@@ -199,6 +250,7 @@ test.describe('The app starts', function () {
         await page.evaluate(function () { return new Promise(function (resolve) { setTimeout(resolve, 100); }); });
         await expect(page.locator('#trackmaster-app').getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
         await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+        await appHasStarted(page);
         expect(await page.locator('link[href*="trackmaster.css"]').count()).toBe(1);
         expect(problems).toEqual([]);
     });
@@ -206,7 +258,7 @@ test.describe('The app starts', function () {
     test('runs on a page whose policy blocks a script written into the page', async function ({ page }) {
         const problems = watchConsole(page);
         await openLocalSite(page);
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await appHasStarted(page);
         expect(problems).toEqual([]);
 
         // This shows that the policy is in force, so "nothing blocked" above means something.
@@ -223,7 +275,7 @@ test.describe('The app starts', function () {
     test('works on a page that has a module loader', async function ({ page }) {
         const problems = watchConsole(page);
         await openLocalSite(page, { moduleLoader: true });
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await appHasStarted(page);
         expect(problems).toEqual([]);
     });
 });
@@ -232,19 +284,23 @@ test.describe('A file that does not load', function () {
     const cases = [
         { title: 'a missing script', file: 'preact.min.js', folder: 'scripts', answer: NOT_FOUND_PAGE },
         { title: 'a sign-in page in place of a script', file: 'preact.min.js', folder: 'scripts', answer: SIGN_IN_PAGE },
+        { title: 'a missing shared SharePoint library', file: 'spdev.js', folder: 'scripts', answer: NOT_FOUND_PAGE },
+        { title: 'a sign-in page in place of the shared SharePoint library', file: 'spdev.js', folder: 'scripts', answer: SIGN_IN_PAGE },
         { title: 'a missing style sheet', file: 'trackmaster.css', folder: 'styles', answer: NOT_FOUND_PAGE }
     ];
     for (const item of cases) {
         test('says which file and folder, and what to do next: ' + item.title, async function ({ page }) {
-            await openLocalSite(page, { open: false });
+            const standIn = await openLocalSite(page, { open: false });
             await answerFileWith(page, item.file, item.answer);
-            await page.goto(TENANT_ORIGIN + '/sites/example-site/SitePages/trackmaster.aspx');
+            await page.goto(PAGE_URL);
 
             const alert = page.getByRole('alert');
             await expect(alert).toHaveText('TrackMaster could not load ' + item.file + ' from the ' + item.folder +
                 ' folder of this site\'s Site Assets library. The file may be missing, or you may not have ' +
                 'permission to read it. Ask a site owner to check both, then refresh this page.');
             await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
+            // The app did not start, so it sent no request to SharePoint.
+            expect(standIn.requests).toEqual([]);
 
             const scan = await new AxeBuilder({ page }).withTags(WCAG_TAGS).include('#trackmaster-app').analyze();
             expect(scan.violations).toEqual([]);
@@ -255,7 +311,7 @@ test.describe('A file that does not load', function () {
 test.describe('TrackMaster.loadFile', function () {
     test('refuses a name that is not in the app\'s table of files, and sends nothing', async function ({ page }) {
         await openLocalSite(page);
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await appHasStarted(page);
         const requested = [];
         page.on('request', function (request) { requested.push(request.url()); });
 
@@ -274,7 +330,7 @@ test.describe('TrackMaster.loadFile', function () {
     test('loads SheetJS and Tabulator once each, on a page that has a module loader', async function ({ page }) {
         const problems = watchConsole(page);
         await openLocalSite(page, { moduleLoader: true });
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await appHasStarted(page);
 
         const result = await page.evaluate(async function () {
             // Both are asked for at the same time, and each one twice, as two screens could do.
@@ -313,7 +369,7 @@ test.describe('TrackMaster.loadFile', function () {
 
     test('asks for a style sheet again after it did not load', async function ({ page }) {
         await openLocalSite(page);
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await appHasStarted(page);
         await answerFileWith(page, 'tabulator_simple.min.css', NOT_FOUND_PAGE);
         const first = await page.evaluate(function () {
             return window.TrackMaster.loadFile('tabulator.min.js').then(
@@ -336,7 +392,7 @@ test.describe('TrackMaster.loadFile', function () {
 
     test('keeps the next library waiting while a library whose style sheet failed still loads', async function ({ page }) {
         await openLocalSite(page, { moduleLoader: true });
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await appHasStarted(page);
         await answerFileWith(page, 'tabulator_simple.min.css', NOT_FOUND_PAGE);
         // Tabulator's script arrives late, after its style sheet has already failed.
         await page.route(TENANT_ORIGIN + '/**/tabulator.min.js*', async function (route) {
@@ -361,7 +417,7 @@ test.describe('TrackMaster.loadFile', function () {
 
     test('tries a file again after it did not load', async function ({ page }) {
         await openLocalSite(page);
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await appHasStarted(page);
         await answerFileWith(page, 'xlsx.full.min.js', NOT_FOUND_PAGE);
         const first = await page.evaluate(function () {
             return window.TrackMaster.loadFile('xlsx.full.min.js').then(
@@ -382,7 +438,7 @@ test.describe('Values are text', function () {
     test('a value that looks like markup shows as those characters', async function ({ page }) {
         const problems = watchConsole(page);
         await openLocalSite(page);
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await appHasStarted(page);
 
         const shown = await page.evaluate(function () {
             const value = '<img src=x onerror="window.markupRan = true">O\'Brien & Sons';
@@ -402,7 +458,7 @@ test.describe('Values are text', function () {
 
     test('TrackMaster.core.text gives text for every kind of value, and never an object', async function ({ page }) {
         await openLocalSite(page);
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await appHasStarted(page);
         const results = await page.evaluate(function () {
             const text = window.TrackMaster.core.text;
             return [
@@ -427,19 +483,39 @@ test.describe('Values are text', function () {
 test.describe('Accessibility of the first screen', function () {
     test('passes the automated scan', async function ({ page }) {
         await openLocalSite(page);
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await appHasStarted(page);
         const scan = await new AxeBuilder({ page }).withTags(WCAG_TAGS).include('#trackmaster-app').analyze();
         expect(scan.violations).toEqual([]);
+        // The picture adds nothing for a screen reader, because the name is in the text next to it.
+        await expect(page.getByRole('img')).toHaveCount(0);
         // The app is a named region inside the page's own main region, and adds no second one.
         await expect(page.getByRole('region', { name: 'TrackMaster' })).toBeVisible();
         await expect(page.getByRole('main')).toHaveCount(1);
     });
 
+    test('passes the automated scan when it shows that the app could not start', async function ({ page }) {
+        const standIn = createStandIn();
+        standIn.signOut('401');
+        await openLocalSite(page, { standIn: standIn });
+        const alert = page.getByRole('alert');
+        await expect(alert).toHaveText('TrackMaster could not find out who is signed in. SharePoint did not accept ' +
+            'your sign-in (HTTP 401). Sign in to SharePoint again, then reload this page.');
+        // The name and the version stay, and the line about the screens does not show.
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await expect(page.getByText('TrackMaster started. Its screens are not built yet.')).toHaveCount(0);
+        const scan = await new AxeBuilder({ page }).withTags(WCAG_TAGS).include('#trackmaster-app').analyze();
+        expect(scan.violations).toEqual([]);
+    });
+
+    // The longest name the stand-in's person gets here has no space in it, so it can wrap only
+    // inside a word.
+    const LONG_NAME = 'Pat-Example-With-A-Very-Long-Hyphenated-Family-Name-That-Has-No-Space-In-It-At-All-Anywhere';
+
     for (const width of [320, 640]) {
         test('needs no sideways scrolling in a window ' + width + ' pixels wide', async function ({ page }) {
             await page.setViewportSize({ width: width, height: 800 });
             await openLocalSite(page);
-            await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+            await appHasStarted(page);
             const sizes = await page.evaluate(function () {
                 return { content: document.documentElement.scrollWidth, window: document.documentElement.clientWidth };
             });
@@ -447,22 +523,44 @@ test.describe('Accessibility of the first screen', function () {
         });
     }
 
+    test('needs no sideways scrolling in a window 320 pixels wide when the name is long or the app could not start', async function ({ page }) {
+        await page.setViewportSize({ width: 320, height: 800 });
+        const widths = function () {
+            return { content: document.documentElement.scrollWidth, window: document.documentElement.clientWidth };
+        };
+        const standIn = createStandIn({ person: { Title: LONG_NAME } });
+        await openLocalSite(page, { standIn: standIn });
+        await appHasStarted(page, LONG_NAME);
+        const withLongName = await page.evaluate(widths);
+        expect(withLongName.content).toBeLessThanOrEqual(withLongName.window);
+
+        standIn.signOut('401');
+        await page.reload();
+        await expect(page.getByRole('alert')).toBeVisible();
+        const withMessage = await page.evaluate(widths);
+        expect(withMessage.content).toBeLessThanOrEqual(withMessage.window);
+    });
+
     test('needs no sideways scrolling at 200% text size', async function ({ page }) {
         await page.setViewportSize({ width: 640, height: 800 });
         await openLocalSite(page);
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await appHasStarted(page);
         const sizes = await page.evaluate(function () {
+            const picture = document.querySelector('#trackmaster-app .tm-person-picture');
             const before = parseFloat(getComputedStyle(document.querySelector('#trackmaster-app h1')).fontSize);
+            const pictureBefore = picture.getBoundingClientRect().width;
             document.documentElement.style.fontSize = '200%';
             const after = parseFloat(getComputedStyle(document.querySelector('#trackmaster-app h1')).fontSize);
             return {
                 grew: after / before,
+                pictureGrew: picture.getBoundingClientRect().width / pictureBefore,
                 content: document.documentElement.scrollWidth,
                 window: document.documentElement.clientWidth
             };
         });
-        // The app's sizes follow the text size a person set, so the heading is twice as large.
+        // The app's sizes follow the text size a person set, so the heading and the picture are twice as large.
         expect(sizes.grew).toBeCloseTo(2, 1);
+        expect(sizes.pictureGrew).toBeCloseTo(2, 1);
         expect(sizes.content).toBeLessThanOrEqual(sizes.window);
     });
 });
