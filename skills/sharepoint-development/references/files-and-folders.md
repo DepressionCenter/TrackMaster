@@ -216,8 +216,11 @@ var throughRemoteWeb = site + '/_api/SP.RemoteWeb(@u)/web/getfilebyserverrelativ
     '?@u=' + quoted(otherSite) + '&@f=' + quoted(filePath);
 
 // Returns the name that the shares route uses for a file: its full address in base64url, after u!.
+// new URL encodes a space or an accented letter once and leaves an escape such as %20 as it is,
+// so an address that is already encoded, such as one copied from the browser, is not encoded again.
 function shareId(fullAddress) {
-    return 'u!' + btoa(encodeURI(fullAddress)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+    var address = new URL(String(fullAddress)).href;
+    return 'u!' + btoa(address).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 }
 var throughShares = site + '/_api/v2.1/shares/' + shareId(otherSite + '/Documents/Plans/Plan.xlsx') +
     '/driveItem/content';
@@ -227,6 +230,14 @@ var throughShares = site + '/_api/v2.1/shares/' + shareId(otherSite + '/Document
   and permissions. Nothing leaves the tenant, and no app registration is needed.
 - **Default (Gluskin and Boa).** Read through the drive routes, and save through
   `SP.RemoteWeb`.
+- **Constraint (Microsoft Learn).** The name for the shares route is the file's
+  address in base64, with `=` removed from the end, `/` changed to `_`, `+`
+  changed to `-`, and `u!` in front. The address is encoded once. An address
+  that is encoded twice has `%2520` where a space was, and names another file.
+- **Not tested.** `shareId` on a real site, in this form. On 2026-12-11 it ran
+  in Node.js only: an address with a space and the same address with `%20` gave
+  the same name, and that name decoded to the address with `%20`. A file name
+  that has a `%` of its own must be passed already encoded, with `%25`.
 - **Default (Gluskin and Boa).** A link copied from the browser has a marker
   before the path, such as `/:x:/r/personal/...`, and extra values after `?`.
   Remove both to get the path.
@@ -248,3 +259,4 @@ var throughShares = site + '/_api/v2.1/shares/' + shareId(otherSite + '/Document
 - [Working with folders and files with REST](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/working-with-folders-and-files-with-rest)
 - [Names with % and # in them, and the path calls that accept them](https://learn.microsoft.com/sharepoint/dev/solution-guidance/supporting-and-in-file-and-folder-with-the-resourcepath-api)
 - [Get to know the SharePoint REST service](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/get-to-know-the-sharepoint-rest-service)
+- [Encoding a sharing address for the shares route](https://learn.microsoft.com/graph/api/shares-get?view=graph-rest-1.0#encoding-sharing-urls)

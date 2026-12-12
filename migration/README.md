@@ -69,9 +69,12 @@ says:
 - You need to be an owner of the site. Creating lists needs permission to
   manage lists, and setting list permissions needs an owner.
 - Use a test site first.
-- If the site had these lists before and you deleted them, empty the site's
-  recycle bin and its second-stage recycle bin. SharePoint otherwise gives
-  a new list a different address, such as `/Lists/tmPeople1`.
+- If the site had these lists before and you deleted them, delete those
+  lists from the site's recycle bin and from its second-stage recycle bin.
+  SharePoint otherwise gives a new list a different address, such as
+  `/Lists/tmPeople1`. Delete only those lists. Do not empty either recycle
+  bin, because it also holds what other people deleted, and deleting from
+  the second-stage recycle bin is permanent.
 
 ### Run the script
 
@@ -163,7 +166,9 @@ TrackMasterLists.removeEmptyLists({ dryRun: false })
 This moves the TrackMaster lists that have no rows to the recycle bin,
 and the Record Files library when it has no files or folders. It never
 touches a list that has rows, or a list that this script does not create.
-Empty both recycle bins before you create the lists again.
+Before you create the lists again, delete these lists from the site's
+recycle bin and from its second-stage recycle bin. Leave everything else
+in both recycle bins.
 
 ### A list name that is already taken
 
