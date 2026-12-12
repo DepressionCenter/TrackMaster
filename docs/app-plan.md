@@ -34,7 +34,7 @@ phases and checkpoints.
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
 | This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 170 came after it. They confirm the choices that came with decisions 141 to 145 and answer the questions of phase 1. No question is open. See [open questions](#open-questions). |
-| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 170 too. See the [implementation plan](implementation-plan.md). |
+| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 171 too. See the [implementation plan](implementation-plan.md). |
 | Code | Phase 1 is in progress on the branch `feature/app-phase-1-shell-and-build`. Checkpoint 1.1 is built and waits for the administrator to try it on the test site. The shared SharePoint library has no code yet. It starts at checkpoint 1.2. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
 The [implementation plan](implementation-plan.md) says how the work is
@@ -203,13 +203,14 @@ answer questions that page and this one asked. Decision 138 says where
 the app's icons come from. Decision 139 answers the last open question,
 and decision 140 says where the libraries are credited. Decisions 141 to
 145 came with the choice of Preact for the screens and of a shared
-library for calling SharePoint. Decisions 146 to 170 came after pull
+library for calling SharePoint. Decisions 146 to 171 came after pull
 request 13 was merged. Decisions 146 to 148 confirm the choices that
 came with decisions 141 to 145, and two earlier ones. Decisions 149 to
 155 are about versions, the build, and the test tools. Decisions 156 to
 164 are about the names that screens use, requests to SharePoint, and
 the tries of checkpoint 1.2. Decisions 165 to 169 are about the shell
-of phase 1, and decision 170 is about the files that Git ignores and
+of phase 1, decision 171 gives the shared library its own license,
+and decision 170 is about the files that Git ignores and
 the developer's tools.
 
 98. The migration sets every referral to Completed, including the ones
@@ -557,6 +558,21 @@ the developer's tools.
      developer may install the tools the work needs on the developer's
      computer. A development image that keeps those settings with the
      repository is allowed, and is added only if it has been tried.
+171. The shared SharePoint library, `spdev.js`, is licensed under the
+     Apache License 2.0, so that other projects can use it more easily.
+     The rest of TrackMaster stays under the GNU General Public License
+     v3.0 or later. The Free Software Foundation lists the Apache
+     License 2.0 as compatible with version 3 of the GNU General Public
+     License, so the TrackMaster app can include the library. It does
+     not work the other way: the library cannot take code that is only
+     under the GNU General Public License. The license text is in
+     `src/spdev/LICENSE`, and `src/spdev/NOTICE` names the copyright
+     holder and the three authors. Each source file of the library
+     starts with the Apache License notice in place of the GNU General
+     Public License notice. From checkpoint 1.2, the build copies the
+     license text next to `spdev.js` as `spdev.license.txt`.
+     `README.md` has a section for this license. See the
+     [shared SharePoint library](sharepoint-library.md#license).
 
 ### Findings that change the request
 
@@ -3096,7 +3112,7 @@ writing them down. The administrator confirmed all of them on
 
 Decision 148 confirms two earlier choices, about the current team and
 about the Failed status and the Result column of
-`tmAutomationRequests`. Decisions 149 to 170 answer the questions that
+`tmAutomationRequests`. Decisions 149 to 171 answer the questions that
 came up when phase 1 started.
 
 ### Conclusion

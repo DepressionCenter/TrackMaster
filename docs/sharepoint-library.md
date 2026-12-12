@@ -94,7 +94,7 @@ those rules as code.
 8. **The project's rules for browser scripts.** Plain JavaScript, no template
    literals, no `eval`, and every function documented. Each source file starts
    with the file header from [AGENTS.md](../AGENTS.md).
-9. **License.** GNU GPL v3 or later, as the rest of this repository.
+9. **License.** The Apache License 2.0 (decision 171). See [license](#license).
 
 ### Parts of the library
 
@@ -148,8 +148,11 @@ has the functions this part starts from.
 | `src/spdev/build-files.txt` | The parts in the order the build joins them. It has one line for each part: the built file, a space, and the source file (decision 154). |
 | `src/spdev/version.txt` | The library's version. It is the one place where the version is set. It starts at 0.1.0, and only the administrator changes it (decision 149). |
 | `src/spdev/README.md` | A short page: what the library is, its authors, its license, and links to this page and to the skill |
+| `src/spdev/LICENSE` | The text of the Apache License 2.0 (decision 171) |
+| `src/spdev/NOTICE` | The copyright holder, the three authors, and which files the license applies to |
 | `src/spdev/tests/` | The library's automated checks and the one stand-in for SharePoint. The app's checks in `tests/` use the same stand-in (decision 153). |
 | `dist/SiteAssets/scripts/spdev.js` | The one file the build writes, from checkpoint 1.2 (decision 150). A site owner uploads it with the app's other files. |
+| `dist/SiteAssets/scripts/spdev.license.txt` | A copy of the license text, which the build puts next to `spdev.js` from checkpoint 1.2 |
 
 `build.ps1` and `build.sh` join the parts into the one file, the same way they
 build the app. They need nothing installed. The file says its version, in a
@@ -238,11 +241,40 @@ site, and then updates the skill, with the date and what was seen.
 - This page and the skill make no claim about HIPAA. A project that handles
   information about people still needs its own review.
 
+### License
+
+The library is licensed under the Apache License 2.0 (decision 171). The
+administrator chose it on 2026-12-11, so that other projects can use the library
+more easily. The rest of TrackMaster stays under the GNU General Public License
+v3.0 or later.
+
+- **TrackMaster can include the library.** The Free Software Foundation lists the
+  Apache License 2.0 as compatible with version 3 of the GNU General Public
+  License. A project under that license can include code under the Apache License
+  2.0.
+- **The library cannot include TrackMaster's other code.** Code that is only
+  under the GNU General Public License cannot go into a file under the Apache
+  License 2.0. So the library takes code from Sitenalyzer, DataLaVista,
+  `create-lists.js`, or the patterns of Jeremy Gluskin and Shelley Boa only when
+  the copyright holder of that code agrees to this license. The Regents of the
+  University of Michigan hold the copyright of the first three.
+- **Files.** `src/spdev/LICENSE` has the license text. `src/spdev/NOTICE` names
+  the copyright holder and the three authors. Each source file of the library
+  starts with the Apache License notice. The project `README.md` has a section
+  for this license.
+- **The skill is not part of it.** The
+  [SharePoint development skill](../skills/sharepoint-development/SKILL.md) is
+  documentation, and it stays under the GNU Free Documentation License.
+
+This page is not legal advice. Ask the office that handles software licenses at
+your organization when you are not sure.
+
 ### Use by other projects
 
 Sitenalyzer and DataLaVista keep their own request code for now. Each can change
 to the library later, one part at a time. A project that uses the library copies
-the one built file, with its license, and keeps the three authors.
+the one built file with `spdev.license.txt` and the `NOTICE` file, and keeps the
+three authors.
 
 The library has no TrackMaster code in it, so that it can move to a repository of
 its own, such as one for Automators Anonymous, without a change. Until then it is
@@ -285,5 +317,7 @@ of the work.
 - [Modern Script Editor web part](https://github.com/pnp/sp-dev-fx-webparts/tree/main/samples/react-script-editor)
 - [Support for Content Security Policy (CSP) in SharePoint Online](https://learn.microsoft.com/en-us/sharepoint/dev/spfx/content-securty-policy-trusted-script-sources)
 - [Get to know the SharePoint REST service](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/get-to-know-the-sharepoint-rest-service)
+- [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+- [GNU license list, with GPL compatibility notes](https://www.gnu.org/licenses/license-list.html)
 
 [Back to project README](../README.md)

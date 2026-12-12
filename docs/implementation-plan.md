@@ -32,14 +32,14 @@ checkpoints after it are planned work.
 
 | Item | State |
 |---|---|
-| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 170 too. |
-| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 170 confirm the choices that came with them and answer the questions of phase 1. |
+| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 171 too. |
+| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. |
 | Code | Phase 1 is in progress on the branch `feature/app-phase-1-shell-and-build`. Checkpoint 1.1 is built and waits for the administrator to try it on the test site. The shared SharePoint library has no code yet. It starts at checkpoint 1.2. The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
 
 ### Changes from the app plan
 
 The administrator decided these on 2026-12-11. They are decisions 126
-to 170 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
+to 171 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
 
 | Decision | The change | What it replaces |
 |---|---|---|
@@ -88,6 +88,7 @@ to 170 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
 | 168 | The two fixed messages are each followed by a "Go to Home" link. | The two messages with no next step |
 | 169 | One command starts the local server, and the administrator opens the parts page on the developer's computer. The parts page is never in `dist/`. | Nothing. It says how the parts page is opened. |
 | 170 | `.gitignore` ignores `migration/*.xlsx`, `migration/*.csv`, and the two `node_modules` folders. The developer may install the tools the work needs. A development image is allowed, and is added only if it has been tried. | Nothing |
+| 171 | The shared SharePoint library, `spdev.js`, is licensed under the Apache License 2.0. The rest of TrackMaster stays under the GNU General Public License v3.0 or later. `src/spdev/LICENSE` has the license text, and `src/spdev/NOTICE` names the copyright holder and the three authors. | The GNU General Public License v3.0 or later for the library |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -326,7 +327,7 @@ it can be tried on any site.
 | 1.2 Requests to SharePoint | The first parts of the shared SharePoint library in `src/spdev/`: the site address, requests, the signed-in person, and permissions. Their checks, with the one stand-in for SharePoint (decision 153). `src/spdev/version.txt` with the library's version, 0.1.0 (decision 149), and the library's own `build-files.txt`. The build step that writes `spdev.js` (decision 150). `core.js` and `data.js`, with the names in the table above. | On the test site, the page shows your name and picture. Open the page again with `?csp=enforce`, now that it loads the library. Then create one made-up list by hand, with the steps the developer gives, and paste a short script into the browser console. The script calls the library that the page loaded, and it prints statuses and counts only (decision 161). It tries what the [shared SharePoint library](sharepoint-library.md#things-to-try-on-the-test-site) page lists for this checkpoint. Record each result in the skill. |
 | 1.3 Sidebar, top bar, and addresses | `screens.js`, `icons.js`, and the layout in `ui.js`. The sidebar with Home, People, Peer-to-Peer, Consultations, Events, Programs, Calendar, Files, Reports, and More, and Settings for site owners, with no headings between the buttons. The top of the sidebar, with the name TrackMaster and the site's own title (decision 166). The button that makes the sidebar narrow (decision 167). The top bar with the person's picture and name. A More screen and a Settings screen, each with its entries as links (decision 165). A screen for each button and each link that says it is not built yet. The two fixed messages, each followed by a "Go to Home" link (decision 168). | Choose each button. Open More and Settings, and choose a link in each. Make the sidebar narrow and wide again. Use the browser's Back button. Bookmark a screen and open the bookmark. Do all of it with the keyboard only, and again in a window 320 pixels wide. |
 | 1.4 First shared parts | In `ui.js`, as Preact components: the dialog, the side panel, messages, a table, the boxes of a form, the menu button, tabs, and the progress list for a long job. A parts page, on the local test page only, that shows each part with made-up data. The parts page is never in `dist/` (decision 169). | On the developer's computer, start the local server with `node tests/local-site.js` and open the parts page in a browser (decision 169). Open and close the dialog and the side panel with the keyboard. Read the page with a screen reader. |
-| 1.5 Documentation | Decisions 60 to 170 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. The daily summary's rule and the monthly cleanup flow are the exception, and checkpoint 8.4 describes them. The line of the [data migration plan](migration-plan.md) that still leaves out Primary Team, corrected. Checkpoint 2.9 updates the rest of that page. A short architecture page, `docs/architecture.md`, which phase 11 completes. A how-to page, `docs/how-to/build-and-install-the-app.md`, with the steps for updating Preact. A line for each of the two pages in `docs/README.md`. | Read the pages. |
+| 1.5 Documentation | Decisions 60 to 171 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. The daily summary's rule and the monthly cleanup flow are the exception, and checkpoint 8.4 describes them. The line of the [data migration plan](migration-plan.md) that still leaves out Primary Team, corrected. Checkpoint 2.9 updates the rest of that page. A short architecture page, `docs/architecture.md`, which phase 11 completes. A how-to page, `docs/how-to/build-and-install-the-app.md`, with the steps for updating Preact. A line for each of the two pages in `docs/README.md`. | Read the pages. |
 
 More about this phase:
 
@@ -969,7 +970,7 @@ the developer made, and the administrator confirmed them on 2026-12-11
 [open questions](app-plan.md#open-questions), and the
 [shared SharePoint library](sharepoint-library.md#confirmed-choices)
 page lists the ones about the library. Decision 148 confirms two
-earlier choices, and decisions 149 to 170 answer the questions that
+earlier choices, and decisions 149 to 171 answer the questions that
 came up when phase 1 started. A question that comes up while a phase
 is built goes in that phase's pull request.
 

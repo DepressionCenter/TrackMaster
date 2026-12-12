@@ -161,6 +161,14 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
 You should have received a copy of the GNU General Public License along with this program. If not, see <https://www.gnu.org/licenses/gpl-3.0-standalone.html>.
 
 
+### Shared SharePoint Library License
+The shared SharePoint library, `spdev.js` (Automators Anonymous' SharePoint Dev Library), is the one part of this repository with another license, so that other projects can use it more easily. Its files are in `src/spdev`. It is licensed under the Apache License, Version 2.0. You may not use it except in compliance with the License. You may obtain a copy of the License in [src/spdev/LICENSE](src/spdev/LICENSE) or at <http://www.apache.org/licenses/LICENSE-2.0>.
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.
+
+The library's authors are Gabriel Mongefranco, Jeremy Gluskin, and Shelley Boa. See [src/spdev/NOTICE](src/spdev/NOTICE).
+
+
 ### Documentation License
 Permission is granted to copy, distribute and/or modify this document 
 under the terms of the GNU Free Documentation License, Version 1.3 
