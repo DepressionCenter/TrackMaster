@@ -21,7 +21,8 @@
 # You should have received a copy of the GNU General Public License along
 # with this program. If not, see <https://www.gnu.org/licenses/>.
 
-# The app's source files always use LF line endings, so builds on Windows and Linux read the same bytes.
+# The source files of the app and of the shared SharePoint library, and the files of the checks, always
+# use LF line endings, so builds on Windows and Linux read the same bytes.
 src/app/** text eol=lf
 src/spdev/** text eol=lf
 tools/preact/*.js text eol=lf

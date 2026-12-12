@@ -224,6 +224,12 @@ knows about headers, the request digest, waiting, and errors.
   requests at the same time.
 - **Default.** Do not send a POST again after a network error or a time limit
   without checking whether the first one arrived. SharePoint may have saved it.
+- **Not tested.** What SharePoint answers after the sign-in ended while the page
+  was open: HTTP 401, HTTP 403, a sign-in page with HTTP 200, or a redirect to
+  another host, which the browser reports as a network error. The shared library
+  treats HTTP 401 and a page in place of data as "sign in again, then reload the
+  page", and it does not send the request again. Record here what a real site
+  answers.
 - **Default (Gluskin and Boa, Sitenalyzer).** Read the answer as text, then turn it
   into JSON. An error page is HTML, not JSON, and `answer.json()` on it throws an
   error that hides the status.
@@ -388,6 +394,10 @@ the meaning of an address.
   `Content-Type: application/json;odata=nometadata`. TrackMaster's script created
   columns that way on 2026-12-08. Neither it nor Sitenalyzer saves rows, so try a
   row on a test site before you use this form.
+- **Not tested.** Where a row goes after a DELETE. Microsoft Learn shows the
+  request, a POST with `X-HTTP-Method: DELETE` and `If-Match`, and does not say
+  whether the row is then in the site's recycle bin. Count the items of
+  `web/RecycleBin` before and after to find out.
 - **Default (Gluskin and Boa).** Save a lookup or person column through `<Name>Id`.
   In a verbose body, several values are `{ results: [15, 902] }`.
 - **Default.** SharePoint saves one row at a time, so a save of several rows can
@@ -458,6 +468,12 @@ small text functions. `readPeople`, `ensurePerson`, `searchPeople`, `camlQuery`,
 `downloadFile`, and `uploadFile` were loaded and not run. No function has run
 against a real site, and the stand-in was written from these same rules, so it
 cannot show that a rule is wrong.
+
+The shared library `spdev.js` now has the functions for the site address,
+requests, the signed-in person, and permissions, with its own checks and its own
+stand-in in `src/spdev/tests/`. Its script `try-on-a-site.js` tries the
+statements about requests that are marked Not tested here, on a test site, and
+prints statuses and counts only.
 
 ### Microsoft Graph from a page
 

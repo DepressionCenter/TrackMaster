@@ -245,8 +245,10 @@ async function request(site, path, options) {
 - **Default.** A network error or a time limit ends the request with an error.
   The function does not send it again, because SharePoint may have saved the
   first one.
-- **Not tested.** A time limit for one request. The shared library plans one with
-  `AbortController`. None of the source projects has one.
+- **Not tested.** A time limit for one request. The shared library has one, with
+  `AbortController`: 90 seconds for each time a request is sent, unless the caller
+  gives another. Its checks pass against a stand-in. None of the source projects
+  has one, and nobody has seen it stop a request on a real site.
 
 ### Reading every page
 

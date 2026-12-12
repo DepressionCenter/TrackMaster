@@ -39,6 +39,9 @@ person who is signed in.
 
 - `src/app/` has the source of the TrackMaster app: the entry point, the style
   sheet, the markup for the web part, the version, and the parts in `parts/`.
+- `src/spdev/` has the source of `spdev.js`, the shared SharePoint library that
+  the app calls SharePoint through: its frame, its parts in `parts/`, its
+  version, and its checks and the stand-in for SharePoint in `tests/`.
 - `src/lib/` has the libraries the app includes, with their license texts and
   their checksums.
 - `tools/preact/` has the tool that builds `src/lib/preact.min.js`.
@@ -68,7 +71,7 @@ are not in this repository's `src/` folder. Use the header text in section 3 of
 The TrackMaster app has a build step and automated checks. The older scripts in
 `src/site-assets/` and `migration/` have neither.
 
-Build the app after every change to `src/app/` or `src/lib/`:
+Build the app after every change to `src/app/`, `src/spdev/`, or `src/lib/`:
 
 1. On Windows, run `.\build.ps1`. On other systems, run `bash build.sh`. Both
    need nothing installed, and both write the same files to `dist/`.
@@ -81,7 +84,10 @@ PowerShell 7 for the checks of the build:
    Once, in `tools/preact/`, run `npm ci`.
 2. In `tests/`, run `npx playwright test`. It checks the build, the app's source,
    and the app in a browser on the local test page, with an accessibility scan.
-3. To look at the app yourself, go to the top folder of the repository, run
+3. In the top folder of the repository, run
+   `node --test "src/spdev/tests/*.test.js"`. It checks the shared SharePoint
+   library against a stand-in for SharePoint, and it needs no package.
+4. To look at the app yourself, go to the top folder of the repository, run
    `node tests/local-site.js`, and open the address it prints.
 
 GitHub runs the same checks for every pull request, in
@@ -90,8 +96,9 @@ GitHub runs the same checks for every pull request, in
 created.
 
 To change TrackMaster's version, change the one line in `src/app/version.txt`
-and run the build. Only the TrackMaster administrator changes it. The build
-never does.
+and run the build. The shared library's version is the one line in
+`src/spdev/version.txt`. Only the TrackMaster administrator changes either one.
+The build never does.
 
 The automated checks cannot sign in to SharePoint. Check a change to a browser
 script on a test SharePoint site, never first on the site that the center uses

@@ -55,6 +55,18 @@ functions in [Requests in code](requests.md).
   expected to answer HTTP 404 when the person is not on that site. `ensureuser`,
   below, is the way that has been used, and it adds the person.
 
+### Pictures
+
+- **Not tested.** The address of a person's picture on SharePoint's own picture
+  page: `<site>/_layouts/15/userphoto.aspx?size=M&accountname=` and the person's
+  email address, encoded once. `size` is `S`, `M`, or `L`. Many projects use this
+  address, and Microsoft Learn does not document it. The shared library builds it
+  in `people.pictureAddress`. Use it only as the address of an image.
+- **Default.** The address of a picture holds the person's account. Keep it out
+  of the console and out of the page's own address.
+- **Default.** Give the image empty alternative text when the person's name is
+  next to it, and take the image off the page when it does not load.
+
 ### Reading people on rows
 
 - **Default.** Read a person column as `<Name>Id`. One person is a number. Several
