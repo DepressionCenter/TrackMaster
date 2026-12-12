@@ -42,7 +42,9 @@ person who is signed in.
 - `src/lib/` has the libraries the app includes, with their license texts and
   their checksums.
 - `tools/preact/` has the tool that builds `src/lib/preact.min.js`.
-- `tests/` has the automated checks and the local test site.
+- `src/spdev/` has the shared SharePoint library. Its license is the Apache
+  License 2.0, in `src/spdev/LICENSE`.
+- `tests/` has the automated checks and the local server for the local test page.
 - `dist/` has what the build writes and a site owner uploads.
 - `src/lists/` has one folder for each current list, with its definition.
 - `src/site-assets/` has the scripts and images that a site owner uploads to the
@@ -80,9 +82,9 @@ PowerShell 7 for the checks of the build:
 1. Once, in `tests/`, run `npm ci` and then `npx playwright install chromium`.
    Once, in `tools/preact/`, run `npm ci`.
 2. In `tests/`, run `npx playwright test`. It checks the build, the app's source,
-   and the app in a browser on the local test site, with an accessibility scan.
-3. To look at the app yourself, run `node tests/local-site.js` and open the
-   address it prints.
+   and the app in a browser on the local test page, with an accessibility scan.
+3. To look at the app yourself, go to the top folder of the repository, run
+   `node tests/local-site.js`, and open the address it prints.
 
 GitHub runs the same checks for every pull request, in
 `.github/workflows/ci.yml`. It runs only the checks that the changed files need.
@@ -193,6 +195,12 @@ come in a later checkpoint.
   no TrackMaster list, column, or screen in it, and it shows nothing to a
   person. Every file in it names its three authors: Gabriel Mongefranco, Jeremy
   Gluskin, and Shelley Boa.
+- The library is licensed under the Apache License 2.0, and the rest of
+  TrackMaster under the GNU General Public License v3.0 or later. Start each
+  source file in `src/spdev/` with the Apache License notice, in place of the
+  GNU General Public License notice in section 3 of `AGENTS.md`. Do not copy
+  code into the library from a file that is only under the GNU General Public
+  License, unless its copyright holder agrees to the Apache License 2.0.
 - Create a list or a column under its internal name first, such as
   `FollowUpNote`, and set its display name second, such as "Follow Up Note". A
   report or a Power Automate flow then uses `FollowUpNote`, never
@@ -273,6 +281,12 @@ messages, help, and documentation. For example, "participant", not "subject" or
 - **Phase and checkpoint:** a phase is one part of the build of the app, with
   its own pull request. A checkpoint is a place inside a phase where the work can
   stop and the app can be tried. Not "milestone", "sprint", or "stage".
+- **Local test page:** the page on a developer's computer that shows the app
+  without SharePoint. The local server, `tests/local-site.js`, serves it. Not
+  "local test site" or "pretend site".
+- **Build code:** the 12 characters that the build works out from every file it
+  reads, and that the app shows next to its version. Not "build number" or
+  "hash".
 
 ### Project skills
 

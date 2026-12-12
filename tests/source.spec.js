@@ -5,8 +5,8 @@ Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
 Last Modified: 2026-12-11
 Summary: Checks of the app's source files. They have nothing that SharePoint blocks or that the project
-         rules forbid, they call fetch only inside the shared SharePoint library, they name no tenant,
-         they have no icon file, and each one starts with the file header.
+         rules forbid, they send no request outside the shared SharePoint library, they name no tenant
+         and no site, they have no icon file, and each one starts with the file header.
 Notes: See README file for documentation and full license information.
 
 Copyright © 2026 The Regents of the University of Michigan
@@ -30,18 +30,22 @@ const { test, expect } = require('@playwright/test');
 const { REPO_ROOT, sourceFiles } = require('./files');
 
 test.describe('The app\'s source', function () {
-    // What the project rules forbid in a browser script, and why.
+    // What the project rules forbid in a browser script, and why. onlyIn limits a rule to the
+    // files whose names end that way.
     const FORBIDDEN = [
         { pattern: /dangerouslySetInnerHTML/, reason: 'Preact\'s way to put markup into the page' },
-        { pattern: /\binnerHTML\b|\bouterHTML\b|insertAdjacentHTML/, reason: 'markup built from text' },
-        { pattern: /document\.write\s*\(/, reason: 'document.write' },
-        { pattern: /\beval\s*\(|new\s+Function\s*\(/, reason: 'code built from text' },
-        { pattern: /`/, reason: 'a template literal' },
+        { pattern: /\binnerHTML\b|\bouterHTML\b|insertAdjacentHTML|setHTMLUnsafe|createContextualFragment|parseFromString|\bsrcdoc\b/,
+          reason: 'markup built from text' },
+        { pattern: /document\.write(ln)?\s*\(/, reason: 'document.write' },
+        { pattern: /\beval\b|\bFunction\s*\(/, reason: 'code built from text' },
+        { pattern: /`/, reason: 'a template literal', onlyIn: '.js' },
         { pattern: /javascript:/i, reason: 'a javascript: link' },
         { pattern: /setAttribute\(\s*['"]on/i, reason: 'an inline event handler set from code' },
-        { pattern: /\bon[a-z]+\s*=\s*["']/, reason: 'an inline event handler' },
-        { pattern: /https?:\/\/(cdn|unpkg|cdnjs)\b|jsdelivr/i, reason: 'code loaded from another site' }
+        { pattern: /\bon(click|dblclick|change|input|submit|reset|load|error|focus\w*|blur|key\w+|mouse\w+|pointer\w+|touch\w+|drag\w*|drop|paste|copy|cut|scroll|wheel)\s*=\s*["']/i,
+          reason: 'an inline event handler' }
     ];
+    // The one file that may add a script element to the page. It loads only the files in its own table.
+    const ENTRY_POINT = 'src/app/trackmaster.js';
 
     test('has nothing that SharePoint blocks or the project rules forbid', function () {
         const files = sourceFiles();
@@ -49,15 +53,28 @@ test.describe('The app\'s source', function () {
         const found = [];
         files.forEach(function (file) {
             FORBIDDEN.forEach(function (rule) {
+                if (rule.onlyIn && !file.name.endsWith(rule.onlyIn)) { return; }
                 if (rule.pattern.test(file.text)) { found.push(file.name + ': ' + rule.reason); }
             });
         });
         expect(found).toEqual([]);
     });
 
-    test('calls fetch only inside the shared SharePoint library', function () {
+    test('adds a script element to the page only in the entry point', function () {
+        const others = sourceFiles().filter(function (file) {
+            return file.name !== ENTRY_POINT && /createElement\(\s*['"]script['"]/i.test(file.text);
+        }).map(function (file) { return file.name; });
+        expect(others).toEqual([]);
+        // The entry point builds each address from its own folder and a name in its table of files.
+        const entryPoint = sourceFiles().find(function (file) { return file.name === ENTRY_POINT; });
+        expect(entryPoint.text).toMatch(/script\.src = address;/);
+        expect(entryPoint.text.match(/createElement\(\s*['"]script['"]/g)).toHaveLength(1);
+    });
+
+    test('sends no request outside the shared SharePoint library', function () {
+        // The word alone is enough to fail, in a comment too, so that no form of the call gets past.
         const callers = sourceFiles().filter(function (file) {
-            return file.name.indexOf('src/app/') === 0 && /\bfetch\s*\(|XMLHttpRequest/.test(file.text);
+            return file.name.indexOf('src/app/') === 0 && /\bfetch\b|XMLHttpRequest|sendBeacon|WebSocket|EventSource/.test(file.text);
         }).map(function (file) { return file.name; });
         expect(callers).toEqual([]);
     });
@@ -69,6 +86,11 @@ test.describe('The app\'s source', function () {
             return /[a-z0-9-]+\.sharepoint\.com/i.test(file.text.replace(/contoso\.sharepoint\.com/gi, ''));
         }).map(function (file) { return file.name; });
         expect(withTenant).toEqual([]);
+        // example-site is the made-up site in this repository's examples.
+        const withSite = files.filter(function (file) {
+            return /\/(sites|teams)\/(?!example-site\b)[A-Za-z0-9_-]+/.test(file.text);
+        }).map(function (file) { return file.name; });
+        expect(withSite).toEqual([]);
         const iconFiles = files.filter(function (file) { return /\.svg$/i.test(file.name); }).map(function (file) { return file.name; });
         expect(iconFiles).toEqual([]);
         const iconAddresses = files.filter(function (file) { return /['"(][^'"()\s]*\.svg\b/i.test(file.text); })

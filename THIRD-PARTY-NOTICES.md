@@ -309,14 +309,22 @@ SOFTWARE.
 ### Conclusion
 
 You now know which libraries TrackMaster includes and under which licenses. To
-change the version of a library, replace its file in `src/lib`, update its line in
-`src/lib/sha256sums.txt`, its row in the table above, and its credit line in the
-[project README](README.md), then run the build.
+change the version of SheetJS or Tabulator, replace its files in `src/lib`,
+including its license text. Update their lines in `src/lib/sha256sums.txt`, the
+library's row in the table above, its license text on this page, and its credit
+line in the [project README](README.md). Then run the build. For Preact, do not
+replace the file. Follow the steps for updating Preact in the
+[app plan](docs/app-plan.md#preact), which use the tool in `tools/preact`.
+
+The shared SharePoint library, `spdev.js`, is part of this project and not a
+third-party library. It has its own license, the Apache License 2.0, in
+`src/spdev/LICENSE`.
 
 ### Additional resources
 
 - [Project README](README.md)
 - [TrackMaster license](LICENSE)
+- [TrackMaster app plan](docs/app-plan.md)
 - [Preact](https://preactjs.com/)
 - [SheetJS Community Edition](https://docs.sheetjs.com/)
 - [Tabulator](https://tabulator.info/)

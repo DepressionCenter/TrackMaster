@@ -30,6 +30,36 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // The console gets one line when a screen passes a value that is not text. It gets no more
     // than one, because a list screen can pass the same wrong value for every row.
     var warnedAboutObject = false;
+    // How many lists inside lists the function reads. A list that holds itself would never end.
+    var LIST_DEPTH_LIMIT = 5;
+
+    // Tells the console once that a value was not text. It names no value.
+    function warnOnce() {
+        if (warnedAboutObject) { return; }
+        warnedAboutObject = true;
+        console.warn('TrackMaster.core.text got a value that is not text and showed nothing in its place.');
+    }
+
+    // Does the work of text. depth counts the lists that this value is inside.
+    function textAt(value, depth) {
+        if (value === null || value === undefined) { return ''; }
+        if (typeof value === 'string') { return value; }
+        if (typeof value === 'number') { return isFinite(value) ? String(value) : ''; }
+        if (typeof value === 'boolean' || typeof value === 'bigint') { return String(value); }
+        try {
+            if (Array.isArray(value)) {
+                if (depth >= LIST_DEPTH_LIMIT) { warnOnce(); return ''; }
+                var parts = [];
+                for (var i = 0; i < value.length; i++) { parts.push(textAt(value[i], depth + 1)); }
+                return parts.join(', ');
+            }
+            if (value instanceof Date) { return isNaN(value.getTime()) ? '' : value.toISOString(); }
+        } catch (unusualObject) {
+            // An object that only looks like a list or a date is treated as any other object.
+        }
+        warnOnce();
+        return '';
+    }
 
     /**
      * Turns a value into text, so that a screen can show it. Every value that comes from
@@ -40,20 +70,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * @param {*} value Any value.
      * @returns {string} The value as text. An empty value gives ''. A list gives its values with
      *     ', ' between them. A date gives its ISO 8601 text in UTC, such as 2026-12-11T15:30:00.000Z.
-     *     Any other object gives '', and the browser console gets one line that names no value.
+     *     Any other object gives '', and so does a list that is inside more than five other lists.
+     *     The browser console then gets one line that names no value. The function never throws.
      */
     function text(value) {
-        if (value === null || value === undefined) { return ''; }
-        if (typeof value === 'string') { return value; }
-        if (typeof value === 'number') { return isFinite(value) ? String(value) : ''; }
-        if (typeof value === 'boolean' || typeof value === 'bigint') { return String(value); }
-        if (Array.isArray(value)) { return value.map(text).join(', '); }
-        if (value instanceof Date) { return isNaN(value.getTime()) ? '' : value.toISOString(); }
-        if (!warnedAboutObject) {
-            warnedAboutObject = true;
-            console.warn('TrackMaster.core.text got a value that is not text and showed nothing in its place.');
-        }
-        return '';
+        return textAt(value, 0);
     }
 
     TrackMaster.core.text = text;

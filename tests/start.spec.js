@@ -4,7 +4,7 @@ tests/start.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
 Last Modified: 2026-12-11
-Summary: Checks, in a browser, that the TrackMaster app starts on the local test site: it shows its name
+Summary: Checks, in a browser, that the TrackMaster app starts on the local test page: it shows its name
          and version, loads its files under a Content Security Policy, says which file is missing when
          one does not load, loads each library once, shows a value as text, and passes an accessibility
          scan. The checks run against the files in dist/.
@@ -93,7 +93,7 @@ test.describe('The app starts', function () {
         expect(buildCode).toMatch(/^[0-9a-f]{12}$/);
         await expect(page.getByText('Version ' + version + ', build ' + buildCode, { exact: true })).toBeVisible();
 
-        // The same two values are on the TrackMaster object, for the screens that come later.
+        // The same two values are on the TrackMaster object, where a screen can read them.
         expect(await page.evaluate(function () { return [window.TrackMaster.version, window.TrackMaster.build]; }))
             .toEqual([version, buildCode]);
         // The loading line is gone, and the page's policy blocked nothing.
@@ -126,7 +126,58 @@ test.describe('The app starts', function () {
         expect(await page.locator('script[src*="trackmaster.js"]').count()).toBe(2);
         expect(await page.locator('script[src*="preact.min.js"]').count()).toBe(1);
         expect(await page.locator('link[href*="trackmaster.css"]').count()).toBe(1);
+        // The second copy of the file left the first TrackMaster object as it was, with its parts.
+        const kept = await page.evaluate(function () {
+            return window.TrackMaster.loadFile('preact.min.js').then(function () {
+                return [typeof window.TrackMaster.core.text, typeof window.TrackMaster.ui.App];
+            });
+        });
+        expect(kept).toEqual(['function', 'function']);
+        expect(await page.locator('script[src*="preact.min.js"]').count()).toBe(1);
         expect(problems).toEqual([]);
+    });
+
+    test('starts again in a new div when the web part writes its markup again', async function ({ page }) {
+        const problems = watchConsole(page);
+        await openLocalSite(page);
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+
+        // The web part sets its markup again, which makes a new, empty div, and then loads the
+        // file again with a new number in its address.
+        await page.evaluate(function () {
+            const holder = document.querySelector('[data-pretend="modern-script-editor"]');
+            const address = holder.querySelector('script').src.replace(/pnp=\d+/, 'pnp=1765459299999');
+            while (holder.firstChild) { holder.removeChild(holder.firstChild); }
+            const div = document.createElement('div');
+            div.id = 'trackmaster-app';
+            holder.appendChild(div);
+            const script = document.createElement('script');
+            script.src = address;
+            holder.appendChild(script);
+        });
+
+        await expect(page.locator('#trackmaster-app').getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+        expect(await page.locator('script[src*="preact.min.js"]').count()).toBe(1);
+        expect(await page.locator('link[href*="trackmaster.css"]').count()).toBe(1);
+        expect(problems).toEqual([]);
+    });
+
+    test('runs on a page whose policy blocks a script written into the page', async function ({ page }) {
+        const problems = watchConsole(page);
+        await openLocalSite(page);
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        expect(problems).toEqual([]);
+
+        // This shows that the policy is in force, so "nothing blocked" above means something.
+        const ran = await page.evaluate(function () {
+            const script = document.createElement('script');
+            script.textContent = 'window.inlineRan = true;';
+            document.head.appendChild(script);
+            return window.inlineRan === true;
+        });
+        expect(ran).toBe(false);
+        expect(problems.join(' ')).toContain('Content Security Policy');
     });
 
     test('works on a page that has a module loader', async function ({ page }) {
@@ -220,6 +271,54 @@ test.describe('TrackMaster.loadFile', function () {
         expect(problems).toEqual([]);
     });
 
+    test('asks for a style sheet again after it did not load', async function ({ page }) {
+        await openLocalSite(page);
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await answerFileWith(page, 'tabulator_simple.min.css', NOT_FOUND_PAGE);
+        const first = await page.evaluate(function () {
+            return window.TrackMaster.loadFile('tabulator.min.js').then(
+                function () { return 'loaded'; },
+                function (error) { return error.userMessage; });
+        });
+        expect(first).toContain('TrackMaster could not load tabulator_simple.min.css from the styles folder');
+        expect(await page.locator('link[href*="tabulator_simple.min.css"]').count()).toBe(0);
+
+        await page.unroute(TENANT_ORIGIN + '/**/tabulator_simple.min.css*');
+        const requested = [];
+        page.on('request', function (request) { requested.push(request.url()); });
+        const second = await page.evaluate(function () {
+            return window.TrackMaster.loadFile('tabulator.min.js').then(function (library) { return typeof library; });
+        });
+        expect(second).toBe('function');
+        expect(requested.filter(function (address) { return address.indexOf('tabulator_simple.min.css') !== -1; })).toHaveLength(1);
+        expect(await page.locator('link[href*="tabulator_simple.min.css"]').count()).toBe(1);
+    });
+
+    test('keeps the next library waiting while a library whose style sheet failed still loads', async function ({ page }) {
+        await openLocalSite(page, { moduleLoader: true });
+        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await answerFileWith(page, 'tabulator_simple.min.css', NOT_FOUND_PAGE);
+        // Tabulator's script arrives late, after its style sheet has already failed.
+        await page.route(TENANT_ORIGIN + '/**/tabulator.min.js*', async function (route) {
+            await new Promise(function (resolve) { setTimeout(resolve, 400); });
+            await route.fallback();
+        });
+
+        const result = await page.evaluate(async function () {
+            const settled = await Promise.allSettled([
+                window.TrackMaster.loadFile('tabulator.min.js'),
+                window.TrackMaster.loadFile('xlsx.full.min.js')
+            ]);
+            return {
+                tabulator: settled[0].status,
+                sheetJs: settled[1].status === 'fulfilled' ? settled[1].value.version : settled[1].reason.userMessage,
+                loaderIsBack: !!(window.define && window.define.amd && window.define.amd.pretend === true),
+                registeredWithLoader: window.pretendDefineCalls || 0
+            };
+        });
+        expect(result).toEqual({ tabulator: 'rejected', sheetJs: '0.20.3', loaderIsBack: true, registeredWithLoader: 0 });
+    });
+
     test('tries a file again after it did not load', async function ({ page }) {
         await openLocalSite(page);
         await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
@@ -269,14 +368,19 @@ test.describe('Values are text', function () {
             return [
                 text(null), text(undefined), text(''), text('Pat Example'), text(0), text(42.5), text(NaN),
                 text(true), text(['a', 3, null, 'b']), text(new Date(Date.UTC(2026, 11, 11, 15, 30))),
-                text(new Date('not a date')), text({ type: 'img', props: { src: 'x' } }), text(function () {})
+                text(new Date('not a date')), text({ type: 'img', props: { src: 'x' } }), text(function () {}),
+                // A list that holds itself, a list inside many lists, and an object that only looks like a date.
+                (function () { const list = ['a']; list.push(list); return text(list); })(),
+                text([[[[[['deep']]]]]]), text([[[[['five']]]]]), text(Object.create(Date.prototype))
             ];
         });
         expect(results).toEqual([
             '', '', '', 'Pat Example', '0', '42.5', '',
             'true', 'a, 3, , b', '2026-12-11T15:30:00.000Z',
-            '', '', ''
+            '', '', '',
+            'a, a, a, a, a, ', '', 'five', ''
         ]);
+        results.forEach(function (result) { expect(typeof result).toBe('string'); });
     });
 });
 

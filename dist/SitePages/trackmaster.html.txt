@@ -22,7 +22,7 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License along
 with this program. If not, see <https://www.gnu.org/licenses/>.
 
-How to use this file:
+Installing steps:
 1. In your site's Site Assets library, create two folders named scripts and styles.
 2. Copy every file from dist/SiteAssets/scripts into the scripts folder, and every file
    from dist/SiteAssets/styles into the styles folder. When you update TrackMaster,

@@ -43,7 +43,7 @@ module.exports = defineConfig({
     // Three groups of checks, so that a run can take only the group that a change needs:
     //   npx playwright test --project=build     The two build scripts and the app's source. Needs no browser.
     //   npx playwright test --project=preact    The Preact file. Needs "npm ci" in tools/preact. Needs no browser.
-    //   npx playwright test --project=browser   Every other check file, in Chromium, on the local test site.
+    //   npx playwright test --project=browser   Every other check file, in Chromium, on the local test page.
     projects: [
         { name: 'build', testMatch: ['build.spec.js', 'source.spec.js'] },
         { name: 'preact', testMatch: 'preact.spec.js' },

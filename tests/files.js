@@ -5,7 +5,7 @@ Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
 Last Modified: 2026-12-11
 Summary: Small functions that the automated checks share: the folder of the repository, reading every
-         file under a folder, and the source files of the app.
+         file under a folder, and the source files of the app and of the shared SharePoint library.
 Notes: See README file for documentation and full license information.
 
 Copyright © 2026 The Regents of the University of Michigan
@@ -27,8 +27,16 @@ const fs = require('fs');
 const path = require('path');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
+// In src/spdev, these are not source files that the build reads: the license text, the notice,
+// the library's own page, and the folder with its checks.
+const NOT_SOURCE = /^(LICENSE|NOTICE|README\.md|tests\/.*)$/;
 
-// Returns every file under a folder as a table from its path, with forward slashes, to its bytes.
+/**
+ * Reads every file under a folder.
+ * @param {string} folder The full path of the folder.
+ * @returns {Object<string, Buffer>} A table from each file's path inside the folder, with
+ *     forward slashes, to its bytes.
+ */
 function readFolder(folder) {
     const files = {};
     function walk(current, prefix) {
@@ -42,7 +50,12 @@ function readFolder(folder) {
     return files;
 }
 
-// Returns every file under src/app (and, once it exists, src/spdev) with its text.
+/**
+ * Reads the source files of the app, in src/app, and of the shared SharePoint library, in
+ * src/spdev. A folder that is missing is left out.
+ * @returns {Array<{name: string, text: string}>} Each file's path from the top of the
+ *     repository, such as src/app/parts/core.js, and its text.
+ */
 function sourceFiles() {
     const found = [];
     ['app', 'spdev'].forEach(function (folderName) {
@@ -50,6 +63,7 @@ function sourceFiles() {
         if (!fs.existsSync(folder)) { return; }
         const files = readFolder(folder);
         Object.keys(files).forEach(function (name) {
+            if (folderName === 'spdev' && NOT_SOURCE.test(name)) { return; }
             found.push({ name: 'src/' + folderName + '/' + name, text: files[name].toString('utf8') });
         });
     });

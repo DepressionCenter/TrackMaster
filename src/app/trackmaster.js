@@ -10,7 +10,8 @@ Summary: The entry point of the TrackMaster app. The Modern Script Editor web pa
          The build puts the files from src/app/parts/ inside this file and writes the result to
          dist/SiteAssets/scripts/trackmaster.js.
 Notes: See README file for documentation and full license information.
-       Upload the file that the build writes to dist/, not this source file.
+       The build writes dist/SiteAssets/scripts/trackmaster.js from src/app/trackmaster.js.
+       Upload the copy in dist/.
 
 Copyright © 2026 The Regents of the University of Michigan
 
@@ -30,9 +31,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 (function () {
 'use strict';
 
-// The web part can run this file more than once on the same page. The first copy keeps
-// running, and every later copy stops here.
-if (window.TrackMaster && typeof window.TrackMaster.loadFile === 'function') { return; }
+// The web part can run this file more than once on the same page, and it can write its <div>
+// again before it does. The first copy keeps running. A later copy asks the first one to start
+// the app in a <div> that has not been started yet, and stops here.
+if (window.TrackMaster && typeof window.TrackMaster.loadFile === 'function') {
+    if (typeof window.TrackMaster.start === 'function') { window.TrackMaster.start(); }
+    return;
+}
 
 // ### Load Configuration ###
 
@@ -97,6 +102,10 @@ var TM_STYLES_FOLDER = new URL('../styles/', TM_SCRIPTS_FOLDER).href;
 var fileLoads = {};
 // Libraries in module form load one at a time, because each one needs the page's module loaders hidden.
 var moduleFormQueue = Promise.resolve();
+// True once the parts of the app have run. They run once, however often the app starts.
+var partsHaveRun = false;
+// The <div> the app is shown in, or null before the app starts.
+var shownIn = null;
 
 // ### The TrackMaster Object ###
 
@@ -106,6 +115,7 @@ var TrackMaster = {
     version: TM_VERSION,
     build: TM_BUILD,
     loadFile: loadFile,
+    start: start,
     core: {},
     ui: {}
 };
@@ -169,6 +179,8 @@ function loadStyle(fileName) {
         link.href = address;
         link.addEventListener('load', function () { resolve(); });
         link.addEventListener('error', function () {
+            // The element is removed, so that a later call asks for the style sheet again.
+            if (link.parentNode) { link.parentNode.removeChild(link); }
             reject(startupError('Could not load ' + address, missingFileMessage(fileName, 'styles')));
         });
         document.head.appendChild(link);
@@ -236,6 +248,12 @@ function findLoadedLibrary(file) {
     [window.exports, window.module && window.module.exports].forEach(function (target) {
         if (target) { candidates.push(target[file.name], target); }
     });
+    // Another script can also declare these two names with let or const. They are then not
+    // on window, so they could not be hidden, and the library may have loaded there.
+    if (typeof exports !== 'undefined' && exports) { candidates.push(exports[file.name], exports); }
+    if (typeof module !== 'undefined' && module && module.exports) {
+        candidates.push(module.exports[file.name], module.exports);
+    }
     for (var i = 0; i < candidates.length; i++) {
         if (file.isUsable(candidates[i])) { return candidates[i]; }
     }
@@ -291,9 +309,13 @@ function loadFile(fileName) {
     if (fileLoads[name]) { return fileLoads[name]; }
 
     var file = TM_FILES[name];
+    // Settles when this file's own script has loaded or has failed, whatever its style sheets did.
+    var scriptSettled = Promise.resolve();
     function load() {
+        var scriptLoad = loadScript(name, file);
+        scriptSettled = scriptLoad.then(function () {}, function () {});
         var styles = (file.styles || []).map(loadStyle);
-        return Promise.all(styles.concat([loadScript(name, file)])).then(function (results) {
+        return Promise.all(styles.concat([scriptLoad])).then(function (results) {
             return results[results.length - 1];
         });
     }
@@ -302,7 +324,9 @@ function loadFile(fileName) {
     if (file.moduleForm) {
         // Wait for the library before this one, whether it loaded or not.
         loading = moduleFormQueue.then(load, load);
-        moduleFormQueue = loading.then(function () {}, function () {});
+        // The next library waits until this one's script has run. The page's module loaders stay
+        // hidden until then, even when one of this library's style sheets has already failed.
+        moduleFormQueue = loading.then(function () {}, function () {}).then(function () { return scriptSettled; });
     } else {
         loading = load();
     }
@@ -367,13 +391,19 @@ function startInMount(mount) {
     showLoading(mount);
 
     Promise.all([loadStyle(TM_STYLE_FILE), loadStartFiles()]).then(function () {
-        runParts();
+        if (!partsHaveRun) {
+            runParts();
+            partsHaveRun = true;
+        }
         if (typeof TrackMaster.ui.App !== 'function') {
             throw startupError('This copy of trackmaster.js has no parts in it',
                 'This copy of trackmaster.js does not include the app. Ask a site owner to copy trackmaster.js ' +
                 'from dist/SiteAssets/scripts into the scripts folder of this site\'s Site Assets library, ' +
                 'then refresh this page.');
         }
+        // The web part wrote a new <div>, so the app leaves the earlier one before it shows in this one.
+        if (shownIn && shownIn !== mount) { window.preact.render(null, shownIn); }
+        shownIn = mount;
         emptyElement(mount);
         window.preact.render(window.preact.h(TrackMaster.ui.App, null), mount);
     }).catch(function (error) {
@@ -385,7 +415,14 @@ function startInMount(mount) {
     });
 }
 
-// Waits for the app's <div>, then starts the app in it.
+/**
+ * Waits for the web part's <div>, then starts the app in it. The entry point calls this when
+ * the file first runs. A later copy of the file calls it again, because the web part can write
+ * a new <div> and then run the file again. A <div> that already has the app is left as it is.
+ * A screen has no reason to call it.
+ * @returns {undefined} Nothing. A problem is shown in the <div>, or in the browser console
+ *     when the page has no <div> for the app.
+ */
 function start() {
     var deadline = Date.now() + TM_MOUNT_WAIT_MS;
     function lookForMount() {

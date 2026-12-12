@@ -102,7 +102,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-callout-red { background: var(--tm-red-bg); border-color: var(--tm-red); color: var(--tm-red); }
 
 /* --- Narrow windows --- */
-/* 48rem is 768 pixels at the usual text size, and 384 pixels when the text size is 200%. */
+/* 48rem is 768 pixels at the usual text size, and 1,536 pixels when the browser's text size is 200%. */
 @media (max-width: 47.99rem) {
     #trackmaster-app .tm-main { padding: 1rem 1rem 7rem; }
 }

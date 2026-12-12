@@ -50,7 +50,8 @@ jobs:
     name: Build and check everything
     uses: ./.github/workflows/ci.yml
     with:
-      ref: ${{ github.event.release.tag_name || inputs.tag }}
+      # The full name of the tag, so that a branch with the same name is never checked in its place.
+      ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
 
   attach:
     name: Attach the files to the release
@@ -65,7 +66,7 @@ jobs:
       - name: Check out the release's tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
           persist-credentials: false
 
       # The checks above proved that dist/ at this tag is the same as a new build, so dist/ is what is attached.

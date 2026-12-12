@@ -4,15 +4,15 @@ tests/local-site.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
 Last Modified: 2026-12-11
-Summary: A local test site for the TrackMaster app. It answers the way a SharePoint site does for the
-         app's own files: a page that holds the code from dist/SitePages/trackmaster.html.txt, and the
-         files of dist/SiteAssets. The page is sent with a Content Security Policy that blocks inline
+Summary: The local server for the local test page of the TrackMaster app. It answers the way a SharePoint
+         site does for the app's own files: a page that holds the markup from
+         dist/SitePages/trackmaster.html.txt, and the files of dist/SiteAssets. The page is sent with a Content Security Policy that blocks inline
          scripts, as SharePoint Online does. The automated checks use it through Playwright, and a
          person can open it in a browser. It answers no request to SharePoint's REST service.
          Every name and address here is made up.
 Notes: See README file for documentation and full license information.
-       Run the build first, because this site serves the files in dist/.
-       Usage, to look at the app in your own browser:
+       Run the build first, because the local server serves the files in dist/.
+       Usage, from the top folder of the repository, to look at the app in your own browser:
          node tests/local-site.js [port]
        Then open the address it prints. The port is 8377 unless you give another one.
        Nothing here is uploaded to a SharePoint site.
@@ -72,7 +72,7 @@ function webPartMarkup() {
 }
 
 /**
- * Builds the page that stands in for /SitePages/trackmaster.aspx.
+ * Builds the local test page, which is in the place of /SitePages/trackmaster.aspx.
  * @param {Object} [options]
  * @param {boolean} [options.moduleLoader] True to give the page a module loader with define.amd,
  *     as a SharePoint page has. A library in module form then needs the app to hide it.
@@ -129,7 +129,7 @@ function notFound() {
 }
 
 /**
- * Answers one request to the local site.
+ * Answers one request to the local server.
  * @param {string} requestPath The path and query of the request, such as
  *     /sites/example-site/SiteAssets/scripts/trackmaster.js?pnp=1.
  * @param {Object} [options] The options of pageMarkup.
@@ -148,10 +148,13 @@ function answer(requestPath, options) {
         return textAnswer(200, 'text/css', 'body { margin: 0; font-family: sans-serif; }\nheader p { margin: 0; padding: 8px 16px; }\n');
     }
     if (pathname === SITE_PATH + '/_pretend/module-loader.js') {
-        // A SharePoint page has a module loader. This one records what registers with it.
+        // A SharePoint page has a module loader. This one records what registers with it. It also sets
+        // define.amd again every few milliseconds, because another script on a SharePoint page can put
+        // it back at any time, which is why the app cannot hide it by setting it once.
         return textAnswer(200, 'application/javascript',
             'window.define = function () { window.pretendDefineCalls = (window.pretendDefineCalls || 0) + 1; };\n' +
-            'window.define.amd = { pretend: true };\n');
+            'window.define.amd = { pretend: true };\n' +
+            'setInterval(function () { try { window.define.amd = { pretend: true }; } catch (cannotSet) { /* Stays as it is. */ } }, 5);\n');
     }
     if (pathname.indexOf(ASSETS_PATH) === 0) {
         // Only scripts/<name> and styles/<name>, with a plain file name, so no request can leave dist/.
@@ -169,7 +172,7 @@ function answer(requestPath, options) {
 }
 
 /**
- * Opens the local site in a Playwright page. Playwright answers every request itself:
+ * Opens the local test page in a Playwright page. Playwright answers every request itself:
  * requests to the made-up site get the answers above, and every other request is stopped.
  * @param {import('@playwright/test').Page} page The Playwright page.
  * @param {Object} [options] The options of pageMarkup.
@@ -202,12 +205,12 @@ function serve(port) {
         response.end(result.body);
     });
     server.on('error', function (problem) {
-        console.error('The local site could not start on port ' + port + ' (' + problem.code + '). ' +
+        console.error('The local server could not start on port ' + port + ' (' + problem.code + '). ' +
             'Give another port, such as: node tests/local-site.js 8400');
         process.exit(1);
     });
     server.listen(port, '127.0.0.1', function () {
-        console.log('The local TrackMaster site is running. Open this address in your browser:');
+        console.log('The local test page is ready. Open this address in your browser:');
         console.log('  http://127.0.0.1:' + port + PAGE_PATH);
         console.log('It serves the files in dist/, so run the build again after you change the source.');
         console.log('Press Ctrl+C to stop it.');
@@ -216,8 +219,8 @@ function serve(port) {
 
 if (require.main === module) {
     if (!fs.existsSync(path.join(DIST_DIR, 'SitePages', 'trackmaster.html.txt'))) {
-        console.error('The local site has nothing to show, because dist/ is missing. ' +
-            'Run build.ps1 or build.sh first, then start the local site again.');
+        console.error('The local server has nothing to serve, because dist/ is missing. ' +
+            'Run build.ps1 or build.sh first, then start the local server again.');
         process.exit(1);
     }
     const portText = process.argv[2] || String(DEFAULT_PORT);

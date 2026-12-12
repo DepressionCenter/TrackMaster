@@ -5,7 +5,7 @@
 # Created: 2026-12-11
 # Last Modified: 2026-12-11
 # Summary: Builds the files that a site owner copies to SharePoint. Reads src/ and writes dist/.
-#          Needs only bash and standard tools (sed, awk, tr, and sha256sum or shasum), so it runs on
+#          Needs only bash and standard tools (awk, tr, cut, cat, and sha256sum or shasum), so it runs on
 #          Linux, macOS, and Git Bash on Windows. build.ps1 does the same work in PowerShell, and
 #          both scripts must write identical files. A change to one needs the same change in the other.
 # Notes: See README file for documentation and full license information.
@@ -31,6 +31,8 @@
 set -euo pipefail
 # Every tool treats the files as bytes, so the result does not depend on the computer's language settings.
 export LC_ALL=C
+# With CDPATH set, "cd" can go to another folder than the one it was given.
+unset CDPATH
 
 ### Load Configuration ###
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -60,6 +62,18 @@ fail() {
 report_written() {
   echo "  ${1#"$OUT_DIR"/}"
   FILES_WRITTEN=$((FILES_WRITTEN + 1))
+}
+
+# Prints the lines of a text file with carriage returns removed. Every line ends in LF, including a
+# last line that has no line ending in its file. It uses bash alone, so it starts no other program.
+print_lines_without_cr() {
+  local line rest
+  while IFS= read -r line; do
+    printf '%s\n' "${line//$'\r'/}"
+  done < "$1"
+  # After the loop, line holds what came after the last line ending.
+  rest="${line//$'\r'/}"
+  [ -z "$rest" ] || printf '%s\n' "$rest"
 }
 
 # Copies a text file with carriage returns removed, so every build writes LF line endings.
@@ -108,18 +122,18 @@ check_marker "$PARTS_MARKER" "$parts_marker_count"
 
 # Each line of build-files.txt has the built file, a space, and the source file. A line that starts with # is a comment.
 part_files=()
-while IFS= read -r list_line; do
+while IFS= read -r list_line || [ -n "$list_line" ]; do
   read -r built_file part_file extra_word <<< "$list_line" || true
   [ -n "${built_file:-}" ] || continue
   case "$built_file" in '#'*) continue ;; esac
   if [ -z "${part_file:-}" ] || [ -n "${extra_word:-}" ]; then
-    fail "src/app/build-files.txt has a line that is not \"built file, space, source file\": $list_line"
+    fail "src/app/build-files.txt has a line that is not \"built file, space, source file\": $list_line. Correct that line, then run the build again."
   fi
   if [ "$built_file" != "$APP_BUILT_FILE" ]; then
     fail "src/app/build-files.txt names the built file $built_file, and this build writes only $APP_BUILT_FILE. Correct the line or add the new built file to both build.sh and build.ps1."
   fi
   if ! [[ "$part_file" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ ]] || [[ "$part_file" == *..* ]]; then
-    fail "src/app/build-files.txt names the source file $part_file. A source file is a path inside src/app/, such as parts/core.js, with letters, digits, periods, hyphens, and underscores."
+    fail "src/app/build-files.txt names the source file $part_file. A source file is a path inside src/app/, such as parts/core.js, with letters, digits, periods, hyphens, and underscores. Correct that line, then run the build again."
   fi
   [ -f "$APP_DIR/$part_file" ] || fail "src/app/$part_file is listed in src/app/build-files.txt but the file is missing. Restore it from git, or remove its line, then run the build again."
   [ -s "$APP_DIR/$part_file" ] || fail "src/app/$part_file is listed in src/app/build-files.txt but the file is empty. Restore it from git, or remove its line, then run the build again."
@@ -135,20 +149,22 @@ library_files=()
 expected_hashes=()
 while read -r expected_hash library_name; do
   [ -n "${expected_hash:-}" ] || continue
+  # The checksum tool writes an asterisk before the name on some systems.
+  library_name="${library_name#\*}"
   if ! [[ "${library_name:-}" =~ ^[A-Za-z0-9._-]+$ ]]; then
-    fail "src/lib/sha256sums.txt has a line with a file name that is not allowed. A library file name has letters, digits, periods, hyphens, and underscores only."
+    fail "src/lib/sha256sums.txt has a line with a file name that is not allowed. A library file name has letters, digits, periods, hyphens, and underscores only. Correct that line, then run the build again."
   fi
-  [ -f "$LIB_DIR/$library_name" ] || fail "src/lib/$library_name is listed in src/lib/sha256sums.txt but the file is missing."
+  [ -f "$LIB_DIR/$library_name" ] || fail "src/lib/$library_name is listed in src/lib/sha256sums.txt but the file is missing. Restore the file from git, or remove its line, then run the build again."
   library_files+=("$library_name")
   expected_hashes+=("$expected_hash")
 done < <(awk '{ gsub(/\r/, ""); if (NF > 0) { $1 = tolower($1) } print }' "$CHECKSUM_FILE")
-[ "${#library_files[@]}" -gt 0 ] || fail "src/lib/sha256sums.txt does not list any library files."
+[ "${#library_files[@]}" -gt 0 ] || fail "src/lib/sha256sums.txt does not list any library files. Restore that file from git, then run the build again."
 
 # One run of the checksum tool gives the checksum of every library file, in the order of the list.
 library_index=0
 while read -r actual_hash _; do
   if [ "$actual_hash" != "${expected_hashes[$library_index]}" ]; then
-    fail "src/lib/${library_files[$library_index]} does not match its checksum in src/lib/sha256sums.txt. If you replaced this library on purpose, update its line in that file."
+    fail "src/lib/${library_files[$library_index]} does not match its checksum in src/lib/sha256sums.txt. If you replaced this library on purpose, update its line in that file. Otherwise restore the library file from git. Then run the build again."
   fi
   library_index=$((library_index + 1))
 done < <(cd "$LIB_DIR" && files_sha256 "${library_files[@]}")
@@ -169,7 +185,7 @@ done
 if [ "$#" -eq 1 ] && [ -n "$1" ]; then
   # Another output folder must be new or empty, so the build never deletes files it did not write.
   if [ -e "$1" ] && { [ ! -d "$1" ] || [ -n "$(ls -A "$1")" ]; }; then
-    fail "the output folder $1 already has files in it. Give a folder that is empty or does not exist yet."
+    fail "the output folder $1 is a file, or it already has files in it. Give a folder that is empty or does not exist yet."
   fi
   mkdir -p "$1"
   OUT_DIR="$(cd "$1" && pwd)"
@@ -242,11 +258,12 @@ trap 'rm -f "$parts_lines"' EXIT
 
 # Join the parts as they are, with carriage returns removed and one empty line between files. Every line
 # ends in LF, including a last line that has no line ending in its file. build.ps1 joins them the same way.
-part_paths=()
+parts_count=0
 for part_file in "${part_files[@]}"; do
-  part_paths+=("$APP_DIR/$part_file")
-done
-awk 'FNR == 1 && NR > 1 { print "" } { gsub(/\r/, ""); print }' "${part_paths[@]}" > "$parts_lines"
+  [ "$parts_count" -eq 0 ] || echo
+  print_lines_without_cr "$APP_DIR/$part_file"
+  parts_count=$((parts_count + 1))
+done > "$parts_lines"
 
 tr -d '\r' < "$ENTRY_FILE" \
   | awk -v version_marker="$VERSION_MARKER" -v version="$app_version" \
@@ -268,7 +285,7 @@ tr -d '\r' < "$ENTRY_FILE" \
   > "$SCRIPTS_OUT/$APP_BUILT_FILE"
 report_written "$SCRIPTS_OUT/$APP_BUILT_FILE"
 
-### Copy App Styles and Page Code ###
+### Copy App Styles and Markup ###
 copy_text_file "$APP_DIR/trackmaster.css" "$STYLES_OUT/trackmaster.css"
 copy_text_file "$APP_DIR/trackmaster.html.txt" "$PAGES_OUT/trackmaster.html.txt"
 

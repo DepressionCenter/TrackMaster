@@ -79,7 +79,9 @@ jobs:
           fi
 
           # If the list cannot be made, this step fails, so no check is skipped by mistake.
-          files="$(git diff --name-only "origin/$BASE_REF"...HEAD)"
+          # A file that was moved is listed under its old name and its new name, and a name with
+          # an accented letter is listed as it is written, so that the patterns below match it.
+          files="$(git -c core.quotePath=false diff --name-only --no-renames "origin/$BASE_REF"...HEAD)"
           changed() {
             if printf '%s\n' "$files" | grep -qE "$1"; then echo true; else echo false; fi
           }
@@ -93,11 +95,16 @@ jobs:
           fi
 
           # The two build scripts, what they read, what they write, and the checks of them.
-          build="$(changed '^(build\.sh$|build\.ps1$|src/app/|src/lib/|dist/|tests/(build|source)\.spec\.js$)')"
+          build="$(changed '^(build\.sh$|build\.ps1$|src/app/|src/spdev/|src/lib/|dist/|tests/(build|source)\.spec\.js$)')"
           # The tool that builds the Preact file, the file it writes, and the check of it.
           preact="$(changed '^(tools/preact/|src/lib/|tests/preact\.spec\.js$)')"
           # What the app is built from, what a site owner uploads, and every check in a browser.
-          browser="$(changed '^(src/app/|src/lib/|dist/|tests/)')"
+          # The three check files of the other two groups are left out first.
+          if printf '%s\n' "$files" | grep -vE '^tests/(build|source|preact)\.spec\.js$' | grep -qE '^(src/app/|src/spdev/|src/lib/|dist/|tests/)'; then
+            browser=true
+          else
+            browser=false
+          fi
           {
             echo "build=$build"
             echo "preact=$preact"
@@ -122,7 +129,7 @@ jobs:
         run: shellcheck build.sh
 
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -150,7 +157,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -179,7 +186,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -217,7 +224,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -236,7 +243,7 @@ jobs:
 
       - name: Save what the failed checks recorded
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-check-results
           path: tests/test-results
