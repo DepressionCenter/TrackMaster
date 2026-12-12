@@ -218,7 +218,7 @@ foreach ($checksumLine in (Read-TextLines $ChecksumFile)) {
         Stop-Build "src/lib/$libraryName is listed in src/lib/sha256sums.txt but the file is missing. Restore the file from git, or remove its line, then run the build again."
     }
     $actualHash = Get-Sha256 ([System.IO.File]::ReadAllBytes($libraryPath))
-    if ($actualHash -ne $expectedHash) {
+    if (-not (Test-SameText $actualHash $expectedHash)) {
         Stop-Build "src/lib/$libraryName does not match its checksum in src/lib/sha256sums.txt. If you replaced this library on purpose, update its line in that file. Otherwise restore the library file from git. Then run the build again."
     }
     $libraryFiles.Add($libraryName)
@@ -295,8 +295,7 @@ foreach ($libraryName in $libraryFiles) {
         Copy-LibraryFile $libraryPath (Join-Path $ScriptsOut $libraryName)
         $licensePrefix = $libraryName.Substring(0, $libraryName.Length - '.license.txt'.Length)
         foreach ($otherName in $libraryFiles) {
-            # The name is the prefix, then anything, then .css, as in build.sh.
-            if ($otherName.Length -ge ($licensePrefix.Length + 4) -and (Test-EndsWith $otherName '.css') -and (Test-StartsWith $otherName $licensePrefix)) {
+            if ((Test-EndsWith $otherName '.css') -and (Test-StartsWith $otherName $licensePrefix)) {
                 Copy-LibraryFile $libraryPath (Join-Path $StylesOut $libraryName)
                 break
             }

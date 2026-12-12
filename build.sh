@@ -234,13 +234,11 @@ for library_name in "${library_files[@]}"; do
       report_written "$SCRIPTS_OUT/$library_name"
       license_prefix="${library_name%.license.txt}"
       for other_name in "${library_files[@]}"; do
-        case "$other_name" in
-          "$license_prefix"*.css)
-            styles_copies+=("$LIB_DIR/$library_name")
-            report_written "$STYLES_OUT/$library_name"
-            break
-            ;;
-        esac
+        if [[ "$other_name" == *.css && "$other_name" == "$license_prefix"* ]]; then
+          styles_copies+=("$LIB_DIR/$library_name")
+          report_written "$STYLES_OUT/$library_name"
+          break
+        fi
       done
       ;;
     *)
