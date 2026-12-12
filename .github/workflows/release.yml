@@ -1,0 +1,85 @@
+# This file is part of TrackMaster
+# .github/workflows/release.yml
+# Author(s): Gabriel Mongefranco.
+# Created: 2026-12-11
+# Last Modified: 2026-12-11
+# Summary: Runs when a release is published. It runs every check on the release's tag, whatever
+#          changed: both build scripts, the Preact file, and the app in a browser. When they pass,
+#          it attaches the files that a site owner uploads, as one zip file with its checksum, to
+#          the release. Nothing here commits, pushes, or changes a version number.
+# Notes: See README file for documentation and full license information.
+#        To run it again for a release that exists, choose "Run workflow" and type the release's tag.
+#        Only the last job can write, and it writes to the release page only.
+#
+# Copyright © 2026 The Regents of the University of Michigan
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License along
+# with this program. If not, see <https://www.gnu.org/licenses/>.
+
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of a release that exists, such as v2.0-beta1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Two runs for the same release wait for each other, so they never attach files at the same time.
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Build and check everything
+    uses: ./.github/workflows/ci.yml
+    with:
+      # The full name of the tag, so that a branch with the same name is never checked in its place.
+      ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+
+  attach:
+    name: Attach the files to the release
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check out the release's tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+          persist-credentials: false
+
+      # The checks above proved that dist/ at this tag is the same as a new build, so dist/ is what is attached.
+      - name: Make one zip file of dist, with its checksum
+        run: |
+          # A tag can have characters that a file name cannot, so every other character becomes a hyphen.
+          safe_tag="$(printf '%s' "$RELEASE_TAG" | tr -c 'A-Za-z0-9._-' '-')"
+          zip_name="trackmaster-$safe_tag.zip"
+          (cd dist && zip -r -X "../$zip_name" .)
+          sha256sum "$zip_name" > "$zip_name.sha256"
+          echo "ZIP_NAME=$zip_name" >> "$GITHUB_ENV"
+
+      - name: Attach the zip file and its checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RELEASE_TAG" "$ZIP_NAME" "$ZIP_NAME.sha256" --clobber --repo "$GITHUB_REPOSITORY"

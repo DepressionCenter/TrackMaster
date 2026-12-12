@@ -63,3 +63,14 @@ __pycache__/
 # Ignore temporary and staging files
 tmp/
 *.tmp
+
+# Ignore the packages and results of the developer tools. Each tool's lock file names the exact versions.
+tools/preact/node_modules/
+tests/node_modules/
+tests/test-results/
+tests/playwright-report/
+
+# Ignore spreadsheets and CSV files in the migration folder. A data dictionary or an extract
+# of the current site can hold information about real people.
+migration/*.xlsx
+migration/*.csv

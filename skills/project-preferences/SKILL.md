@@ -37,6 +37,13 @@ TrackMaster has no server of its own. Its browser scripts run inside a SharePoin
 page or in the browser console, and they call the SharePoint REST service as the
 person who is signed in.
 
+- `src/app/` has the source of the TrackMaster app: the entry point, the style
+  sheet, the markup for the web part, the version, and the parts in `parts/`.
+- `src/lib/` has the libraries the app includes, with their license texts and
+  their checksums.
+- `tools/preact/` has the tool that builds `src/lib/preact.min.js`.
+- `tests/` has the automated checks and the local server for the local test page.
+- `dist/` has what the build writes and a site owner uploads.
 - `src/lists/` has one folder for each current list, with its definition.
 - `src/site-assets/` has the scripts and images that a site owner uploads to the
   site's Site Assets library.
@@ -58,9 +65,37 @@ are not in this repository's `src/` folder. Use the header text in section 3 of
 
 ### Setup and verification
 
-This repository has no build step and no automated tests. Check a change to a
-browser script on a test SharePoint site, never first on the site that the center
-uses every day. If you could not test a change on SharePoint, say so.
+The TrackMaster app has a build step and automated checks. The older scripts in
+`src/site-assets/` and `migration/` have neither.
+
+Build the app after every change to `src/app/` or `src/lib/`:
+
+1. On Windows, run `.\build.ps1`. On other systems, run `bash build.sh`. Both
+   need nothing installed, and both write the same files to `dist/`.
+2. Commit `dist/` with the change to the source.
+
+Run the automated checks before you commit. They need Node.js, and bash and
+PowerShell 7 for the checks of the build:
+
+1. Once, in `tests/`, run `npm ci` and then `npx playwright install chromium`.
+   Once, in `tools/preact/`, run `npm ci`.
+2. In `tests/`, run `npx playwright test`. It checks the build, the app's source,
+   and the app in a browser on the local test page, with an accessibility scan.
+3. To look at the app yourself, go to the top folder of the repository, run
+   `node tests/local-site.js`, and open the address it prints.
+
+GitHub runs the same checks for every pull request, in
+`.github/workflows/ci.yml`. It runs only the checks that the changed files need.
+`.github/workflows/release.yml` builds and checks everything when a release is
+created.
+
+To change TrackMaster's version, change the one line in `src/app/version.txt`
+and run the build. Only the TrackMaster administrator changes it. The build
+never does.
+
+The automated checks cannot sign in to SharePoint. Check a change to a browser
+script on a test SharePoint site, never first on the site that the center uses
+every day. If you could not test a change on SharePoint, say so.
 
 When you test on SharePoint, add `?csp=enforce` to the page address, such as
 `https://your-tenant.sharepoint.com/sites/your-site/SitePages/trackmaster.aspx?csp=enforce`.
@@ -105,7 +140,8 @@ Security Policy.
 **The TrackMaster app.** These rules apply to the app that the
 [implementation plan](../../docs/implementation-plan.md) builds. Most of them come
 from Sitenalyzer, the center's other tool that runs in the Modern Script Editor
-web part. The app is not started yet. Phase 1 adds the files named here.
+web part. The app is being built one phase at a time, so some files named here
+come in a later checkpoint.
 
 - Edit the files in `src/`. Never edit `dist/` by hand, because each build
   replaces it.
@@ -132,8 +168,12 @@ web part. The app is not started yet. Phase 1 adds the files named here.
   the following projects, libraries and/or studies" list in `README.md`, as
   Sitenalyzer does. Include its name and link, what it does, what TrackMaster
   uses it for, the version that is included, and its license. For example:
-  `[SheetJS](https://sheetjs.com/) - Reads and writes spreadsheet files.
-  TrackMaster uses it to read and write Excel files. License: Apache License 2.0.`
+  `[SheetJS](https://sheetjs.com/) - Reads and writes spreadsheet files. The
+  TrackMaster app includes it to read and write Excel files. A copy of SheetJS
+  Community Edition 0.20.3 is included in dist/SiteAssets/scripts. License:
+  Apache License 2.0.`
+- Add a library in its newest release on that day, wherever possible. A version
+  number in a plan page is not final.
 - When you remove a library, remove its file, its license text, its checksum,
   its notice, and its credit.
 - Start the name of every database, storage key, and cookie that the app keeps
@@ -164,6 +204,9 @@ web part. The app is not started yet. Phase 1 adds the files named here.
 - Do not edit `src/lib/preact.min.js` by hand. The tool in `tools/preact/`
   builds it from one exact version. To change the version, follow the steps in
   the [app plan](../../docs/app-plan.md#preact).
+- Add a source file of the app to `src/app/build-files.txt`, after the parts it
+  needs. Each part keeps its own names inside one function and adds what other
+  parts use to the `TrackMaster` object.
 - Write a value that starts with `=`, `+`, `-`, or `@` to a downloaded file as
   text, so that a spreadsheet does not run it as a formula.
 - When a change adds, renames, or removes a file that a site owner uploads,
@@ -230,6 +273,12 @@ messages, help, and documentation. For example, "participant", not "subject" or
 - **Phase and checkpoint:** a phase is one part of the build of the app, with
   its own pull request. A checkpoint is a place inside a phase where the work can
   stop and the app can be tried. Not "milestone", "sprint", or "stage".
+- **Local test page:** the page on a developer's computer that shows the app
+  without SharePoint. The local server, `tests/local-site.js`, serves it. Not
+  "local test site" or "pretend site".
+- **Build code:** the 12 characters that the build works out from every file it
+  reads, and that the app shows next to its version. Not "build number" or
+  "hash".
 
 ### Project skills
 

@@ -111,6 +111,12 @@ next to SharePoint's own scripts and every other web part on the page.
   its own global name. Sitenalyzer replaces `define.amd` with a getter that returns
   `undefined` until its libraries have loaded, then puts the old value back. A
   library built as a plain script that only sets a global name does not need this.
+- **Observation (2026-12-11, TrackMaster: one test site, Edge).** An entry point in
+  the web part added a `link` element for a style sheet and a `script` element for
+  a second file in Site Assets, and both loaded. The second file was built with
+  esbuild as a plain script that sets two names on the page. The app that needs
+  those names started, so the page's module loader did not keep them from being
+  set. The page showed the same with `?csp=enforce` at the end of its address.
 - **Observation (Gluskin and Boa).** When the console says the browser refused a
   script because its type is `text/html`, SharePoint sent a sign-in page or an
   "access denied" page in place of the file. Check the person's permission on the
@@ -494,7 +500,7 @@ table before you look in the list for missing data.
 | A save that works, and another person's change is gone | `If-Match: *` | Send the row's version |
 | HTTP 403 on a save after the page was open for a long time | The request digest ran out | Get a new digest once, then send again |
 | A column named something like `Follow_x0020_Up_x0020_Note` | The column was created under its display name | Delete the column, create it again under its internal name, then rename it. Check `InternalName`. |
-| A new list whose address ends in a number, such as `/Lists/MemberEvents1` | A deleted list of that address may still be in a recycle bin | Delete the new list, empty both recycle bins, and create it again |
+| A new list whose address ends in a number, such as `/Lists/MemberEvents1` | A deleted list of that address may still be in a recycle bin | Delete the new list. Delete the earlier list of that address from the site's recycle bin and from the second-stage recycle bin, and nothing else. Then create it again. |
 | The browser refuses a script because its type is `text/html` | The person cannot read the file | Check the permission on the file |
 | `ensureuser` answers HTTP 200 with no `Id` | SharePoint knows no such account | Treat it as "no such person" |
 | A record saved with nobody's name on it | The name was read from `_spPageContextInfo` | Ask `currentuser`, and never save an empty identity |
@@ -593,3 +599,4 @@ that uses it credits them as well.
 - [The list view threshold of 5,000 rows](https://learn.microsoft.com/troubleshoot/sharepoint/lists-and-libraries/items-exceeds-list-view-threshold)
 - [Software boundaries and limits, with the limit of 12 lookups in one query](https://learn.microsoft.com/sharepoint/install/software-boundaries-limits-2019#limits-and-boundaries)
 - [AddFieldOptions, the numbers for `Options`](https://learn.microsoft.com/dotnet/api/microsoft.sharepoint.client.addfieldoptions?view=sharepoint-csom)
+- [Delete items from the site collection recycle bin](https://support.microsoft.com/en-us/sharepoint/admin/delete-items-from-the-site-collection-recycle-bin)

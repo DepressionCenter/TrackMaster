@@ -61,7 +61,9 @@ async function createList(site, sitePath, internalName, displayName) {
     var got = folder && folder.ServerRelativeUrl;
     if (String(got).toLowerCase() !== wanted.toLowerCase()) {
         throw new Error('SharePoint created the list at ' + got + ' instead of ' + wanted +
-            '. Delete the new list, empty both recycle bins, then create it again.');
+            '. Delete the new list. Then delete the earlier list of that address from the site\'s ' +
+            'recycle bin and from the second-stage recycle bin, and create the list again. ' +
+            'Leave everything else in both recycle bins.');
     }
 
     await request(site, listPath, {
@@ -85,6 +87,10 @@ async function createList(site, sitePath, internalName, displayName) {
   ask for, such as `/Lists/MemberEvents1`, a deleted list of that address may
   still be in a recycle bin. Stop, and say so. Do not go on with the wrong
   address.
+- **Constraint (Microsoft Learn).** Deleting from the second-stage recycle bin is
+  permanent. So tell the person to delete only the earlier list of that address
+  from the two recycle bins. Never tell them to empty a recycle bin: it also
+  holds the rows and files that other people deleted and may still want back.
 - **Default.** Keep the built-in `Title` column. Change its display name when the
   list needs another one. Its internal name stays `Title`.
 - **Constraint (Microsoft Learn).** SharePoint also builds the type name of the
@@ -184,3 +190,4 @@ async function createTextColumn(site, listPath, internalName, displayName, inDef
 - [CAML queries](caml-queries.md)
 - [Working with lists and list items with REST](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/working-with-lists-and-list-items-with-rest)
 - [AddFieldOptions, the numbers for `Options`](https://learn.microsoft.com/dotnet/api/microsoft.sharepoint.client.addfieldoptions?view=sharepoint-csom)
+- [Delete items from the site collection recycle bin](https://support.microsoft.com/en-us/sharepoint/admin/delete-items-from-the-site-collection-recycle-bin)

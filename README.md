@@ -142,6 +142,10 @@ A huge thank you to the ITS Summer Internship teams who created TrackMaster fo
 + [Modern Script Editor](https://github.com/pnp/sp-dev-fx-webparts/tree/main/samples/react-script-editor) - The PnP/SPFX delivery vehicle used to deploy this "Unit" into modern SharePoint environments.
 + [Microsoft SharePoint REST API](https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/get-to-know-the-sharepoint-rest-service) - The primary data uplink for retrieving SharePoint List items and Document Library metadata.
 + [Sitenalyzer](https://github.com/DepressionCenter/Sitenalyzer) - Sitenalyzer helps you extract a data dictionary and security information from your SharePoint sites.
++ [Preact](https://preactjs.com/) - Draws the parts of a screen, and changes only the parts that differ when the data changes. The TrackMaster app uses it to draw every screen. A copy of Preact 11.3.0, with its hooks, is included in `dist/SiteAssets/scripts`. License: MIT.
++ [SheetJS](https://sheetjs.com/) - Reads and writes spreadsheet files. The TrackMaster app includes it to read and write Excel files. A copy of SheetJS Community Edition 0.20.3 is included in `dist/SiteAssets/scripts`. License: Apache License 2.0.
++ [Tabulator](https://tabulator.info/) - Creates interactive tables. The TrackMaster app includes it for tables that people sort and filter. A copy of Tabulator 6.7.1 is included in `dist/SiteAssets`. License: MIT.
++ See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the full license texts of the included libraries.
 
 
 ## License

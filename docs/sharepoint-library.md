@@ -25,18 +25,20 @@ page needs to call SharePoint as the person who is signed in: finding the site,
 sending requests, reading people and permissions, creating lists and columns,
 and working with files. The TrackMaster app is the first app that uses it, and
 the app's phases build it. The page is written for the developer who builds the
-library and for developers of other apps who may use it. Nothing on this page is
-built yet.
+library and for developers of other apps who may use it. The library has no code
+yet. Its first parts are built at checkpoint 1.2 of the
+[implementation plan](implementation-plan.md).
 
 ### Status
 
 | Item | State |
 |---|---|
-| The library | Planned. No code exists. |
-| Where its code is | In this repository, in `src/spdev/`. It can move to a repository of its own when a second project uses it. |
+| The library | Planned. No code exists. It starts at checkpoint 1.2. Checkpoint 1.1 of the app is built without it (decision 150 of the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11)). |
+| Where its code is | In this repository, in `src/spdev/`. It can move once the administrator creates a project for it (decision 147). |
+| Its version | Set by hand in one place, `src/spdev/version.txt`. It starts at 0.1.0, and only the administrator changes it (decision 149). |
 | Its rules | The [SharePoint development skill](../skills/sharepoint-development/SKILL.md), which was added with this page |
 | When it is built | In the phases of the [implementation plan](implementation-plan.md), each part with the first screen that needs it |
-| Choices not confirmed yet | See [choices to confirm](#choices-to-confirm) |
+| Its choices | The administrator confirmed all six on 2026-12-11 (decision 147). See [confirmed choices](#confirmed-choices). |
 
 ### Authors
 
@@ -82,15 +84,18 @@ those rules as code.
    that. It refuses any other address.
 5. **The person's own access.** It acts as the signed-in person. It stores no
    password, key, or token.
-6. **No personal information in messages.** Its error messages and the browser
-   console get a status, a list address, and counts. They never get a name, an
-   account, or the text of a row.
+6. **No personal information in messages.** An error's message has the status
+   only. SharePoint's own text, with accounts removed, is a separate detail that
+   a screen can show (decision 159). The browser console gets a status, a list
+   address, and counts. It never gets SharePoint's own text, a name, an account,
+   or the text of a row.
 7. **Nothing hidden.** A failure is an error that the app can show. The library
    does not turn an answer it does not understand into an empty result.
 8. **The project's rules for browser scripts.** Plain JavaScript, no template
    literals, no `eval`, and every function documented. Each source file starts
    with the file header from [AGENTS.md](../AGENTS.md).
-9. **License.** GNU GPL v3 or later, as the rest of this repository.
+9. **License.** GNU GPL v3 or later, as the rest of this repository (decision 171).
+   See [license](#license).
 
 ### Parts of the library
 
@@ -101,7 +106,7 @@ name means changing every app that uses it.
 | Part | What it does | Planned names | First checkpoint |
 |---|---|---|---|
 | Site | Finds the address of the site the page is on. It tries the page's own object, then the page address, then the script's address, and has SharePoint confirm the result. It also gives the address of the site collection. | `start()`, `site()` | 1.2 |
-| Requests | Sends one request and gives back the answer. It checks the address, asks for the small answer shape, gets a request digest for each site, waits and tries again when SharePoint is busy, stops after a time limit, and turns an error into a message with no account in it. It sends the row version the caller read, and replaces a row only when the caller says so. | `request(options)`, `send(options)`, `readAll(options)`, `quoted(value)` | 1.2 |
+| Requests | Sends one request and gives back the answer. It checks the address, asks for the small answer shape, gets a request digest for each site, and waits and tries again when SharePoint is busy. It stops after a time limit of 90 seconds, which a caller can change (decision 160). It turns an error into a message that has the status only, and keeps SharePoint's own text, with accounts removed, as a separate detail (decision 159). It sends the row version the caller read, and replaces a row only when the caller says so. | `request(options)`, `send(options)`, `readAll(options)`, `quoted(value)` | 1.2 |
 | People | Says who is signed in. Finds the same person on another site collection by sign-in name. Adds a person to a site and gives their ID there. Keeps the people it has read, and reads one more when an ID is not among them. Searches for people by the start of a name. | `people.me()`, `people.signInName()`, `people.ensure()`, `people.byId()`, `people.search()` | 1.2, 2.4, and 3.3 |
 | Permissions | Reads what the signed-in person may do on a site or a list, and tests one permission by its documented number. Says whether the person is a site owner. | `permissions.read()`, `permissions.has()`, `permissions.isSiteOwner()` | 1.2 |
 | Lists and columns | Reads the lists and columns of a site. Creates a list or a column under its internal name, then gives it its display name, and reports a problem when SharePoint gave it any other name. | `lists.read()`, `lists.columns()`, `lists.create()`, `lists.createColumn()` | 2.1 |
@@ -141,21 +146,25 @@ has the functions this part starts from.
 | File or folder | Purpose |
 |---|---|
 | `src/spdev/parts/` | The source, one file for each part in the table above |
-| `src/spdev/build-files.txt` | The parts in the order the build joins them |
+| `src/spdev/build-files.txt` | The parts in the order the build joins them. It has one line for each part: the built file, a space, and the source file (decision 154). |
+| `src/spdev/version.txt` | The library's version. It is the one place where the version is set. It starts at 0.1.0, and only the administrator changes it (decision 149). |
 | `src/spdev/README.md` | A short page: what the library is, its authors, its license, and links to this page and to the skill |
-| `src/spdev/tests/` | The library's automated checks and its stand-in for SharePoint |
-| `dist/SiteAssets/scripts/spdev.js` | The one file the build writes. A site owner uploads it with the app's other files. |
+| `src/spdev/tests/` | The library's automated checks and the one stand-in for SharePoint. The app's checks in `tests/` use the same stand-in (decision 153). |
+| `dist/SiteAssets/scripts/spdev.js` | The one file the build writes, from checkpoint 1.2 (decision 150). A site owner uploads it with the app's other files. |
 
 `build.ps1` and `build.sh` join the parts into the one file, the same way they
 build the app. They need nothing installed. The file says its version, in a
-comment on its first line and as `SPDev.version`.
+comment on its first line and as `SPDev.version`. That version is the number in
+`src/spdev/version.txt`. The build reads it and never changes it (decision 149).
 
 ### Loading the library
 
 The app's entry point loads `spdev.js` from its own folder before the
 app starts, with a `script` tag that it adds to the page. A page that enforces a
 Content Security Policy allows that, because the file is on the site's own host.
-When the file does not load, the entry point shows a message that names the file
+The entry point puts the app's build code in the file's address, so that a
+browser loads the new file after an upgrade (decision 149). When the file does
+not load, the entry point shows a message that names the file
 and the folder, and says that the person may not have permission to read it.
 
 The entry point's own start-up code is not part of the library, because it has to
@@ -165,7 +174,10 @@ when the web part runs the file twice, and loading the other files.
 ### Checks
 
 The library has its own automated checks, which run on the developer's computer
-with Node.js. They use a stand-in that answers the way SharePoint does.
+with the test runner that comes with Node.js. The library folder then needs no
+packages (decision 151). The checks use one stand-in that answers the way
+SharePoint does. It is in `src/spdev/tests/`, and the app's checks in `tests/`
+use it too (decision 153).
 
 - The stand-in supplies only what a real page is known to supply. Every check runs
   with and without `_spPageContextInfo`.
@@ -184,21 +196,34 @@ from. They have not run against a real site.
 
 ### Things to try on the test site
 
-The skill marks each of these "Not tested". The checkpoint that builds the part
-tries it on the test site, and then changes the label in the skill, with the date
-and what was seen.
+Nobody has seen these on a real site yet. The skill marks most of them "Not
+tested". Some are a Default or an Observation in the skill that still has to be
+seen on the test site. The checkpoint that first uses one tries it on the test
+site, and then updates the skill, with the date and what was seen.
 
 | What to try | Checkpoint |
 |---|---|
-| The web part loads Preact, the library, and the app, with `?csp=enforce` at the end of the page address | 1.1 |
+| The web part loads Preact and the app, with `?csp=enforce` at the end of the page address | 1.1, and again at 1.2 with the library (decision 150) |
 | A page that has no `_spPageContextInfo`: the app still finds the site and the person | 1.2 |
 | The site address from `contextinfo` on a subsite, and the names of the two addresses in its answer | 1.2 |
 | Saving a row with no type named in the body | 1.2 |
 | Reading the version of every row in one read of a list | 1.2 |
+| Whether the answer to a save gives the row's new version | 1.2 |
+| Whether `eq` in a filter ignores the case of letters | 1.2 |
+| A filter whose value is encoded once with `encodeURIComponent` | 1.2 |
+| A time limit for one request | 1.2 |
 | Creating each kind of column in two steps, and the internal name of each | 2.1 |
 | A token for Microsoft Graph, and what it may read | 2.2 |
 | Adding a person to a site with the small body form | 2.4 |
+| Finding a person on another site collection without adding them there | 2.4 |
+| Uploading a large file in parts | 2.7 |
+| Moving a file to the recycle bin with `recycle` | 2.7 |
+| A file on another person's OneDrive: one that is shared with the signed-in person, the list of a folder, saving a file, and a file name with `%` or `#` in it | 2.7 |
+| The name of a file for the shares route, from an address with a space and from the same address with `%20` | The first phase that needs it |
 | Term values on a row, with one term and with several | 2.8 |
+| The answer to a search for people, in the small answer shape | 3.3 |
+| The answer to a CAML query, in the small answer shape | The first phase that needs it |
+| Saving a term on a row | The first phase that needs it |
 
 ### Security and privacy
 
@@ -214,6 +239,29 @@ and what was seen.
 - This page and the skill make no claim about HIPAA. A project that handles
   information about people still needs its own review.
 
+### License
+
+The library has the GNU General Public License v3.0 or later, as the rest of
+TrackMaster (decision 171). On 2026-12-11 the administrator considered the Apache
+License 2.0, which would make the library easier for other projects to use, and
+kept the GNU General Public License. The library starts from the center's own
+code in Sitenalyzer, DataLaVista, and `create-lists.js`, and that code already
+has this license.
+
+- **Files.** Each source file of the library starts with the file header from
+  [AGENTS.md](../AGENTS.md), which has the GNU General Public License notice. The
+  [LICENSE](../LICENSE) file of this repository has the license text.
+- **Other projects.** The license asks a project that includes the library to
+  share its own code under the same license. Sitenalyzer and DataLaVista already
+  have this license. Read the license before you add the library to a project
+  that has another one.
+- **The skill.** The
+  [SharePoint development skill](../skills/sharepoint-development/SKILL.md) is
+  documentation, and it has the GNU Free Documentation License.
+
+This page is not legal advice. Ask the office that handles software licenses at
+your organization when you are not sure.
+
 ### Use by other projects
 
 Sitenalyzer and DataLaVista keep their own request code for now. Each can change
@@ -224,27 +272,30 @@ The library has no TrackMaster code in it, so that it can move to a repository o
 its own, such as one for Automators Anonymous, without a change. Until then it is
 changed here, with a pull request, and each change says which checks ran.
 
-### Choices to confirm
+### Confirmed choices
 
 The administrator asked for the library on 2026-12-11, and chose the name of its
-file, `spdev.js`, and of its object, `SPDev`. The developer made these choices
-while writing this page, and the administrator has not confirmed them yet:
+file, `spdev.js`, and of its object, `SPDev`. The developer made the six choices
+below while writing this page. The administrator confirmed all six on
+2026-12-11. They are decision 147 of the
+[app plan](app-plan.md#decisions-confirmed-on-2026-12-11). No choice on this
+page is waiting for an answer.
 
-| Choice | The other way |
+| Confirmed choice | The other way |
 |---|---|
-| The source is in `src/spdev/` in this repository | A repository of its own from the start |
+| The source is in `src/spdev/` in this repository. It can move once the administrator creates a project for it. | A repository of its own from the start |
 | The library is its own file, next to the app's file | Joined into the app's file by the build |
 | Requests use `credentials: 'same-origin'` | `include`, which Sitenalyzer and the list script send today |
-| A save needs the row version, or a clear request to replace the row | Replace the row unless a version is given |
+| A save needs the row version, or a clear request to replace the row, so that no save erases another person's change by default | Replace the row unless a version is given |
 | Permissions are tested by their documented numbers | The level bits from Gluskin and Boa's code, which the skill keeps as an observation |
 | The screens call `TrackMaster.core.request`, which calls the library | The screens call `SPDev.request` themselves |
 
 ### Conclusion
 
 `spdev.js` puts what four sets of code learned about SharePoint into
-one file with three authors. TrackMaster builds it part by part, starting at
-checkpoint 1.2, and each part is tried on the test site before a screen depends on
-it. Read the [SharePoint development skill](../skills/sharepoint-development/SKILL.md)
+one file with three authors. The administrator confirmed its choices on
+2026-12-11. TrackMaster builds it part by part, starting at checkpoint 1.2, and
+each part is tried on the test site before a screen depends on it. Read the [SharePoint development skill](../skills/sharepoint-development/SKILL.md)
 for the rules, and the [implementation plan](implementation-plan.md) for the order
 of the work.
 
@@ -258,5 +309,6 @@ of the work.
 - [Modern Script Editor web part](https://github.com/pnp/sp-dev-fx-webparts/tree/main/samples/react-script-editor)
 - [Support for Content Security Policy (CSP) in SharePoint Online](https://learn.microsoft.com/en-us/sharepoint/dev/spfx/content-securty-policy-trusted-script-sources)
 - [Get to know the SharePoint REST service](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/get-to-know-the-sharepoint-rest-service)
+- [TrackMaster license](../LICENSE)
 
 [Back to project README](../README.md)

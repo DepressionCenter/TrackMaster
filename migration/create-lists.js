@@ -1725,7 +1725,7 @@
             row.list = 'already there';
             if (existing.template !== template) {
                 addProblem(report, listSpec, '', 'The site has a ' + (library ? 'list' : 'library') + ' at ' + existing.address + ', and the data model says a ' +
-                    kindOf(listSpec) + '. SharePoint cannot change it. Delete it in its settings, empty both recycle bins, and run the script again.');
+                    kindOf(listSpec) + '. SharePoint cannot change it. Delete it in its settings. Then delete it from the site\'s recycle bin and from the second-stage recycle bin, and run the script again. Leave everything else in both recycle bins.');
                 return;
             }
         } else {
@@ -1741,7 +1741,7 @@
             var expectedAddress = site.path + '/' + addressAfterSite(listSpec);
             if (existing.address.toLowerCase() !== expectedAddress.toLowerCase()) {
                 addProblem(report, listSpec, '', 'SharePoint created this ' + kindOf(listSpec) + ' at ' + existing.address + ' instead of ' + expectedAddress +
-                    '. A deleted one with that address may still be in the recycle bin. Delete the new one, empty both recycle bins, and run the script again.');
+                    '. A deleted one with that address may still be in the recycle bin. Delete the new one. Then delete the earlier one from the site\'s recycle bin and from the second-stage recycle bin, and run the script again. Leave everything else in both recycle bins.');
             }
         }
         row.id = existing.id;
@@ -2207,7 +2207,7 @@
                 ' to the recycle bin of ' + site.url + '. To move them, type: TrackMasterLists.removeEmptyLists({ dryRun: false })');
         } else {
             say('Moved ' + countOf(result.moved.length, 'empty list', 'empty lists') + ' to the recycle bin of ' + site.url +
-                '. Empty both recycle bins before you create the lists again, so the new lists get the same addresses.');
+                '. Before you create the lists again, delete these lists from the site\'s recycle bin and from the second-stage recycle bin, so the new lists get the same addresses. Leave everything else in both recycle bins.');
         }
         if (result.hasRows.length > 0) {
             say('Left ' + countOf(result.hasRows.length, 'list', 'lists') + ' alone because ' + (result.hasRows.length === 1 ? 'it has' : 'they have') +
