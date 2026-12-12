@@ -34,7 +34,7 @@ checkpoints after it are planned work.
 |---|---|
 | This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 171 too. |
 | The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. |
-| Code | Phase 1 is in progress on the branch `feature/app-phase-1-shell-and-build`. Checkpoint 1.1 is built and waits for the administrator to try it on the test site. The shared SharePoint library has no code yet. It starts at checkpoint 1.2. The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
+| Code | Phase 1 is in progress on the branch `feature/app-phase-1-shell-and-build`. Checkpoint 1.1 is built. On 2026-12-11 the administrator opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The tries with `?csp=enforce` and with the page saved again are still to do. The shared SharePoint library has no code yet. It starts at checkpoint 1.2. The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
 
 ### Changes from the app plan
 

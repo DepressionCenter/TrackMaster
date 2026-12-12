@@ -35,7 +35,7 @@ phases and checkpoints.
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
 | This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 170 came after it. They confirm the choices that came with decisions 141 to 145 and answer the questions of phase 1. No question is open. See [open questions](#open-questions). |
 | Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 171 too. See the [implementation plan](implementation-plan.md). |
-| Code | Phase 1 is in progress on the branch `feature/app-phase-1-shell-and-build`. Checkpoint 1.1 is built and waits for the administrator to try it on the test site. The shared SharePoint library has no code yet. It starts at checkpoint 1.2. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
+| Code | Phase 1 is in progress on the branch `feature/app-phase-1-shell-and-build`. Checkpoint 1.1 is built. On 2026-12-11 the administrator opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The tries with `?csp=enforce` and with the page saved again are still to do. The shared SharePoint library has no code yet. It starts at checkpoint 1.2. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
 The [implementation plan](implementation-plan.md) says how the work is
 split into branches, commits, and pull requests.
@@ -1094,11 +1094,22 @@ Tested on 2026-12-11, on the developer's computer:
   clicks and typing, and showed `<img src=x onerror=alert(1)>` as that
   text.
 
-Not tested yet: the Modern Script Editor web part with `?csp=enforce`
-at the end of the page address, other browsers, and a screen reader.
-Checkpoint 1.1 tries the first, and checkpoint 1.2 tries it again with
-the shared SharePoint library (decision 150). The accessibility checks
-of each checkpoint cover the other two.
+Tried on 2026-12-11, on a test SharePoint site, in Edge:
+
+- The administrator uploaded `dist/` and pasted the web part's markup
+  into a page. The web part loaded the entry point, and the entry point
+  loaded the style sheet and the Preact file. The page showed the name
+  TrackMaster, the version 2.0-beta1, and the build code.
+- The page had another name than `trackmaster`. The app does not depend
+  on the name of the page, because the web part's markup names the
+  script by its place next to the page.
+
+Not tried yet on SharePoint: the same page with `?csp=enforce` at the
+end of its address and the browser console open, and the page after it
+is edited and saved again. Checkpoint 1.2 tries `?csp=enforce` again
+with the shared SharePoint library (decision 150). Other browsers and a
+screen reader are also still to do, and the accessibility checks of
+each checkpoint cover them.
 
 #### Excel files
 

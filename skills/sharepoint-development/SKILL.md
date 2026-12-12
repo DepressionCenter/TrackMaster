@@ -111,6 +111,12 @@ next to SharePoint's own scripts and every other web part on the page.
   its own global name. Sitenalyzer replaces `define.amd` with a getter that returns
   `undefined` until its libraries have loaded, then puts the old value back. A
   library built as a plain script that only sets a global name does not need this.
+- **Observation (2026-12-11, TrackMaster: one test site, Edge).** An entry point in
+  the web part added a `link` element for a style sheet and a `script` element for
+  a second file in Site Assets, and both loaded. The second file was built with
+  esbuild as a plain script that sets two names on the page. The app that needs
+  those names started, so the page's module loader did not keep them from being
+  set. The page's address did not have `?csp=enforce`, and that try is still to do.
 - **Observation (Gluskin and Boa).** When the console says the browser refused a
   script because its type is `text/html`, SharePoint sent a sign-in page or an
   "access denied" page in place of the file. Check the person's permission on the
