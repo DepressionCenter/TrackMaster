@@ -34,7 +34,7 @@ Nobody has run them on a SharePoint site yet.
 
 | Item | State |
 |---|---|
-| The library | Its first four parts are built, at checkpoint 1.2: the site address, requests, the signed-in person, and permissions (decision 150 of the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11)). Their checks pass against the stand-in for SharePoint. Nobody has run them on a SharePoint site yet. See [things to try on the test site](#things-to-try-on-the-test-site). The other parts are planned. |
+| The library | Its first four parts are built, at checkpoint 1.2: the site address, requests, the signed-in person, and permissions (decision 150 of the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11)). Their checks pass against the stand-in for SharePoint. On 2026-12-12 the administrator opened the app on the test site, and the library found the site, the signed-in person, and their picture, with and without `?csp=enforce`. The other tries are still to do. See [things to try on the test site](#things-to-try-on-the-test-site). The other parts are planned. |
 | Where its code is | In this repository, in `src/spdev/`. It can move once the administrator creates a project for it (decision 147). |
 | Its version | Set by hand in one place, `src/spdev/version.txt`. It starts at 0.1.0, and only the administrator changes it (decision 149). |
 | Its rules | The [SharePoint development skill](../skills/sharepoint-development/SKILL.md), which was added with this page |

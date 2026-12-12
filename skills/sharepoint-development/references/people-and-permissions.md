@@ -57,11 +57,13 @@ functions in [Requests in code](requests.md).
 
 ### Pictures
 
-- **Not tested.** The address of a person's picture on SharePoint's own picture
-  page: `<site>/_layouts/15/userphoto.aspx?size=M&accountname=` and the person's
-  email address, encoded once. `size` is `S`, `M`, or `L`. Many projects use this
-  address, and Microsoft Learn does not document it. The shared library builds it
-  in `people.pictureAddress`. Use it only as the address of an image.
+- **Observation (2026-12-12, TrackMaster: one test site, one person, size `M`).**
+  The address of a person's picture on SharePoint's own picture page showed the
+  signed-in person's picture as an image: `<site>/_layouts/15/userphoto.aspx?size=M&accountname=`
+  and the person's email address, encoded once. `size` is `S`, `M`, or `L`, and
+  only `M` was tried. Many projects use this address, and Microsoft Learn does not
+  document it. The shared library builds it in `people.pictureAddress`. Use it only
+  as the address of an image.
 - **Default.** The address of a picture holds the person's account. Keep it out
   of the console and out of the page's own address.
 - **Default.** Give the image empty alternative text when the person's name is

@@ -117,6 +117,12 @@ next to SharePoint's own scripts and every other web part on the page.
   esbuild as a plain script that sets two names on the page. The app that needs
   those names started, so the page's module loader did not keep them from being
   set. The page showed the same with `?csp=enforce` at the end of its address.
+- **Observation (2026-12-12, TrackMaster: one test site, one person).** The same
+  entry point also loaded the shared library `spdev.js` from Site Assets with a
+  `script` element, before the app started. The library found the site, and the
+  page showed the signed-in person's name and picture. The page showed the same
+  with `?csp=enforce` at the end of its address. What the browser console showed
+  was not recorded.
 - **Observation (Gluskin and Boa).** When the console says the browser refused a
   script because its type is `text/html`, SharePoint sent a sign-in page or an
   "access denied" page in place of the file. Check the person's permission on the

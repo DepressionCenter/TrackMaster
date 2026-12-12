@@ -349,9 +349,11 @@ async function findSite() {
 
 - **Default.** Call `findSite` once, when the app starts, and pass the site address
   to every other function. Do not read the address from the page again later.
-- **Not tested.** The names `WebFullUrl` and `SiteFullUrl` in a `nometadata`
-  answer. Microsoft Learn shows them in the XML form of the answer. Check them
-  the first time you run this on a test site.
+- **Observation (2026-12-12, TrackMaster: one test site).** A `nometadata` answer
+  of `contextinfo` has the names `WebFullUrl` and `SiteFullUrl`. The shared
+  library needs both to confirm a site, and it confirmed the test site and then
+  read who is signed in. Microsoft Learn shows the names in the XML form of the
+  answer.
 
 ### The signed-in person
 
