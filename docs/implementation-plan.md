@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/implementation-plan.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The order in which the TrackMaster app is built: 12 phases, each split into checkpoints where the work can stop and the app can be tried.
 Notes: See README file for documentation and full license information.
 
@@ -25,21 +25,24 @@ page splits that work into 12 phases, and each phase into checkpoints. A
 checkpoint is a place where the work can stop, and the app can be built,
 uploaded, and tried. The page is written for the TrackMaster
 administrator, who approves it, and for the developer who builds each
-phase. Phase 1 is in progress, and checkpoint 1.1 is built. The
-checkpoints after it are planned work.
+phase. Phase 1 is in progress. Checkpoint 1.1 is merged, and
+checkpoint 1.2 is built and was tried on the test site on 2026-12-12
+and 2026-12-14. The checkpoints after it are planned work.
 
 ### Status
 
 | Item | State |
 |---|---|
-| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 171 too. |
-| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. |
-| Code | Phase 1 is in progress on the branch `feature/app-phase-1-shell-and-build`. Checkpoint 1.1 is built. On 2026-12-11 the administrator opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again is still to do. The shared SharePoint library has no code yet. It starts at checkpoint 1.2. The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
+| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 180 too. |
+| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. |
+| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177). The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
 
 ### Changes from the app plan
 
-The administrator decided these on 2026-12-11. They are decisions 126
-to 171 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
+The administrator decided these on 2026-12-11 and 2026-12-14. They are
+decisions 126 to 172 ([2026-12-11](app-plan.md#decisions-confirmed-on-2026-12-11))
+and 173 to 182 ([2026-12-14](app-plan.md#decisions-confirmed-on-2026-12-14))
+in the app plan.
 
 | Decision | The change | What it replaces |
 |---|---|---|
@@ -89,6 +92,17 @@ to 171 in the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11).
 | 169 | One command starts the local server, and the administrator opens the parts page on the developer's computer. The parts page is never in `dist/`. | Nothing. It says how the parts page is opened. |
 | 170 | `.gitignore` ignores `migration/*.xlsx`, `migration/*.csv`, and the two `node_modules` folders. The developer may install the tools the work needs. A development image is allowed, and is added only if it has been tried. | Nothing |
 | 171 | The shared SharePoint library, `spdev.js`, keeps the GNU General Public License v3.0 or later, as the rest of TrackMaster. The administrator considered the Apache License 2.0 and kept this license, because the library starts from the center's own code, which already has it. | Nothing. It confirms rule 9 of the library page. |
+| 172 | Phase 1 has four branches and four pull requests. Checkpoint 1.1 has its own, and so does checkpoint 1.2. Checkpoints 1.3 and 1.4 share one. Checkpoint 1.5 has its own. Each branch starts from the newest `main`, after the administrator merged the pull request before it. | One branch and one pull request for all of phase 1 (decision 129) |
+| 173 | The choices of checkpoint 1.2 stay as they were built, apart from decisions 174 to 177. The frame file of the shared library stays. | Nothing. It confirms the choices on the shared library page. |
+| 174 | `TrackMaster.data.recycle` reads the row's version first, moves nothing when it differs, and otherwise moves the row to the recycle bin with `recycle()`. | The delete of decision 156, which removed rows for good on the test site |
+| 175 | The shared library tests Full Control as every permission, with Add and Customize Pages allowed to be missing, in `permissions.has(mask, 'FullMask')` and in the site owner check. | An exact comparison with Microsoft's `FullMask`, which says no for every owner of a site that does not allow custom scripts |
+| 176 | The console script prints statuses, counts, and yes or no answers only. | The two numbers of the person's permissions and the pattern of a row version, which its second run printed |
+| 177 | The picture stays the address of SharePoint's own picture page, and checkpoint 2.2 also gets it through Microsoft Graph. | Nothing. It confirms a choice of checkpoint 1.2 and adds to checkpoint 2.2. |
+| 178 | The tries of `contextinfo` on a subsite and of an ended sign-in are dropped. | Those two rows of the tries of checkpoint 1.2 |
+| 179 | Before each later phase starts, the developer proposes its branches and pull requests, and the administrator chooses. | Nothing. Decision 172 covers phase 1 only. |
+| 180 | The build refuses a `src/lib/sha256sums.txt` with a byte order mark, and `.gitattributes` keeps the line endings of `*.ps1` files and of `.github` fixed. | Nothing |
+| 181 | A message that needs help ends with "contact your administrator", in the app and in the shared library alike. | "Tell the person who looks after the app" in the library and "the person who looks after TrackMaster" in the app |
+| 182 | A message says to contact the administrator only for a problem the person cannot fix themself. For a typed site address that is not on this host, the library says what address to use. | The library's refusal of a typed address, which asked the person to report an app problem |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -118,7 +132,11 @@ See the [risks of this order](#risks-of-this-order).
 
 1. **One branch and one pull request for each phase.** The branch starts
    from `main`. Nothing is pushed to `main`. The administrator merges the
-   pull request after trying the phase.
+   pull request after trying the phase. Phase 1 is the exception. It has
+   four branches and four pull requests: one for checkpoint 1.1, one for
+   checkpoint 1.2, one for checkpoints 1.3 and 1.4 together, and one for
+   checkpoint 1.5. Each starts from the newest `main`, after the
+   administrator merged the one before it (decision 172).
 2. **As many commits as the work needs.** A phase can have several
    commits (decision 129). The last commit of a checkpoint says which
    checks ran and what a person still has to check by hand.
@@ -160,6 +178,9 @@ See the [risks of this order](#risks-of-this-order).
    names, row numbers, counts, and error text. They never get names,
    email addresses, or notes. For an error, the browser console gets
    the status only, and never SharePoint's own text (decision 159).
+   One line is outside the app's control: when a person's picture does
+   not load, the browser itself writes a line with the picture's
+   address to the console of that person's own browser.
 10. **Made-up data only in the repository.** Tests and documentation use
     made-up people and schools.
 11. **The test site comes first.** Nothing changes the current site
@@ -200,7 +221,7 @@ has the full [list of source files](app-plan.md#files).
 | File or folder | Purpose | First phase |
 |---|---|---|
 | `build.ps1` and `build.sh` | The build, for Windows and for other systems. Both write the same files, with LF line endings and UTF-8 with no byte order mark. Both take an optional output folder, which the automated check uses (decision 154). | 1 |
-| `.gitattributes` | Keeps `src/lib` and `dist` byte for byte, and the source files with LF line endings (decision 154) | 1 |
+| `.gitattributes` | Keeps `src/lib` and `dist` byte for byte, and the source files, the `*.ps1` files, and the files in `.github` with LF line endings (decisions 154 and 180) | 1 |
 | `src/app/build-files.txt` | The source files in the order the build joins them. It has one line for each source file: the built file, a space, and the source file, such as `trackmaster.js parts/core.js`. A line that starts with `#` is a comment. Both build scripts read it, so the order is written once (decision 154). | 1 |
 | `src/app/version.txt` | TrackMaster's version, which starts at 2.0-beta1. It is the one place where the version is set. Only the administrator changes it, and the build never does (decision 149). | 1 |
 | `src/app/trackmaster.html.txt` | One `div` and one `script` tag, pasted into the web part. A comment at its top has short installing steps (decision 155). | 1 |
@@ -216,8 +237,9 @@ has the full [list of source files](app-plan.md#files).
 | `src/app/parts/home.js` | Home, the search box, the menu under the person's picture, and Profile settings | 2 |
 | `src/app/migration/` | The migration: its rules, the part that reads the source site, the part that saves to the destination, the verification, and the screen | 2 |
 | `src/spdev/` | The shared SharePoint library, from checkpoint 1.2: its parts, its own `build-files.txt`, its own README, and its checks. It has no TrackMaster code. See the [shared SharePoint library](sharepoint-library.md). | 1 |
+| `src/spdev/spdev.js` | The frame of the library: its file header, the `SPDev` object, and two marker lines. The build puts the library's version and the files from `src/spdev/parts/` inside it, the same way it puts the app's parts inside the entry point. | 1 |
 | `src/spdev/version.txt` | The library's version, which starts at 0.1.0. It is the one place where that version is set. Only the administrator changes it, and the build never does. Checkpoint 1.2 adds it (decision 149). | 1 |
-| `src/spdev/tests/` | The library's own checks, which use the test runner that comes with Node.js (decision 151), and the one stand-in for SharePoint. The app's checks in `tests/` use that stand-in too, from checkpoint 1.2 (decision 153). | 1 |
+| `src/spdev/tests/` | The library's own checks, which use the test runner that comes with Node.js (decision 151), and the one stand-in for SharePoint, `sharepoint-stand-in.js`. The app's checks in `tests/` use that stand-in too, from checkpoint 1.2 (decision 153). The folder also has `load-library.js`, which joins the parts the way the build does so that the checks need no build, and `try-on-a-site.js`, the script for the tries on the test site (decision 161). | 1 |
 | `tools/preact/` | The tool that builds `src/lib/preact.min.js` from the published package: `package.json`, `package-lock.json`, an entry file, and `build-preact.js`. It needs Node.js, and only when Preact changes. | 1 |
 | `src/lib/` | The library files, with `preact.min.js` among them, their license texts, the license text of Bootstrap Icons, and `sha256sums.txt` | 1 |
 | `tests/` | The local test page and the automated checks, which use `@playwright/test` and `@axe-core/playwright` (decision 151). At checkpoint 1.1 it has a small local server, `tests/local-site.js`, that serves `dist/` the way a site does, and no stand-in for SharePoint. From checkpoint 1.2 its checks use the one stand-in in `src/spdev/tests/` (decision 153). Needs Node.js on the developer's computer only. | 1 |
@@ -258,13 +280,17 @@ means changing every screen that uses it, so they are fixed here.
 | `TrackMaster.loadFile(name)` | Loads a library, or `trackmaster-migration.js`, once. Says which file is missing when one does not load. | 1.1 |
 | `preact` and `preactHooks` | Preact's own functions. A screen uses `preact.h` to describe what to show, and hooks such as `preactHooks.useState` to keep its data. | 1.1 |
 | `SPDev` | The shared SharePoint library. Its parts and names are on the [shared SharePoint library](sharepoint-library.md#parts-of-the-library) page. | 1.2 |
+| `TrackMaster.core.start()` | Finds the site and the signed-in person through the shared library, once. The app calls it before it shows a screen. | 1.2 |
 | `TrackMaster.core.site()` | Gives the address of the site the app is open on, which the shared library found and SharePoint confirmed | 1.2 |
 | `TrackMaster.core.request(options)` | Sends one request to SharePoint through the shared library and gives back the data only. The options are the site, the address after the site, the method, the body, and the version of the row for a change. With no site, it uses the app's own site. For a request that saves, it gets the site's request digest, which is a short-lived code that SharePoint requires. It waits and tries again when SharePoint says it is busy, and it turns an error into a message a person can read. | 1.2 |
 | `TrackMaster.core.send(options)` | Sends one request the same way, and gives back the status and the row version with the data (decision 156) | 1.2 |
 | `TrackMaster.core.readAll(options)` | Reads every page of a long answer, through the shared library | 1.2 |
+| `TrackMaster.core.quoted(value)` and `TrackMaster.core.idOf(value)` | Put a value into an address safely: `quoted` for text in a filter, and `idOf` for the number of a row or a person. They are the shared library's functions, so that no screen calls the library itself. | 1.2 |
+| `TrackMaster.core.listPath(options)` | Builds the part of an address that finds a list by its own address, such as `/Lists/tmPeople`, on the app's own site. `data.js` uses it. | 1.2 |
+| `error.userMessage` | Every failure of a request is an `Error` with `userMessage`: text for the person that says what happened and what to do next, and names no account. A screen shows it. The browser console gets the kind of failure and the HTTP status only (decision 159). | 1.2 |
 | `TrackMaster.core.me()` | Gives the signed-in person's ID, name, account, and picture, and whether they are a site owner. The account is the sign-in name. The picture is SharePoint's own photo address for the person. Site owner uses the three checks of the SharePoint development skill, in order (decision 157). The shared library asks SharePoint for them. | 1.2 |
 | `TrackMaster.core.profile` | Keeps a person's own choices, such as the current team, in the browser's own database (IndexedDB). It keeps them for each site and each person, so that the test site and the current site do not share choices (decision 162). | 1.2 |
-| `TrackMaster.data.rows(list, query)`, `row(list, id)`, `add(list, values)`, `save(list, id, values, version)`, `recycle(list, id, version)` | Read and save rows of a list. `row` gives the row and its version. `save` sends the version the person started from, so the app can tell when someone else saved first, and gives the new version. `recycle` takes the row version too. It sends a delete, and SharePoint puts the row in the site's recycle bin (decision 156). | 1.2 |
+| `TrackMaster.data.rows(list, query)`, `row(list, id)`, `add(list, values)`, `save(list, id, values, version)`, `recycle(list, id, version)` | Read and save rows of a list. A list is named by the last part of its address, such as `tmPeople`. `query` has the columns to read, and can have conditions, an order, and a page size. `rows` reads every page. `row` gives the row and its version, and takes an optional list of columns. `save` sends the version the person started from, so the app can tell when someone else saved first, and gives the new version. When SharePoint's answer has no version, `save` and `add` give none, and the screen reads the row before its next change. `recycle` takes the row version too. It reads the row's version first, moves nothing when it differs, and otherwise moves the row to the site's recycle bin with SharePoint's `recycle()` request, because a delete removes a row for good and `recycle()` ignores the version (decisions 156 and 174). | 1.2 |
 | `TrackMaster.screens.add(screen)` | Adds one screen to the table of screens: its address alone, such as `settings/list-setup`, its title, its icon, where its button goes and in which order, who sees it, the file it needs, and the Preact component that shows it. The entry of a screen that is not built yet also has its phase number. A later phase replaces that entry by adding a screen with the same address (decisions 163 and 164). | 1.3 |
 | `TrackMaster.screens.open(address)` | Opens a screen by its address. It takes the address alone, such as `person/214`, or the form the browser shows, such as `#tm/person/214` (decision 163). | 1.3 |
 | `TrackMaster.ui` | The shared parts, as Preact components. Phase 1 has `icon`, which gives the element for one icon from the table of icons by its name, and `Dialog`, `SidePanel`, `Message`, `Table`, `Field`, `Menu`, `Tabs`, and `Progress`. Preact puts every value in as text. | 1.3 and 1.4 |
@@ -324,7 +350,7 @@ it can be tried on any site.
 | Checkpoint | What it adds | Try it |
 |---|---|---|
 | 1.1 Build, entry point, and local test page | `build.ps1`, `build.sh`, `build-files.txt`, and `.gitattributes` (decision 154). `src/app/version.txt` with TrackMaster's version, 2.0-beta1 (decision 149). `tools/preact/` and the file it writes, `src/lib/preact.min.js`, with Preact 11.3.0 or the newest release on that day, its checksum, and its license text. The entry point, which finds its own folder, adds the style sheet, loads Preact, and loads any other file when it is first needed. The style sheet with the colors, type, and spacing of direction A. In `src/lib/`, SheetJS 0.20.3, copied from Sitenalyzer, and Tabulator 6.7.1 or the newest release on that day (decision 152), with their checksums and license texts. `THIRD-PARTY-NOTICES.md`, and a credit line for each library in `README.md`. The `tests/` folder with a small local server, `tests/local-site.js`, and the automated checks (decisions 151 and 153). The GitHub Actions workflows, `ci.yml` and `release.yml` (decision 151). The build and test steps in the project preferences, because from this checkpoint the repository has a build step and automated tests. The build does not write `spdev.js` yet (decision 150). | Run the build. Upload `dist` to the test site and paste the web part. The comment at the top of `trackmaster.html.txt` has the steps (decision 155). The page shows the name TrackMaster, its version, and the build code. Open the page again with `?csp=enforce` at the end of its address. The page looks the same, and the browser console reports no blocked script. |
-| 1.2 Requests to SharePoint | The first parts of the shared SharePoint library in `src/spdev/`: the site address, requests, the signed-in person, and permissions. Their checks, with the one stand-in for SharePoint (decision 153). `src/spdev/version.txt` with the library's version, 0.1.0 (decision 149), and the library's own `build-files.txt`. The build step that writes `spdev.js` (decision 150). `core.js` and `data.js`, with the names in the table above. | On the test site, the page shows your name and picture. Open the page again with `?csp=enforce`, now that it loads the library. Then create one made-up list by hand, with the steps the developer gives, and paste a short script into the browser console. The script calls the library that the page loaded, and it prints statuses and counts only (decision 161). It tries what the [shared SharePoint library](sharepoint-library.md#things-to-try-on-the-test-site) page lists for this checkpoint. Record each result in the skill. |
+| 1.2 Requests to SharePoint | The first parts of the shared SharePoint library in `src/spdev/`: the site address, requests, the signed-in person, and permissions. Their checks, with the one stand-in for SharePoint (decision 153). `src/spdev/version.txt` with the library's version, 0.1.0 (decision 149), and the library's own `build-files.txt`. The build step that writes `spdev.js` (decision 150). `core.js` and `data.js`, with the names in the table above. | On the test site, the page shows your name and picture. Open the page again with `?csp=enforce`, now that it loads the library. Then create one made-up list by hand, with the steps the developer gives, and paste a short script into the browser console. The script calls the library that the page loaded, and it prints statuses, counts, and yes or no answers only (decisions 161 and 176). It tries what the [shared SharePoint library](sharepoint-library.md#things-to-try-on-the-test-site) page lists for this checkpoint. Record each result in the skill. |
 | 1.3 Sidebar, top bar, and addresses | `screens.js`, `icons.js`, and the layout in `ui.js`. The sidebar with Home, People, Peer-to-Peer, Consultations, Events, Programs, Calendar, Files, Reports, and More, and Settings for site owners, with no headings between the buttons. The top of the sidebar, with the name TrackMaster and the site's own title (decision 166). The button that makes the sidebar narrow (decision 167). The top bar with the person's picture and name. A More screen and a Settings screen, each with its entries as links (decision 165). A screen for each button and each link that says it is not built yet. The two fixed messages, each followed by a "Go to Home" link (decision 168). | Choose each button. Open More and Settings, and choose a link in each. Make the sidebar narrow and wide again. Use the browser's Back button. Bookmark a screen and open the bookmark. Do all of it with the keyboard only, and again in a window 320 pixels wide. |
 | 1.4 First shared parts | In `ui.js`, as Preact components: the dialog, the side panel, messages, a table, the boxes of a form, the menu button, tabs, and the progress list for a long job. A parts page, on the local test page only, that shows each part with made-up data. The parts page is never in `dist/` (decision 169). | On the developer's computer, start the local server with `node tests/local-site.js` and open the parts page in a browser (decision 169). Open and close the dialog and the side panel with the keyboard. Read the page with a screen reader. |
 | 1.5 Documentation | Decisions 60 to 171 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. The daily summary's rule and the monthly cleanup flow are the exception, and checkpoint 8.4 describes them. The line of the [data migration plan](migration-plan.md) that still leaves out Primary Team, corrected. Checkpoint 2.9 updates the rest of that page. A short architecture page, `docs/architecture.md`, which phase 11 completes. A how-to page, `docs/how-to/build-and-install-the-app.md`, with the steps for updating Preact. A line for each of the two pages in `docs/README.md`. | Read the pages. |
@@ -360,8 +386,10 @@ More about this phase:
   pull request, and it runs only the checks that the changed files
   need. A separate workflow, `release.yml`, builds and checks
   everything when the administrator creates a release (decision 151).
-  The checks are in three groups: the two build scripts and the app's
-  source, the Preact file, and the app in a browser. A first job of
+  The checks are in four groups: the two build scripts and the app's
+  source, the Preact file, the app in a browser, and, from checkpoint
+  1.2, the shared SharePoint library's own checks, which need Node.js
+  and no package. A first job of
   `ci.yml` lists the files a pull request changed, and each group runs
   only when its files changed. A pull request that changes only pages
   in `docs/` installs nothing. The build group also runs on Windows,
@@ -375,7 +403,9 @@ More about this phase:
   with a Content Security Policy. It has no stand-in for requests,
   because checkpoint 1.1 sends no request to SharePoint. The one
   stand-in comes at checkpoint 1.2, in `src/spdev/tests/`, and the
-  app's checks use it too (decision 153).
+  app's checks use it too (decision 153). From then on the local
+  server answers the app's requests with the stand-in's made-up site,
+  rows, and signed-in person.
 - **Preact.** Checkpoint 1.1 adds the tool in `tools/preact/` and the
   file it writes. The tool needs Node.js and npm on the developer's
   computer. The two build scripts do not: they copy the file and check
@@ -488,7 +518,7 @@ tried with it.
 | Checkpoint | What it adds | Try it |
 |---|---|---|
 | 2.1 Settings and List setup | The Settings screen and its menu. `lists.js` and `setup.js`. The lists and columns part of the shared SharePoint library. The List setup screen. | On a site that has the 37 earlier lists, Check reports 5 lists, 1 document library, and 53 columns to add. On a new site it reports 42 lists, 1 document library, and 504 columns. Create them. A second Check reports nothing to do. |
-| 2.2 Site check | A screen that reports what works on this site. The Microsoft Graph part of the shared SharePoint library. | Open Site check on the test site and compare it with the tests of 2026-12-09 and 2026-12-10 in the app plan. |
+| 2.2 Site check | A screen that reports what works on this site. The Microsoft Graph part of the shared SharePoint library, which also gives the signed-in person's picture (decision 177). | Open Site check on the test site and compare it with the tests of 2026-12-09 and 2026-12-10 in the app plan. |
 | 2.3 Migration: the screen and the check of the two sites | `trackmaster-migration.js` with the screen, the part that reads the source site, and the rules. "Check the two sites". | Type the current site as the source and the test site as the destination. The check lists every source list with its row count and reports no column without a rule. |
 | 2.4 Migration: reference lists, people, and their links | Steps 1 to 3 of the [migration steps](#migration-steps), with the organization crosswalk | Run "Check only", read the report, then Copy. In SharePoint, the new People list on the test site has the people, and the lists next to it have their email addresses, groups, and tags. Run Copy again. No row is added twice. |
 | 2.5 Home, search, and the current team | `home.js`. The saved data in the browser. The search box on Home and at the top of every screen. The menu under the picture, with the current team and Profile settings. | Type part of a name, a uniqname, and a department. The right people show as you type. Change your current team. |
@@ -971,8 +1001,12 @@ the developer made, and the administrator confirmed them on 2026-12-11
 [shared SharePoint library](sharepoint-library.md#confirmed-choices)
 page lists the ones about the library. Decision 148 confirms two
 earlier choices, and decisions 149 to 171 answer the questions that
-came up when phase 1 started. A question that comes up while a phase
-is built goes in that phase's pull request.
+came up when phase 1 started. Decision 172 says which branches phase 1
+uses. A question that comes up while a phase is built goes in that
+phase's pull request. The [shared SharePoint library](sharepoint-library.md#choices-of-checkpoint-12)
+page lists the choices the developer made while building checkpoint
+1.2. The administrator answered them on 2026-12-14 (decisions 173 to
+177).
 
 ### Conclusion
 
@@ -980,11 +1014,12 @@ The build starts with the shell, the build scripts, the Preact file,
 and the first parts of the shared SharePoint library. It then makes the
 app able to set up a site and fill it with the center's data, and then
 adds the screens in the order of the app plan. The choices that came
-with decisions 141 to 145 are confirmed. Phase 1 is in progress on its
-own branch, `feature/app-phase-1-shell-and-build`, and checkpoint 1.1
-is built. The next step is for the administrator to try checkpoint 1.1
-on the test site. Checkpoint 1.2 then starts the shared SharePoint
-library. Read the [app plan](app-plan.md) for what each screen does,
+with decisions 141 to 145 are confirmed. Phase 1 is in progress.
+Checkpoint 1.1 is merged. Checkpoint 1.2, with the first parts of the
+shared SharePoint library, is built on its own branch (decision 172),
+was tried on the test site, and has every choice answered (decisions
+173 to 182). The next step is for the administrator to merge it, and
+then checkpoints 1.3 and 1.4 start on one branch. Read the [app plan](app-plan.md) for what each screen does,
 and the [data migration plan](migration-plan.md) for the rule of every
 column.
 

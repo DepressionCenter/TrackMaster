@@ -2,7 +2,7 @@
 # .gitattributes
 # Author(s): Gabriel Mongefranco.
 # Created: 2026-12-11
-# Last Modified: 2026-12-11
+# Last Modified: 2026-12-14
 # Summary: Tells Git how to store and check out files in this repository, so that the two build
 #          scripts read the same bytes on Windows and on other systems.
 # Notes: See README file for documentation and full license information.
@@ -21,7 +21,8 @@
 # You should have received a copy of the GNU General Public License along
 # with this program. If not, see <https://www.gnu.org/licenses/>.
 
-# The app's source files always use LF line endings, so builds on Windows and Linux read the same bytes.
+# The source files of the app and of the shared SharePoint library, and the files of the checks, always
+# use LF line endings, so builds on Windows and Linux read the same bytes.
 src/app/** text eol=lf
 src/spdev/** text eol=lf
 tools/preact/*.js text eol=lf
@@ -29,6 +30,12 @@ tools/preact/*.json text eol=lf
 tests/*.js text eol=lf
 tests/*.json text eol=lf
 *.sh text eol=lf
+
+# PowerShell scripts and the files under .github/ also always use LF line endings, so that the same file
+# has the same bytes on every computer, Windows included. Git checks whether each file under .github/ is
+# text, so a picture there is stored byte for byte.
+*.ps1 text eol=lf
+.github/** text=auto eol=lf
 
 # Library copies must stay byte for byte, because the build checks them against src/lib/sha256sums.txt.
 src/lib/** -text

@@ -1,0 +1,26 @@
+# This file is part of TrackMaster
+# src/spdev/version.txt
+# Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
+# Created: 2026-12-11
+# Last Modified: 2026-12-11
+# Summary: The version of spdev.js, the shared SharePoint library, set by hand in this one place. The build
+#          reads it and puts it in dist/SiteAssets/scripts/spdev.js, on its first line and as SPDev.version.
+#          The build never changes it.
+# Notes: See README file for documentation and full license information.
+#        The version is the first line below that does not start with #. It can have letters, digits,
+#        periods, hyphens, and plus signs, such as 0.1.0 or 1.0.0-beta1. After you change it, run the build.
+#
+# Copyright © 2026 The Regents of the University of Michigan
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License along
+# with this program. If not, see <https://www.gnu.org/licenses/>.
+0.1.0

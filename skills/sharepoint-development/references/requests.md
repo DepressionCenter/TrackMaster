@@ -3,7 +3,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/references/requests.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: One request function and one site address function for browser scripts that call SharePoint Online.
 Notes: See README file for documentation and full license information.
 
@@ -26,9 +26,7 @@ In a project that has the shared library `spdev.js`, call the library
 and do not copy this code. Copy it only into a project that has no shared library,
 and keep it in one place there.
 
-The code was run on 2026-12-11 against a stand-in for SharePoint, not against a
-real site. The stand-in answered the way the main page says SharePoint does. Try
-it on a test site before you depend on it.
+Check this code on a test site before you depend on it.
 
 ### Settings and small functions
 
@@ -95,7 +93,7 @@ function checkAddress(site, url) {
     if (/\s/.test(url) || allowed.protocol !== 'https:' ||
             allowed.origin !== window.location.origin || !inside) {
         throw new Error('The app did not send a request, because its address is not on this site. ' +
-            'Report this to the person who looks after the app.');
+            'Contact your administrator.');
     }
 }
 ```
@@ -190,6 +188,10 @@ async function sendTo(site, url, options) {
         } else {
             throw new Error('A change needs the version that was read, or overwrite: true.');
         }
+    } else if (method === 'POST' && opts.version) {
+        // A POST that changes one row sends its version too. recycle() ignores it, so compare
+        // the version first, as the main page says.
+        headers['If-Match'] = opts.version;
     }
     if (opts.body !== undefined) {
         init.body = JSON.stringify(opts.body);
@@ -226,7 +228,8 @@ async function sendTo(site, url, options) {
  * @param {Object} [options]
  * @param {string} [options.method] GET (the default), POST, MERGE, PUT, or DELETE.
  * @param {Object} [options.body] The body, as an object.
- * @param {string} [options.version] The row version that was read, for MERGE, PUT, and DELETE.
+ * @param {string} [options.version] The row version that was read, for MERGE, PUT, and DELETE,
+ *     and for a POST that changes one row, such as .../items(5)/recycle().
  * @param {boolean} [options.overwrite] True to replace the row whatever its version is.
  * @param {string} [options.accept] Another Accept header, for the few calls that need one.
  * @returns {Promise<{status: number, version: (string|null), data: (Object|null)}>}
@@ -245,8 +248,10 @@ async function request(site, path, options) {
 - **Default.** A network error or a time limit ends the request with an error.
   The function does not send it again, because SharePoint may have saved the
   first one.
-- **Not tested.** A time limit for one request. The shared library plans one with
-  `AbortController`. None of the source projects has one.
+- **Observation (2026-12, one test site).** `AbortController` stops
+  a request at a time limit. The shared library gives each request 90 seconds for
+  each time it is sent, unless the caller gives another limit, and reports a
+  request it stopped as the kind `time-limit`.
 
 ### Reading every page
 
@@ -270,6 +275,10 @@ async function readAll(site, path) {
 
 For a very large list, show the rows of each page as they arrive, or stop at a
 limit and say so. Do not keep the person waiting for every row.
+
+- **Observation (2026-12, one test site).** Following the link to the
+  next page this way gives the same number of rows with `$top=5` as one read with
+  `$top=5000`.
 
 ### Finding a list
 
@@ -338,7 +347,7 @@ async function findSite() {
     var collection = info && typeof info.SiteFullUrl === 'string' ? info.SiteFullUrl.replace(/\/+$/, '') : '';
     if (!site || !collection || new URL(site).origin !== origin) {
         throw new Error('SharePoint did not confirm the address of this site. ' +
-            'Reload the page. If it happens again, tell the person who looks after the app.');
+            'Reload the page. If this message shows again, contact your administrator.');
     }
     keepDigest(site, info);   // The same answer has a request digest
     return { site: site, siteCollection: collection };
@@ -347,9 +356,9 @@ async function findSite() {
 
 - **Default.** Call `findSite` once, when the app starts, and pass the site address
   to every other function. Do not read the address from the page again later.
-- **Not tested.** The names `WebFullUrl` and `SiteFullUrl` in a `nometadata`
-  answer. Microsoft Learn shows them in the XML form of the answer. Check them
-  the first time you run this on a test site.
+- **Observation (2026-12, one test site).** A `nometadata` answer of
+  `contextinfo` has the names `WebFullUrl` and `SiteFullUrl`, the same names that
+  Microsoft Learn shows in the XML form of the answer.
 
 ### The signed-in person
 

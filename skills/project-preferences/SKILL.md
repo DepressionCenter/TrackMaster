@@ -5,7 +5,7 @@ description: Apply repository-specific preferences when planning, implementing, 
 
 <!--
 This file is part of TrackMaster
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Copyright © 2023-2026 The Regents of the University of Michigan
 Licensed under the GNU Free Documentation License v1.3 or later.
 See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license information.
@@ -39,6 +39,9 @@ person who is signed in.
 
 - `src/app/` has the source of the TrackMaster app: the entry point, the style
   sheet, the markup for the web part, the version, and the parts in `parts/`.
+- `src/spdev/` has the source of `spdev.js`, the shared SharePoint library that
+  the app calls SharePoint through: its frame, its parts in `parts/`, its
+  version, and its checks and the stand-in for SharePoint in `tests/`.
 - `src/lib/` has the libraries the app includes, with their license texts and
   their checksums.
 - `tools/preact/` has the tool that builds `src/lib/preact.min.js`.
@@ -68,7 +71,7 @@ are not in this repository's `src/` folder. Use the header text in section 3 of
 The TrackMaster app has a build step and automated checks. The older scripts in
 `src/site-assets/` and `migration/` have neither.
 
-Build the app after every change to `src/app/` or `src/lib/`:
+Build the app after every change to `src/app/`, `src/spdev/`, or `src/lib/`:
 
 1. On Windows, run `.\build.ps1`. On other systems, run `bash build.sh`. Both
    need nothing installed, and both write the same files to `dist/`.
@@ -81,7 +84,10 @@ PowerShell 7 for the checks of the build:
    Once, in `tools/preact/`, run `npm ci`.
 2. In `tests/`, run `npx playwright test`. It checks the build, the app's source,
    and the app in a browser on the local test page, with an accessibility scan.
-3. To look at the app yourself, go to the top folder of the repository, run
+3. In the top folder of the repository, run
+   `node --test "src/spdev/tests/*.test.js"`. It checks the shared SharePoint
+   library against a stand-in for SharePoint, and it needs no package.
+4. To look at the app yourself, go to the top folder of the repository, run
    `node tests/local-site.js`, and open the address it prints.
 
 GitHub runs the same checks for every pull request, in
@@ -90,8 +96,9 @@ GitHub runs the same checks for every pull request, in
 created.
 
 To change TrackMaster's version, change the one line in `src/app/version.txt`
-and run the build. Only the TrackMaster administrator changes it. The build
-never does.
+and run the build. The shared library's version is the one line in
+`src/spdev/version.txt`. Only the TrackMaster administrator changes either one.
+The build never does.
 
 The automated checks cannot sign in to SharePoint. Check a change to a browser
 script on a test SharePoint site, never first on the site that the center uses
@@ -139,9 +146,9 @@ Security Policy.
 
 **The TrackMaster app.** These rules apply to the app that the
 [implementation plan](../../docs/implementation-plan.md) builds. Most of them come
-from Sitenalyzer, the center's other tool that runs in the Modern Script Editor
-web part. The app is being built one phase at a time, so some files named here
-come in a later checkpoint.
+from another of the center's tools that runs in the Modern Script Editor web part.
+The app is being built one phase at a time, so some files named here come in a
+later checkpoint.
 
 - Edit the files in `src/`. Never edit `dist/` by hand, because each build
   replaces it.
@@ -165,9 +172,9 @@ come in a later checkpoint.
   `THIRD-PARTY-NOTICES.md`. Check the version for published security problems
   first, and say what you checked.
 - In the same change, credit the library in the "This work is based in part on
-  the following projects, libraries and/or studies" list in `README.md`, as
-  Sitenalyzer does. Include its name and link, what it does, what TrackMaster
-  uses it for, the version that is included, and its license. For example:
+  the following projects, libraries and/or studies" list in `README.md`. Include
+  its name and link, what it does, what TrackMaster uses it for, the version that
+  is included, and its license. For example:
   `[SheetJS](https://sheetjs.com/) - Reads and writes spreadsheet files. The
   TrackMaster app includes it to read and write Excel files. A copy of SheetJS
   Community Edition 0.20.3 is included in dist/SiteAssets/scripts. License:
@@ -179,7 +186,6 @@ come in a later checkpoint.
 - Start the name of every database, storage key, and cookie that the app keeps
   in the browser with `trackmaster:`, or with `trackmaster-` where a colon is not
   allowed. Other apps on the same SharePoint address share that storage.
-  Sitenalyzer does the same, with names such as `sitenalyzer:sites-cache`.
 - Send every request to SharePoint through the shared library,
   `spdev.js`. A screen never calls `fetch`. The library gets the
   request digest of the site it saves to, which is a short-lived code that
@@ -191,8 +197,8 @@ come in a later checkpoint.
   the skill in the same change.
 - Keep the library reusable. Its source is in `src/spdev/`. It has
   no TrackMaster list, column, or screen in it, and it shows nothing to a
-  person. Every file in it names its three authors: Gabriel Mongefranco, Jeremy
-  Gluskin, and Shelley Boa.
+  person. Every file in it names the library's three authors in its file header,
+  as the [library's README](../../src/spdev/README.md) lists them.
 - Create a list or a column under its internal name first, such as
   `FollowUpNote`, and set its display name second, such as "Follow Up Note". A
   report or a Power Automate flow then uses `FollowUpNote`, never
@@ -235,7 +241,7 @@ repository that shows an icon.
 - Never use an icon, or the color of an icon, as the only sign of a meaning.
 - Bootstrap Icons has the MIT license. Keep its license text in `src/lib`, name
   the version the icons were copied from in `THIRD-PARTY-NOTICES.md`, and credit
-  it in the same list in `README.md`, as Agentprise does.
+  it in the same list in `README.md`.
 
 **Information about people.** The TrackMaster lists hold information about real
 people. Do not add list rows, site exports, or screenshots that show them to this
@@ -279,6 +285,10 @@ messages, help, and documentation. For example, "participant", not "subject" or
 - **Build code:** the 12 characters that the build works out from every file it
   reads, and that the app shows next to its version. Not "build number" or
   "hash".
+- **Administrator:** the person a message tells someone to contact when a problem
+  needs help, as in "If this message shows again, contact your administrator."
+  Not "the person who looks after the app" or "support". A message says it only
+  for a problem the person cannot fix themself.
 
 ### Project skills
 

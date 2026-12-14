@@ -8,8 +8,9 @@ Summary: Playwright settings for the automated checks of the TrackMaster app. Th
          against the files in dist/, so run build.ps1 or build.sh first.
 Notes: See README file for documentation and full license information.
        Usage, from the tests folder, after "npm ci" and "npx playwright install chromium":
-         npx playwright test                    Runs every check.
+         npx playwright test                    Runs every check in this folder.
          npx playwright test --project=build    Runs one group of checks. The groups are at the end of this file.
+       The checks of the shared SharePoint library are in src/spdev/tests/ and run with Node.js alone.
 
 Copyright © 2026 The Regents of the University of Michigan
 
@@ -44,6 +45,9 @@ module.exports = defineConfig({
     //   npx playwright test --project=build     The two build scripts and the app's source. Needs no browser.
     //   npx playwright test --project=preact    The Preact file. Needs "npm ci" in tools/preact. Needs no browser.
     //   npx playwright test --project=browser   Every other check file, in Chromium, on the local test page.
+    // The shared SharePoint library has checks of its own, which are not in these groups and need no
+    // package. Run them from the top folder of the repository:
+    //   node --test "src/spdev/tests/*.test.js"
     projects: [
         { name: 'build', testMatch: ['build.spec.js', 'source.spec.js'] },
         { name: 'preact', testMatch: 'preact.spec.js' },

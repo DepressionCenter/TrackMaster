@@ -51,9 +51,11 @@ conflicts, follow the applicable higher-priority instructions and identify the c
   by Gabriel Mongefranco.
 - [sharepoint-development](skills/sharepoint-development/SKILL.md): use when
   writing, reviewing, or debugging browser JavaScript that calls SharePoint Online
-  as the signed-in person, such as the TrackMaster app or a script that creates
-  lists and columns. It covers requests, internal and display names, people,
-  permissions, files, the term store, and Microsoft Graph from a page. It is
+  as the signed-in person, such as an app on a SharePoint page or a script that
+  creates lists and columns. It covers requests, internal and display names, people,
+  permissions, files, the term store, and Microsoft Graph from a page. It also has
+  two optional sets of UI patterns: the U-M Automators Anonymous UI patterns for
+  internal sites, and the Depression Center external website UI patterns. It is
   reusable in other projects. By Gabriel Mongefranco, Jeremy Gluskin, and
   Shelley Boa.
 
@@ -61,7 +63,7 @@ Keep all project-specific preferences and workflows in `project-preferences`.
 `response-style`, `accessibility`, and `documentation` are reusable across projects and
 hold the detail that `AGENTS.md` summarizes, so keep them separate and edit them rarely.
 `sharepoint-development` is also reusable, so it has its own folder and names no
-TrackMaster list or site.
+list or site of this project.
 List any separately adopted reusable skills here with their name, trigger, and
 relative link; keep their detailed workflows in their own files.
 

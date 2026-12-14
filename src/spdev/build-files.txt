@@ -1,0 +1,32 @@
+# This file is part of TrackMaster
+# src/spdev/build-files.txt
+# Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
+# Created: 2026-12-11
+# Last Modified: 2026-12-11
+# Summary: The parts of spdev.js, the shared SharePoint library, in the order the build joins them.
+#          build.ps1 and build.sh both read this list, so the order is written once.
+# Notes: See README file for documentation and full license information.
+#        Each line has the built file, a space, and the source file, such as:
+#          spdev.js parts/requests.js
+#        The source file is in src/spdev/. A line that starts with # is a comment.
+#        The parts go inside src/spdev/spdev.js, the frame of the library, at the line
+#        "// The build puts the parts of the library here." A part can use what an earlier part
+#        set up, so put a new part after the parts it needs.
+#
+# Copyright © 2026 The Regents of the University of Michigan
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License along
+# with this program. If not, see <https://www.gnu.org/licenses/>.
+spdev.js parts/requests.js
+spdev.js parts/site.js
+spdev.js parts/people.js
+spdev.js parts/permissions.js
