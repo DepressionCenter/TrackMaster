@@ -1,6 +1,6 @@
 ---
 name: sharepoint-development
-description: Use when writing, reviewing, or debugging browser JavaScript that calls SharePoint Online as the signed-in person, such as an app in the Modern Script Editor web part or a script that creates lists and columns. Covers the SharePoint REST service, internal and display names, people, permissions, files, the term store, and Microsoft Graph from a page. Also use when a request answers HTTP 200 with empty or missing data, a script is blocked on a modern page, or a new list or column gets the wrong internal name.
+description: Use when writing, reviewing, or debugging browser JavaScript that calls SharePoint Online as the signed-in person, such as an app in the Modern Script Editor web part or a script that creates lists and columns. Covers the SharePoint REST service, internal and display names, people, permissions, files, the term store, Microsoft Graph from a page, and two optional sets of UI patterns, one for internal sites and one for public websites. Also use when a request answers HTTP 200 with empty or missing data, a script is blocked on a modern page, or a new list or column gets the wrong internal name.
 metadata:
   authors: Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa
 ---
@@ -34,10 +34,11 @@ Read [AGENTS.md](../../AGENTS.md) and the
 them. It cannot relax their security, privacy, accessibility, licensing, or testing
 rules.
 
-This skill is reusable. It names no tenant, and no site, list, or internal app of
+This skill is reusable. It names no tenant, and no site, list, project, or app of
 any organization. Its examples use made-up names such as `/sites/example-site`.
-The only projects it names are the open-source ones that its rules come from. Keep
-it that way when you change it. To use it in another project, copy the whole folder and keep the
+Keep it that way when you change it. The two optional sets of UI patterns are
+named after the groups that made them, U-M Automators Anonymous and the Depression
+Center. To use this skill in another project, copy the whole folder and keep the
 authors.
 
 In a project that has the shared library `spdev.js`, call the library
@@ -53,27 +54,32 @@ rule.
 
 | Label | Meaning | What to do with it |
 |---|---|---|
-| **Constraint** | SharePoint or the browser enforces it. Microsoft documents it, or more than one project saw it every time. | Follow it. |
-| **Default** | The way these projects do it, with the reason. | Follow it. If you have a reason not to, say the reason in a comment. |
-| **Observation** | Seen on a real site, in the setting the label names. It may not hold on another site or tenant. | Check it on your site before you build on it. |
+| **Constraint** | SharePoint or the browser enforces it. Microsoft documents it, or it showed every time in more than one app. | Follow it. |
+| **Default** | The way the authors' own apps do it, with the reason. | Follow it. If you have a reason not to, say the reason in a comment. |
+| **Observation** | Seen on a real site. The label may give the month and the setting. It may not hold on another site or tenant. | Check it on your site before you build on it. |
 | **Not tested** | Not yet seen on a real site. | Treat it as a guess. Test it, then change the label. |
 
-After the label comes the source:
+After the label comes the source, when the statement has one. A source is named
+only when it is documentation or a standard:
 
 - **Microsoft Learn:** Microsoft's documentation, linked under
   [Additional resources](#additional-resources).
-- **Sitenalyzer and DataLaVista:** two other projects of the center that run in the
-  same web part.
-- **TrackMaster:** its app, its shared library `spdev.js`, and its script that
-  creates lists, `migration/create-lists.js`.
-- **Gluskin and Boa:** the SharePoint patterns that Jeremy Gluskin wrote, with
-  contributions from Shelley Boa, from their apps for the same web part.
+- **OData:** the standard that `$select`, `$filter`, and quoted values in a
+  SharePoint address follow.
+- **WCAG:** the Web Content Accessibility Guidelines.
+- **JavaScript:** the language itself.
+- **Browser:** what every current browser enforces.
+
+A rule that comes from the authors' own apps has no source name. An observation
+may give its month and setting, such as "Observation (2026-12, one test site)".
+The two optional sets of UI patterns name the group that made them as the source,
+such as "Default (Automators Anonymous)" or "Default (Depression Center)".
 
 When you find a statement wrong, change it in place. Do not leave two statements
-that disagree. When a test settles a statement marked Not tested, rewrite it as the
-rule the test showed, and give it a short source, such as "Observation
-(TrackMaster, 2027-01, one test site)". Write the rule, not the story of the test.
-The source names the project, never a tenant, a site, a list, or a person.
+that disagree. When a test shows whether a statement marked Not tested is true,
+rewrite it as the rule the test showed, and give it a short source, such as
+"Observation (2027-01, one test site)". Write the rule, not the story of the test.
+The source never names a project, an app, a tenant, a site, a list, or a person.
 
 ### The page and its limits
 
@@ -93,52 +99,52 @@ next to SharePoint's own scripts and every other web part on the page.
   library. Give the tag a relative address, such as `../SiteAssets/scripts/app.js`,
   so that no site name is in the markup.
 - **Default.** Do not use `eval` or `new Function`. Microsoft's policy still allows
-  them today. These projects do not, because a value from a list could then run as
-  code.
+  them today. The authors' own apps do not use them, because a value from a list
+  could then run as code.
 - **Default.** Test on a test site with `?csp=enforce` at the end of the page
   address, and read the browser console for messages about blocked scripts.
-- **Observation (Sitenalyzer).** The web part adds `?pnp=` and a number to the
+- **Observation.** The web part adds `?pnp=` and a number to the
   script's address. Read `document.currentScript.src` while the file first runs,
   because it is `null` later, inside a callback. `new URL('.', address).href` gives
   the script's folder without the added part. Load style sheets and libraries from
   that folder, so the app works on any site with no site name in the code.
-- **Observation (Sitenalyzer).** The web part can run the script file more than once
+- **Observation.** The web part can run the script file more than once
   for the same element. Mark the app's element when the app starts, such as with
   `data-app-started="true"`, and do nothing when the mark is already there.
-- **Observation (Sitenalyzer).** While the web part loads a script, it hides the
+- **Observation.** While the web part loads a script, it hides the
   page's module loader, `define.amd`, and it shows the loader again as soon as the
   script has run. A library in UMD form checks for that loader first. When the app
   loads such a library later, the library registers with the loader and never sets
-  its own global name. Sitenalyzer replaces `define.amd` with a getter that returns
-  `undefined` until its libraries have loaded, then puts the old value back. A
+  its own global name. An app can replace `define.amd` with a getter that returns
+  `undefined` until its libraries have loaded, and then put the old value back. A
   library built as a plain script that only sets a global name does not need this.
-- **Observation (TrackMaster, 2026-12, one test site).** An entry point in the web
+- **Observation (2026-12, one test site).** An entry point in the web
   part can add a `link` element for a style sheet and `script` elements for more
   files in Site Assets, and they load, also with `?csp=enforce`. A file built as a
   plain script, such as a library, sets its names on the page, and the page's
   module loader does not stop it.
-- **Observation (TrackMaster, 2026-12, one test site).** An app that marks its
+- **Observation (2026-12, one test site).** An app that marks its
   element when it starts, as above, starts once after the page is edited and
   saved.
-- **Observation (Gluskin and Boa).** When the console says the browser refused a
+- **Observation.** When the console says the browser refused a
   script because its type is `text/html`, SharePoint sent a sign-in page or an
   "access denied" page in place of the file. Check the person's permission on the
   file before you look for a mistake in the script.
 - **Constraint (browser).** Every app on the same SharePoint host shares one
   `localStorage`, one `sessionStorage`, one set of IndexedDB databases, and one set
-  of cookies. Start each name with the app's own name, such as `trackmaster:`, and
+  of cookies. Start each name with the app's own name, such as `example-app:`, and
   never keep a secret there.
 
 ### Site address and the signed-in person
 
-- **Observation (Gluskin and Boa, 2026-11; TrackMaster, 2026-12).** A modern page
+- **Observation (2026-11 and 2026-12, two apps).** A modern page
   with the web part can have no `window._spPageContextInfo`. An app that reads the
   sign-in name from it saves records with an empty name, and then treats the
   person's own files as someone else's. A stand-in for SharePoint that supplies the
   object hides this from the tests.
-- **Observation (Sitenalyzer, DataLaVista).** Both read
-  `_spPageContextInfo.webAbsoluteUrl` when it is there. Otherwise they cut the page
-  address after `/sites/<name>`, which gives the wrong site on a subsite.
+- **Observation.** Some apps read `_spPageContextInfo.webAbsoluteUrl` when it is
+  there, and otherwise cut the page address after `/sites/<name>`. That gives the
+  wrong site on a subsite.
 - **Default.** Treat every value from `_spPageContextInfo` as optional. Make a first
   guess of the site address, then ask SharePoint to confirm it:
 
@@ -154,7 +160,7 @@ next to SharePoint's own scripts and every other web part on the page.
 - **Constraint (Microsoft Learn).** `contextinfo` accepts POST only. It answers with
   the address of the nearest site, the address of its site collection, and a request
   digest.
-- **Observation (TrackMaster, 2026-12, one test site).** `contextinfo` sent from
+- **Observation (2026-12, one test site).** `contextinfo` sent from
   the address of a library, such as `<site>/SiteAssets`, answers with the site the
   library is in, as Microsoft Learn says.
 - **Not tested.** The same from a library of a subsite.
@@ -184,10 +190,10 @@ knows about headers, the request digest, waiting, and errors.
   because every value in an address must be encoded.
 - **Default.** Use `credentials: 'same-origin'`. Another site collection on the same
   host is the same origin, so those requests get the person's cookies too.
-  Sitenalyzer and TrackMaster's script send `include` and check the address first.
-  With `same-origin`, the browser also keeps the cookies back if a wrong address
-  gets past the check.
-- **Constraint (browser). Observation (Gluskin and Boa, 2026-11).** Another host
+  Some apps send `include` and check the address first. With `same-origin`, the
+  browser sends no cookies to another host, even when the address check misses a
+  wrong address.
+- **Constraint (browser). Observation (2026-11).** Another host
   of the same tenant, such as a person's OneDrive, is another origin. The browser
   blocks the request, whatever the credentials setting.
   [Files and folders](references/files-and-folders.md) has the routes that work.
@@ -211,7 +217,7 @@ knows about headers, the request digest, waiting, and errors.
 - **Constraint (Microsoft Learn).** Every POST needs a request digest in the
   `X-RequestDigest` header. That includes a POST that only reads, such as a CAML
   query or a search for people. Get the digest from `POST <site>/_api/contextinfo`.
-- **Default (Sitenalyzer, TrackMaster).** Keep one digest for each site, until 60
+- **Default.** Keep one digest for each site, until 60
   seconds before the `FormDigestTimeoutSeconds` in the answer, or 1,800 seconds when
   the answer has none. When SharePoint answers HTTP 403 with "security validation"
   in the text, get a new digest and send the request once more.
@@ -222,7 +228,7 @@ knows about headers, the request digest, waiting, and errors.
 - **Constraint (Microsoft Learn).** HTTP 429 and HTTP 503 mean SharePoint is too
   busy. Both come with a `Retry-After` header that says how many seconds to wait. A
   request sent again too early counts against the limit.
-- **Default (Sitenalyzer, TrackMaster).** Wait for the time in `Retry-After`, at
+- **Default.** Wait for the time in `Retry-After`, at
   least 2 seconds, or 10 seconds when the header is missing. Send the request again
   up to 5 times, then report the problem. After one busy answer, do not send other
   requests at the same time.
@@ -234,14 +240,14 @@ knows about headers, the request digest, waiting, and errors.
   treats HTTP 401 and a page in place of data as "sign in again, then reload the
   page", and it does not send the request again. Record here what a real site
   answers.
-- **Default (Gluskin and Boa, Sitenalyzer).** Read the answer as text, then turn it
+- **Default.** Read the answer as text, then turn it
   into JSON. An error page is HTML, not JSON, and `answer.json()` on it throws an
   error that hides the status.
-- **Default (Sitenalyzer).** SharePoint's own error text often names an account.
+- **Default.** SharePoint's own error text often names an account.
   Before a message reaches a person or the console, replace every word that has `|`
   or `@` in it with "the account". Tell the person what happened and what to do
   next.
-- **Default (Gluskin and Boa).** Fail on a shape you did not expect. Code such as
+- **Default.** Fail on a shape you did not expect. Code such as
   `row.Link ? row.Link.Url : ''` turns "wrong kind of column" into "empty column",
   and the next developer looks in SharePoint for missing data that is there. Throw
   an error that names the property, or log the mismatch once.
@@ -267,25 +273,25 @@ app's other requests. Copy it into a project that has no shared library.
   `pathOf(site)` in [Requests in code](references/requests.md) gives `sitePath`.
   Microsoft Learn shows `GetList` with a value passed this way.
 - **Constraint (Microsoft Learn).** A read of `/items` returns the first 100 rows
-  unless the address says otherwise. Always send `$top`. These projects ask for up
-  to 5,000 rows in one page.
+  unless the address says otherwise. Always send `$top`. The authors' own apps ask
+  for up to 5,000 rows in one page.
 - **Constraint (Microsoft Learn).** `$skip` does not work for list rows. To read the
   next page, request the link that came with the last page, until an answer has no
   link.
-- **Default (Sitenalyzer).** Follow a link to the next page only when it is on the
+- **Default.** Follow a link to the next page only when it is on the
   same site's `/_api/`. Stop and report it otherwise.
 - **Default.** Always send `$select` with the columns you need.
 - **Constraint (Microsoft Learn).** In a list with more than 5,000 rows, a filter or
   a sort on a column that has no index fails. Filter on a column with an index, or
   read every page and filter in the browser. Add the index while the list is small:
   SharePoint does not add or remove an index once a list has more than 20,000 rows.
-- **Default (TrackMaster).** A column's definition says whether it has an index, in
+- **Default.** A column's definition says whether it has an index, in
   its `Indexed` property. Read it before you decide which way to filter.
-- **Observation (TrackMaster, 2026-12, one test site).** `eq` in `$filter` ignores
+- **Observation (2026-12, one test site).** `eq` in `$filter` ignores
   letter case: `Title eq 'example row'` finds a row titled "Example Row". A
   comparison in the browser does not, unless the code makes both sides lowercase
   first.
-- **Observation (TrackMaster, 2026-12, one test site).** `$filter` accepts a date
+- **Observation (2026-12, one test site).** `$filter` accepts a date
   and time with milliseconds, such as `Created ge datetime'2026-12-11T15:30:00.000Z'`,
   a Yes/No column compared with `0`, such as `Attachments eq 0`, and `null`, such
   as `Title ne null`.
@@ -296,14 +302,14 @@ app's other requests. Copy it into a project that has no shared library.
 - **Default.** Read a lookup or person column as `<Name>Id`, such as `ManagerId`.
   It is a number, or a list of numbers for a column with several values, and it
   needs no `$expand`. Look up the names in data you already have.
-- **Default (Gluskin and Boa).** When you do need a column of the other row, name it
+- **Default.** When you do need a column of the other row, name it
   in both places: `$select=Manager/Title&$expand=Manager`.
-- **Observation (Gluskin and Boa, 2026-08).** For a column that holds several
+- **Observation (2026-08).** For a column that holds several
   people, `$expand` answered HTTP 200 with a link in place of the people. Read
   `<Name>Id` for those columns.
-- **Observation (Gluskin and Boa).** A column with several lines of text cannot be
+- **Observation.** A column with several lines of text cannot be
   used in `$filter`. Read the rows and filter in the browser.
-- **Observation (Gluskin and Boa).** A Hyperlink column answers with an object,
+- **Observation.** A Hyperlink column answers with an object,
   `{ Url, Description }`. A text column that holds a link answers with text. Read
   both through one function, and check the kind of each column when you add it:
 
@@ -324,7 +330,7 @@ the meaning of an address.
 
 - **Constraint (OData).** Inside `'...'`, write each apostrophe twice. `O'Brien`
   becomes `'O''Brien'`.
-- **Default (Sitenalyzer).** Then encode the whole quoted value once with
+- **Default.** Then encode the whole quoted value once with
   `encodeURIComponent`, so that `&`, `#`, `+`, and `%` in it stay part of the value.
   `encodeURIComponent` does not change apostrophes.
 
@@ -346,9 +352,8 @@ the meaning of an address.
   above. The path then holds no text from a person.
 - **Default.** A number in a path, such as the ID in `items(5)`, is checked first:
   it must be a whole number above 0. Anything else stops with an error.
-- **Observation (TrackMaster, 2026-12, one test site).** A `$filter` value that
+- **Observation (2026-12, one test site).** A `$filter` value that
   `quoted` encodes once finds text that has `'`, `&`, `#`, `%`, and `+` in it.
-  Sitenalyzer encodes its `$filter` values once in the same way.
 
 ### Saving rows
 
@@ -391,14 +396,14 @@ the meaning of an address.
 
   `findList`, `send`, and `request` are in
   [Requests in code](references/requests.md).
-- **Observation (TrackMaster, 2026-12, one test site).** A row's version is not a
+- **Observation (2026-12, one test site).** A row's version is not a
   plain number such as `"3"`, and the `owshiddenversion` column is not the same
   text. Keep the version as text, send it back as it came, and never build one.
-- **Observation (TrackMaster, 2026-12, one test site).** The answer to a new row
+- **Observation (2026-12, one test site).** The answer to a new row
   (HTTP 201) and to a MERGE (HTTP 204) has the row's new version in its `ETag`
   header, and `send` returns it. When an answer has none, read the row again
   before the next save.
-- **Observation (TrackMaster, 2026-12, one test site).** A read of rows with
+- **Observation (2026-12, one test site).** A read of rows with
   `Accept: application/json;odata=minimalmetadata` has `odata.etag` on every row,
   so one read gives the version of every row.
 - **Not tested.** Whether `odata.etag` is the same text as the `ETag` header of a
@@ -407,23 +412,23 @@ the meaning of an address.
   names the row's type: `__metadata: { type: ... }`, sent with
   `Content-Type: application/json;odata=verbose`. Read the type from the list, with
   `$select=ListItemEntityTypeFullName`. Do not build it from the title.
-- **Observation (TrackMaster, 2026-12, one test site).** SharePoint also saves a
+- **Observation (2026-12, one test site).** SharePoint also saves a
   new row or a MERGE with no `__metadata`, sent with
   `Content-Type: application/json;odata=nometadata`. The shared library sends this
   form.
-- **Constraint (Microsoft Learn). Observation (TrackMaster, 2026-12, one test
-  site).** A delete through REST or the client object model removes an item for
-  good, and nothing of it is in the site's recycle bin. A recycle puts the item in
-  the recycle bin. A POST with `X-HTTP-Method: DELETE` removes a row this way. Two
-  other pages of Microsoft Learn say a DELETE moves a list item to the recycle bin.
-- **Default (TrackMaster).** To move a row to the recycle bin, where a site owner
+- **Constraint (Microsoft Learn). Observation (2026-12, one test site).** A delete
+  through REST or the client object model removes an item for good, and nothing
+  of it is in the site's recycle bin. A recycle puts the item in the recycle bin.
+  A POST with `X-HTTP-Method: DELETE` removes a row this way. Two other pages of
+  Microsoft Learn say a DELETE moves a list item to the recycle bin.
+- **Default.** To move a row to the recycle bin, where a site owner
   can restore it, send `POST <list path>/items(<id>)/recycle()` with the row
   version in `If-Match`. The answer has the ID of the item in the recycle bin, as
   `ListItem.Recycle` documents. Send a DELETE only when a row must be gone for
   good.
 - **Not tested.** `recycle()` of a row on a real site, and whether it refuses an
   old version in `If-Match` with HTTP 412.
-- **Default (Gluskin and Boa).** Save a lookup or person column through `<Name>Id`.
+- **Default.** Save a lookup or person column through `<Name>Id`.
   In a verbose body, several values are `{ results: [15, 902] }`.
 - **Default.** SharePoint saves one row at a time, so a save of several rows can
   stop partway. Say which rows were saved, and make the save safe to run again.
@@ -437,31 +442,31 @@ Every list and every column has two names.
 | Internal name | `FollowUpNote` for a column, `/Lists/MemberEvents` for a list | Scripts, `$select` and `$filter`, reports, and Power Automate flows | No. SharePoint sets it when the list or column is created. |
 | Display name | Follow Up Note, Member Events | People, on SharePoint's own screens | Yes, on any day |
 
-- **Observation (Gluskin and Boa, TrackMaster).** SharePoint builds the internal
+- **Observation.** SharePoint builds the internal
   name from the first name a list or column gets. It writes a space or a symbol
   as a code, so "Follow Up Note" becomes `Follow_x0020_Up_x0020_Note`. It can also
   cut a long name short. Renaming later changes only the display name.
 - **Default.** Create every list and column under its internal name first, then
   give it its display name in a second step. An internal name has letters and
-  digits only, and starts with a letter, such as `FollowUpNote`. TrackMaster
-  allows at most 32 characters.
+  digits only, and starts with a letter, such as `FollowUpNote`. Keep it to 32
+  characters or fewer.
 - **Default.** The reason is everything that reads the list later. A report, a
   Power Automate flow, and a script all use a column's internal name. With this
   rule none of them has to use `Follow_x0020_Up_x0020_Note`, and a site owner can
   change a display name without breaking any of them.
 - **Default.** Use the internal name in code, reports, and flows. Use the display
   name only in text that a person reads.
-- **Default (TrackMaster).** Create things in this order: the lists, then the
+- **Default.** Create things in this order: the lists, then the
   columns that are not lookups or calculated, then the lookup columns, then the
   calculated columns. A lookup needs the ID of the list it points to, and a
   formula needs the columns it names.
-- **Default (TrackMaster).** Before the first request, check that the person has
+- **Default.** Before the first request, check that the person has
   the `ManageLists` permission: on the site to create a list, and on the list to
   add a column. See [People and permissions](references/people-and-permissions.md).
 - **Default.** After each step, compare what SharePoint answered with what you
   asked for: the address of a new list, and the `InternalName` of a new column.
   Stop when they differ. SharePoint reports no error for a wrong name.
-- **Default (Gluskin and Boa, TrackMaster).** For a column, the two steps are:
+- **Default.** For a column, the two steps are:
   create it with `createfieldasxml`, with `Name`, `StaticName`, and `DisplayName`
   all set to the internal name, then change only its `Title` to the display name.
   Send `Options` 8 in the first step, which asks SharePoint to keep the internal
@@ -470,7 +475,8 @@ Every list and every column has two names.
   rule: type `FavoriteColor` first, save, and then rename it to "Favorite Color".
 
 [Lists and columns](references/lists-and-columns.md) has the functions that create
-a list and a column this way, and what each project saw when it did.
+a list and a column this way, and what SharePoint answered when they ran on real
+sites.
 
 ### More topics
 
@@ -485,6 +491,8 @@ rule that matters most there, and the functions the page has.
 | Queries that `$filter` cannot do | [CAML queries](references/caml-queries.md) | A CAML query never pages for you. Page by ID. | `camlQuery`, `camlJoin`, `xmlText` |
 | Files, folders, libraries, and OneDrive | [Files and folders](references/files-and-folders.md) | Never replace a file by default, and send no JSON content type with a file. | `downloadFile`, `uploadFile`, `badNameCharacter`, `looksLikeZip`, `shareId` |
 | Term sets and term values on a row | [Term store](references/term-store.md) | Read through `/_api/v2.1/`. A change may need CSOM instead. | None |
+| The look of an app on an internal site, if you want one (optional) | [U-M Automators Anonymous UI patterns](references/internal-site-patterns.md) | Draw inside one element, and start every CSS rule with its ID. | `addStyles`, `el`, `button`, `httpsAddress`, `newTabLink`, `toggle`, `countText`, `topOfPage`, `tabStops`, `openDialog`, `failedBox` |
+| The look of a public website, if you want one (optional) | [Depression Center external website UI patterns](references/external-site-patterns.md) | Keep the university's colors at a contrast that passes WCAG 2.2 AA. | `linkAddress`, `makeElement`, `buildCard`, `countText`, `connectSearch`, `connectPanel`, `startDirectory` |
 
 A stand-in for SharePoint that is written from these rules cannot show that a
 rule is wrong. Only a real site can. In this repository, the shared library
@@ -497,8 +505,8 @@ prints statuses and counts only.
 
 - **Constraint.** A script in a web part has no supported way to ask for a Microsoft
   Graph token. Everything below can stop working after a SharePoint update.
-- **Observation (TrackMaster, 2026-12, one site, a script in the browser
-  console).** These two calls, in this order, give a token that can read a group
+- **Observation (2026-12, one site, a script in the browser console).** These two
+  calls, in this order, give a token that can read a group
   calendar:
 
   1. `window.moduleLoaderPromise` gives an object. Its
@@ -541,7 +549,7 @@ table before you look in the list for missing data.
 
 ### Testing
 
-- **Default (Gluskin and Boa).** A stand-in for SharePoint must not supply what the
+- **Default.** A stand-in for SharePoint must not supply what the
   real page is not known to supply. Run every check with and without
   `_spPageContextInfo`. When a problem shows on the site and not against the
   stand-in, compare what the stand-in gives the app before you read the app's logic
@@ -555,7 +563,7 @@ table before you look in the list for missing data.
   read back, and shown as those characters.
 - **Default.** Try the change on a test site with `?csp=enforce`, never first on a
   site that people use. Say which checks you could not run.
-- **Default (Gluskin and Boa).** A script that tries something in the browser
+- **Default.** A script that tries something in the browser
   console logs the status, the content type, and counts. It never logs what a row
   or a file holds.
 
@@ -569,7 +577,7 @@ table before you look in the list for missing data.
   of the console, out of error messages, and out of the page's own address, which
   the browser keeps in its history. The address of a request is not kept there, so
   a filter may hold a value that a person typed.
-- **Default (Gluskin and Boa).** The address of a person's OneDrive holds their
+- **Default.** The address of a person's OneDrive holds their
   sign-in name. Keep such an address in a setting on the site, not in code.
 - **Default.** Hiding a button is not security. SharePoint's permissions decide what
   a person can read and change, so expect SharePoint to refuse a request and say so
@@ -605,8 +613,8 @@ Check each line before you call SharePoint code done.
 
 ### Authors and sources
 
-- **Gabriel Mongefranco** wrote this skill, with the rules that come from
-  Sitenalyzer, DataLaVista, and TrackMaster.
+- **Gabriel Mongefranco** wrote this skill, with the rules that come from the
+  Depression Center's own apps.
 - **Jeremy Gluskin** wrote the SharePoint REST patterns that much of this skill
   draws on, from their apps for the Modern Script Editor web part.
 - **Shelley Boa** contributed to those patterns and to the interface patterns of

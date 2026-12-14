@@ -47,7 +47,7 @@ any explicit scope changes instead of producing unwanted assets.
 - Use the project's established voice and tagline. Do not invent domains, claims, or slogans without presenting them for approval.
 
 <!-- Project maintainers: record the approved project name, tagline, audience, and
-any trademark (for example, "TrackMaster™") here or in project-preferences,
+any trademark (for example, "Example App™") here or in project-preferences,
 so later runs do not have to infer them. -->
 
 #### 2. Start from the institutional branding

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/references/term-store.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Rules for reading the SharePoint term store, and term values on rows, from a browser script.
 Notes: See README file for documentation and full license information.
 
@@ -30,8 +30,8 @@ The term store has its own address on the site, under `/_api/v2.1/`. It answers
 in the shape of Microsoft Graph: `value` for a collection, `@odata.nextLink` for
 the next page, and property names that start with a small letter.
 
-- **Observation (Sitenalyzer).** These requests work from a page with the person's
-  own cookies. Sitenalyzer reads the term sets of a site this way:
+- **Observation.** These requests work from a page with the person's own cookies.
+  To read the term sets of a site, send them in this order:
 
   | Step | Address after the site address | What the answer has |
   |---|---|---|
@@ -46,7 +46,7 @@ the next page, and property names that start with a small letter.
 - **Constraint (Microsoft Learn, for Microsoft Graph).** There is no request for
   "every term set of the store". Go through the groups, or ask for one term set by
   its ID.
-- **Observation (Sitenalyzer).** A group whose `scope` is `siteCollection` belongs
+- **Observation.** A group whose `scope` is `siteCollection` belongs
   to one site collection. Other groups belong to the whole tenant.
 - **Default.** Put every ID through `encodeURIComponent` before it goes into the
   address, and check that it looks like a GUID.
@@ -54,14 +54,14 @@ the next page, and property names that start with a small letter.
   Use steps 6 and 7 for that, and set a limit on how many of those requests one
   screen may send. A deep term set needs one request for each term that has terms
   inside it.
-- **Default (Sitenalyzer).** Follow `@odata.nextLink` only while it stays on the
+- **Default.** Follow `@odata.nextLink` only while it stays on the
   same site's `/_api/`.
 - **Default.** Read a term set once, and keep it for as long as the page is open.
   Term sets change rarely.
 
 ### The term set of a column
 
-- **Observation (Sitenalyzer).** A managed metadata column names its term set in
+- **Observation.** A managed metadata column names its term set in
   its definition. Read the column's `SchemaXml`. Its properties `TermSetId`,
   `AnchorId`, and `SspId` are the ID of the term set, the ID of the term that the
   column starts from, and the ID of the term store.
@@ -70,7 +70,7 @@ the next page, and property names that start with a small letter.
 
 ### Term values on a row
 
-- **Observation (DataLaVista).** A column with one term arrives as an object with
+- **Observation.** A column with one term arrives as an object with
   `Label`, `TermGuid`, and `WssId`. A column with several terms arrives as a list
   of such objects, or as `{ results: [...] }` in a verbose answer. Read all three
   shapes through one function.
@@ -90,17 +90,18 @@ the next page, and property names that start with a small letter.
 
 ### Changing the term store
 
-- **Observation (Sitenalyzer).** A change through `/_api/v2.1/` works on some
+- **Observation.** A change through `/_api/v2.1/` works on some
   tenants. Others refuse it for a request made with browser cookies, with HTTP 403
-  or a message about OAuth or `notAllowed`. Gluskin and Boa saw the same refusal
-  for changes to files through `/_api/v2.1/`.
-- **Observation (Sitenalyzer).** When that happens, Sitenalyzer sends the change
-  through CSOM: a POST of XML to `/_vti_bin/client.svc/ProcessQuery`. It also
-  creates a site collection's own term group only through CSOM, because the other
-  route has no way to ask for it.
+  or a message about OAuth or `notAllowed`. A change to a file through
+  `/_api/v2.1/` gets the same refusal.
+- **Observation.** When that happens, the change works through CSOM, SharePoint's
+  client object model, which is a POST of XML to
+  `/_vti_bin/client.svc/ProcessQuery`. CSOM is also the only route that creates a
+  site collection's own term group, because the other route has no way to ask for
+  it.
 - **Default.** An app for everyday work reads the term store and does not change
   it. Leave changes to the term store to its own screen in SharePoint, or to a
-  tool made for that, such as Sitenalyzer.
+  tool made for that.
 - **Default.** Never create a term group for the whole tenant from an app.
 
 ### Additional resources

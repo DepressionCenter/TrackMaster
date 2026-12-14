@@ -20,7 +20,7 @@ See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license inf
 This page is part of the [SharePoint development skill](../SKILL.md). Read
 "Lists and columns" there first: it says why every list and column is created
 under its internal name and gets its display name in a second step. This page has
-the functions that do it, and what each project saw. The labels (Constraint,
+the functions that do it, and the observations about them. The labels (Constraint,
 Default, Observation, Not tested) are explained on the main page. `request` is the
 function in [Requests in code](requests.md), and so are `readAll` and `pathOf`.
 
@@ -75,15 +75,15 @@ async function createList(site, sitePath, internalName, displayName) {
 }
 ```
 
-- **Observation (TrackMaster, 2026-12, one new site).** A list created this way
+- **Observation (2026-12, one new site).** A list created this way
   gets the address `/Lists/<internal name>`, and keeps it after it gets its
   display name.
-- **Default (TrackMaster).** Read the site's lists first, and create nothing when
+- **Default.** Read the site's lists first, and create nothing when
   the address is already taken. The function above does that, so running it twice
   adds no second list.
-- **Observation (TrackMaster).** The address of a document library has no
+- **Observation.** The address of a document library has no
   `/Lists/` in it: `<site>/<internal name>`.
-- **Default (TrackMaster).** When the address ends in a number that you did not
+- **Default.** When the address ends in a number that you did not
   ask for, such as `/Lists/MemberEvents1`, a deleted list of that address may
   still be in a recycle bin. Stop, and say so. Do not go on with the wrong
   address.
@@ -102,7 +102,7 @@ async function createList(site, sitePath, internalName, displayName) {
 Create a column with `createfieldasxml`, which takes the column's definition as XML
 and a number called `Options`.
 
-- **Default (Gluskin and Boa, TrackMaster).** Use two steps. First create the
+- **Default.** Use two steps. First create the
   column with `Name`, `StaticName`, and `DisplayName` all set to the internal
   name. Then change only its `Title` to the display name, with a MERGE. The
   internal name does not change after that.
@@ -146,26 +146,26 @@ async function createTextColumn(site, listPath, internalName, displayName, inDef
 }
 ```
 
-- **Observation (Gluskin and Boa, 2026-09, no `Options` sent).** With one request
+- **Observation (2026-09, no `Options` sent).** With one request
   and two different names, SharePoint ignores `Name` and `StaticName`. It makes
   the internal name from the display name, encoded and sometimes cut short, and
   reports no error. A column gets the name that was asked for only when `Name` and
   `DisplayName` are the same text. The two steps above avoid this.
-- **Observation (TrackMaster, 2026-12, one new site, `Options` 24, which is 8 plus
+- **Observation (2026-12, one new site, `Options` 24, which is 8 plus
   16).** With one request, two different names, and option 8, a column gets the
   `Name` in the XML as its internal name. The two steps do not depend on it.
-- **Observation (Gluskin and Boa).** The MERGE in step 2 names the type
-  `SP.Field`. TrackMaster's script names the column's own type, such as
-  `SP.FieldText` or `SP.FieldCalculated`.
-- **Observation (Gluskin and Boa).** `fields/getbytitle('<display name>')` finds a
+- **Observation.** The MERGE in step 2 can name the type `SP.Field`, as the
+  function above does, or the column's own type, such as `SP.FieldText` or
+  `SP.FieldCalculated`.
+- **Observation.** `fields/getbytitle('<display name>')` finds a
   column by its display name. So a column that got a wrong internal name can be
   found and deleted without knowing that name.
-- **Observation (Gluskin and Boa).** On an empty list, `Indexed="TRUE"`,
+- **Observation.** On an empty list, `Indexed="TRUE"`,
   `EnforceUniqueValues="TRUE"`, and `Required="TRUE"` in the XML take effect when
   the column is created. A column with unique values must also have an index.
-- **Observation (TrackMaster).** A calculated column is created with its internal
+- **Observation.** A calculated column is created with its internal
   name as its `Title`, and then renamed, in the same two steps.
-- **Observation (TrackMaster).** A formula for a calculated column is written two
+- **Observation.** A formula for a calculated column is written two
   ways. Sent as a property of a new `SP.FieldCalculated`, it names other columns by
   their display names in square brackets, such as `[Start Date]`. Inside the XML of
   a column, it names them by their internal names.

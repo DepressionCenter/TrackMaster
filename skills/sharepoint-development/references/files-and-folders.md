@@ -30,7 +30,7 @@ explained on the main page. `request`, `getDigest`, `checkAddress`,
   and `GetFolderByServerRelativePath(decodedurl=...)`. The older forms,
   `GetFileByServerRelativeUrl` and `GetFolderByServerRelativeUrl`, do not work for
   a name with `%` or `#` in it.
-- **Default (Sitenalyzer).** Pass the path as a value that starts with `@`, through
+- **Default.** Pass the path as a value that starts with `@`, through
   `quoted`. The path then holds no text from a person:
 
   ```js
@@ -44,7 +44,7 @@ explained on the main page. `request`, `getDigest`, `checkAddress`,
 
 ### Names
 
-- **Observation (Gluskin and Boa).** SharePoint refuses a file name that has any
+- **Observation.** SharePoint refuses a file name that has any
   of `" * : < > ? / \ |` in it. Its error does not say
   which character. Check the name first, and tell the person which character to
   remove:
@@ -76,7 +76,7 @@ function looksLikeZip(bytes) {
 }
 ```
 
-- **Default (Gluskin and Boa).** Check the first bytes before you hand a file to a
+- **Default.** Check the first bytes before you hand a file to a
   library that reads it. An Excel file starts with the two characters `PK`. A
   sign-in page or an error page starts with `<`. Stop with a clear message when
   the bytes are not what the name says.
@@ -105,49 +105,48 @@ async function uploadFile(site, folderPath, name, bytes, replace) {
 }
 ```
 
-- **Observation (Sitenalyzer).** This is the call Sitenalyzer uses to put a file
-  into another site.
-- **Default (Gluskin and Boa).** Send no JSON content type with a file. Also do not
+- **Observation.** This call also works to put a file into another site.
+- **Default.** Send no JSON content type with a file. Also do not
   set `Content-Length`: the browser sets it, and `fetch` ignores yours.
 - **Default.** Never replace a file unless the person asked for that. With
   `overwrite=false`, a file of the same name makes SharePoint refuse the upload.
   Ask the person for another name.
-- **Default (Gluskin and Boa).** To set columns on a file after the upload, send a
+- **Default.** To set columns on a file after the upload, send a
   MERGE to the file's `ListItemAllFields`, the same way as for a row.
-- **Observation (Sitenalyzer, Gluskin and Boa).** One upload request takes a file
-  of up to about 250 MB. Sitenalyzer skips larger files and says so.
+- **Observation.** One upload request takes a file of up to about 250 MB.
+- **Default.** Skip a larger file, and tell the person which file you skipped.
 - **Not tested.** Uploading a larger file in parts, with `StartUpload`,
   `ContinueUpload`, and `FinishUpload`.
 
 ### Deleting, moving, and copying
 
-| Action | Call, as a POST | Source |
-|---|---|---|
-| Delete a file | The file's own address, with `X-HTTP-Method: DELETE` | Gluskin and Boa |
-| Delete a folder | `.../GetFolderByServerRelativePath(decodedurl=@f)/recycle` | Gluskin and Boa |
-| Move a file | `.../moveto(newurl='<new path>',flags=0)` | Gluskin and Boa |
-| Copy a file | `.../copyto(strnewurl='<new path>',boverwrite=false)` | Gluskin and Boa |
-| Copy a file, also to another site collection | `/_api/SP.MoveCopyUtil.CopyFileByPath(overwrite=@o)?@o=false`, with the body below | Sitenalyzer |
-| Move a folder | `.../moveto(newurl='<new path>')` | Gluskin and Boa |
-| Copy a folder | `/_api/SP.MoveCopyUtil.CopyFolder()`, with the body `{ srcUrl, destUrl }` | Gluskin and Boa |
+| Action | Call, as a POST |
+|---|---|
+| Delete a file | The file's own address, with `X-HTTP-Method: DELETE` |
+| Delete a folder | `.../GetFolderByServerRelativePath(decodedurl=@f)/recycle` |
+| Move a file | `.../moveto(newurl='<new path>',flags=0)` |
+| Copy a file | `.../copyto(strnewurl='<new path>',boverwrite=false)` |
+| Copy a file, also to another site collection | `/_api/SP.MoveCopyUtil.CopyFileByPath(overwrite=@o)?@o=false`, with the body below |
+| Move a folder | `.../moveto(newurl='<new path>')` |
+| Copy a folder | `/_api/SP.MoveCopyUtil.CopyFolder()`, with the body `{ srcUrl, destUrl }` |
 
 - **Default.** Delete in a way that puts the file or folder in the site's recycle
   bin, so that the person can bring it back.
-- **Observation (Gluskin and Boa).** A DELETE moved a file to the recycle bin,
+- **Observation.** A DELETE moved a file to the recycle bin,
   and removed a folder for good. Microsoft Learn's page on data deletion says a
   delete through the API removes a file or a folder for good, and a recycle puts
   it in the recycle bin. Delete a folder through `recycle`, and check a DELETE of
   a file on your site before you depend on it. See Saving rows on the
   [main page](../SKILL.md#saving-rows) for rows.
 - **Not tested.** `recycle` on a file.
-- **Default (Gluskin and Boa).** Move and copy with `flags=0` and
+- **Default.** Move and copy with `flags=0` and
   `boverwrite=false`. SharePoint then refuses when the new path already has a
   file, and the app can ask for another name. `flags=1` replaces the other file
   with no question.
-- **Observation (Gluskin and Boa).** A folder's `moveto` takes no `flags`, and it
+- **Observation.** A folder's `moveto` takes no `flags`, and it
   always fails when the new path exists. `copyto` does not work on a folder.
   `CopyFolder` takes full addresses, with `https://` and the host.
-- **Observation (Sitenalyzer).** `CopyFileByPath` copies on the server, so the
+- **Observation.** `CopyFileByPath` copies on the server, so the
   bytes do not pass through the browser. Its body takes full addresses:
 
   ```js
@@ -158,23 +157,23 @@ async function uploadFile(site, folderPath, name, bytes, replace) {
   };
   ```
 
-  Some tenants refuse this call between site collections. Sitenalyzer then
-  downloads the file and uploads it.
+  Some tenants refuse this call between site collections. When that happens,
+  download the file and upload it.
 
 ### Large libraries
 
 - **Constraint (Microsoft Learn).** The limit of 5,000 rows applies to a library
   too.
-- **Observation (Gluskin and Boa).** A filter on `FSObjType`, which tells files
+- **Observation.** A filter on `FSObjType`, which tells files
   from folders, failed in a library above the limit, because that column has no
   index.
-- **Default (Gluskin and Boa).** When you know the folder, read that folder:
+- **Default.** When you know the folder, read that folder:
   `GetFolderByServerRelativePath(decodedurl=@f)/Files` and `/Folders`. One folder
   gives a small result, and the limit does not get in the way.
 
 ### Folder properties and folder colors
 
-- **Observation (Gluskin and Boa: one tenant; Microsoft does not document this).**
+- **Observation (one tenant; Microsoft does not document this).**
   A folder has a set of properties that are not columns. The color of a folder is
   one of them, named `vti_x005f_colorhex`. One request reads it for every folder
   in a folder:
@@ -197,8 +196,8 @@ A person's OneDrive is a site on another host, such as
 `https://example-my.sharepoint.com/personal/pat_example_org`. For the browser
 that is another origin.
 
-**Observation (Gluskin and Boa, 2026-11, one tenant: a file of the person's own,
-and a file that another person shared with them).** Check each route on your own
+**Observation (2026-11, one tenant: a file of the person's own, and a file that
+another person shared with them).** Check each route on your own
 tenant before you build on it.
 
 | Route | Result |
@@ -230,7 +229,7 @@ var throughShares = site + '/_api/v2.1/shares/' + shareId(otherSite + '/Document
 
 - Both routes are requests to the app's own site, with the person's own cookies
   and permissions. Nothing leaves the tenant, and no app registration is needed.
-- **Default (Gluskin and Boa).** Read through the drive routes, and save through
+- **Default.** Read through the drive routes, and save through
   `SP.RemoteWeb`.
 - **Constraint (Microsoft Learn).** The name for the shares route is the file's
   address in base64, with `=` removed from the end, `/` changed to `_`, `+`
@@ -239,17 +238,17 @@ var throughShares = site + '/_api/v2.1/shares/' + shareId(otherSite + '/Document
 - **Not tested.** `shareId` on a real site. It gives the same name for an
   address with a space and for the same address with `%20`. A file name that has
   a `%` of its own must be passed already encoded, with `%25`.
-- **Default (Gluskin and Boa).** A link copied from the browser has a marker
+- **Default.** A link copied from the browser has a marker
   before the path, such as `/:x:/r/personal/...`, and extra values after `?`.
   Remove both to get the path.
-- **Default (Gluskin and Boa).** The address of a person's OneDrive holds their
+- **Default.** The address of a person's OneDrive holds their
   sign-in name. Keep it in a setting on the site, never in code.
 - **Not tested.** A file that is shared with the person when they cannot open the
   OneDrive site itself, the list of a folder through `SP.RemoteWeb`, and saving to
   another person's OneDrive. Also `GetFileByServerRelativePath` behind
-  `SP.RemoteWeb`. The code above uses `getfilebyserverrelativeurl`, as Gluskin and
-  Boa do, so a name with `%` or `#` in it may fail.
-- **Default (Gluskin and Boa).** A script that tries a route in the browser
+  `SP.RemoteWeb`. The code above uses `getfilebyserverrelativeurl`, so a name with
+  `%` or `#` in it may fail.
+- **Default.** A script that tries a route in the browser
   console logs the status, the content type, and the number of bytes. It never
   logs what the file holds.
 

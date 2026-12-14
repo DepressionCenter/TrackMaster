@@ -25,9 +25,9 @@ sends requests, says who is signed in, and reads permissions. It adds one name
 to the page, `SPDev`, and it needs no other library. It names no tenant, site,
 list, or app.
 
-Its checks pass against a stand-in for SharePoint. Version 0.1.0 ran on one
-test site on 2026-12-12, and the SharePoint development skill has what that
-site showed.
+Its checks pass against a stand-in for SharePoint. The SharePoint development
+skill marks what a test site showed with labels such as "Observation (2026-12,
+one test site)".
 
 ### What it has
 
@@ -108,12 +108,11 @@ address, a name, an account, or what a row holds.
 
 ### Authors
 
-- **Gabriel Mongefranco** designed the library and wrote the code it starts
-  from, in Sitenalyzer, DataLaVista, and TrackMaster.
+- **Gabriel Mongefranco** designed the library and wrote the code it starts from.
 - **Jeremy Gluskin** wrote the SharePoint REST patterns that many of its rules
   come from.
 - **Shelley Boa** contributed to those patterns and to the interface patterns
-  of the same apps.
+  of the authors' apps.
 
 Keep all three names when you copy or change the library.
 
@@ -127,6 +126,6 @@ project that includes the library shares its own code under the same license.
 
 - [Shared SharePoint library](../../docs/sharepoint-library.md)
 - [SharePoint development skill](../../skills/sharepoint-development/SKILL.md)
-- [TrackMaster app implementation plan](../../docs/implementation-plan.md)
+- [Implementation plan of the app that uses the library](../../docs/implementation-plan.md)
 
 [Back to project README](../../README.md)

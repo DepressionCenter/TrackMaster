@@ -5,7 +5,7 @@ description: Apply repository-specific preferences when planning, implementing, 
 
 <!--
 This file is part of TrackMaster
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Copyright © 2023-2026 The Regents of the University of Michigan
 Licensed under the GNU Free Documentation License v1.3 or later.
 See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license information.
@@ -146,9 +146,9 @@ Security Policy.
 
 **The TrackMaster app.** These rules apply to the app that the
 [implementation plan](../../docs/implementation-plan.md) builds. Most of them come
-from Sitenalyzer, the center's other tool that runs in the Modern Script Editor
-web part. The app is being built one phase at a time, so some files named here
-come in a later checkpoint.
+from another of the center's tools that runs in the Modern Script Editor web part.
+The app is being built one phase at a time, so some files named here come in a
+later checkpoint.
 
 - Edit the files in `src/`. Never edit `dist/` by hand, because each build
   replaces it.
@@ -172,9 +172,9 @@ come in a later checkpoint.
   `THIRD-PARTY-NOTICES.md`. Check the version for published security problems
   first, and say what you checked.
 - In the same change, credit the library in the "This work is based in part on
-  the following projects, libraries and/or studies" list in `README.md`, as
-  Sitenalyzer does. Include its name and link, what it does, what TrackMaster
-  uses it for, the version that is included, and its license. For example:
+  the following projects, libraries and/or studies" list in `README.md`. Include
+  its name and link, what it does, what TrackMaster uses it for, the version that
+  is included, and its license. For example:
   `[SheetJS](https://sheetjs.com/) - Reads and writes spreadsheet files. The
   TrackMaster app includes it to read and write Excel files. A copy of SheetJS
   Community Edition 0.20.3 is included in dist/SiteAssets/scripts. License:
@@ -186,7 +186,6 @@ come in a later checkpoint.
 - Start the name of every database, storage key, and cookie that the app keeps
   in the browser with `trackmaster:`, or with `trackmaster-` where a colon is not
   allowed. Other apps on the same SharePoint address share that storage.
-  Sitenalyzer does the same, with names such as `sitenalyzer:sites-cache`.
 - Send every request to SharePoint through the shared library,
   `spdev.js`. A screen never calls `fetch`. The library gets the
   request digest of the site it saves to, which is a short-lived code that
@@ -198,8 +197,8 @@ come in a later checkpoint.
   the skill in the same change.
 - Keep the library reusable. Its source is in `src/spdev/`. It has
   no TrackMaster list, column, or screen in it, and it shows nothing to a
-  person. Every file in it names its three authors: Gabriel Mongefranco, Jeremy
-  Gluskin, and Shelley Boa.
+  person. Every file in it names the library's three authors in its file header,
+  as the [library's README](../../src/spdev/README.md) lists them.
 - Create a list or a column under its internal name first, such as
   `FollowUpNote`, and set its display name second, such as "Follow Up Note". A
   report or a Power Automate flow then uses `FollowUpNote`, never
@@ -242,7 +241,7 @@ repository that shows an icon.
 - Never use an icon, or the color of an icon, as the only sign of a meaning.
 - Bootstrap Icons has the MIT license. Keep its license text in `src/lib`, name
   the version the icons were copied from in `THIRD-PARTY-NOTICES.md`, and credit
-  it in the same list in `README.md`, as Agentprise does.
+  it in the same list in `README.md`.
 
 **Information about people.** The TrackMaster lists hold information about real
 people. Do not add list rows, site exports, or screenshots that show them to this

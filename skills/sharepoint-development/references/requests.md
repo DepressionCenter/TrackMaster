@@ -247,7 +247,7 @@ async function request(site, path, options) {
 - **Default.** A network error or a time limit ends the request with an error.
   The function does not send it again, because SharePoint may have saved the
   first one.
-- **Observation (TrackMaster, 2026-12, one test site).** `AbortController` stops
+- **Observation (2026-12, one test site).** `AbortController` stops
   a request at a time limit. The shared library gives each request 90 seconds for
   each time it is sent, unless the caller gives another limit, and reports a
   request it stopped as the kind `time-limit`.
@@ -275,7 +275,7 @@ async function readAll(site, path) {
 For a very large list, show the rows of each page as they arrive, or stop at a
 limit and say so. Do not keep the person waiting for every row.
 
-- **Observation (TrackMaster, 2026-12, one test site).** Following the link to the
+- **Observation (2026-12, one test site).** Following the link to the
   next page this way gives the same number of rows with `$top=5` as one read with
   `$top=5000`.
 
@@ -355,7 +355,7 @@ async function findSite() {
 
 - **Default.** Call `findSite` once, when the app starts, and pass the site address
   to every other function. Do not read the address from the page again later.
-- **Observation (TrackMaster, 2026-12, one test site).** A `nometadata` answer of
+- **Observation (2026-12, one test site).** A `nometadata` answer of
   `contextinfo` has the names `WebFullUrl` and `SiteFullUrl`, the same names that
   Microsoft Learn shows in the XML form of the answer.
 

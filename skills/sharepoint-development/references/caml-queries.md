@@ -23,16 +23,15 @@ a CAML query. The labels (Constraint, Default, Observation, Not tested) are
 explained on the main page. `request` and `quoted` are the functions in
 [Requests in code](requests.md).
 
-Everything here is an **Observation (Gluskin and Boa, 2026-08, one tenant,
-verbose answers)** unless it says otherwise.
+Everything here is an **Observation (2026-08, one tenant, verbose answers)**
+unless it says otherwise.
 
 ### Cases that need CAML
 
 - **Default.** Read rows with `/items` and `$filter`. It is simpler, and it gives
   a link to the next page.
-- **Default.** Use CAML only for a question that `$filter` cannot ask. The one
-  these projects have met is "rows where this person is one of several people in
-  a column".
+- **Default.** Use CAML only for a question that `$filter` cannot ask. The usual
+  one is "rows where this person is one of several people in a column".
 
 ### Sending a query
 
@@ -57,7 +56,8 @@ async function camlQuery(site, listPath, viewXml) {
   ignored there. `$select` replaces the columns named in the query. Name the
   columns in `<ViewFields>` only.
 - **Not tested.** The `nometadata` answer of `getitems`, which the function above
-  asks for. Gluskin and Boa read the verbose answer, `d.results`.
+  asks for. The observations on this page come from the verbose answer,
+  `d.results`.
 
 ### Building the XML
 
@@ -129,7 +129,7 @@ async function camlQuery(site, listPath, viewXml) {
 - A CAML query through `getitems` never gave a position for the next page, with
   or without `Paged='TRUE'` on `<RowLimit>`. A plain `<RowLimit>` cuts the result
   short and reports nothing.
-- **Default (Gluskin and Boa).** Page by ID. Sort by ID. From the second page on,
+- **Default.** Page by ID. Sort by ID. From the second page on,
   add a condition on the ID of the last row you got. Stop when a page has fewer
   rows than `<RowLimit>`.
 
@@ -143,7 +143,7 @@ async function camlQuery(site, listPath, viewXml) {
   <OrderBy><FieldRef Name='ID' Ascending='TRUE'/></OrderBy>
   ```
 
-- **Default (Gluskin and Boa).** Sort newest first. If the reading stops early,
+- **Default.** Sort newest first. If the reading stops early,
   the oldest rows are the ones missing. Do any other sort in the browser, after
   all pages have arrived.
 
@@ -160,7 +160,7 @@ async function camlQuery(site, listPath, viewXml) {
 
 - **Constraint (Microsoft Learn).** The limit of 5,000 rows applies to CAML too. A
   condition on a column with no index fails in a larger list.
-- **Observation (Gluskin and Boa).** In a large library, a condition on
+- **Observation.** In a large library, a condition on
   `FSObjType` (file or folder) failed with a message about the limit. Read one
   folder at a time instead. See [Files and folders](files-and-folders.md).
 
