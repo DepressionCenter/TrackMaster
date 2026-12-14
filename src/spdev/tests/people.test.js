@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/people.test.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-12
 Summary: Checks of the people part of spdev.js, the shared SharePoint library: who is signed
          in, the sign-in name in a login name, and the address of a person's picture.
 Notes: See README file for documentation and full license information.

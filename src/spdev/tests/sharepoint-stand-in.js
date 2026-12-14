@@ -157,6 +157,24 @@ function filterValue(written) {
     return { kind: 'unknown' };
 }
 
+// The ID in the version of a row, made up from the row's Id and clearly not real, so that the
+// version of one row is never the text of another row's version.
+function rowIdOf(id) {
+    return '00000000-0000-0000-0000-' + String(id).padStart(12, '0');
+}
+
+/**
+ * Builds the version of a row in the form that a test site gave it in the ETag header: an ID
+ * and a number between double quotes, such as "00000000-0000-0000-0000-000000000001,3". A
+ * check builds the version it expects with it.
+ * @param {number} id The Id of the row.
+ * @param {number} number The number of the version, which is 1 for a new row.
+ * @returns {string} The version, with its double quotes.
+ */
+function versionText(id, number) {
+    return '"' + rowIdOf(id) + ',' + number + '"';
+}
+
 // ### The Stand-In ###
 
 /**
@@ -278,7 +296,7 @@ function createStandIn(options) {
     // Returns one object as the small shape has it. That shape has no version of a row in the
     // body. The shape of odata=minimalmetadata keeps it, as odata.etag, as a test site did for
     // the rows of a list. By default that text differs from the ETag header of a read of the
-    // row, as on a test site. The other answer gives the same text.
+    // row and ends with the same number, as on a test site. The other answer gives the same text.
     function smallOf(item, keepsVersion) {
         if (!item || typeof item !== 'object' || !Object.prototype.hasOwnProperty.call(item, ROW_VERSION)) { return item; }
         if (keepsVersion) {
@@ -394,11 +412,10 @@ function createStandIn(options) {
         return found;
     }
 
-    // The version of a row in the form of an ETag header: a number between double quotes. On a
-    // test site the version was in another form, which the library never reads, so checks may
-    // use this simpler one.
+    // The version of a row in the form that a test site gave it in the ETag header: an ID and
+    // a number between double quotes, such as "00000000-0000-0000-0000-000000000001,3".
     function versionTag(row) {
-        return '"' + row.version + '"';
+        return versionText(row.Id, row.version);
     }
 
     // True when a list has a column. Every list has Id.
@@ -702,8 +719,9 @@ function createStandIn(options) {
             const digest = '0x' + String(state.digestCount).padStart(8, '0') + 'ABCDEF,11 Dec 2026 12:00:00 -0000';
             // A digest is good on the site that gave it.
             state.goodDigests[digest] = site.path;
-            // The names WebFullUrl and SiteFullUrl in the small shape have not been seen on a
-            // real site. The library's own checks leave each one out to try the other answer.
+            // A test site answered with the names WebFullUrl and SiteFullUrl in the small shape.
+            // The library's own checks leave one out only to show what the library does with an
+            // answer that lacks it.
             return jsonAnswer(200, {
                 FormDigestTimeoutSeconds: settings.digestSeconds,
                 FormDigestValue: digest,
@@ -772,8 +790,8 @@ function createStandIn(options) {
         const pictureAt = path.toLowerCase().indexOf('/_layouts/15/userphoto.aspx');
         if (pictureAt !== -1 && siteFor(path.slice(0, pictureAt))) {
             // The picture page is a page of the site, so it gives no picture after the sign-in
-            // ended. What it answers for a person has not been seen on a real site. The other
-            // answer is that it finds no picture.
+            // ended. A test site gave the picture of the signed-in person. pictureFound: false
+            // gives the other answer, HTTP 404, which has not been seen on a real site.
             if (!state.signedIn) { return signedOutAnswer(); }
             if (!settings.pictureFound) { return notFoundPage(); }
             return { status: 200, headers: { 'Content-Type': 'image/png' }, body: ONE_PIXEL_PNG };
@@ -914,6 +932,7 @@ function createStandIn(options) {
         fetch: fetchStandIn,
         addList: addList,
         addSite: addSite,
+        versionText: versionText,
         // The signed-in person, as SharePoint describes them. A check can change a value.
         person: person,
         // What the stand-in answers with. A check can change a value, such as siteMask.
@@ -947,6 +966,7 @@ function createStandIn(options) {
 
 module.exports = {
     createStandIn: createStandIn,
+    versionText: versionText,
     maskOf: maskOf,
     MASKS: MASKS,
     PERMISSION_KINDS: PERMISSION_KINDS,

@@ -36,7 +36,7 @@ const assert = require('node:assert');
 const standInModule = require('./sharepoint-stand-in');
 const { loadLibrary } = require('./load-library');
 
-const { createStandIn, maskOf, MASKS, ORIGIN, SITE_PATH, SUBSITE_PATH, SITE_URL, SUBSITE_URL } = standInModule;
+const { createStandIn, versionText, maskOf, MASKS, ORIGIN, SITE_PATH, SUBSITE_PATH, SITE_URL, SUBSITE_URL } = standInModule;
 
 // ### Load Configuration ###
 
@@ -129,7 +129,7 @@ describe('The stand-in for SharePoint', function () {
 
         const row = get(standIn, listUrl('/Lists/Members', '/items(2)', '$select=Id,Title'));
         assert.deepStrictEqual(dataOf(row), { Id: 2, Title: 'Row 2' });
-        assert.strictEqual(row.headers.ETag, '"1"');
+        assert.strictEqual(row.headers.ETag, versionText(2, 1));
 
         const error = get(standIn, listUrl('/Lists/Members', '/items(9)'));
         assert.strictEqual(error.status, 404);
@@ -141,12 +141,29 @@ describe('The stand-in for SharePoint', function () {
         const standIn = createStandIn();
         listWithRows(standIn, 2);
         get(standIn, listUrl('/Lists/Members', '/items', '$top=5&$filter=Title%20eq%20%27Pat%20Example%27'));
-        change(standIn, 'MERGE', listUrl('/Lists/Members', '/items(1)'), { Status: 'Done' }, { 'If-Match': '"1"' });
+        change(standIn, 'MERGE', listUrl('/Lists/Members', '/items(1)'), { Status: 'Done' }, { 'If-Match': versionText(1, 1) });
         assert.deepStrictEqual(standIn.requests, [
             { method: 'GET', path: SITE_PATH + '/_api/web/GetList(@a)/items' },
             { method: 'POST', path: SITE_PATH + '/_api/contextinfo' },
             { method: 'MERGE', path: SITE_PATH + '/_api/web/GetList(@a)/items(1)' }
         ]);
+    });
+
+    test('gives the version of a row as an ID and a number between double quotes, as a test site did', function () {
+        const standIn = createStandIn();
+        const list = listWithRows(standIn, 2);
+        list.rows[1].version = 3;
+        const first = get(standIn, listUrl('/Lists/Members', '/items(1)', '$select=Id'));
+        const second = get(standIn, listUrl('/Lists/Members', '/items(2)', '$select=Id'));
+        assert.match(first.headers.ETag, /^"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12},1"$/);
+        assert.match(second.headers.ETag, /^"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12},3"$/);
+        assert.strictEqual(first.headers.ETag, versionText(1, 1));
+        assert.strictEqual(second.headers.ETag, versionText(2, 3));
+        assert.strictEqual(standIn.versionText(2, 3), versionText(2, 3));
+        // Two rows with the same number have different versions, because the ID is the row's own.
+        assert.notStrictEqual(versionText(1, 1), versionText(2, 1));
+        // The version is not a number alone between double quotes.
+        assert.doesNotMatch(first.headers.ETag, /^"\d+"$/);
     });
 });
 
@@ -336,9 +353,9 @@ describe('The stand-in\'s answers in the verbose shape', function () {
         const list = listWithRows(standIn, 2);
         list.rows[1].version = 4;
         const row = dataOf(getVerbose(standIn, listUrl('/Lists/Members', '/items(2)', '$select=Id,Title')));
-        assert.deepStrictEqual(row, { d: { Id: 2, Title: 'Row 2', __metadata: { etag: '"4"' } } });
+        assert.deepStrictEqual(row, { d: { Id: 2, Title: 'Row 2', __metadata: { etag: versionText(2, 4) } } });
         const rows = dataOf(getVerbose(standIn, listUrl('/Lists/Members', '/items', '$select=Id&$top=5')));
-        assert.deepStrictEqual(rows.d.results, [{ Id: 1, __metadata: { etag: '"1"' } }, { Id: 2, __metadata: { etag: '"4"' } }]);
+        assert.deepStrictEqual(rows.d.results, [{ Id: 1, __metadata: { etag: versionText(1, 1) } }, { Id: 2, __metadata: { etag: versionText(2, 4) } }]);
         assert.deepStrictEqual(dataOf(get(standIn, listUrl('/Lists/Members', '/items(2)', '$select=Id,Title'))), { Id: 2, Title: 'Row 2' });
         assert.deepStrictEqual(dataOf(get(standIn, listUrl('/Lists/Members', '/items', '$select=Id&$top=5'))).value, [{ Id: 1 }, { Id: 2 }]);
     });
@@ -349,10 +366,10 @@ describe('The stand-in\'s answers in the verbose shape', function () {
         list.rows[1].version = 4;
         const minimal = { method: 'GET', headers: { Accept: 'application/json;odata=minimalmetadata' } };
         const rows = dataOf(standIn.answer(Object.assign({ url: listUrl('/Lists/Members', '/items', '$select=Id&$top=5') }, minimal)));
-        assert.deepStrictEqual(rows.value, [{ Id: 1, 'odata.etag': '"1"' }, { Id: 2, 'odata.etag': '"4"' }]);
+        assert.deepStrictEqual(rows.value, [{ Id: 1, 'odata.etag': versionText(1, 1) }, { Id: 2, 'odata.etag': versionText(2, 4) }]);
         const row = standIn.answer(Object.assign({ url: listUrl('/Lists/Members', '/items(2)', '$select=Id') }, minimal));
-        assert.deepStrictEqual(dataOf(row), { Id: 2, 'odata.etag': '"4"' });
-        assert.strictEqual(row.headers.ETag, '"4"');
+        assert.deepStrictEqual(dataOf(row), { Id: 2, 'odata.etag': versionText(2, 4) });
+        assert.strictEqual(row.headers.ETag, versionText(2, 4));
     });
 
     test('odata.etag is in another form than the ETag header, as on a test site', function () {
@@ -363,6 +380,9 @@ describe('The stand-in\'s answers in the verbose shape', function () {
         const row = standIn.answer(Object.assign({ url: listUrl('/Lists/Members', '/items(1)', '$select=Id') }, minimal));
         assert.strictEqual(typeof rows.value[0]['odata.etag'], 'string');
         assert.notStrictEqual(rows.value[0]['odata.etag'], row.headers.ETag);
+        // The other form ends with the same number as the header, as on a test site.
+        assert.match(rows.value[0]['odata.etag'], /,1"$/);
+        assert.match(row.headers.ETag, /,1"$/);
         // The small shape still has no version in the body.
         assert.deepStrictEqual(dataOf(get(standIn, listUrl('/Lists/Members', '/items', '$select=Id&$top=5'))).value, [{ Id: 1 }]);
     });
@@ -408,10 +428,10 @@ describe('The stand-in\'s answers in the verbose shape', function () {
     test('an answer with no body has none in either shape, and a page stays a page', function () {
         const standIn = createStandIn();
         listWithRows(standIn, 1);
-        const merged = change(standIn, 'MERGE', listUrl('/Lists/Members', '/items(1)'), { Status: 'Done' }, { 'If-Match': '"1"', Accept: JSON_VERBOSE });
+        const merged = change(standIn, 'MERGE', listUrl('/Lists/Members', '/items(1)'), { Status: 'Done' }, { 'If-Match': versionText(1, 1), Accept: JSON_VERBOSE });
         assert.strictEqual(merged.status, 204);
         assert.strictEqual(merged.body, '');
-        assert.strictEqual(merged.headers.ETag, '"2"');
+        assert.strictEqual(merged.headers.ETag, versionText(1, 2));
         const page = getVerbose(standIn, ORIGIN + '/sites/example-site-2/_api/web');
         assert.strictEqual(page.status, 404);
         assert.match(page.headers['Content-Type'], /^text\/html/);
@@ -423,7 +443,7 @@ describe('The stand-in\'s answers in the verbose shape', function () {
         const added = change(standIn, 'POST', listUrl('/Lists/Members', '/items'),
             { __metadata: { type: list.rowType }, Title: 'Sam Sample' }, { Accept: JSON_VERBOSE, 'Content-Type': JSON_VERBOSE });
         assert.strictEqual(added.status, 201);
-        assert.deepStrictEqual(dataOf(added), { d: { Id: 2, Title: 'Sam Sample', Status: null, __metadata: { etag: '"1"' } } });
+        assert.deepStrictEqual(dataOf(added), { d: { Id: 2, Title: 'Sam Sample', Status: null, __metadata: { etag: versionText(2, 1) } } });
     });
 });
 
@@ -847,7 +867,7 @@ describe('Changes in the stand-in', function () {
         const list = listWithRows(standIn, 2);
         const answer = change(standIn, 'POST', listUrl('/Lists/Members', '/items'), { Title: 'Sam Sample' });
         assert.strictEqual(answer.status, 201);
-        assert.strictEqual(answer.headers.ETag, '"1"');
+        assert.strictEqual(answer.headers.ETag, versionText(3, 1));
         assert.deepStrictEqual(dataOf(answer), { Id: 3, Title: 'Sam Sample', Status: null });
         assert.deepStrictEqual(list.rows[2], { Id: 3, version: 1, values: { Title: 'Sam Sample' } });
     });
@@ -857,18 +877,18 @@ describe('Changes in the stand-in', function () {
         const list = listWithRows(standIn, 1);
         const url = listUrl('/Lists/Members', '/items(1)');
 
-        const first = change(standIn, 'MERGE', url, { Status: 'Done' }, { 'If-Match': '"1"' });
+        const first = change(standIn, 'MERGE', url, { Status: 'Done' }, { 'If-Match': versionText(1, 1) });
         assert.strictEqual(first.status, 204);
         assert.strictEqual(first.body, '');
-        assert.strictEqual(first.headers.ETag, '"2"');
+        assert.strictEqual(first.headers.ETag, versionText(1, 2));
         // MERGE changes only the columns in the body.
         assert.deepStrictEqual(list.rows[0], { Id: 1, version: 2, values: { Title: 'Row 1', Status: 'Done' } });
 
-        const second = change(standIn, 'MERGE', url, { Status: 'Mine' }, { 'If-Match': '"1"' });
+        const second = change(standIn, 'MERGE', url, { Status: 'Mine' }, { 'If-Match': versionText(1, 1) });
         assert.strictEqual(second.status, 412);
         assert.deepStrictEqual(list.rows[0], { Id: 1, version: 2, values: { Title: 'Row 1', Status: 'Done' } });
 
-        const deleted = change(standIn, 'DELETE', url, undefined, { 'If-Match': '"1"' });
+        const deleted = change(standIn, 'DELETE', url, undefined, { 'If-Match': versionText(1, 1) });
         assert.strictEqual(deleted.status, 412);
         assert.strictEqual(list.rows.length, 1);
         assert.deepStrictEqual(standIn.recycleBin, []);
@@ -887,7 +907,7 @@ describe('Changes in the stand-in', function () {
     test('a deleted row is removed for good, as on a test site, and the recycle bin stays empty', function () {
         const standIn = createStandIn();
         const list = listWithRows(standIn, 2);
-        assert.strictEqual(change(standIn, 'DELETE', listUrl('/Lists/Members', '/items(1)'), undefined, { 'If-Match': '"1"' }).status, 200);
+        assert.strictEqual(change(standIn, 'DELETE', listUrl('/Lists/Members', '/items(1)'), undefined, { 'If-Match': versionText(1, 1) }).status, 200);
         assert.deepStrictEqual(list.rows.map(function (row) { return row.Id; }), [2]);
         assert.deepStrictEqual(standIn.recycleBin, []);
         assert.deepStrictEqual(dataOf(get(standIn, SITE_URL + '/_api/web/recyclebin')).value, []);
@@ -897,7 +917,7 @@ describe('Changes in the stand-in', function () {
     test('a POST to recycle() moves the row to the recycle bin and names the item there', function () {
         const standIn = createStandIn();
         const list = listWithRows(standIn, 2);
-        const answer = change(standIn, 'POST', listUrl('/Lists/Members', '/items(1)/recycle()'), undefined, { 'If-Match': '"1"' });
+        const answer = change(standIn, 'POST', listUrl('/Lists/Members', '/items(1)/recycle()'), undefined, { 'If-Match': versionText(1, 1) });
         assert.strictEqual(answer.status, 200);
         const binItemId = dataOf(answer).value;
         assert.match(binItemId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
@@ -913,7 +933,7 @@ describe('Changes in the stand-in', function () {
         const standIn = createStandIn({ recycleChecksVersion: true });
         const list = listWithRows(standIn, 1);
         list.rows[0].version = 2;
-        const answer = change(standIn, 'POST', listUrl('/Lists/Members', '/items(1)/recycle()'), undefined, { 'If-Match': '"1"' });
+        const answer = change(standIn, 'POST', listUrl('/Lists/Members', '/items(1)/recycle()'), undefined, { 'If-Match': versionText(1, 1) });
         assert.strictEqual(answer.status, 412);
         assert.strictEqual(list.rows.length, 1);
         assert.deepStrictEqual(standIn.recycleBin, []);
@@ -923,7 +943,7 @@ describe('Changes in the stand-in', function () {
         const standIn = createStandIn();
         const list = listWithRows(standIn, 1);
         list.rows[0].version = 2;
-        const answer = change(standIn, 'POST', listUrl('/Lists/Members', '/items(1)/recycle()'), undefined, { 'If-Match': '"1"' });
+        const answer = change(standIn, 'POST', listUrl('/Lists/Members', '/items(1)/recycle()'), undefined, { 'If-Match': versionText(1, 1) });
         assert.strictEqual(answer.status, 200);
         assert.strictEqual(list.rows.length, 0);
         assert.deepStrictEqual(standIn.recycleBin, [{ list: '/Lists/Members', Id: 1, Title: 'Row 1' }]);
@@ -934,8 +954,8 @@ describe('Changes in the stand-in', function () {
         const list = listWithRows(standIn, 1);
         const url = listUrl('/Lists/Members', '/items(1)/recycle()');
         assert.strictEqual(get(standIn, url).status, 405);
-        assert.strictEqual(change(standIn, 'DELETE', url, undefined, { 'If-Match': '"1"' }).status, 405);
-        assert.strictEqual(change(standIn, 'POST', listUrl('/Lists/Members', '/items(9)/recycle()'), undefined, { 'If-Match': '"1"' }).status, 404);
+        assert.strictEqual(change(standIn, 'DELETE', url, undefined, { 'If-Match': versionText(1, 1) }).status, 405);
+        assert.strictEqual(change(standIn, 'POST', listUrl('/Lists/Members', '/items(9)/recycle()'), undefined, { 'If-Match': versionText(9, 1) }).status, 404);
         assert.strictEqual(list.rows.length, 1);
         assert.deepStrictEqual(standIn.recycleBin, []);
     });
@@ -946,7 +966,7 @@ describe('Changes in the stand-in', function () {
         const added = change(standIn, 'POST', listUrl('/Lists/Members', '/items'), { Title: 'Sam Sample', Nickname: 'Sam' });
         assert.strictEqual(added.status, 400);
         assert.match(errorTextOf(added), /Nickname/);
-        const merged = change(standIn, 'MERGE', listUrl('/Lists/Members', '/items(1)'), { Nickname: 'Pat' }, { 'If-Match': '"1"' });
+        const merged = change(standIn, 'MERGE', listUrl('/Lists/Members', '/items(1)'), { Nickname: 'Pat' }, { 'If-Match': versionText(1, 1) });
         assert.strictEqual(merged.status, 400);
         assert.deepStrictEqual(list.rows, [{ Id: 1, version: 1, values: { Title: 'Row 1', Status: 'New' } }]);
     });
@@ -980,22 +1000,22 @@ describe('Changes in the stand-in', function () {
         const items = listUrl('/Lists/Members', '/items');
         const row = listUrl('/Lists/Members', '/items(1)');
         assert.strictEqual(change(standIn, 'POST', items, { Title: 'Sam Sample' }).status, 400);
-        assert.strictEqual(change(standIn, 'MERGE', row, { Status: 'Done' }, { 'If-Match': '"1"' }).status, 400);
+        assert.strictEqual(change(standIn, 'MERGE', row, { Status: 'Done' }, { 'If-Match': versionText(1, 1) }).status, 400);
         assert.strictEqual(change(standIn, 'PUT', row, { Status: 'Done' }, { 'If-Match': '*' }).status, 400);
         assert.deepStrictEqual(list.rows, [{ Id: 1, version: 1, values: { Title: 'Row 1', Status: 'New' } }]);
         // A save that names the type is accepted, and a DELETE has no body to name one in.
         const verbose = { 'Content-Type': JSON_VERBOSE };
         assert.strictEqual(change(standIn, 'POST', items, { __metadata: { type: list.rowType }, Title: 'Sam Sample' }, verbose).status, 201);
         assert.strictEqual(change(standIn, 'MERGE', row, { __metadata: { type: list.rowType }, Status: 'Done' },
-            Object.assign({ 'If-Match': '"1"' }, verbose)).status, 204);
-        assert.strictEqual(change(standIn, 'DELETE', row, undefined, { 'If-Match': '"2"' }).status, 200);
+            Object.assign({ 'If-Match': versionText(1, 1) }, verbose)).status, 204);
+        assert.strictEqual(change(standIn, 'DELETE', row, undefined, { 'If-Match': versionText(1, 2) }).status, 200);
         assert.deepStrictEqual(list.rows.map(function (kept) { return kept.Id; }), [2]);
     });
 
     test('a deleted row goes to the recycle bin when a check asks for that, as Microsoft Learn says', function () {
         const standIn = createStandIn({ deleteRecycles: true });
         const list = listWithRows(standIn, 2);
-        assert.strictEqual(change(standIn, 'DELETE', listUrl('/Lists/Members', '/items(1)'), undefined, { 'If-Match': '"1"' }).status, 200);
+        assert.strictEqual(change(standIn, 'DELETE', listUrl('/Lists/Members', '/items(1)'), undefined, { 'If-Match': versionText(1, 1) }).status, 200);
         assert.deepStrictEqual(list.rows.map(function (row) { return row.Id; }), [2]);
         assert.deepStrictEqual(standIn.recycleBin, [{ list: '/Lists/Members', Id: 1, Title: 'Row 1' }]);
         assert.strictEqual(dataOf(get(standIn, SITE_URL + '/_api/web/recyclebin')).value.length, 1);
@@ -1059,7 +1079,7 @@ describe('Changes in the stand-in', function () {
     test('the answer to a save can leave out the row version, when a check asks for that', function () {
         const standIn = createStandIn({ saveGivesVersion: false });
         listWithRows(standIn, 1);
-        const answer = change(standIn, 'MERGE', listUrl('/Lists/Members', '/items(1)'), { Status: 'Done' }, { 'If-Match': '"1"' });
+        const answer = change(standIn, 'MERGE', listUrl('/Lists/Members', '/items(1)'), { Status: 'Done' }, { 'If-Match': versionText(1, 1) });
         assert.strictEqual(answer.status, 204);
         assert.strictEqual(answer.headers.ETag, undefined);
     });
@@ -1142,8 +1162,8 @@ describe('The stand-in for fetch', function () {
         });
         assert.strictEqual(answer.status, 200);
         assert.strictEqual(answer.ok, true);
-        assert.strictEqual(answer.headers.get('ETag'), '"1"');
-        assert.strictEqual(answer.headers.get('etag'), '"1"');
+        assert.strictEqual(answer.headers.get('ETag'), versionText(1, 1));
+        assert.strictEqual(answer.headers.get('etag'), versionText(1, 1));
         assert.strictEqual(answer.headers.get('Retry-After'), null);
         assert.deepStrictEqual(JSON.parse(await answer.text()), { Id: 1, Title: 'Row 1' });
 

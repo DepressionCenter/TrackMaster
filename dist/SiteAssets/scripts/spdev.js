@@ -186,7 +186,7 @@ function problem(kind, status, message, more) {
 // The error for a request that the library did not send, because the request itself is wrong.
 function notSent(reason) {
     return problem('not-sent', 0, 'The request was not sent, because ' + reason +
-        ' Report this to the person who looks after the app.');
+        ' Contact your administrator.');
 }
 
 // Builds the error for an answer that failed. SharePoint's own text is kept as the detail,
@@ -213,8 +213,8 @@ function errorFrom(status, text) {
     }
     if (status === 404) {
         return problem('not-found', status, 'SharePoint did not find what was asked for' + http +
-            ' It may have been moved or deleted. Reload this page, then try again. If it happens again, ' +
-            'tell the person who looks after the app.', more);
+            ' It may have been moved or deleted. Reload this page, then try again. If this message shows ' +
+            'again, contact your administrator.', more);
     }
     if (status === 412) {
         return problem('changed', status, 'Someone else changed this row first' + http +
@@ -225,7 +225,7 @@ function errorFrom(status, text) {
             ' Wait a few minutes, then try again.', more);
     }
     return problem('failed', status, 'SharePoint could not do what was asked' + http +
-        ' Try again. If it happens again, tell the person who looks after the app.', more);
+        ' Try again. If this message shows again, contact your administrator.', more);
 }
 
 /**
@@ -342,7 +342,8 @@ function namesAType(value) {
  * @param {string} [options.query] Query options, already encoded, such as $select=Id,Title&$top=5000.
  * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
  * @returns {string} The path, such as /_api/web/GetList(@a)/items?@a='%2Fsites%2Fexample-site%2FLists%2FMembers'&$top=5000.
- * @throws {Error} Of the kind not-sent, when the list address is not in that form.
+ * @throws {Error} Of the kind not-sent, when the list address is not in that form, when rest
+ *     has a ?, a #, or white space, or when query has a # or white space.
  */
 function listPath(options) {
     var opts = options || {};
@@ -353,6 +354,14 @@ function listPath(options) {
     }
     var rest = opts.rest === undefined || opts.rest === null ? '' : String(opts.rest);
     var query = opts.query === undefined || opts.query === null ? '' : String(opts.query);
+    // rest and query join the address as they are, so a ?, a #, or white space in them would
+    // move or drop the @a parameter. They are refused before anything is sent.
+    if (/[?#\s]/.test(rest)) {
+        throw notSent('what follows the list must be in the form /items or /items(5), with no ?, #, or space.');
+    }
+    if (/[#\s]/.test(query)) {
+        throw notSent('the query options must be in the form $select=Id&$top=5000, with no # and no space.');
+    }
     return '/_api/web/GetList(@a)' + rest + '?@a=' + quoted(pathOf(siteOf(opts)) + list) + (query ? '&' + query : '');
 }
 
@@ -631,7 +640,7 @@ async function readAll(options) {
         var page = (await sendTo(siteAddress, next, { timeoutSeconds: opts.timeoutSeconds })).data;
         if (!page || !Array.isArray(page.value)) {
             throw problem('not-data', 200, 'SharePoint answered without a list of rows. Reload this page, ' +
-                'then try again. If it happens again, tell the person who looks after the app.');
+                'then try again. If this message shows again, contact your administrator.');
         }
         rows = rows.concat(page.value);
         next = page['odata.nextLink'] || page['@odata.nextLink'] || null;
@@ -655,7 +664,7 @@ This file is part of TrackMaster
 src/spdev/parts/site.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The site part of spdev.js, the shared SharePoint library. It finds the address of the
          site the page is on, without depending on the page's own object, and has SharePoint
          confirm it. It also confirms the address of another site on the same host.
@@ -777,8 +786,10 @@ function copyOfSite(found) {
  *     address of its site collection, and where the guess that SharePoint confirmed came
  *     from: page object, page address, script address, or caller. No address ends in a slash.
  * @throws {Error} Of the kind not-data when the page gives no address to start from, or when
- *     SharePoint does not confirm one on this host. Otherwise as send does. When no guess is
- *     confirmed, the error is the one of the last guess.
+ *     SharePoint does not confirm one on this host. Of the kind not-sent, with a message that
+ *     says what address to use, when options.address is not a site on this host; nothing is
+ *     sent then. Otherwise as send does. When no guess is confirmed, the error is the one of
+ *     the last guess.
  */
 async function findSite(options) {
     var opts = options || {};
@@ -791,7 +802,17 @@ async function findSite(options) {
     var asked = {};
     var lastError = null;
     for (var i = 0; i < guesses.length; i += 1) {
-        var guessed = cleanSite(guesses[i].address);
+        var guessed;
+        try {
+            guessed = cleanSite(guesses[i].address);
+        } catch (notASite) {
+            // An address the caller gave is often one a person typed, so the message says what
+            // address to use instead of asking for help.
+            if (guesses[i].from !== 'caller') { throw notASite; }
+            throw problem('not-sent', 0, 'The address was not checked, because it is not a site on this host. ' +
+                'Use the address of a site on ' + window.location.origin + ', such as ' +
+                window.location.origin + '/sites/example-site.');
+        }
         // The page address and the script address often give the same guess. It is asked once.
         if (asked[guessed]) { continue; }
         asked[guessed] = true;
@@ -807,7 +828,7 @@ async function findSite(options) {
         }
         if (found) { return found; }
         lastError = problem('not-data', 200, 'SharePoint did not confirm the address of this site. Reload this page. ' +
-            'If it happens again, tell the person who looks after the app.');
+            'If this message shows again, contact your administrator.');
     }
     throw lastError;
 }
@@ -1102,7 +1123,10 @@ function hasPermission(mask, kind) {
  * Says whether the signed-in person is an owner of a site. It tries three checks in order and
  * stops at the first that says yes: the person is a site admin (once called an administrator
  * of the site collection), the person has Full Control on the site, as has(mask, 'FullMask')
- * tests it, or the person is in the site's owners group.
+ * tests it, or the person is named directly in the site's owners group. The third check does
+ * not see a person who is in that group only through another group, such as the owners of a
+ * Microsoft 365 group on a group-connected site or an Entra security group. Such an owner is
+ * normally found by the Full Control check.
  * Prefer a test of the one permission an action needs, with read and has.
  * @param {Object} [options]
  * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
@@ -1132,6 +1156,8 @@ async function isSiteOwner(options) {
         throw error;
     }
     var isOwner = false;
+    // A group inside the owners group is one row with its own ID, so only a person named
+    // directly in the owners group matches.
     owners.forEach(function (owner) {
         // A row with no ID is an answer in an unknown form. It is an error, and never "not an owner".
         if (!owner || typeof owner.Id !== 'number') {

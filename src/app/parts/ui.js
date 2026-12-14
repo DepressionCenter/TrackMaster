@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/app/parts/ui.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The shared parts of the app's screens, as Preact components. This file has
          TrackMaster.ui.App, the component that the entry point shows when the app starts.
          It shows the app's name and version, and who is signed in.
@@ -37,7 +37,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // What a person reads when the app cannot start and the failure has no message of its own.
     var START_FAILED_MESSAGE = 'TrackMaster could not start. Reload this page. If this message shows again, ' +
-        'tell the person who looks after TrackMaster.';
+        'contact your administrator.';
 
     // Returns the line that says which copy of TrackMaster this is, such as
     // "Version 2.0-beta1, build 1a2b3c4d5e6f". A copy that the build did not write has no build code.

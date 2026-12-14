@@ -199,13 +199,14 @@ describe('try-on-a-site.js against the stand-in', function () {
             assert.strictEqual(lineOf(run, 6), 'The picture of the signed-in person loads: yes, 1 by 1 pixels');
             assert.strictEqual(lineOf(run, 8), 'Adding a row with no type named in the body: HTTP 201. ' +
                 'The answer has the new row\'s ID: yes. The answer gives the row version: yes');
+            // The stand-in gives a version as an ID and a number between double quotes, as a test site did.
             assert.strictEqual(lineOf(run, 10), 'Reading one row gives its version: HTTP 200. Version in the answer: yes. ' +
-                'It is a number between double quotes: yes');
+                'It is a number between double quotes: no');
             assert.strictEqual(lineOf(run, 12), 'Saving again with the old version is refused: yes, with HTTP 412');
             assert.strictEqual(lineOf(run, 13), 'The version of every row in one read, asked for as odata=minimalmetadata: ' +
                 '2 of 2 rows have a version. The one of the first row is the same as the version that a read of that row gives: no');
             assert.strictEqual(lineOf(run, 14), 'The version of every row in one read, from the owshiddenversion column: ' +
-                '2 of 2 rows have the column. Between double quotes it is the same as the row version: yes');
+                '2 of 2 rows have the column. Between double quotes it is the same as the row version: no');
             assert.strictEqual(lineOf(run, 17), 'Reading every page, 5 rows at a time: 16 rows in pages, 16 rows in one page. The same: yes');
 
             // The three filters on the columns that every list has: a status and two counts.

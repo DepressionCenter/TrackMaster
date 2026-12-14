@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/site.test.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Checks of the site part of spdev.js, the shared SharePoint library: where the guesses
          of the site address come from, the order they are tried in, what SharePoint has to
          confirm, how often start asks, and what a page gets when it loads the library twice.
@@ -678,7 +678,13 @@ tools.PAGES.forEach(function (pageCase) {
             const sentBefore = page.standIn.fetchCalls.length;
             for (const address of [OTHER_HOST_SITE, SITE_URL + '?x=1', SITE_URL + '/team a', 'not an address', 5,
                 'http://contoso.sharepoint.com/sites/example-site', '//other.example.org/sites/example-site']) {
-                assert.strictEqual((await tools.failureOf(page.SPDev.findSite({ address: address }))).kind, 'not-sent');
+                const error = await tools.failureOf(page.SPDev.findSite({ address: address }));
+                assert.strictEqual(error.kind, 'not-sent');
+                assert.strictEqual(error.status, 0);
+                // A person who typed the address is told what address to use, and not to ask for help.
+                assert.strictEqual(error.message, 'The address was not checked, because it is not a site on this host. ' +
+                    'Use the address of a site on ' + ORIGIN + ', such as ' + ORIGIN + '/sites/example-site.');
+                assert.doesNotMatch(error.message, /administrator/);
             }
             assert.strictEqual(page.standIn.fetchCalls.length, sentBefore);
         });

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/start.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-12
 Summary: Checks, in a browser, that the TrackMaster app starts on the local test page: it shows its name,
          its version, and who is signed in, loads its files under a Content Security Policy, says which
          file is missing when one does not load, loads each library once, shows a value as text, and
@@ -322,7 +322,7 @@ test.describe('TrackMaster.loadFile', function () {
                     function (error) { return error.userMessage; });
             }, name);
             expect(result).toBe('TrackMaster does not have the file this screen asked for. Reload this page. ' +
-                'If this message shows again, tell the person who looks after TrackMaster.');
+                'If this message shows again, contact your administrator.');
         }
         expect(requested).toEqual([]);
     });

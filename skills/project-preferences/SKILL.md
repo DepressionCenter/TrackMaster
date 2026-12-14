@@ -285,6 +285,10 @@ messages, help, and documentation. For example, "participant", not "subject" or
 - **Build code:** the 12 characters that the build works out from every file it
   reads, and that the app shows next to its version. Not "build number" or
   "hash".
+- **Administrator:** the person a message tells someone to contact when a problem
+  needs help, as in "If this message shows again, contact your administrator."
+  Not "the person who looks after the app" or "support". A message says it only
+  for a problem the person cannot fix themself.
 
 ### Project skills
 

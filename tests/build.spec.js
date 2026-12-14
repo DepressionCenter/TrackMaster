@@ -331,6 +331,22 @@ test.describe('The build', function () {
         }
     });
 
+    test('two files in src/lib with no checksum make both builds name the same file first', function () {
+        const copy = copyOfRepository();
+        try {
+            // In code point order an upper case B comes before a lower case a, so both builds name B.js.
+            fs.writeFileSync(path.join(copy, 'src', 'lib', 'a.js'), 'var a = 1;\n');
+            fs.writeFileSync(path.join(copy, 'src', 'lib', 'B.js'), 'var b = 1;\n');
+            buildTools(copy).forEach(function (tool) {
+                const run = runBuild(tool, path.join(copy, 'out-' + tool.program.replace(/[^a-z]/gi, '')));
+                expect(run.status, tool.name).toBe(1);
+                expect(run.output, tool.name).toContain('Build failed: src/lib/B.js is not listed in src/lib/sha256sums.txt.');
+            });
+        } finally {
+            removeFolder(copy);
+        }
+    });
+
     test('a version with characters that are not allowed stops both builds', function () {
         const copy = copyOfRepository();
         try {

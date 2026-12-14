@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/local-site.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Checks, in a browser, of the local server that a person starts with "node tests/local-site.js".
          The page is then on this computer's own address, and the stand-in for SharePoint knows only
          the made-up host, so the local server changes each address on the way in and on the way out.
@@ -29,7 +29,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
 const { test, expect } = require('@playwright/test');
 const { serve, answerSharePoint, isForSharePoint, EXAMPLE_LIST, TENANT_ORIGIN, SITE_PATH } = require('./local-site');
-const { createStandIn } = require('../src/spdev/tests/sharepoint-stand-in.js');
+const { createStandIn, versionText } = require('../src/spdev/tests/sharepoint-stand-in.js');
 const { PERSON_NAME, watchConsole, appHasStarted, callApp } = require('./page-tools');
 
 test.describe('The local server that a person starts', function () {
@@ -56,13 +56,13 @@ test.describe('The local server that a person starts', function () {
 
             // The body of a POST reaches the stand-in, and the row stays while the local server runs.
             const added = await callApp(page, 'data.add', [EXAMPLE_LIST, { Title: 'Added from the page', Status: 'New' }]);
-            expect(added).toEqual({ ok: true, value: { row: { Id: 4, Title: 'Added from the page', Status: 'New' }, version: '"1"' } });
+            expect(added).toEqual({ ok: true, value: { row: { Id: 4, Title: 'Added from the page', Status: 'New' }, version: versionText(4, 1) } });
             const saved = await callApp(page, 'data.save', [EXAMPLE_LIST, 4, { Status: 'Done' }, added.value.version]);
-            expect(saved).toEqual({ ok: true, value: { version: '"2"' } });
+            expect(saved).toEqual({ ok: true, value: { version: versionText(4, 2) } });
             await page.reload();
             await appHasStarted(page, site.person);
             expect((await callApp(page, 'data.row', [EXAMPLE_LIST, 4, ['Title', 'Status']])).value)
-                .toEqual({ row: { Title: 'Added from the page', Status: 'Done' }, version: '"2"' });
+                .toEqual({ row: { Title: 'Added from the page', Status: 'Done' }, version: versionText(4, 2) });
             expect(problems).toEqual([]);
         } finally {
             await site.close();

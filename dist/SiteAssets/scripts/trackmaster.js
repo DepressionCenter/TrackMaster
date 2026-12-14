@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/app/trackmaster.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The entry point of the TrackMaster app. The Modern Script Editor web part loads this one file.
          It finds its own folder in the site's Site Assets library, adds the style sheet, loads Preact
          and spdev.js, the shared SharePoint library, and then starts the app. It loads each other
@@ -49,7 +49,7 @@ var TM_VERSION = '2.0-beta1';
 // The build code: a short checksum of every file the build read. The build replaces the next line,
 // so keep it exactly as written. The app adds the code to the address of each file it loads, as ?v=,
 // so a browser never pairs this file with an older copy of a style sheet or a library that it kept.
-var TM_BUILD = 'ec000c1e71fe';
+var TM_BUILD = 'bbfe161ba500';
 
 // Id of the <div> in dist/SitePages/trackmaster.html.txt that holds the app.
 var TM_MOUNT_ID = 'trackmaster-app';
@@ -314,7 +314,7 @@ function loadFile(fileName) {
     if (!Object.prototype.hasOwnProperty.call(TM_FILES, name)) {
         return Promise.reject(startupError('TrackMaster.loadFile was asked for a file that is not in its table of files',
             'TrackMaster does not have the file this screen asked for. Reload this page. ' +
-            'If this message shows again, tell the person who looks after TrackMaster.'));
+            'If this message shows again, contact your administrator.'));
     }
     if (fileLoads[name]) { return fileLoads[name]; }
 
@@ -360,7 +360,7 @@ This file is part of TrackMaster
 src/app/parts/core.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The parts of the app that every screen uses and that draw nothing. This file has
          TrackMaster.core.text, which turns any value into text before a screen shows it. It finds
          the site the app is open on and the signed-in person, sends the app's requests to
@@ -399,12 +399,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         'not-found', 'changed', 'not-data', 'failed'];
     // What a person reads when a failure has no message of its own.
     var GENERAL_MESSAGE = 'TrackMaster could not finish a request to SharePoint. Reload this page. ' +
-        'If this message shows again, tell the person who looks after TrackMaster.';
+        'If this message shows again, contact your administrator.';
     // What a person reads when the app itself asked for something that cannot be done, such as
     // a read of a list whose name is not a list name. The person cannot correct it, so the text
     // says who can. The error's own message has the reason, for the developer.
     var MISTAKE_MESSAGE = 'TrackMaster could not do this, because of a mistake in the app. ' +
-        'Tell the person who looks after TrackMaster.';
+        'Contact your administrator.';
     // The name of the database for a person's own choices. Other apps on the same SharePoint
     // address share the browser's storage, so every name the app keeps there starts with trackmaster:.
     var PROFILE_DATABASE = 'trackmaster:profile';
@@ -424,9 +424,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var toldConsole = typeof WeakSet === 'function' ? new WeakSet() : null;
     // The promise of the open database, or of null when the browser gives none.
     var databaseLoad = null;
-    // True once the choices are kept in keptUntilPageCloses, because the browser's database
-    // cannot be used.
+    // True once every choice is kept in keptUntilPageCloses, because the browser's database
+    // cannot be opened.
     var usesMemory = false;
+    // True once the console has been told that choices are kept until the page closes.
+    var saidMemory = false;
     // The choices that are kept until the page closes, by the text of their key.
     var keptUntilPageCloses = {};
 
@@ -534,7 +536,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     function notStarted() {
         var error = notSent('it has not found this site yet.');
         error.userMessage = 'TrackMaster has not found this site yet. Reload this page. ' +
-            'If this message shows again, tell the person who looks after TrackMaster.';
+            'If this message shows again, contact your administrator.';
         return error;
     }
 
@@ -749,13 +751,20 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // ### A Person's Own Choices ###
 
-    // Keeps the choices in this page only from now on, and tells the console once. The line
-    // names no person, no site, and no choice.
-    function useMemory() {
-        if (usesMemory) { return; }
-        usesMemory = true;
+    // Tells the console once that choices are kept only until this page closes. The line names
+    // no person, no site, and no choice.
+    function sayMemoryOnce() {
+        if (saidMemory) { return; }
+        saidMemory = true;
         console.warn('TrackMaster cannot use this browser\'s own database (IndexedDB), ' +
             'so it keeps a person\'s choices only until this page closes.');
+    }
+
+    // Keeps every choice in this page only from now on, because the browser has no database
+    // or refuses to open it.
+    function useMemory() {
+        usesMemory = true;
+        sayMemoryOnce();
     }
 
     // Opens the database, once, and creates its object store the first time. Resolves with the
@@ -824,8 +833,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return undefined;
         }
         if (action === 'remove') { delete keptUntilPageCloses[keyText]; return undefined; }
-        return Object.prototype.hasOwnProperty.call(keptUntilPageCloses, keyText) ?
-            copyOfValue(keptUntilPageCloses[keyText]) : undefined;
+        var kept = Object.prototype.hasOwnProperty.call(keptUntilPageCloses, keyText);
+        if (action === 'has') { return kept; }
+        return kept ? copyOfValue(keptUntilPageCloses[keyText]) : undefined;
     }
 
     // Does one thing with one choice in the database: get, set, or remove. Resolves with the
@@ -840,7 +850,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         });
     }
 
-    // Does one thing with one choice of the signed-in person on this site.
+    // Does one thing with one choice of the signed-in person on this site. A choice that the
+    // database refuses to keep, for a reason such as a full disk, is kept in the page's own
+    // memory until the page closes. The database stays open, so the other choices are still
+    // read from it, and a remove reaches both places.
     function withChoice(action, name, value) {
         if (typeof name !== 'string' || !PROFILE_NAME.test(name)) {
             return Promise.reject(mistake(problem('not-sent', 'TrackMaster did not read or keep a choice, because its ' +
@@ -852,11 +865,17 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             var key = [appSite, signedIn.id, name];
             return openDatabase().then(function (database) {
                 if (!database) { return inMemory(action, key, value); }
-                return inDatabase(database, action, key, value).then(null, function (failure) {
+                if (action === 'get' && inMemory('has', key)) { return inMemory('get', key); }
+                if (action === 'remove') { inMemory('remove', key); }
+                return inDatabase(database, action, key, value).then(function (result) {
+                    // The database has the value now, so the copy in memory is no longer needed.
+                    if (action === 'set') { inMemory('remove', key); }
+                    return result;
+                }, function (failure) {
                     // A value that the browser cannot copy, such as a function, is the caller's mistake.
                     if (failure && failure.name === 'DataCloneError') { throw valueIsNotData(); }
                     // The browser refused for another reason, such as a full disk.
-                    useMemory();
+                    sayMemoryOnce();
                     return inMemory(action, key, value);
                 });
             });
@@ -866,8 +885,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     /**
      * A person's own choices, such as the current team, kept in the browser's own database
      * (IndexedDB) under the name trackmaster:profile. Each choice is kept for one site and one
-     * person. When the browser has no database or refuses it, the choices are kept until the
-     * page closes, and the browser console gets one line that says so. Never keep a password,
+     * person. When the browser has no database or refuses to open it, the choices are kept until
+     * the page closes, and the browser console gets one line that says so. When the database
+     * refuses one choice, that choice is kept until the page closes and the others stay in the
+     * database. Never keep a password,
      * a key, or any other secret here, and keep nothing about another person.
      * Each function starts the app first when that has not happened yet.
      */
@@ -1102,19 +1123,28 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return typeof version === 'string' && version !== '';
     }
 
-    // Returns the number at the end of a row version, such as 3 in "<ID>,3" or in "3", or null
-    // when it has none. SharePoint writes a version as an ID and a number. Comparing the numbers
-    // lets two forms of the same version, such as one with W/ in front, count as the same.
-    function versionNumber(version) {
-        var found = /([0-9]+)"?\s*$/.exec(String(version));
-        return found ? found[1] : null;
+    // Returns the parts of a row version that matter: the text between the double quotes,
+    // without a W/ in front of them, and the number at its end, or null when it has none.
+    // SharePoint writes a version as an ID and a number, such as "<ID>,3". A read with minimal
+    // metadata gives the same version with another ID in front of the number.
+    function versionParts(version) {
+        var found = /^\s*(?:W\/)?"?(.*?)"?\s*$/.exec(String(version));
+        var text = found ? found[1] : '';
+        var number = /([0-9]+)$/.exec(text);
+        return { text: text, number: number ? number[1] : null };
     }
 
-    // True when two row versions are the same version: the same text, or the same number at the end.
+    // True when two row versions are the same version. Two forms of one version, such as one
+    // with W/ in front, count as the same. The numbers must match, and so must the IDs when
+    // both versions have one, so that the version of another row never passes as this row's.
     function sameVersion(first, second) {
         if (first === second) { return true; }
-        var firstNumber = versionNumber(first);
-        return firstNumber !== null && firstNumber === versionNumber(second);
+        var one = versionParts(first);
+        var other = versionParts(second);
+        if (one.number === null || one.number !== other.number) { return false; }
+        var oneHasId = one.text.indexOf(',') !== -1;
+        var otherHasId = other.text.indexOf(',') !== -1;
+        return !oneHasId || !otherHasId || one.text === other.text;
     }
 
     // Returns the version of a row after a save: the one in the answer to the save, or null
@@ -1128,7 +1158,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // ### Read Rows ###
 
     /**
-     * Reads rows of a list, every page of them.
+     * Reads rows of a list, every page of them. The person needs permission to view items of the
+     * list (the ViewListItems permission). Without it, SharePoint refuses, and the error is of
+     * the kind refused (HTTP 403).
      * @param {string} list The last part of the list's address, such as tmPeople for /Lists/tmPeople.
      * @param {Object} query What to read.
      * @param {Array<string>} query.select The columns to read, by internal name, such as
@@ -1160,7 +1192,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     }
 
     /**
-     * Reads one row of a list, with its version.
+     * Reads one row of a list, with its version. The person needs permission to view items of
+     * the list (the ViewListItems permission), as rows does.
      * @param {string} list The last part of the list's address, such as tmPeople.
      * @param {(number|string)} id The ID of the row.
      * @param {Array<string>} [columns] The columns to read, as query.select of rows. With none,
@@ -1176,8 +1209,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return core.send({ path: rowPath(list, id, query) }).then(function (answer) {
                 if (!answer.data || !isVersion(answer.version)) {
                     throw core.problem('not-data', 'SharePoint answered without the row or without its version. ' +
-                        'Reload this page, then try again. If this message shows again, tell the person who ' +
-                        'looks after TrackMaster.');
+                        'Reload this page, then try again. If this message shows again, contact your ' +
+                        'administrator.');
                 }
                 return { row: answer.data, version: answer.version };
             });
@@ -1193,7 +1226,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // skill, in skills/sharepoint-development/SKILL.md, records which form was tried on a site.
 
     /**
-     * Adds a row to a list.
+     * Adds a row to a list. The person needs permission to add items to the list (the
+     * AddListItems permission). Without it, the error is of the kind refused (HTTP 403).
      * @param {string} list The last part of the list's address, such as tmPeople.
      * @param {Object} values The values of the new row, with internal column names as keys,
      *     such as { Title: 'Example', ManagerId: 7 }.
@@ -1220,7 +1254,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     /**
      * Changes a row of a list. It changes only the columns in values, and it sends the version
      * of the row that the person started from. It has no way to replace a row whatever its
-     * version is.
+     * version is. The person needs permission to edit items of the list (the EditListItems
+     * permission). Without it, the error is of the kind refused (HTTP 403).
      * @param {string} list The last part of the list's address, such as tmPeople.
      * @param {(number|string)} id The ID of the row.
      * @param {Object} values The columns to change, with internal column names as keys.
@@ -1248,7 +1283,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     /**
      * Moves a row of a list to the site's recycle bin, where a site owner can restore it. It
      * first reads the row's version, and moves the row only when that version is the one the
-     * person started from.
+     * person started from. The person needs permission to view items and to delete items of
+     * the list (the ViewListItems and DeleteListItems permissions). Without them, the error is
+     * of the kind refused (HTTP 403).
      * @param {string} list The last part of the list's address, such as tmPeople.
      * @param {(number|string)} id The ID of the row.
      * @param {string} version The version of the row, as row gave it.
@@ -1270,8 +1307,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return core.send({ path: rowPath(list, id, '$select=Id') }).then(function (current) {
                 if (!isVersion(current.version)) {
                     throw core.problem('not-data', 'SharePoint answered without the version of the row. Nothing was ' +
-                        'removed. Reload this page, then try again. If this message shows again, tell the person ' +
-                        'who looks after TrackMaster.');
+                        'removed. Reload this page, then try again. If this message shows again, contact your ' +
+                        'administrator.');
                 }
                 if (!sameVersion(current.version, startedFrom)) {
                     throw core.problem('changed', 'Someone else changed this row after you opened it. Nothing was ' +
@@ -1296,7 +1333,7 @@ This file is part of TrackMaster
 src/app/parts/ui.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The shared parts of the app's screens, as Preact components. This file has
          TrackMaster.ui.App, the component that the entry point shows when the app starts.
          It shows the app's name and version, and who is signed in.
@@ -1330,7 +1367,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // What a person reads when the app cannot start and the failure has no message of its own.
     var START_FAILED_MESSAGE = 'TrackMaster could not start. Reload this page. If this message shows again, ' +
-        'tell the person who looks after TrackMaster.';
+        'contact your administrator.';
 
     // Returns the line that says which copy of TrackMaster this is, such as
     // "Version 2.0-beta1, build 1a2b3c4d5e6f". A copy that the build did not write has no build code.
@@ -1504,7 +1541,7 @@ function startInMount(mount) {
         if (!isCurrentMount(mount)) { return; }
         showStartupError(mount, (error && error.userMessage) ||
             'TrackMaster could not start. Reload this page. If this message shows again, ' +
-            'tell the person who looks after TrackMaster, and mention the errors in the browser console.');
+            'contact your administrator, and mention the errors in the browser console.');
     });
 }
 

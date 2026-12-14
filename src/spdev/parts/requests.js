@@ -130,7 +130,7 @@ function problem(kind, status, message, more) {
 // The error for a request that the library did not send, because the request itself is wrong.
 function notSent(reason) {
     return problem('not-sent', 0, 'The request was not sent, because ' + reason +
-        ' Report this to the person who looks after the app.');
+        ' Contact your administrator.');
 }
 
 // Builds the error for an answer that failed. SharePoint's own text is kept as the detail,
@@ -157,8 +157,8 @@ function errorFrom(status, text) {
     }
     if (status === 404) {
         return problem('not-found', status, 'SharePoint did not find what was asked for' + http +
-            ' It may have been moved or deleted. Reload this page, then try again. If it happens again, ' +
-            'tell the person who looks after the app.', more);
+            ' It may have been moved or deleted. Reload this page, then try again. If this message shows ' +
+            'again, contact your administrator.', more);
     }
     if (status === 412) {
         return problem('changed', status, 'Someone else changed this row first' + http +
@@ -169,7 +169,7 @@ function errorFrom(status, text) {
             ' Wait a few minutes, then try again.', more);
     }
     return problem('failed', status, 'SharePoint could not do what was asked' + http +
-        ' Try again. If it happens again, tell the person who looks after the app.', more);
+        ' Try again. If this message shows again, contact your administrator.', more);
 }
 
 /**
@@ -286,7 +286,8 @@ function namesAType(value) {
  * @param {string} [options.query] Query options, already encoded, such as $select=Id,Title&$top=5000.
  * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
  * @returns {string} The path, such as /_api/web/GetList(@a)/items?@a='%2Fsites%2Fexample-site%2FLists%2FMembers'&$top=5000.
- * @throws {Error} Of the kind not-sent, when the list address is not in that form.
+ * @throws {Error} Of the kind not-sent, when the list address is not in that form, when rest
+ *     has a ?, a #, or white space, or when query has a # or white space.
  */
 function listPath(options) {
     var opts = options || {};
@@ -297,6 +298,14 @@ function listPath(options) {
     }
     var rest = opts.rest === undefined || opts.rest === null ? '' : String(opts.rest);
     var query = opts.query === undefined || opts.query === null ? '' : String(opts.query);
+    // rest and query join the address as they are, so a ?, a #, or white space in them would
+    // move or drop the @a parameter. They are refused before anything is sent.
+    if (/[?#\s]/.test(rest)) {
+        throw notSent('what follows the list must be in the form /items or /items(5), with no ?, #, or space.');
+    }
+    if (/[#\s]/.test(query)) {
+        throw notSent('the query options must be in the form $select=Id&$top=5000, with no # and no space.');
+    }
     return '/_api/web/GetList(@a)' + rest + '?@a=' + quoted(pathOf(siteOf(opts)) + list) + (query ? '&' + query : '');
 }
 
@@ -575,7 +584,7 @@ async function readAll(options) {
         var page = (await sendTo(siteAddress, next, { timeoutSeconds: opts.timeoutSeconds })).data;
         if (!page || !Array.isArray(page.value)) {
             throw problem('not-data', 200, 'SharePoint answered without a list of rows. Reload this page, ' +
-                'then try again. If it happens again, tell the person who looks after the app.');
+                'then try again. If this message shows again, contact your administrator.');
         }
         rows = rows.concat(page.value);
         next = page['odata.nextLink'] || page['@odata.nextLink'] || null;

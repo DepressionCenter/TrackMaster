@@ -280,11 +280,12 @@ done
 ### Prepare Output Folder ###
 if [ "$#" -eq 1 ] && [ -n "$1" ]; then
   # Another output folder must be new or empty, so the build never deletes files it did not write.
-  if [ -e "$1" ] && { [ ! -d "$1" ] || [ -n "$(ls -A "$1")" ]; }; then
+  # The -- keeps a folder name that starts with a hyphen from being read as an option.
+  if [ -e "$1" ] && { [ ! -d "$1" ] || [ -n "$(ls -A -- "$1")" ]; }; then
     fail "the output folder $1 is a file, or it already has files in it. Give a folder that is empty or does not exist yet."
   fi
-  mkdir -p "$1"
-  OUT_DIR="$(cd "$1" && pwd)"
+  mkdir -p -- "$1"
+  OUT_DIR="$(cd -- "$1" && pwd)"
   out_label="$1"
 else
   # dist/ holds only build results, so deleting it first removes files that are no longer built.

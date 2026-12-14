@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/app/parts/core.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The parts of the app that every screen uses and that draw nothing. This file has
          TrackMaster.core.text, which turns any value into text before a screen shows it. It finds
          the site the app is open on and the signed-in person, sends the app's requests to
@@ -42,12 +42,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         'not-found', 'changed', 'not-data', 'failed'];
     // What a person reads when a failure has no message of its own.
     var GENERAL_MESSAGE = 'TrackMaster could not finish a request to SharePoint. Reload this page. ' +
-        'If this message shows again, tell the person who looks after TrackMaster.';
+        'If this message shows again, contact your administrator.';
     // What a person reads when the app itself asked for something that cannot be done, such as
     // a read of a list whose name is not a list name. The person cannot correct it, so the text
     // says who can. The error's own message has the reason, for the developer.
     var MISTAKE_MESSAGE = 'TrackMaster could not do this, because of a mistake in the app. ' +
-        'Tell the person who looks after TrackMaster.';
+        'Contact your administrator.';
     // The name of the database for a person's own choices. Other apps on the same SharePoint
     // address share the browser's storage, so every name the app keeps there starts with trackmaster:.
     var PROFILE_DATABASE = 'trackmaster:profile';
@@ -67,9 +67,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var toldConsole = typeof WeakSet === 'function' ? new WeakSet() : null;
     // The promise of the open database, or of null when the browser gives none.
     var databaseLoad = null;
-    // True once the choices are kept in keptUntilPageCloses, because the browser's database
-    // cannot be used.
+    // True once every choice is kept in keptUntilPageCloses, because the browser's database
+    // cannot be opened.
     var usesMemory = false;
+    // True once the console has been told that choices are kept until the page closes.
+    var saidMemory = false;
     // The choices that are kept until the page closes, by the text of their key.
     var keptUntilPageCloses = {};
 
@@ -177,7 +179,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     function notStarted() {
         var error = notSent('it has not found this site yet.');
         error.userMessage = 'TrackMaster has not found this site yet. Reload this page. ' +
-            'If this message shows again, tell the person who looks after TrackMaster.';
+            'If this message shows again, contact your administrator.';
         return error;
     }
 
@@ -392,13 +394,20 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // ### A Person's Own Choices ###
 
-    // Keeps the choices in this page only from now on, and tells the console once. The line
-    // names no person, no site, and no choice.
-    function useMemory() {
-        if (usesMemory) { return; }
-        usesMemory = true;
+    // Tells the console once that choices are kept only until this page closes. The line names
+    // no person, no site, and no choice.
+    function sayMemoryOnce() {
+        if (saidMemory) { return; }
+        saidMemory = true;
         console.warn('TrackMaster cannot use this browser\'s own database (IndexedDB), ' +
             'so it keeps a person\'s choices only until this page closes.');
+    }
+
+    // Keeps every choice in this page only from now on, because the browser has no database
+    // or refuses to open it.
+    function useMemory() {
+        usesMemory = true;
+        sayMemoryOnce();
     }
 
     // Opens the database, once, and creates its object store the first time. Resolves with the
@@ -467,8 +476,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return undefined;
         }
         if (action === 'remove') { delete keptUntilPageCloses[keyText]; return undefined; }
-        return Object.prototype.hasOwnProperty.call(keptUntilPageCloses, keyText) ?
-            copyOfValue(keptUntilPageCloses[keyText]) : undefined;
+        var kept = Object.prototype.hasOwnProperty.call(keptUntilPageCloses, keyText);
+        if (action === 'has') { return kept; }
+        return kept ? copyOfValue(keptUntilPageCloses[keyText]) : undefined;
     }
 
     // Does one thing with one choice in the database: get, set, or remove. Resolves with the
@@ -483,7 +493,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         });
     }
 
-    // Does one thing with one choice of the signed-in person on this site.
+    // Does one thing with one choice of the signed-in person on this site. A choice that the
+    // database refuses to keep, for a reason such as a full disk, is kept in the page's own
+    // memory until the page closes. The database stays open, so the other choices are still
+    // read from it, and a remove reaches both places.
     function withChoice(action, name, value) {
         if (typeof name !== 'string' || !PROFILE_NAME.test(name)) {
             return Promise.reject(mistake(problem('not-sent', 'TrackMaster did not read or keep a choice, because its ' +
@@ -495,11 +508,17 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             var key = [appSite, signedIn.id, name];
             return openDatabase().then(function (database) {
                 if (!database) { return inMemory(action, key, value); }
-                return inDatabase(database, action, key, value).then(null, function (failure) {
+                if (action === 'get' && inMemory('has', key)) { return inMemory('get', key); }
+                if (action === 'remove') { inMemory('remove', key); }
+                return inDatabase(database, action, key, value).then(function (result) {
+                    // The database has the value now, so the copy in memory is no longer needed.
+                    if (action === 'set') { inMemory('remove', key); }
+                    return result;
+                }, function (failure) {
                     // A value that the browser cannot copy, such as a function, is the caller's mistake.
                     if (failure && failure.name === 'DataCloneError') { throw valueIsNotData(); }
                     // The browser refused for another reason, such as a full disk.
-                    useMemory();
+                    sayMemoryOnce();
                     return inMemory(action, key, value);
                 });
             });
@@ -509,8 +528,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     /**
      * A person's own choices, such as the current team, kept in the browser's own database
      * (IndexedDB) under the name trackmaster:profile. Each choice is kept for one site and one
-     * person. When the browser has no database or refuses it, the choices are kept until the
-     * page closes, and the browser console gets one line that says so. Never keep a password,
+     * person. When the browser has no database or refuses to open it, the choices are kept until
+     * the page closes, and the browser console gets one line that says so. When the database
+     * refuses one choice, that choice is kept until the page closes and the others stay in the
+     * database. Never keep a password,
      * a key, or any other secret here, and keep nothing about another person.
      * Each function starts the app first when that has not happened yet.
      */

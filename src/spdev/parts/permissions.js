@@ -115,7 +115,10 @@ function hasPermission(mask, kind) {
  * Says whether the signed-in person is an owner of a site. It tries three checks in order and
  * stops at the first that says yes: the person is a site admin (once called an administrator
  * of the site collection), the person has Full Control on the site, as has(mask, 'FullMask')
- * tests it, or the person is in the site's owners group.
+ * tests it, or the person is named directly in the site's owners group. The third check does
+ * not see a person who is in that group only through another group, such as the owners of a
+ * Microsoft 365 group on a group-connected site or an Entra security group. Such an owner is
+ * normally found by the Full Control check.
  * Prefer a test of the one permission an action needs, with read and has.
  * @param {Object} [options]
  * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
@@ -145,6 +148,8 @@ async function isSiteOwner(options) {
         throw error;
     }
     var isOwner = false;
+    // A group inside the owners group is one row with its own ID, so only a person named
+    // directly in the owners group matches.
     owners.forEach(function (owner) {
         // A row with no ID is an answer in an unknown form. It is an error, and never "not an owner".
         if (!owner || typeof owner.Id !== 'number') {

@@ -343,9 +343,11 @@ if ($libraryFiles.Count -eq 0) {
 }
 
 # A file in src/lib that has no checksum stops the build, so nothing is in that folder without a record.
-# As in build.sh, a name that starts with a period is left out, and a hidden file is not.
-foreach ($foundItem in @(Get-ChildItem -LiteralPath $LibDir -Force | Sort-Object Name)) {
-    $foundName = $foundItem.Name
+# As in build.sh, a name that starts with a period is left out, and a hidden file is not. The names
+# are sorted by code point, the order the bash glob gives under LC_ALL=C, so both scripts name the same file.
+$foundNames = [string[]]@(Get-ChildItem -LiteralPath $LibDir -Force | ForEach-Object { $_.Name })
+[Array]::Sort($foundNames, [System.StringComparer]::Ordinal)
+foreach ($foundName in $foundNames) {
     if ((Test-StartsWith $foundName '.') -or (Test-SameText $foundName 'sha256sums.txt')) { continue }
     if (-not $libraryFiles.Contains($foundName)) {
         Stop-Build "src/lib/$(ConvertTo-BytewiseText $foundName) is not listed in src/lib/sha256sums.txt. Add its checksum to that file, or remove the file, then run the build again."

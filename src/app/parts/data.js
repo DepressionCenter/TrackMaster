@@ -185,19 +185,28 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return typeof version === 'string' && version !== '';
     }
 
-    // Returns the number at the end of a row version, such as 3 in "<ID>,3" or in "3", or null
-    // when it has none. SharePoint writes a version as an ID and a number. Comparing the numbers
-    // lets two forms of the same version, such as one with W/ in front, count as the same.
-    function versionNumber(version) {
-        var found = /([0-9]+)"?\s*$/.exec(String(version));
-        return found ? found[1] : null;
+    // Returns the parts of a row version that matter: the text between the double quotes,
+    // without a W/ in front of them, and the number at its end, or null when it has none.
+    // SharePoint writes a version as an ID and a number, such as "<ID>,3". A read with minimal
+    // metadata gives the same version with another ID in front of the number.
+    function versionParts(version) {
+        var found = /^\s*(?:W\/)?"?(.*?)"?\s*$/.exec(String(version));
+        var text = found ? found[1] : '';
+        var number = /([0-9]+)$/.exec(text);
+        return { text: text, number: number ? number[1] : null };
     }
 
-    // True when two row versions are the same version: the same text, or the same number at the end.
+    // True when two row versions are the same version. Two forms of one version, such as one
+    // with W/ in front, count as the same. The numbers must match, and so must the IDs when
+    // both versions have one, so that the version of another row never passes as this row's.
     function sameVersion(first, second) {
         if (first === second) { return true; }
-        var firstNumber = versionNumber(first);
-        return firstNumber !== null && firstNumber === versionNumber(second);
+        var one = versionParts(first);
+        var other = versionParts(second);
+        if (one.number === null || one.number !== other.number) { return false; }
+        var oneHasId = one.text.indexOf(',') !== -1;
+        var otherHasId = other.text.indexOf(',') !== -1;
+        return !oneHasId || !otherHasId || one.text === other.text;
     }
 
     // Returns the version of a row after a save: the one in the answer to the save, or null
@@ -211,7 +220,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // ### Read Rows ###
 
     /**
-     * Reads rows of a list, every page of them.
+     * Reads rows of a list, every page of them. The person needs permission to view items of the
+     * list (the ViewListItems permission). Without it, SharePoint refuses, and the error is of
+     * the kind refused (HTTP 403).
      * @param {string} list The last part of the list's address, such as tmPeople for /Lists/tmPeople.
      * @param {Object} query What to read.
      * @param {Array<string>} query.select The columns to read, by internal name, such as
@@ -243,7 +254,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     }
 
     /**
-     * Reads one row of a list, with its version.
+     * Reads one row of a list, with its version. The person needs permission to view items of
+     * the list (the ViewListItems permission), as rows does.
      * @param {string} list The last part of the list's address, such as tmPeople.
      * @param {(number|string)} id The ID of the row.
      * @param {Array<string>} [columns] The columns to read, as query.select of rows. With none,
@@ -259,8 +271,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return core.send({ path: rowPath(list, id, query) }).then(function (answer) {
                 if (!answer.data || !isVersion(answer.version)) {
                     throw core.problem('not-data', 'SharePoint answered without the row or without its version. ' +
-                        'Reload this page, then try again. If this message shows again, tell the person who ' +
-                        'looks after TrackMaster.');
+                        'Reload this page, then try again. If this message shows again, contact your ' +
+                        'administrator.');
                 }
                 return { row: answer.data, version: answer.version };
             });
@@ -276,7 +288,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // skill, in skills/sharepoint-development/SKILL.md, records which form was tried on a site.
 
     /**
-     * Adds a row to a list.
+     * Adds a row to a list. The person needs permission to add items to the list (the
+     * AddListItems permission). Without it, the error is of the kind refused (HTTP 403).
      * @param {string} list The last part of the list's address, such as tmPeople.
      * @param {Object} values The values of the new row, with internal column names as keys,
      *     such as { Title: 'Example', ManagerId: 7 }.
@@ -303,7 +316,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     /**
      * Changes a row of a list. It changes only the columns in values, and it sends the version
      * of the row that the person started from. It has no way to replace a row whatever its
-     * version is.
+     * version is. The person needs permission to edit items of the list (the EditListItems
+     * permission). Without it, the error is of the kind refused (HTTP 403).
      * @param {string} list The last part of the list's address, such as tmPeople.
      * @param {(number|string)} id The ID of the row.
      * @param {Object} values The columns to change, with internal column names as keys.
@@ -331,7 +345,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     /**
      * Moves a row of a list to the site's recycle bin, where a site owner can restore it. It
      * first reads the row's version, and moves the row only when that version is the one the
-     * person started from.
+     * person started from. The person needs permission to view items and to delete items of
+     * the list (the ViewListItems and DeleteListItems permissions). Without them, the error is
+     * of the kind refused (HTTP 403).
      * @param {string} list The last part of the list's address, such as tmPeople.
      * @param {(number|string)} id The ID of the row.
      * @param {string} version The version of the row, as row gave it.
@@ -353,8 +369,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return core.send({ path: rowPath(list, id, '$select=Id') }).then(function (current) {
                 if (!isVersion(current.version)) {
                     throw core.problem('not-data', 'SharePoint answered without the version of the row. Nothing was ' +
-                        'removed. Reload this page, then try again. If this message shows again, tell the person ' +
-                        'who looks after TrackMaster.');
+                        'removed. Reload this page, then try again. If this message shows again, contact your ' +
+                        'administrator.');
                 }
                 if (!sameVersion(current.version, startedFrom)) {
                     throw core.problem('changed', 'Someone else changed this row after you opened it. Nothing was ' +

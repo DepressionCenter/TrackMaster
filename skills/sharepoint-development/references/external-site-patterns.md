@@ -553,9 +553,9 @@ function startDirectory(root, items) {
   `um-style.css`, has the colors of the Depression Center's knowledge base pages: a
   white page `#FEFFFF`, navy text, maize primary buttons, and navy links that turn
   maize on navy under the pointer or focus.
-- **Default.** Use the light set for a page that must match those pages. Make links
-  in the navigation bar page white, not blue on blue as
-  `um-style.css` sets them, and use one of its two blues everywhere. Never use maize
+- **Default.** Use the light set for a page that must match those pages. Give links
+  in the navigation bar the page white, `#FEFFFF`, because `um-style.css` sets
+  them blue on blue, and use one of its two blues everywhere. Never use maize
   as text, an outline, or the only edge of a control on white: give a maize button a
   navy border, and draw focus outlines in navy, or in maize in the navigation bar.
 

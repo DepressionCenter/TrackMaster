@@ -34,14 +34,14 @@ and 2026-12-14. The checkpoints after it are planned work.
 | Item | State |
 |---|---|
 | This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 180 too. |
-| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 180 answer the choices and tries of checkpoint 1.2, and say how later phases are split. |
+| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. |
 | Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177). The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
 
 ### Changes from the app plan
 
 The administrator decided these on 2026-12-11 and 2026-12-14. They are
 decisions 126 to 172 ([2026-12-11](app-plan.md#decisions-confirmed-on-2026-12-11))
-and 173 to 180 ([2026-12-14](app-plan.md#decisions-confirmed-on-2026-12-14))
+and 173 to 182 ([2026-12-14](app-plan.md#decisions-confirmed-on-2026-12-14))
 in the app plan.
 
 | Decision | The change | What it replaces |
@@ -101,6 +101,8 @@ in the app plan.
 | 178 | The tries of `contextinfo` on a subsite and of an ended sign-in are dropped. | Those two rows of the tries of checkpoint 1.2 |
 | 179 | Before each later phase starts, the developer proposes its branches and pull requests, and the administrator chooses. | Nothing. Decision 172 covers phase 1 only. |
 | 180 | The build refuses a `src/lib/sha256sums.txt` with a byte order mark, and `.gitattributes` keeps the line endings of `*.ps1` files and of `.github` fixed. | Nothing |
+| 181 | A message that needs help ends with "contact your administrator", in the app and in the shared library alike. | "Tell the person who looks after the app" in the library and "the person who looks after TrackMaster" in the app |
+| 182 | A message says to contact the administrator only for a problem the person cannot fix themself. For a typed site address that is not on this host, the library says what address to use. | The library's refusal of a typed address, which asked the person to report an app problem |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -1016,7 +1018,7 @@ with decisions 141 to 145 are confirmed. Phase 1 is in progress.
 Checkpoint 1.1 is merged. Checkpoint 1.2, with the first parts of the
 shared SharePoint library, is built on its own branch (decision 172),
 was tried on the test site, and has every choice answered (decisions
-173 to 180). The next step is for the administrator to merge it, and
+173 to 182). The next step is for the administrator to merge it, and
 then checkpoints 1.3 and 1.4 start on one branch. Read the [app plan](app-plan.md) for what each screen does,
 and the [data migration plan](migration-plan.md) for the rule of every
 column.

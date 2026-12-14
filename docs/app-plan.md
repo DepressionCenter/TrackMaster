@@ -33,7 +33,7 @@ phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 180 came on 2026-12-14, after the tries of checkpoint 1.2. No question is open. See [open questions](#open-questions). |
+| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 182 came on 2026-12-14, after the tries and the reviews of checkpoint 1.2. No question is open. See [open questions](#open-questions). |
 | Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 180 too. See the [implementation plan](implementation-plan.md). |
 | Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
@@ -586,7 +586,9 @@ merged, and it says which branches phase 1 uses.
 The administrator answered these after the second try of checkpoint 1.2
 on the test site. Decision 173 confirms the choices of checkpoint 1.2.
 Decisions 174 to 178 come from what the test site showed. Decisions 179
-and 180 are about later phases and two small build checks.
+and 180 are about later phases and two small build checks. Decisions
+181 and 182 came from the fourth review of checkpoint 1.2, the same day,
+and are about the wording of messages.
 
 173. The choices of checkpoint 1.2 on the
      [shared SharePoint library](sharepoint-library.md#choices-of-checkpoint-12)
@@ -626,6 +628,14 @@ and 180 are about later phases and two small build checks.
      byte order mark, and `.gitattributes` keeps the line endings of
      `*.ps1` files and of the `.github` folder fixed. Both come with
      checkpoint 1.2.
+181. A message that needs help ends with "contact your administrator",
+     in the app and in the shared library alike, as in "If this message
+     shows again, contact your administrator." Not "the person who looks
+     after the app" or "the person who looks after TrackMaster".
+182. A message says to contact the administrator only for a problem the
+     person cannot fix themself. When a person types the address of a
+     site and it is not on this host, the shared library's message says
+     what address to use, and nothing is sent.
 
 ### Findings that change the request
 
@@ -2945,8 +2955,9 @@ and the migration is the part with the most risk.
   accessibility problems before anything is uploaded. It needs Node.js
   on the developer's computer only. Nothing from it is uploaded to the
   site. The stand-in supplies only what a real page is known to supply,
-  and the checks run with and without `_spPageContextInfo`, the page
-  object that some modern pages do not have.
+  and each check that depends on how the site is found runs with and
+  without `_spPageContextInfo`, the page object that some modern pages do
+  not have.
 - **Test tools.** The automated checks in `tests/` use
   `@playwright/test`, which runs the app in a real browser, and
   `@axe-core/playwright`, which scans a page for accessibility
@@ -3182,8 +3193,8 @@ Decision 148 confirms two earlier choices, about the current team and
 about the Failed status and the Result column of
 `tmAutomationRequests`. Decisions 149 to 171 answer the questions that
 came up when phase 1 started, and decision 172 says which branches
-phase 1 uses. Decisions 173 to 180 answer the choices and tries of
-checkpoint 1.2, and say how later phases are split.
+phase 1 uses. Decisions 173 to 182 answer the choices, tries, and
+reviews of checkpoint 1.2, and say how later phases are split.
 
 ### Conclusion
 

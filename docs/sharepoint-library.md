@@ -249,8 +249,8 @@ packages (decision 151). The checks use one stand-in that answers the way
 SharePoint does. It is in `src/spdev/tests/`, and the app's checks in `tests/`
 use it too (decision 153).
 
-- The stand-in supplies only what a real page is known to supply. Every check runs
-  with and without `_spPageContextInfo`.
+- The stand-in supplies only what a real page is known to supply. Each check that
+  depends on how the site is found runs with and without `_spPageContextInfo`.
 - A request to another host, or outside the site's `/_api/`, is not sent.
 - A busy answer is waited for, and a request digest that ran out is replaced once.
 - A save with an old row version fails with a message, and replaces nothing.
@@ -271,9 +271,11 @@ wrong. Where the test site showed how SharePoint answers, the stand-in answers
 the same way: a delete removes a row for good, `recycle()` ignores the row
 version, and an answer asked for as `odata=minimalmetadata` has a version on each
 row that is not the same text as a read of the row gives. An option gives the
-other answer to each. The stand-in still writes a row version as a number between
-double quotes, without the ID in front. The app compares only the number at the
-end of a version, so both forms work the same there.
+other answer to each. The stand-in writes a row version as an ID and a number
+between double quotes, as the test site did. The app compares the number at the
+end of a version, and the ID in front of it when both versions have one, so a
+version with `W/` in front counts as the same version, and the version of another
+row never passes as this row's.
 
 ### Things to try on the test site
 
@@ -391,7 +393,7 @@ follows them.
 | The library has a frame file, `src/spdev/spdev.js`, and the build puts the parts inside it, as it does for the app's entry point. The parts then share private functions, and the page gets one name. | The build writes the frame itself, or each part adds its private functions to the `SPDev` object | Kept (decision 173) |
 | The names that were added to the planned ones: `findSite()`, `idOf()`, `listPath()`, `people.pictureAddress()`, and `permissions.kinds` | Keep only the planned names, and leave these to each app | Kept (decision 173) |
 | `site()` gives an object with the site address, its path, the address of the site collection, and where the guess that SharePoint confirmed came from | `site()` gives the address as text | Kept (decision 173) |
-| A request is allowed over `http` when the page is on the developer's own computer, at `localhost` or `127.0.0.1`, so that the local test page works. Every other address needs `https`. | `https` only, and a local test page that cannot send a request | Kept (decision 173) |
+| A request is allowed over `http` when the page is on the developer's own computer, at `localhost`, `127.0.0.1`, or `[::1]`, so that the local test page works. Every other address needs `https`. | `https` only, and a local test page that cannot send a request | Kept (decision 173) |
 | The time limit of 90 seconds is for each time a request is sent. A request that waits because SharePoint is busy starts a new limit when it is sent again. | One limit for the whole request, waits included | Kept (decision 173) |
 | When SharePoint asks for a wait of more than 10 minutes, the request ends with an error that says SharePoint is busy | Wait as long as SharePoint asks | Kept (decision 173) |
 | While one request waits because SharePoint is busy, every other request of the page waits too | Only the request that got the busy answer waits | Kept (decision 173) |

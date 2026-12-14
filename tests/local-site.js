@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/local-site.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-12
 Summary: The local server for the local test page of the TrackMaster app. It answers the way a SharePoint
          site does: a page that holds the markup from dist/SitePages/trackmaster.html.txt, the files
          of dist/SiteAssets, and the app's requests to SharePoint, which the one stand-in for

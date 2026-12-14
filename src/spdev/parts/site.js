@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/parts/site.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The site part of spdev.js, the shared SharePoint library. It finds the address of the
          site the page is on, without depending on the page's own object, and has SharePoint
          confirm it. It also confirms the address of another site on the same host.
@@ -125,8 +125,10 @@ function copyOfSite(found) {
  *     address of its site collection, and where the guess that SharePoint confirmed came
  *     from: page object, page address, script address, or caller. No address ends in a slash.
  * @throws {Error} Of the kind not-data when the page gives no address to start from, or when
- *     SharePoint does not confirm one on this host. Otherwise as send does. When no guess is
- *     confirmed, the error is the one of the last guess.
+ *     SharePoint does not confirm one on this host. Of the kind not-sent, with a message that
+ *     says what address to use, when options.address is not a site on this host; nothing is
+ *     sent then. Otherwise as send does. When no guess is confirmed, the error is the one of
+ *     the last guess.
  */
 async function findSite(options) {
     var opts = options || {};
@@ -139,7 +141,17 @@ async function findSite(options) {
     var asked = {};
     var lastError = null;
     for (var i = 0; i < guesses.length; i += 1) {
-        var guessed = cleanSite(guesses[i].address);
+        var guessed;
+        try {
+            guessed = cleanSite(guesses[i].address);
+        } catch (notASite) {
+            // An address the caller gave is often one a person typed, so the message says what
+            // address to use instead of asking for help.
+            if (guesses[i].from !== 'caller') { throw notASite; }
+            throw problem('not-sent', 0, 'The address was not checked, because it is not a site on this host. ' +
+                'Use the address of a site on ' + window.location.origin + ', such as ' +
+                window.location.origin + '/sites/example-site.');
+        }
         // The page address and the script address often give the same guess. It is asked once.
         if (asked[guessed]) { continue; }
         asked[guessed] = true;
@@ -155,7 +167,7 @@ async function findSite(options) {
         }
         if (found) { return found; }
         lastError = problem('not-data', 200, 'SharePoint did not confirm the address of this site. Reload this page. ' +
-            'If it happens again, tell the person who looks after the app.');
+            'If this message shows again, contact your administrator.');
     }
     throw lastError;
 }

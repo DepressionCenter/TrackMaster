@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/reading.test.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Checks of reading and of values in spdev.js, the shared SharePoint library: readAll
          follows the link to the next page and never gives an empty result for an answer it
          cannot read, and quoted, idOf, and listPath put a value into an address safely.
@@ -258,7 +258,7 @@ tools.PAGES.forEach(function (pageCase) {
             const page = await tools.startedPage(pageCase);
             const error = await tools.failureOf(page.SPDev.readAll({ path: '/_api/web?$top=5' }));
             assert.strictEqual(error.message, 'SharePoint answered without a list of rows. Reload this page, ' +
-                'then try again. If it happens again, tell the person who looks after the app.');
+                'then try again. If this message shows again, contact your administrator.');
         });
 
         test('an error page in place of data is an error, and never an empty result', async function () {
@@ -413,6 +413,22 @@ tools.PAGES.forEach(function (pageCase) {
                 const error = tools.thrownBy(function () { return page.SPDev.listPath({ list: wrong.list }); });
                 assert.strictEqual(error.kind, 'not-sent');
                 assert.match(error.message, /the address of a list must be in the form \/Lists\/Members\./);
+            });
+        });
+
+        [
+            { name: 'a # in rest', options: { list: '/Lists/Members', rest: '/items#5' }, says: /what follows the list must be in the form/ },
+            { name: 'a ? in rest', options: { list: '/Lists/Members', rest: '/items?$select=Id' }, says: /what follows the list must be in the form/ },
+            { name: 'a space in rest', options: { list: '/Lists/Members', rest: '/items 5' }, says: /what follows the list must be in the form/ },
+            { name: 'a line break in rest', options: { list: '/Lists/Members', rest: '/items\n' }, says: /what follows the list must be in the form/ },
+            { name: 'a # in query', options: { list: '/Lists/Members', rest: '/items', query: '$select=Id#x' }, says: /the query options must be in the form/ },
+            { name: 'a space in query', options: { list: '/Lists/Members', rest: '/items', query: '$top=5 ' }, says: /the query options must be in the form/ }
+        ].forEach(function (wrong) {
+            test('listPath refuses ' + wrong.name + ', so the @a parameter is never moved or dropped', async function () {
+                const page = await tools.startedPage(pageCase);
+                const error = tools.thrownBy(function () { return page.SPDev.listPath(wrong.options); });
+                assert.strictEqual(error.kind, 'not-sent');
+                assert.match(error.message, wrong.says);
             });
         });
 

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/source.test.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-12
 Summary: Checks of the source of spdev.js, the shared SharePoint library, and of the text that
          the build joins from it. The source names no app, no tenant, and no site, writes
          nothing to the browser console, keeps nothing in the browser's storage, and sends

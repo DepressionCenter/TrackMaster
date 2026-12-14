@@ -31,7 +31,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
 const { test, describe } = require('node:test');
 const assert = require('node:assert');
-const { createStandIn, ORIGIN, SITE_PATH, SUBSITE_PATH, SITE_URL, SUBSITE_URL } = require('./sharepoint-stand-in');
+const { createStandIn, versionText, ORIGIN, SITE_PATH, SUBSITE_PATH, SITE_URL, SUBSITE_URL } = require('./sharepoint-stand-in');
 const tools = require('./check-tools');
 
 // ### Load Configuration ###
@@ -103,7 +103,7 @@ function assertNotSent(error) {
     assert.strictEqual(error.kind, 'not-sent');
     assert.strictEqual(error.status, 0);
     assert.match(error.message, /^The request was not sent, because /);
-    assert.match(error.message, /Report this to the person who looks after the app\.$/);
+    assert.match(error.message, /Contact your administrator\.$/);
 }
 
 // Checks that no part of the made-up account is in a text.
@@ -255,7 +255,7 @@ tools.PAGES.forEach(function (pageCase) {
             const members = membersOf(page);
             const read = await page.SPDev.send({ path: members.row(1, '$select=Id,Title,Status') });
             assert.strictEqual(read.status, 200);
-            assert.strictEqual(read.version, '"1"');
+            assert.strictEqual(read.version, versionText(1, 1));
             assert.deepStrictEqual(tools.plain(read.data), { Id: 1, Title: 'Pat Example', Status: 'New' });
 
             const call = page.standIn.fetchCalls[page.standIn.fetchCalls.length - 1];
@@ -301,7 +301,7 @@ tools.PAGES.forEach(function (pageCase) {
             const members = membersOf(page);
             const added = await page.SPDev.send({ method: 'POST', path: members.items, body: { Title: 'Sam Sample' } });
             assert.strictEqual(added.status, 201);
-            assert.strictEqual(added.version, '"1"');
+            assert.strictEqual(added.version, versionText(2, 1));
             assert.strictEqual(added.data.Id, 2);
 
             const call = page.standIn.fetchCalls[page.standIn.fetchCalls.length - 1];
@@ -772,10 +772,10 @@ tools.PAGES.forEach(function (pageCase) {
             const merged = await page.SPDev.send({ method: 'MERGE', path: members.row(1), version: read.version, body: { Status: 'Done' } });
             assert.strictEqual(merged.status, 204);
             assert.strictEqual(merged.data, null);
-            assert.strictEqual(merged.version, '"2"');
+            assert.strictEqual(merged.version, versionText(1, 2));
             assert.strictEqual(lastCall().method, 'POST');
             assert.strictEqual(lastCall().headers['X-HTTP-Method'], 'MERGE');
-            assert.strictEqual(lastCall().headers['If-Match'], '"1"');
+            assert.strictEqual(lastCall().headers['If-Match'], versionText(1, 1));
             assert.match(lastCall().headers['X-RequestDigest'], /^0x/);
             // MERGE changes only the columns in the body.
             assert.deepStrictEqual(members.list.rows[0].values, { Title: 'Pat Example', Status: 'Done' });
@@ -783,14 +783,14 @@ tools.PAGES.forEach(function (pageCase) {
             const replaced = await page.SPDev.send({ method: 'PUT', path: members.row(1), version: merged.version, body: { Status: 'Closed' } });
             assert.strictEqual(lastCall().method, 'POST');
             assert.strictEqual(lastCall().headers['X-HTTP-Method'], 'PUT');
-            assert.strictEqual(lastCall().headers['If-Match'], '"2"');
-            assert.strictEqual(replaced.version, '"3"');
+            assert.strictEqual(lastCall().headers['If-Match'], versionText(1, 2));
+            assert.strictEqual(replaced.version, versionText(1, 3));
 
             const deleted = await page.SPDev.send({ method: 'DELETE', path: members.row(1), version: replaced.version });
             assert.strictEqual(deleted.data, null);
             assert.strictEqual(lastCall().method, 'POST');
             assert.strictEqual(lastCall().headers['X-HTTP-Method'], 'DELETE');
-            assert.strictEqual(lastCall().headers['If-Match'], '"3"');
+            assert.strictEqual(lastCall().headers['If-Match'], versionText(1, 3));
             assert.strictEqual(members.list.rows.length, 0);
         });
 
@@ -801,7 +801,7 @@ tools.PAGES.forEach(function (pageCase) {
             test('a DELETE removes the row and gives no data, ' + (deleteRecycles ? 'when the row goes to' : 'when nothing goes to') + ' the recycle bin', async function () {
                 const page = await tools.startedPage(pageCase, { standIn: createStandIn({ deleteRecycles: deleteRecycles }) });
                 const members = membersOf(page);
-                const deleted = await page.SPDev.send({ method: 'DELETE', path: members.row(1), version: '"1"' });
+                const deleted = await page.SPDev.send({ method: 'DELETE', path: members.row(1), version: versionText(1, 1) });
                 assert.strictEqual(deleted.status, 200);
                 assert.strictEqual(deleted.data, null);
                 assert.strictEqual(members.list.rows.length, 0);
@@ -815,7 +815,7 @@ tools.PAGES.forEach(function (pageCase) {
             const page = await tools.startedPage(pageCase, { standIn: createStandIn({ saveGivesVersion: false }) });
             const members = membersOf(page);
             const read = await page.SPDev.send({ path: members.row(1, '$select=Id') });
-            assert.strictEqual(read.version, '"1"');
+            assert.strictEqual(read.version, versionText(1, 1));
             const merged = await page.SPDev.send({ method: 'MERGE', path: members.row(1), version: read.version, body: { Status: 'Done' } });
             assert.strictEqual(merged.status, 204);
             // The version that was sent in If-Match is not the version of the saved row.
@@ -832,7 +832,7 @@ tools.PAGES.forEach(function (pageCase) {
             const rowBefore = tools.plain(members.list.rows[0]);
             const saves = [
                 { method: 'POST', path: members.items, body: { Title: 'Sam Sample' } },
-                { method: 'MERGE', path: members.row(1), version: '"1"', body: { Status: 'Done' } },
+                { method: 'MERGE', path: members.row(1), version: versionText(1, 1), body: { Status: 'Done' } },
                 { method: 'PUT', path: members.row(1), overwrite: true, body: { Status: 'Done' } }
             ];
             for (const save of saves) {
@@ -841,7 +841,7 @@ tools.PAGES.forEach(function (pageCase) {
                 assert.strictEqual(error.kind, 'failed');
                 assert.strictEqual(error.status, 400);
                 assert.strictEqual(error.message, 'SharePoint could not do what was asked (HTTP 400). ' +
-                    'Try again. If it happens again, tell the person who looks after the app.');
+                    'Try again. If this message shows again, contact your administrator.');
                 // The save was sent one time.
                 assert.strictEqual(page.standIn.fetchCalls.length, sentBefore + 1);
             }
@@ -869,7 +869,7 @@ tools.PAGES.forEach(function (pageCase) {
                     { version: '*', overwrite: true },
                     { version: '' },
                     { version: 1 },
-                    { version: '"1"\nX-Other: 1' },
+                    { version: versionText(1, 1) + '\nX-Other: 1' },
                     { overwrite: 'yes' },
                     { overwrite: false },
                     { version: null }
@@ -934,10 +934,10 @@ tools.PAGES.forEach(function (pageCase) {
             await page.SPDev.send({ method: 'POST', path: members.items, overwrite: true, body: { Title: 'Lee Example' } });
             assert.strictEqual(lastCall().headers['If-Match'], undefined);
 
-            const recycled = await page.SPDev.send({ method: 'POST', path: recyclePath, version: '"1"' });
+            const recycled = await page.SPDev.send({ method: 'POST', path: recyclePath, version: versionText(1, 1) });
             assert.strictEqual(recycled.status, 200);
             assert.strictEqual(lastCall().method, 'POST');
-            assert.strictEqual(lastCall().headers['If-Match'], '"1"');
+            assert.strictEqual(lastCall().headers['If-Match'], versionText(1, 1));
             assert.strictEqual(lastCall().headers['X-HTTP-Method'], undefined);
             assert.match(lastCall().headers['X-RequestDigest'], /^0x/);
             assert.deepStrictEqual(page.standIn.recycleBin, [{ list: '/Lists/Members', Id: 1, Title: 'Pat Example' }]);
@@ -950,7 +950,7 @@ tools.PAGES.forEach(function (pageCase) {
             const members = membersOf(page);
             members.list.rows[0].version = 2;
             const recyclePath = page.SPDev.listPath({ list: '/Lists/Members', rest: '/items(1)/recycle()' });
-            const error = await tools.failureOf(page.SPDev.send({ method: 'POST', path: recyclePath, version: '"1"' }));
+            const error = await tools.failureOf(page.SPDev.send({ method: 'POST', path: recyclePath, version: versionText(1, 1) }));
             assert.strictEqual(error.kind, 'changed');
             assert.strictEqual(error.status, 412);
             assert.strictEqual(members.list.rows.length, 1);
@@ -968,7 +968,7 @@ tools.PAGES.forEach(function (pageCase) {
                 { version: '' },
                 { version: '   ' },
                 { version: 1 },
-                { version: '"1"\nX-Other: 1' },
+                { version: versionText(1, 1) + '\nX-Other: 1' },
                 // send gives a version of null for an answer with none. Passed on to a POST, it
                 // must not turn into a request with no version check.
                 { version: null },
@@ -987,7 +987,7 @@ tools.PAGES.forEach(function (pageCase) {
             const page = await tools.startedPage(pageCase);
             const members = membersOf(page);
             members.list.rows[0].version = 2;
-            const error = await tools.failureOf(page.SPDev.request({ method: 'DELETE', path: members.row(1), version: '"1"' }));
+            const error = await tools.failureOf(page.SPDev.request({ method: 'DELETE', path: members.row(1), version: versionText(1, 1) }));
             assert.strictEqual(error.kind, 'changed');
             assert.strictEqual(error.status, 412);
             assert.strictEqual(members.list.rows.length, 1);
@@ -1050,7 +1050,7 @@ tools.PAGES.forEach(function (pageCase) {
         });
 
         // The whole message for each status: what happened, the status, and what to do next.
-        const FAILED_NEXT_STEP = 'Try again. If it happens again, tell the person who looks after the app.';
+        const FAILED_NEXT_STEP = 'Try again. If this message shows again, contact your administrator.';
         [
             { status: 400, kind: 'failed', message: 'SharePoint could not do what was asked (HTTP 400). ' + FAILED_NEXT_STEP },
             { status: 401, kind: 'signed-out', message: 'SharePoint did not accept your sign-in (HTTP 401). ' +
@@ -1058,8 +1058,8 @@ tools.PAGES.forEach(function (pageCase) {
             { status: 403, kind: 'refused', message: 'SharePoint did not allow the request (HTTP 403). ' +
                 'You may not have permission for it. Ask a site owner to check.' },
             { status: 404, kind: 'not-found', message: 'SharePoint did not find what was asked for (HTTP 404). ' +
-                'It may have been moved or deleted. Reload this page, then try again. If it happens again, ' +
-                'tell the person who looks after the app.' },
+                'It may have been moved or deleted. Reload this page, then try again. If this message shows ' +
+                'again, contact your administrator.' },
             { status: 409, kind: 'failed', message: 'SharePoint could not do what was asked (HTTP 409). ' + FAILED_NEXT_STEP },
             { status: 412, kind: 'changed', message: 'Someone else changed this row first (HTTP 412). ' +
                 'Nothing was saved. Read the row again, then decide what to save.' },
@@ -1196,7 +1196,7 @@ tools.PAGES.forEach(function (pageCase) {
                 assert.strictEqual(error.kind, 'failed');
                 assert.strictEqual(error.status, 500);
                 assert.strictEqual(error.message, 'SharePoint could not do what was asked (HTTP 500). ' +
-                    'Try again. If it happens again, tell the person who looks after the app.');
+                    'Try again. If this message shows again, contact your administrator.');
                 assert.strictEqual(error.detail, '');
                 assert.strictEqual(error.code, '');
             }

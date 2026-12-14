@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/app/trackmaster.html.txt
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Code to paste into the Modern Script Editor web part on the trackmaster page.
 Notes: See README file for documentation and full license information.
 Website: https://github.com/DepressionCenter/TrackMaster

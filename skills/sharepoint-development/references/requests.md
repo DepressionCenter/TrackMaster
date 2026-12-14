@@ -93,7 +93,7 @@ function checkAddress(site, url) {
     if (/\s/.test(url) || allowed.protocol !== 'https:' ||
             allowed.origin !== window.location.origin || !inside) {
         throw new Error('The app did not send a request, because its address is not on this site. ' +
-            'Report this to the person who looks after the app.');
+            'Contact your administrator.');
     }
 }
 ```
@@ -347,7 +347,7 @@ async function findSite() {
     var collection = info && typeof info.SiteFullUrl === 'string' ? info.SiteFullUrl.replace(/\/+$/, '') : '';
     if (!site || !collection || new URL(site).origin !== origin) {
         throw new Error('SharePoint did not confirm the address of this site. ' +
-            'Reload the page. If it happens again, tell the person who looks after the app.');
+            'Reload the page. If this message shows again, contact your administrator.');
     }
     keepDigest(site, info);   // The same answer has a request digest
     return { site: site, siteCollection: collection };

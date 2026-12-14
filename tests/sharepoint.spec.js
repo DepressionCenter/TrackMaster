@@ -29,7 +29,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
 const { test, expect } = require('@playwright/test');
 const { openLocalSite, TENANT_ORIGIN, SITE_URL, PAGE_URL } = require('./local-site');
-const { createStandIn, MASKS } = require('../src/spdev/tests/sharepoint-stand-in.js');
+const { createStandIn, versionText, MASKS } = require('../src/spdev/tests/sharepoint-stand-in.js');
 const { PERSON_NAME, watchConsole, everyConsoleLine, appLines, appHasStarted, callApp } = require('./page-tools');
 
 // The signed-in person of a stand-in that a check did not change, and the address of their picture.
@@ -87,7 +87,7 @@ function shortWait(page) {
 // What a person reads when the app itself asked for something that cannot be done. The error's
 // own message has the reason, for the developer.
 const MISTAKE_MESSAGE = 'TrackMaster could not do this, because of a mistake in the app. ' +
-    'Tell the person who looks after TrackMaster.';
+    'Contact your administrator.';
 
 test.describe('The site and the signed-in person', function () {
     for (const kind of KINDS_OF_PAGE) {
@@ -277,7 +277,7 @@ test.describe('A request that fails', function () {
         const site = await callApp(page, 'core.site');
         expect(site.ok).toBe(false);
         expect(site.userMessage).toBe('TrackMaster has not found this site yet. Reload this page. ' +
-            'If this message shows again, tell the person who looks after TrackMaster.');
+            'If this message shows again, contact your administrator.');
         const request = await callApp(page, 'core.request', [{ path: '/_api/web' }]);
         expect([request.ok, request.kind, request.userMessage]).toEqual([false, 'not-sent', site.userMessage]);
         const rows = await callApp(page, 'data.rows', [LIST_NAME, { select: ['Id'] }]);
@@ -493,7 +493,7 @@ test.describe('TrackMaster.data', function () {
         }]);
         expect([result.ok, result.kind, result.status]).toEqual([false, 'failed', 400]);
         expect(result.userMessage).toBe('SharePoint could not do what was asked (HTTP 400). Try again. ' +
-            'If it happens again, tell the person who looks after the app.');
+            'If this message shows again, contact your administrator.');
         expect(requested).toHaveLength(1);
         // The browser writes each apostrophe of a query as %27. Everything else is as the app built it.
         expect(requested[0].replace(/%27/g, '\'')).toBe(SITE_URL + '/_api/web/GetList(@a)/items' +
@@ -519,18 +519,18 @@ test.describe('TrackMaster.data', function () {
         });
 
         const added = await callApp(page, 'data.add', [LIST_NAME, { Title: HARD_TITLE, Status: 'New' }]);
-        expect(added).toEqual({ ok: true, value: { row: { Id: 14, Title: HARD_TITLE, Status: 'New', Amount: null }, version: '"1"' } });
+        expect(added).toEqual({ ok: true, value: { row: { Id: 14, Title: HARD_TITLE, Status: 'New', Amount: null }, version: versionText(14, 1) } });
 
         const read = await callApp(page, 'data.row', [LIST_NAME, 14]);
         expect(read).toEqual(added);
         const some = await callApp(page, 'data.row', [LIST_NAME, '14', ['Id', 'Status']]);
-        expect(some).toEqual({ ok: true, value: { row: { Id: 14, Status: 'New' }, version: '"1"' } });
+        expect(some).toEqual({ ok: true, value: { row: { Id: 14, Status: 'New' }, version: versionText(14, 1) } });
 
         const saved = await callApp(page, 'data.save', [LIST_NAME, 14, { Status: 'Done', Amount: 12.5 }, read.value.version]);
-        expect(saved).toEqual({ ok: true, value: { version: '"2"' } });
+        expect(saved).toEqual({ ok: true, value: { version: versionText(14, 2) } });
         // Only the columns in the change changed.
         expect(made.list.rows[13].values).toEqual({ Title: HARD_TITLE, Status: 'Done', Amount: 12.5 });
-        expect((await callApp(page, 'data.row', [LIST_NAME, 14, ['Status']])).value).toEqual({ row: { Status: 'Done' }, version: '"2"' });
+        expect((await callApp(page, 'data.row', [LIST_NAME, 14, ['Status']])).value).toEqual({ row: { Status: 'Done' }, version: versionText(14, 2) });
 
         const recycled = await callApp(page, 'data.recycle', [LIST_NAME, 14, saved.value.version]);
         expect(recycled).toEqual({ ok: true, value: undefined });
@@ -552,10 +552,10 @@ test.describe('TrackMaster.data', function () {
         expect(changes[0].headers['content-type']).toBe('application/json;odata=nometadata');
         expect(JSON.parse(changes[0].body)).toEqual({ Title: HARD_TITLE, Status: 'New' });
         expect(changes[1].headers['content-type']).toBe('application/json;odata=nometadata');
-        expect([changes[1].headers['x-http-method'], changes[1].headers['if-match']]).toEqual(['MERGE', '"1"']);
+        expect([changes[1].headers['x-http-method'], changes[1].headers['if-match']]).toEqual(['MERGE', versionText(14, 1)]);
         expect(JSON.parse(changes[1].body)).toEqual({ Status: 'Done', Amount: 12.5 });
         expect(changes[2].url).toContain('/items(14)/recycle()?@a=');
-        expect([changes[2].headers['x-http-method'], changes[2].headers['if-match']]).toEqual([undefined, '"2"']);
+        expect([changes[2].headers['x-http-method'], changes[2].headers['if-match']]).toEqual([undefined, versionText(14, 2)]);
         expect(changes[2].body).toBeNull();
     });
 
@@ -600,18 +600,32 @@ test.describe('TrackMaster.data', function () {
         expect(made.standIn.recycleBin).toEqual([{ list: LIST_ADDRESS, Id: 3, Title: 'Saved by another person' }]);
     });
 
-    test('recycle counts two forms of the same version as the same, and another number as a change', async function ({ page }) {
+    test('recycle counts two forms of the same version as the same, and another number or another row\'s version as a change', async function ({ page }) {
+        const lines = everyConsoleLine(page);
         const made = standInWithList();
         await openLocalSite(page, { standIn: made.standIn });
         await appHasStarted(page);
-        // The stand-in writes the version of row 5 as "1". The same number in another form is
-        // the same version, so the row moves to the recycle bin.
-        expect(await callApp(page, 'data.recycle', [LIST_NAME, 5, 'W/"1"'])).toEqual({ ok: true, value: undefined });
+        // The version of row 5 with W/ in front is the same version, so the row moves to the
+        // recycle bin.
+        expect(await callApp(page, 'data.recycle', [LIST_NAME, 5, 'W/' + versionText(5, 1)])).toEqual({ ok: true, value: undefined });
         expect(made.standIn.recycleBin).toEqual([{ list: LIST_ADDRESS, Id: 5, Title: 'Example row 5' }]);
         // Another number is another version, so nothing moves.
-        const refused = await callApp(page, 'data.recycle', [LIST_NAME, 6, '"2"']);
+        const refused = await callApp(page, 'data.recycle', [LIST_NAME, 6, versionText(6, 2)]);
         expect([refused.ok, refused.kind, refused.status]).toEqual([false, 'changed', 0]);
         expect(made.list.rows).toHaveLength(12);
+        // The version of another row, with the same number and another ID, is not the version
+        // of this row. The app reads the row once, sees the difference, and moves nothing.
+        const beforeOtherRow = made.standIn.requests.length;
+        const otherRow = await callApp(page, 'data.recycle', [LIST_NAME, 8, versionText(9, 1)]);
+        expect([otherRow.ok, otherRow.name, otherRow.kind, otherRow.status]).toEqual([false, 'TrackMasterError', 'changed', 0]);
+        expect(otherRow.userMessage).toBe('Someone else changed this row after you opened it. Nothing was removed. ' +
+            'Open the row again, then decide whether to remove it.');
+        expect(made.standIn.requests.slice(beforeOtherRow)).toEqual([{ method: 'GET', path: ROWS_PATH + '(8)' }]);
+        expect(made.list.rows).toHaveLength(12);
+        expect(made.standIn.recycleBin).toEqual([{ list: LIST_ADDRESS, Id: 5, Title: 'Example row 5' }]);
+        // The app's own check writes no line to the console.
+        expect(appLines(lines)).toEqual([]);
+        expectNothingPersonal(lines);
     });
 
     test('save gives no version, and reads nothing more, when the answer to the change has none', async function ({ page }) {
@@ -623,13 +637,13 @@ test.describe('TrackMaster.data', function () {
 
         // A second request for the version could give the version of another person's later
         // save, so the app sends none. The screen reads the row before its next change.
-        const saved = await callApp(page, 'data.save', [LIST_NAME, 2, { Status: 'New' }, '"1"']);
+        const saved = await callApp(page, 'data.save', [LIST_NAME, 2, { Status: 'New' }, versionText(2, 1)]);
         expect(saved).toEqual({ ok: true, value: { version: null } });
         expect(made.list.rows[1].values.Status).toBe('New');
         expect(made.standIn.requests.slice(before)).toEqual([{ method: 'MERGE', path: ROWS_PATH + '(2)' }]);
         // A read of the row gives the version that the next change needs.
         const read = await callApp(page, 'data.row', [LIST_NAME, 2, ['Id', 'Status']]);
-        expect(read.value.version).toBe('"2"');
+        expect(read.value.version).toBe(versionText(2, 2));
         const again = await callApp(page, 'data.save', [LIST_NAME, 2, { Status: 'Done' }, read.value.version]);
         expect(again).toEqual({ ok: true, value: { version: null } });
         expect(made.list.rows[1].values.Status).toBe('Done');
@@ -641,7 +655,7 @@ test.describe('TrackMaster.data', function () {
         await openLocalSite(page, { standIn: made.standIn });
         await appHasStarted(page);
         const before = made.standIn.requests.length;
-        const saved = await callApp(page, 'data.save', [LIST_NAME, 1, {}, '"1"']);
+        const saved = await callApp(page, 'data.save', [LIST_NAME, 1, {}, versionText(1, 1)]);
         expect([saved.ok, saved.kind, saved.userMessage]).toEqual([false, 'not-sent', MISTAKE_MESSAGE]);
         expect(saved.message).toBe('TrackMaster did not send a request, because a change needs at least one column to change.');
         expect(made.standIn.requests.length).toBe(before);
@@ -693,8 +707,8 @@ test.describe('TrackMaster.data', function () {
                 ['data.rows', [name, { select: ['Id'] }]],
                 ['data.row', [name, 1]],
                 ['data.add', [name, { Title: 'New' }]],
-                ['data.save', [name, 1, { Title: 'New' }, '"1"']],
-                ['data.recycle', [name, 1, '"1"']]
+                ['data.save', [name, 1, { Title: 'New' }, versionText(1, 1)]],
+                ['data.recycle', [name, 1, versionText(1, 1)]]
             ];
             for (const call of calls) {
                 const result = await callApp(page, call[0], call[1]);
@@ -754,7 +768,7 @@ test.describe('TrackMaster.data', function () {
             expect([result.ok, result.kind]).toEqual([false, 'not-sent']);
         }
         for (const id of [0, -1, 1.5, '1)', '1)/recycle', null, undefined, {}]) {
-            for (const call of [['data.row', [LIST_NAME, id]], ['data.save', [LIST_NAME, id, { Title: 'x' }, '"1"']], ['data.recycle', [LIST_NAME, id, '"1"']]]) {
+            for (const call of [['data.row', [LIST_NAME, id]], ['data.save', [LIST_NAME, id, { Title: 'x' }, versionText(1, 1)]], ['data.recycle', [LIST_NAME, id, versionText(1, 1)]]]) {
                 const result = await callApp(page, call[0], call[1]);
                 expect([result.ok, result.kind], call[0] + ' with the ID ' + String(id)).toEqual([false, 'not-sent']);
                 expect(typeof result.userMessage).toBe('string');
@@ -765,7 +779,7 @@ test.describe('TrackMaster.data', function () {
         for (const value of values) {
             const added = await callApp(page, 'data.add', [LIST_NAME, value]);
             expect([added.ok, added.kind], 'add with the values ' + JSON.stringify(value)).toEqual([false, 'not-sent']);
-            const saved = await callApp(page, 'data.save', [LIST_NAME, 1, value, '"1"']);
+            const saved = await callApp(page, 'data.save', [LIST_NAME, 1, value, versionText(1, 1)]);
             expect([saved.ok, saved.kind], 'save with the values ' + JSON.stringify(value)).toEqual([false, 'not-sent']);
         }
         expect(made.standIn.requests.length).toBe(before);

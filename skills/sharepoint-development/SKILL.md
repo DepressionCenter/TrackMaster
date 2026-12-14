@@ -419,13 +419,13 @@ the meaning of an address.
   `Content-Type: application/json;odata=nometadata`. The shared library sends this
   form.
 - **Constraint (Microsoft Learn). Observation (2026-12, one test site).** A delete
-  through REST or the client object model removes an item for good, and nothing
-  of it is in the site's recycle bin. A recycle puts the item in the recycle bin.
+  through REST or the client object model removes a row for good, and nothing
+  of it is in the site's recycle bin. A recycle puts the row in the recycle bin.
   A POST with `X-HTTP-Method: DELETE` removes a row this way. Two other pages of
-  Microsoft Learn say a DELETE moves a list item to the recycle bin.
+  Microsoft Learn say a DELETE moves a row to the recycle bin.
 - **Observation (2026-12, one test site).**
   `POST <list path>/items(<id>)/recycle()` moves a row to the recycle bin, and the
-  answer has the ID of the item in the recycle bin, as `ListItem.Recycle`
+  answer has the ID of the row in the recycle bin, as `ListItem.Recycle`
   documents. It ignores `If-Match`: it moved a row that another save had changed.
 - **Default.** To move a row to the recycle bin, where a site owner can restore
   it, read the row's version first. When it differs from the version the person
@@ -496,15 +496,15 @@ rule that matters most there, and the functions the page has.
 | Queries that `$filter` cannot do | [CAML queries](references/caml-queries.md) | A CAML query never pages for you. Page by ID. | `camlQuery`, `camlJoin`, `xmlText` |
 | Files, folders, libraries, and OneDrive | [Files and folders](references/files-and-folders.md) | Never replace a file by default, and send no JSON content type with a file. | `downloadFile`, `uploadFile`, `badNameCharacter`, `looksLikeZip`, `shareId` |
 | Term sets and term values on a row | [Term store](references/term-store.md) | Read through `/_api/v2.1/`. A change may need CSOM instead. | None |
-| The look of an app on an internal site, if you want one (optional) | [U-M Automators Anonymous UI patterns](references/internal-site-patterns.md) | Draw inside one element, and start every CSS rule with its ID. | `addStyles`, `el`, `button`, `httpsAddress`, `newTabLink`, `toggle`, `countText`, `topOfPage`, `tabStops`, `openDialog`, `failedBox` |
-| The look of a public website, if you want one (optional) | [Depression Center external website UI patterns](references/external-site-patterns.md) | Keep the university's colors at a contrast that passes WCAG 2.2 AA. | `linkAddress`, `makeElement`, `buildCard`, `countText`, `connectSearch`, `connectPanel`, `startDirectory` |
+| The look of an app on an internal site (optional) | [U-M Automators Anonymous UI patterns](references/internal-site-patterns.md) | Draw inside one element, and start every CSS rule with its ID. | `addStyles`, `el`, `button`, `httpsAddress`, `newTabLink`, `toggle`, `countText`, `topOfPage`, `tabStops`, `openDialog`, `failedBox` |
+| The look of a public website (optional) | [Depression Center external website UI patterns](references/external-site-patterns.md) | Keep the university's colors at a contrast that passes WCAG 2.2 AA. | `linkAddress`, `makeElement`, `buildCard`, `countText`, `connectSearch`, `connectPanel`, `startDirectory` |
 
 A stand-in for SharePoint that is written from these rules cannot show that a
 rule is wrong. Only a real site can. In this repository, the shared library
 `spdev.js` has the functions for the site address, requests, the signed-in person,
 and permissions, with its own checks and stand-in in `src/spdev/tests/`. Its
 script `try-on-a-site.js` checks statements about requests on a test site, and
-prints statuses and counts only.
+prints statuses, counts, and yes or no answers only.
 
 ### Microsoft Graph from a page
 

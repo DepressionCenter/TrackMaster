@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/app/trackmaster.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The entry point of the TrackMaster app. The Modern Script Editor web part loads this one file.
          It finds its own folder in the site's Site Assets library, adds the style sheet, loads Preact
          and spdev.js, the shared SharePoint library, and then starts the app. It loads each other
@@ -314,7 +314,7 @@ function loadFile(fileName) {
     if (!Object.prototype.hasOwnProperty.call(TM_FILES, name)) {
         return Promise.reject(startupError('TrackMaster.loadFile was asked for a file that is not in its table of files',
             'TrackMaster does not have the file this screen asked for. Reload this page. ' +
-            'If this message shows again, tell the person who looks after TrackMaster.'));
+            'If this message shows again, contact your administrator.'));
     }
     if (fileLoads[name]) { return fileLoads[name]; }
 
@@ -432,7 +432,7 @@ function startInMount(mount) {
         if (!isCurrentMount(mount)) { return; }
         showStartupError(mount, (error && error.userMessage) ||
             'TrackMaster could not start. Reload this page. If this message shows again, ' +
-            'tell the person who looks after TrackMaster, and mention the errors in the browser console.');
+            'contact your administrator, and mention the errors in the browser console.');
     });
 }
 

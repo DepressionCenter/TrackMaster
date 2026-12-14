@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/load-library.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-12
 Summary: Joins the parts of spdev.js the way the build does, and runs the library in Node.js on
          a made-up page, so that its checks need no browser, no build, and no package.
 Notes: See README file for documentation and full license information.
