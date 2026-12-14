@@ -3,7 +3,7 @@
 # build.sh
 # Author(s): Gabriel Mongefranco.
 # Created: 2026-12-11
-# Last Modified: 2026-12-11
+# Last Modified: 2026-12-14
 # Summary: Builds the files that a site owner copies to SharePoint. Reads src/ and writes dist/.
 #          Needs only bash and standard tools (awk, tr, cut, cat, and sha256sum or shasum), so it runs on
 #          Linux, macOS, and Git Bash on Windows. build.ps1 does the same work in PowerShell, and
@@ -238,6 +238,9 @@ read_build_list "$SPDEV_BUILD_LIST_FILE" 'src/spdev/build-files.txt' "$SPDEV_DIR
 spdev_part_files=("${listed_files[@]}")
 
 # Only files listed in sha256sums.txt are copied, so an unexpected or changed library never reaches the output.
+# A byte order mark would become part of the first checksum, and the message would then name a library
+# file that has not changed.
+check_no_byte_order_mark "$CHECKSUM_FILE" 'src/lib/sha256sums.txt'
 library_files=()
 expected_hashes=()
 while read -r expected_hash library_name; do

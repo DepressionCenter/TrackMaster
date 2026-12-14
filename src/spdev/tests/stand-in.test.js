@@ -343,8 +343,8 @@ describe('The stand-in\'s answers in the verbose shape', function () {
         assert.deepStrictEqual(dataOf(get(standIn, listUrl('/Lists/Members', '/items', '$select=Id&$top=5'))).value, [{ Id: 1 }, { Id: 2 }]);
     });
 
-    test('an answer asked for as odata=minimalmetadata has the version of each row as odata.etag', function () {
-        const standIn = createStandIn();
+    test('an answer asked for as odata=minimalmetadata has the version of each row as odata.etag when a check asks for the same text', function () {
+        const standIn = createStandIn({ minimalVersionMatchesHeader: true });
         const list = listWithRows(standIn, 2);
         list.rows[1].version = 4;
         const minimal = { method: 'GET', headers: { Accept: 'application/json;odata=minimalmetadata' } };
@@ -355,8 +355,8 @@ describe('The stand-in\'s answers in the verbose shape', function () {
         assert.strictEqual(row.headers.ETag, '"4"');
     });
 
-    test('odata.etag is in another form than the ETag header when a check asks for that', function () {
-        const standIn = createStandIn({ minimalVersionMatchesHeader: false });
+    test('odata.etag is in another form than the ETag header, as on a test site', function () {
+        const standIn = createStandIn();
         listWithRows(standIn, 1);
         const minimal = { method: 'GET', headers: { Accept: 'application/json;odata=minimalmetadata' } };
         const rows = dataOf(standIn.answer(Object.assign({ url: listUrl('/Lists/Members', '/items', '$select=Id&$top=5') }, minimal)));
@@ -909,8 +909,8 @@ describe('Changes in the stand-in', function () {
         assert.strictEqual(get(standIn, listUrl('/Lists/Members', '/items(1)')).status, 404);
     });
 
-    test('a POST to recycle() with an old row version is HTTP 412, and the row stays', function () {
-        const standIn = createStandIn();
+    test('a POST to recycle() with an old row version is HTTP 412 when a check asks for that, and the row stays', function () {
+        const standIn = createStandIn({ recycleChecksVersion: true });
         const list = listWithRows(standIn, 1);
         list.rows[0].version = 2;
         const answer = change(standIn, 'POST', listUrl('/Lists/Members', '/items(1)/recycle()'), undefined, { 'If-Match': '"1"' });
@@ -919,8 +919,8 @@ describe('Changes in the stand-in', function () {
         assert.deepStrictEqual(standIn.recycleBin, []);
     });
 
-    test('a POST to recycle() ignores an old row version when a check asks for that', function () {
-        const standIn = createStandIn({ recycleChecksVersion: false });
+    test('a POST to recycle() ignores an old row version, as a test site did', function () {
+        const standIn = createStandIn();
         const list = listWithRows(standIn, 1);
         list.rows[0].version = 2;
         const answer = change(standIn, 'POST', listUrl('/Lists/Members', '/items(1)/recycle()'), undefined, { 'If-Match': '"1"' });

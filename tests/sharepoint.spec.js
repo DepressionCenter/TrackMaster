@@ -580,17 +580,38 @@ test.describe('TrackMaster.data', function () {
         // The change was sent once, and not again.
         expect(made.standIn.requests.length).toBe(before + 1);
 
-        // The stand-in refuses recycle() with an old version, which is the answer that protects
-        // the other person's change. Whether SharePoint refuses it has not been seen on a real site.
+        // recycle() ignores the version it is sent, as on a test site, so the app compares the
+        // row's version first. It reads the row, sees another version, and moves nothing.
+        const beforeRecycle = made.standIn.requests.length;
         const recycled = await callApp(page, 'data.recycle', [LIST_NAME, 3, read.version]);
-        expect([recycled.ok, recycled.kind, recycled.status]).toEqual([false, 'changed', 412]);
+        expect([recycled.ok, recycled.name, recycled.kind, recycled.status]).toEqual([false, 'TrackMasterError', 'changed', 0]);
+        expect(recycled.userMessage).toBe('Someone else changed this row after you opened it. Nothing was removed. ' +
+            'Open the row again, then decide whether to remove it.');
+        expect(made.standIn.requests.slice(beforeRecycle)).toEqual([{ method: 'GET', path: ROWS_PATH + '(3)' }]);
         expect(made.list.rows).toHaveLength(13);
         expect(made.standIn.recycleBin).toEqual([]);
-        expect(appLines(lines)).toEqual([
-            'TrackMaster: a request to SharePoint failed (changed, HTTP 412).',
-            'TrackMaster: a request to SharePoint failed (changed, HTTP 412).'
-        ]);
+        // The app's own check writes no line to the console. The refused save wrote one.
+        expect(appLines(lines)).toEqual(['TrackMaster: a request to SharePoint failed (changed, HTTP 412).']);
         expectNothingPersonal(lines);
+
+        // With the version that the row has now, the row moves to the recycle bin.
+        const current = (await callApp(page, 'data.row', [LIST_NAME, 3, ['Id']])).value;
+        expect(await callApp(page, 'data.recycle', [LIST_NAME, 3, current.version])).toEqual({ ok: true, value: undefined });
+        expect(made.standIn.recycleBin).toEqual([{ list: LIST_ADDRESS, Id: 3, Title: 'Saved by another person' }]);
+    });
+
+    test('recycle counts two forms of the same version as the same, and another number as a change', async function ({ page }) {
+        const made = standInWithList();
+        await openLocalSite(page, { standIn: made.standIn });
+        await appHasStarted(page);
+        // The stand-in writes the version of row 5 as "1". The same number in another form is
+        // the same version, so the row moves to the recycle bin.
+        expect(await callApp(page, 'data.recycle', [LIST_NAME, 5, 'W/"1"'])).toEqual({ ok: true, value: undefined });
+        expect(made.standIn.recycleBin).toEqual([{ list: LIST_ADDRESS, Id: 5, Title: 'Example row 5' }]);
+        // Another number is another version, so nothing moves.
+        const refused = await callApp(page, 'data.recycle', [LIST_NAME, 6, '"2"']);
+        expect([refused.ok, refused.kind, refused.status]).toEqual([false, 'changed', 0]);
+        expect(made.list.rows).toHaveLength(12);
     });
 
     test('save gives no version, and reads nothing more, when the answer to the change has none', async function ({ page }) {

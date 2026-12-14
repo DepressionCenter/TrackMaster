@@ -189,7 +189,8 @@ async function sendTo(site, url, options) {
             throw new Error('A change needs the version that was read, or overwrite: true.');
         }
     } else if (method === 'POST' && opts.version) {
-        // A POST that changes one row, such as .../items(5)/recycle(), sends its version too.
+        // A POST that changes one row sends its version too. recycle() ignores it, so compare
+        // the version first, as the main page says.
         headers['If-Match'] = opts.version;
     }
     if (opts.body !== undefined) {

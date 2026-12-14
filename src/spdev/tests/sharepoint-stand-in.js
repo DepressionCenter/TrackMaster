@@ -89,9 +89,12 @@ function maskOf(kinds) {
     return { High: String(high), Low: String(low) };
 }
 
-// Masks for three kinds of person. Full Control is the one mask that Microsoft documents as a whole.
+// Masks for four kinds of person. Full Control is the one mask that Microsoft documents as a whole.
 const MASKS = {
     fullControl: { High: '2147483647', Low: '4294967295' },
+    // Full Control on a site that does not allow custom scripts, where SharePoint takes
+    // AddAndCustomizePages away from everyone, as on a test site.
+    fullControlWithoutScripts: { High: '2147483647', Low: '4294705151' },
     member: maskOf(['ViewListItems', 'AddListItems', 'EditListItems', 'DeleteListItems', 'OpenItems', 'ViewVersions',
         'ViewFormPages', 'Open', 'ViewPages', 'BrowseUserInfo', 'UseClientIntegration', 'UseRemoteAPIs', 'CreateAlerts']),
     visitor: maskOf(['ViewListItems', 'OpenItems', 'ViewVersions', 'ViewFormPages', 'Open', 'ViewPages',
@@ -167,29 +170,28 @@ function filterValue(written) {
  *     with HTTP 403, as a site does when only its owners may see who is in the group.
  * @param {number} [options.digestSeconds] How long a request digest is good for. The default is 1800.
  * @param {boolean} [options.filterIgnoresCase] False to make a filter and $orderby compare
- *     letter case. Whether SharePoint ignores letter case there has not been seen on a real site.
+ *     letter case. By default they ignore it, as a filter did on a test site.
  * @param {boolean} [options.saveGivesVersion] False to leave the ETag header out of the answer
- *     to a change. Whether SharePoint sends it has not been seen on a real site.
+ *     to a change. By default the answer has it, as on a test site.
  * @param {boolean} [options.saveNeedsType] True to refuse, with HTTP 400, a save whose body
- *     names no type. Whether SharePoint accepts such a save has not been seen on a real site.
+ *     names no type. By default such a save is accepted, as on a test site.
  * @param {boolean} [options.deleteRecycles] True to put a row that a DELETE removes in the
  *     recycle bin, as one page of Microsoft Learn says. By default a DELETE removes the row for
  *     good, as Microsoft Learn's page on data deletion says and as a test site did.
- * @param {boolean} [options.recycleChecksVersion] False to make a POST to recycle() of one row
- *     ignore If-Match. Whether SharePoint checks it there has not been seen on a real site.
- * @param {boolean} [options.minimalVersionMatchesHeader] False to give odata.etag, in an answer
- *     asked for as odata=minimalmetadata, in another form than the ETag header of a read of the
- *     row. Whether SharePoint gives the same text has not been seen on a real site.
+ * @param {boolean} [options.recycleChecksVersion] True to make a POST to recycle() of one row
+ *     refuse an old version in If-Match with HTTP 412. By default it ignores If-Match, as a
+ *     test site did.
+ * @param {boolean} [options.minimalVersionMatchesHeader] True to give odata.etag, in an answer
+ *     asked for as odata=minimalmetadata, as the same text as the ETag header of a read of the
+ *     row. By default it is another text, as on a test site.
  * @param {boolean} [options.folderAnswersForSite] False to answer HTTP 404 to a request that
  *     is sent from the address of a folder or library, and not from the address of a site.
- *     Whether SharePoint answers such a request for the nearest site has not been seen on a
- *     real site.
- * @param {boolean} [options.pictureFound] False to answer HTTP 404 from the picture page. What
- *     that page answers has not been seen on a real site.
+ *     By default the request is answered for the nearest site, as on a test site.
+ * @param {boolean} [options.pictureFound] False to answer HTTP 404 from the picture page. By
+ *     default it gives the picture, as on a test site.
  * @param {boolean} [options.filterAcceptsUnseenForms] False to refuse, with HTTP 400, three
  *     forms of a value in a filter: null, a date and time with a fraction of a second, and a
- *     number compared with a Yes/No value. Whether SharePoint accepts them has not been seen
- *     on a real site.
+ *     number compared with a Yes/No value. By default they are accepted, as on a test site.
  * @param {boolean} [options.neFindsEmpty] False to make ne in a filter leave out the rows
  *     whose value is empty. Whether SharePoint gives those rows has not been seen on a real site.
  * @returns {Object} The stand-in. See the end of this function for what it has.
@@ -229,8 +231,8 @@ function createStandIn(options) {
         saveGivesVersion: opts.saveGivesVersion !== false,
         saveNeedsType: opts.saveNeedsType === true,
         deleteRecycles: opts.deleteRecycles === true,
-        recycleChecksVersion: opts.recycleChecksVersion !== false,
-        minimalVersionMatchesHeader: opts.minimalVersionMatchesHeader !== false,
+        recycleChecksVersion: opts.recycleChecksVersion === true,
+        minimalVersionMatchesHeader: opts.minimalVersionMatchesHeader === true,
         folderAnswersForSite: opts.folderAnswersForSite !== false,
         pictureFound: opts.pictureFound !== false,
         filterAcceptsUnseenForms: opts.filterAcceptsUnseenForms !== false,
@@ -275,8 +277,8 @@ function createStandIn(options) {
 
     // Returns one object as the small shape has it. That shape has no version of a row in the
     // body. The shape of odata=minimalmetadata keeps it, as odata.etag, as a test site did for
-    // the rows of a list. Whether that text is the same as the ETag header of a read of the row
-    // has not been seen on a real site. The other answer gives it in another form.
+    // the rows of a list. By default that text differs from the ETag header of a read of the
+    // row, as on a test site. The other answer gives the same text.
     function smallOf(item, keepsVersion) {
         if (!item || typeof item !== 'object' || !Object.prototype.hasOwnProperty.call(item, ROW_VERSION)) { return item; }
         if (keepsVersion) {
@@ -376,8 +378,8 @@ function createStandIn(options) {
     // nearest site when that address is a folder or library inside a site.
     function siteFor(pathBeforeApi) {
         const site = nearestSite(pathBeforeApi);
-        // Whether SharePoint answers a request from the address of a folder has not been seen
-        // on a real site. The other answer is that the address is not found.
+        // SharePoint answered a request from the address of a library for the nearest site on a
+        // test site. The other answer is that the address is not found.
         if (site && !settings.folderAnswersForSite && pathBeforeApi.toLowerCase() !== site.path.toLowerCase()) { return null; }
         return site;
     }
@@ -444,8 +446,8 @@ function createStandIn(options) {
             rest = rest.slice(found[0].length);
             if (!hasColumn(list, found[1])) { return { refused: unknownColumn(found[1]) }; }
             const wanted = filterValue(found[3]);
-            // Whether SharePoint accepts null, or a fraction of a second, in a filter has not
-            // been seen on a real site. The other answer refuses the query.
+            // SharePoint accepted null, and a fraction of a second, in a filter on a test site.
+            // The other answer refuses the query.
             const isUnseenForm = wanted.kind === 'null' || (wanted.kind === 'time' && wanted.hasFraction);
             if (isUnseenForm && !settings.filterAcceptsUnseenForms) { return { refused: queryNotValid() }; }
             parts.push({ column: found[1], comparison: found[2].toLowerCase(), wanted: wanted });
@@ -481,8 +483,8 @@ function createStandIn(options) {
             return isNaN(actualTime) ? forOtherKind : holds(actualTime, part.comparison, wanted.value);
         }
         if (typeof actual === 'boolean') {
-            // Whether SharePoint accepts 0 and 1 for a Yes/No value has not been seen on a real
-            // site. The other answer refuses the query.
+            // SharePoint accepted 0 for a Yes/No value on a test site. The other answer refuses
+            // the query.
             return settings.filterAcceptsUnseenForms ? holds(actual ? 1 : 0, part.comparison, wanted.value) : null;
         }
         return typeof actual === 'number' ? holds(actual, part.comparison, wanted.value) : forOtherKind;
@@ -589,8 +591,8 @@ function createStandIn(options) {
             return { refused: errorAnswer(400, '-1, Microsoft.SharePoint.Client.InvalidClientQueryException',
                 'The property \'__metadata\' does not exist on type \'' + list.rowType + '\'.') };
         }
-        // A body with no type, in the small form. Whether SharePoint accepts it has not been
-        // seen on a real site. The other answer refuses the save.
+        // A body with no type, in the small form, which SharePoint accepted on a test site. The
+        // other answer refuses the save.
         if (!isVerbose && settings.saveNeedsType) {
             return { refused: errorAnswer(400, '-1, Microsoft.SharePoint.Client.InvalidClientQueryException',
                 'The body names no type for a row of the list.') };
@@ -620,8 +622,8 @@ function createStandIn(options) {
     }
 
     // Answers a POST to recycle() of one row: the row moves to the recycle bin, and the answer
-    // names the item that the recycle bin holds for it. Whether SharePoint checks If-Match here
-    // has not been seen on a real site. The other answer ignores it.
+    // names the item that the recycle bin holds for it. It ignores If-Match, as a test site did.
+    // The other answer refuses an old version.
     function recycleRow(list, index, method, request) {
         if (method !== 'POST') { return errorAnswer(405, '-1, System.NotSupportedException', 'The method is not allowed.'); }
         const row = list.rows[index];

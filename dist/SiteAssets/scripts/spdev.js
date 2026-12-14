@@ -560,8 +560,8 @@ async function sendTo(siteAddress, url, options) {
  * @param {string} [options.version] The row version that was read, for MERGE, PUT, and DELETE,
  *     and for a POST that changes one row, such as a POST to .../items(5)/recycle(). For MERGE,
  *     PUT, and DELETE, SharePoint refuses the change with HTTP 412 when someone else saved the
- *     row since then. For recycle(), the SharePoint development skill says whether it does. A
- *     POST with a version of null is not sent.
+ *     row since then. recycle() ignores the version, so a caller compares it first. A POST
+ *     with a version of null is not sent.
  * @param {boolean} [options.overwrite] True, with no version, to replace the row whatever its
  *     version is. Use it only when replacing the row is the purpose.
  * @param {string} [options.accept] Another Accept header, for the few calls that need one. It
@@ -1017,16 +1017,20 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 // ### Load Configuration ###
 
 // The permissions an app asks about. The numbers are Microsoft's PermissionKind. Permission n
-// is bit n - 1 of the mask. FullMask is a mask of its own, which only Full Control has.
+// is bit n - 1 of the mask. FullMask stands for Full Control as a whole.
 var PERMISSION_KINDS = {
     ViewListItems: 1, AddListItems: 2, EditListItems: 3, DeleteListItems: 4,
     OpenItems: 6, ViewVersions: 7, ManageLists: 12, ViewFormPages: 13, Open: 17, ViewPages: 18,
     AddAndCustomizePages: 19, ManagePermissions: 26, BrowseUserInfo: 28, ManageWeb: 31,
     UseClientIntegration: 37, UseRemoteAPIs: 38, CreateAlerts: 40, FullMask: 65
 };
-// The two halves of the mask that only Full Control has.
+// The two halves of Microsoft's FullMask, every permission.
 var FULL_MASK_HIGH = 0x7FFFFFFF;
 var FULL_MASK_LOW = 0xFFFFFFFF;
+// On a site that does not allow custom scripts, SharePoint takes AddAndCustomizePages
+// (permission 19, bit 18 of Low) away from everyone, owners and site admins too. Full Control
+// then lacks that one bit, so the test for FullMask allows it to be missing.
+var NO_SCRIPT_BIT = 1 << 18;
 // How many people of the site's owners group are read in one page.
 var OWNERS_PAGE_SIZE = 5000;
 
@@ -1070,7 +1074,9 @@ async function readPermissions(options) {
  * Tests one permission in a mask that read gave.
  * @param {{high: number, low: number}} mask The mask from read.
  * @param {(number|string)} kind The permission, as its PermissionKind number or as its name in
- *     SPDev.permissions.kinds, such as 'ManageLists'.
+ *     SPDev.permissions.kinds, such as 'ManageLists'. FullMask asks for Full Control: every
+ *     permission, except that AddAndCustomizePages may be missing, as it is for everyone on a
+ *     site that does not allow custom scripts.
  * @returns {boolean} True when the mask has the permission. False for a mask that cannot be
  *     read, which is the safe answer for a permission.
  * @throws {Error} Of the kind not-sent, when kind is not a name in the table or a whole number
@@ -1085,7 +1091,7 @@ function hasPermission(mask, kind) {
     var high = mask ? maskHalf(mask.high) : null;
     var low = mask ? maskHalf(mask.low) : null;
     if (high === null || low === null) { return false; }
-    if (number === PERMISSION_KINDS.FullMask) { return high === FULL_MASK_HIGH && low === FULL_MASK_LOW; }
+    if (number === PERMISSION_KINDS.FullMask) { return high === FULL_MASK_HIGH && ((low | NO_SCRIPT_BIT) >>> 0) === FULL_MASK_LOW; }
     var bit = number - 1;
     // 1 << 31 is a negative number, so the bits are read with >>> and never compared with > 0.
     if (bit < 32) { return ((low >>> bit) & 1) === 1; }
@@ -1095,9 +1101,8 @@ function hasPermission(mask, kind) {
 /**
  * Says whether the signed-in person is an owner of a site. It tries three checks in order and
  * stops at the first that says yes: the person is a site admin (once called an administrator
- * of the site collection), the person's permissions on the site are FullMask, or the person is
- * in the site's owners group. A site admin's permissions are not always FullMask, and the
- * SharePoint development skill says when the second check can say no for an owner.
+ * of the site collection), the person has Full Control on the site, as has(mask, 'FullMask')
+ * tests it, or the person is in the site's owners group.
  * Prefer a test of the one permission an action needs, with read and has.
  * @param {Object} [options]
  * @param {string} [options.site] Another site on the same host. The default is the site the page is on.

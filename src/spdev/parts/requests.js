@@ -504,8 +504,8 @@ async function sendTo(siteAddress, url, options) {
  * @param {string} [options.version] The row version that was read, for MERGE, PUT, and DELETE,
  *     and for a POST that changes one row, such as a POST to .../items(5)/recycle(). For MERGE,
  *     PUT, and DELETE, SharePoint refuses the change with HTTP 412 when someone else saved the
- *     row since then. For recycle(), the SharePoint development skill says whether it does. A
- *     POST with a version of null is not sent.
+ *     row since then. recycle() ignores the version, so a caller compares it first. A POST
+ *     with a version of null is not sent.
  * @param {boolean} [options.overwrite] True, with no version, to replace the row whatever its
  *     version is. Use it only when replacing the row is the purpose.
  * @param {string} [options.accept] Another Accept header, for the few calls that need one. It

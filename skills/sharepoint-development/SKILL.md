@@ -120,9 +120,10 @@ next to SharePoint's own scripts and every other web part on the page.
   library built as a plain script that only sets a global name does not need this.
 - **Observation (2026-12, one test site).** An entry point in the web
   part can add a `link` element for a style sheet and `script` elements for more
-  files in Site Assets, and they load, also with `?csp=enforce`. A file built as a
-  plain script, such as a library, sets its names on the page, and the page's
-  module loader does not stop it.
+  files in Site Assets, and they load, also with `?csp=enforce`, with no blocked
+  script in the browser console. A file built as a plain script, such as a
+  library, sets its names on the page, and the page's module loader does not stop
+  it.
 - **Observation (2026-12, one test site).** An app that marks its
   element when it starts, as above, starts once after the page is edited and
   saved.
@@ -209,7 +210,7 @@ knows about headers, the request digest, waiting, and errors.
   | A column with several values | `{ results: [1, 2] }` | `[1, 2]` |
   | The request digest | `data.d.GetContextWebInformation.FormDigestValue` | `data.FormDigestValue` |
   | An error message | `data.error.message.value` | `data['odata.error'].message.value` |
-  | The version of a row | `data.d.__metadata.etag` | Not in the body. With `odata=minimalmetadata`, it is `odata.etag`. See [Saving rows](#saving-rows). |
+  | The version of a row | `data.d.__metadata.etag` | Not in the body. With `odata=minimalmetadata`, each row has `odata.etag`, which is not the same text as the `ETag` header. See [Saving rows](#saving-rows). |
 
   Addresses that start with `/_api/v2.1/`, such as the term store, answer in a third
   shape: `value` for a collection, `@odata.nextLink` for the next page, and
@@ -396,18 +397,19 @@ the meaning of an address.
 
   `findList`, `send`, and `request` are in
   [Requests in code](references/requests.md).
-- **Observation (2026-12, one test site).** A row's version is not a
-  plain number such as `"3"`, and the `owshiddenversion` column is not the same
-  text. Keep the version as text, send it back as it came, and never build one.
+- **Observation (2026-12, one test site).** A row's version is an ID and a
+  number between double quotes, such as `"<ID>,3"`, and not a plain number such as
+  `"3"`. The `owshiddenversion` column is not the same text. Keep the version as
+  text, send it back as it came, and never build one.
 - **Observation (2026-12, one test site).** The answer to a new row
   (HTTP 201) and to a MERGE (HTTP 204) has the row's new version in its `ETag`
   header, and `send` returns it. When an answer has none, read the row again
   before the next save.
 - **Observation (2026-12, one test site).** A read of rows with
   `Accept: application/json;odata=minimalmetadata` has `odata.etag` on every row,
-  so one read gives the version of every row.
-- **Not tested.** Whether `odata.etag` is the same text as the `ETag` header of a
-  read of that row.
+  but it is not the same text as the `ETag` header of a read of that row. To save
+  a row, send the version from a read of that row.
+- **Not tested.** Whether a save accepts `odata.etag` in `If-Match`.
 - **Constraint (Microsoft Learn).** The documented body for a new row or a change
   names the row's type: `__metadata: { type: ... }`, sent with
   `Content-Type: application/json;odata=verbose`. Read the type from the list, with
@@ -421,13 +423,16 @@ the meaning of an address.
   of it is in the site's recycle bin. A recycle puts the item in the recycle bin.
   A POST with `X-HTTP-Method: DELETE` removes a row this way. Two other pages of
   Microsoft Learn say a DELETE moves a list item to the recycle bin.
-- **Default.** To move a row to the recycle bin, where a site owner
-  can restore it, send `POST <list path>/items(<id>)/recycle()` with the row
-  version in `If-Match`. The answer has the ID of the item in the recycle bin, as
-  `ListItem.Recycle` documents. Send a DELETE only when a row must be gone for
-  good.
-- **Not tested.** `recycle()` of a row on a real site, and whether it refuses an
-  old version in `If-Match` with HTTP 412.
+- **Observation (2026-12, one test site).**
+  `POST <list path>/items(<id>)/recycle()` moves a row to the recycle bin, and the
+  answer has the ID of the item in the recycle bin, as `ListItem.Recycle`
+  documents. It ignores `If-Match`: it moved a row that another save had changed.
+- **Default.** To move a row to the recycle bin, where a site owner can restore
+  it, read the row's version first. When it differs from the version the person
+  started from, refuse, say that someone else changed the row, and move nothing.
+  Otherwise send `recycle()`. A save in the moment between the read and the move
+  is not caught, and the row can still be restored. Send a DELETE only when a row
+  must be gone for good.
 - **Default.** Save a lookup or person column through `<Name>Id`.
   In a verbose body, several values are `{ results: [15, 902] }`.
 - **Default.** SharePoint saves one row at a time, so a save of several rows can

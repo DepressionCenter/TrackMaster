@@ -3,7 +3,7 @@ This file is part of TrackMaster
 build.ps1
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Builds the files that a site owner copies to SharePoint. Reads src/ and writes dist/.
          Runs with the Windows PowerShell 5.1 that comes with Windows, or with PowerShell 7 on
          any system. build.sh does the same work in bash, and both scripts must write identical
@@ -312,6 +312,9 @@ Assert-MarkerLines $spdevFrameLines 'src/spdev/spdev.js' @($SpdevTitleMarker, $S
 [string[]]$spdevPartFiles = Read-BuildList $SpdevBuildListFile 'src/spdev/build-files.txt' $SpdevDir 'src/spdev' $SpdevBuiltFile 'parts/requests.js'
 
 # Only files listed in sha256sums.txt are copied, so an unexpected or changed library never reaches the output.
+# A byte order mark would become part of the first checksum, and the message would then name a library
+# file that has not changed.
+Assert-NoByteOrderMark $ChecksumFile 'src/lib/sha256sums.txt'
 $libraryFiles = New-Object System.Collections.Generic.List[string]
 foreach ($checksumLine in (Read-TextLines $ChecksumFile)) {
     $trimmedChecksum = Get-TrimmedLine $checksumLine

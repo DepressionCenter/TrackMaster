@@ -185,6 +185,21 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return typeof version === 'string' && version !== '';
     }
 
+    // Returns the number at the end of a row version, such as 3 in "<ID>,3" or in "3", or null
+    // when it has none. SharePoint writes a version as an ID and a number. Comparing the numbers
+    // lets two forms of the same version, such as one with W/ in front, count as the same.
+    function versionNumber(version) {
+        var found = /([0-9]+)"?\s*$/.exec(String(version));
+        return found ? found[1] : null;
+    }
+
+    // True when two row versions are the same version: the same text, or the same number at the end.
+    function sameVersion(first, second) {
+        if (first === second) { return true; }
+        var firstNumber = versionNumber(first);
+        return firstNumber !== null && firstNumber === versionNumber(second);
+    }
+
     // Returns the version of a row after a save: the one in the answer to the save, or null
     // when the answer had none. The version is not read in a second request, because another
     // person can save between the two requests. The caller would then get that person's
@@ -315,23 +330,38 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     /**
      * Moves a row of a list to the site's recycle bin, where a site owner can restore it. It
-     * sends the version of the row that the person started from.
+     * first reads the row's version, and moves the row only when that version is the one the
+     * person started from.
      * @param {string} list The last part of the list's address, such as tmPeople.
      * @param {(number|string)} id The ID of the row.
      * @param {string} version The version of the row, as row gave it.
      * @returns {Promise<undefined>} Resolves when SharePoint has moved the row to the recycle bin.
      * @throws {Error} As rows does. With no version, the kind is not-sent and no request is
-     *     sent. Microsoft does not document whether recycle() refuses an old version with HTTP
-     *     412, which would be the kind changed. The SharePoint development skill says what a
-     *     test site did.
+     *     sent. When SharePoint answers the read of the row without its version, the kind is
+     *     not-data and nothing is moved. When someone else saved the row after the person read
+     *     it, the kind is changed, the status is 0, and nothing is moved. Read the row again, show the person what
+     *     changed, and let them decide. A save that lands between the read and the move is not
+     *     caught, and the row can then be restored from the recycle bin.
      */
     function recycle(list, id, version) {
         try {
-            // A DELETE request removed a row for good on a test site, with nothing in the recycle
-            // bin, so the row is sent to recycle(), which Microsoft documents as a move to the bin.
-            var path = core.listPath({ list: listAddress(list), rest: '/items(' + core.idOf(id) + ')/recycle()', query: '' });
-            return core.send({ path: path, method: 'POST', version: versionToSend(version) })
-                .then(function () { return undefined; });
+            var startedFrom = versionToSend(version);
+            // A delete removes a row for good, so the row goes to recycle(), which moves it to
+            // the recycle bin. recycle() ignores the version it is sent, so the version is
+            // compared here first.
+            var recyclePath = core.listPath({ list: listAddress(list), rest: '/items(' + core.idOf(id) + ')/recycle()', query: '' });
+            return core.send({ path: rowPath(list, id, '$select=Id') }).then(function (current) {
+                if (!isVersion(current.version)) {
+                    throw core.problem('not-data', 'SharePoint answered without the version of the row. Nothing was ' +
+                        'removed. Reload this page, then try again. If this message shows again, tell the person ' +
+                        'who looks after TrackMaster.');
+                }
+                if (!sameVersion(current.version, startedFrom)) {
+                    throw core.problem('changed', 'Someone else changed this row after you opened it. Nothing was ' +
+                        'removed. Open the row again, then decide whether to remove it.');
+                }
+                return core.send({ path: recyclePath, method: 'POST', version: startedFrom });
+            }).then(function () { return undefined; });
         } catch (failure) {
             return Promise.reject(failure);
         }

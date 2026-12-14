@@ -92,9 +92,8 @@ do not have.
 The stand-in was written from the same rules as the library, so it cannot show
 that a rule is wrong. To try the library on a real site, follow the steps at
 the top of `tests/try-on-a-site.js`. Use a test site, never a site that people
-use. The script prints statuses, counts, yes or no answers, the two numbers of
-the person's permissions, and the pattern of a row version. It never prints an
-address, a name, an account, or what a row holds.
+use. The script prints statuses, counts, and yes or no answers only. It never
+prints an address, a name, an account, or what a row holds.
 
 ### Rules for a change
 

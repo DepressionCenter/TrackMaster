@@ -943,8 +943,10 @@ tools.PAGES.forEach(function (pageCase) {
             assert.deepStrictEqual(page.standIn.recycleBin, [{ list: '/Lists/Members', Id: 1, Title: 'Pat Example' }]);
         });
 
-        test('a POST to recycle() with an old row version fails with the kind changed, and the row stays', async function () {
-            const page = await tools.startedPage(pageCase);
+        test('a POST to recycle() with an old row version fails with the kind changed when SharePoint checks it', async function () {
+            // SharePoint ignored the version on recycle() on a test site. This check uses the
+            // other answer, to show that the library reports HTTP 412 there as for any change.
+            const page = await tools.startedPage(pageCase, { standIn: createStandIn({ recycleChecksVersion: true }) });
             const members = membersOf(page);
             members.list.rows[0].version = 2;
             const recyclePath = page.SPDev.listPath({ list: '/Lists/Members', rest: '/items(1)/recycle()' });

@@ -33,9 +33,9 @@ phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. No question is open. See [open questions](#open-questions). |
-| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 172 too. See the [implementation plan](implementation-plan.md). |
-| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 the administrator opened it on the test site, saved the page again, and ran the console script. The [implementation plan](implementation-plan.md) has the results, and a second run of the script is still to do. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
+| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 180 came on 2026-12-14, after the tries of checkpoint 1.2. No question is open. See [open questions](#open-questions). |
+| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 180 too. See the [implementation plan](implementation-plan.md). |
+| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
 The [implementation plan](implementation-plan.md) says how the work is
 split into branches, commits, and pull requests.
@@ -507,10 +507,9 @@ merged, and it says which branches phase 1 uses.
      On 2026-12-12 a delete removed rows for good on the test site, as
      Microsoft Learn's page on data deletion says a delete does. So
      `recycle` moves the row to the recycle bin with SharePoint's
-     `recycle()` request instead, to keep decision 92. That change waits
-     for the administrator's answer. See the choices of checkpoint 1.2 on
-     the [shared SharePoint library](sharepoint-library.md#choices-of-checkpoint-12)
-     page.
+     `recycle()` request instead, to keep decision 92. The administrator
+     confirmed this on 2026-12-14, with a check of the version first
+     (decision 174).
 157. In what `TrackMaster.core.me()` gives, the account is the sign-in
      name. The picture is SharePoint's own photo address for the
      person. Site owner uses the three checks of the SharePoint
@@ -581,6 +580,52 @@ merged, and it says which branches phase 1 uses.
      newest `main`, after the administrator merged the pull request
      before it. The administrator can then merge a checkpoint as soon
      as it has been tried.
+
+### Decisions confirmed on 2026-12-14
+
+The administrator answered these after the second try of checkpoint 1.2
+on the test site. Decision 173 confirms the choices of checkpoint 1.2.
+Decisions 174 to 178 come from what the test site showed. Decisions 179
+and 180 are about later phases and two small build checks.
+
+173. The choices of checkpoint 1.2 on the
+     [shared SharePoint library](sharepoint-library.md#choices-of-checkpoint-12)
+     page stay as they were built, apart from decisions 174 to 177.
+     The frame file `src/spdev/spdev.js` stays, so that the parts share
+     private functions and other apps depend only on the public names.
+174. `TrackMaster.data.recycle` reads the row's version first. When it
+     differs from the version the person started from, it moves nothing
+     and says that someone else changed the row. Otherwise it moves the
+     row to the recycle bin with SharePoint's `recycle()` request. On the
+     test site a delete removed rows for good, and `recycle()` ignored
+     the version it was sent. A save in the moment between the read and
+     the move is not caught, and the row can still be restored. This
+     keeps decision 92 and replaces the delete of decision 156.
+175. The shared library tests Full Control as every permission, with
+     Add and Customize Pages allowed to be missing. SharePoint takes that
+     one permission away from everyone on a site that does not allow
+     custom scripts, site admins too. Both `permissions.has(mask,
+     'FullMask')` and the site owner check use this test, so that a test
+     written for Full Control says yes for an owner on such a site.
+176. The console script of decision 161 prints statuses, counts, and yes
+     or no answers only. It no longer prints the two numbers of the
+     person's permissions or the pattern of a row version, which the
+     second try printed.
+177. The signed-in person's picture stays the address of SharePoint's own
+     picture page. Checkpoint 2.2 also gets the picture through Microsoft
+     Graph. The browser's own console line for a picture that does not
+     load is accepted.
+178. Two tries of checkpoint 1.2 are dropped. `contextinfo` on a subsite
+     is not tried, because subsites are not a common use. What SharePoint
+     answers after the sign-in ended is not tried, because signing out of
+     Microsoft 365 also ends access to the page.
+179. Before each later phase starts, the developer proposes how it is
+     split into branches and pull requests, and the administrator
+     chooses.
+180. The build also refuses a `src/lib/sha256sums.txt` that starts with a
+     byte order mark, and `.gitattributes` keeps the line endings of
+     `*.ps1` files and of the `.github` folder fixed. Both come with
+     checkpoint 1.2.
 
 ### Findings that change the request
 
@@ -2631,10 +2676,8 @@ phase 8 describes that on the [flow impact page](flow-impact.md).
   the site's recycle bin (decision 92). On the test site, SharePoint's
   delete request removed rows for good, as Microsoft Learn's page on data
   deletion says. So the app moves a row with SharePoint's `recycle()`
-  request. That choice waits for the administrator's answer, in the choices
-  of checkpoint 1.2 on the
-  [shared SharePoint library](sharepoint-library.md#choices-of-checkpoint-12)
-  page. Phase 8 checks the same for the delete in the monthly flow. The row can be restored from there for 93 days from the
+  request, after it checks the row's version (decision 174). Phase 8 checks
+  the same for the delete in the monthly flow. The row can be restored from there for 93 days from the
   day it was removed. After that, SharePoint deletes it for good. A site
   admin can restore any removed row. No list has a
   column that marks rows as deleted.
@@ -3139,7 +3182,8 @@ Decision 148 confirms two earlier choices, about the current team and
 about the Failed status and the Result column of
 `tmAutomationRequests`. Decisions 149 to 171 answer the questions that
 came up when phase 1 started, and decision 172 says which branches
-phase 1 uses.
+phase 1 uses. Decisions 173 to 180 answer the choices and tries of
+checkpoint 1.2, and say how later phases are split.
 
 ### Conclusion
 
@@ -3152,8 +3196,9 @@ the choices that came with Preact and the library (decisions 146 and
 147), and no question is open. Phase 1 is in progress. Checkpoint 1.1
 is merged, with the build scripts, the Preact file, the entry point,
 and the style sheet in direction A. Checkpoint 1.2 is built on its own
-branch, with the first parts of the shared SharePoint library. The
-next step is for the administrator to try it on the test site. The
+branch, with the first parts of the shared SharePoint library. It was
+tried on the test site, and every choice it raised is answered. The
+next step is for the administrator to merge it. The
 administrator can also run the updated `create-lists.js`
 on the test site. Read the implementation plan next.
 

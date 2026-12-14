@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/permissions.test.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Checks of the permissions part of spdev.js, the shared SharePoint library: reading
          what the signed-in person may do on a site or a list, testing one permission by its
          name or its number, and saying whether the person is a site owner.
@@ -254,13 +254,15 @@ tools.PAGES.forEach(function (pageCase) {
             assert.deepStrictEqual(pathsFrom(standIn, position), [SITE_PATH + '/_api/web/currentuser']);
         });
 
-        test('a person with Full Control is a site owner, and the owners group is not read', async function () {
-            const standIn = createStandIn({ siteMask: MASKS.fullControl, owners: [] });
-            const page = await tools.startedPage(pageCase, { standIn: standIn });
-            const position = standIn.requests.length;
-            assert.strictEqual(await page.SPDev.permissions.isSiteOwner(), true);
-            assert.deepStrictEqual(pathsFrom(standIn, position),
-                [SITE_PATH + '/_api/web/currentuser', SITE_PATH + '/_api/web/effectivebasepermissions']);
+        [MASKS.fullControl, MASKS.fullControlWithoutScripts].forEach(function (mask) {
+            test('a person with Full Control is a site owner, and the owners group is not read, with mask ' + mask.High + ' and ' + mask.Low, async function () {
+                const standIn = createStandIn({ siteMask: mask, owners: [] });
+                const page = await tools.startedPage(pageCase, { standIn: standIn });
+                const position = standIn.requests.length;
+                assert.strictEqual(await page.SPDev.permissions.isSiteOwner(), true);
+                assert.deepStrictEqual(pathsFrom(standIn, position),
+                    [SITE_PATH + '/_api/web/currentuser', SITE_PATH + '/_api/web/effectivebasepermissions']);
+            });
         });
 
         test('a member of the owners group is a site owner', async function () {
@@ -470,11 +472,18 @@ describe('Testing one permission', function () {
         assert.strictEqual(has({ high: 0, low: 4294967295 }, 33), false);
     });
 
-    test('FullMask is true only for the full mask', function () {
+    test('FullMask is true for the full mask, and for the full mask without AddAndCustomizePages only', function () {
         assert.strictEqual(has(FULL_MASK, 'FullMask'), true);
         assert.strictEqual(has(FULL_MASK, 65), true);
         assert.strictEqual(has({ high: '2147483647', low: '4294967295' }, 'FullMask'), true);
+        // A site that does not allow custom scripts takes AddAndCustomizePages (bit 18 of Low)
+        // away from everyone. This is the mask of a site admin on such a test site.
+        assert.strictEqual(has({ high: '2147483647', low: '4294705151' }, 'FullMask'), true);
+        assert.strictEqual(has({ high: 0x7FFFFFFF, low: (0xFFFFFFFF - Math.pow(2, 18)) }, 65), true);
         [
+            // Without AddAndCustomizePages and one more permission.
+            { high: 0x7FFFFFFF, low: (0xFFFFFFFF - Math.pow(2, 18) - 1) },
+            { high: 0x7FFFFFFE, low: (0xFFFFFFFF - Math.pow(2, 18)) },
             { high: 0x7FFFFFFF, low: 0xFFFFFFFE },
             { high: 0x7FFFFFFE, low: 0xFFFFFFFF },
             { high: 0xFFFFFFFF, low: 0xFFFFFFFF },

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/build.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Checks of the build. build.sh and build.ps1 write identical files, and dist/ in the repository
          is the same as a new build. The built spdev.js, the shared SharePoint library, is the text that
          the library's own checks run. A changed or unlisted library file, a wrong version, a wrong list
@@ -403,6 +403,19 @@ test.describe('The build', function () {
                 removeFolder(copy);
             }
         });
+    });
+
+    test('a src/lib/sha256sums.txt that starts with a byte order mark stops both builds with a message that names it', function () {
+        const copy = copyOfRepository();
+        try {
+            const file = path.join(copy, 'src', 'lib', 'sha256sums.txt');
+            fs.writeFileSync(file, Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), fs.readFileSync(file)]));
+            expectEveryBuildStops(copy, 'mark-checksums',
+                'Build failed: src/lib/sha256sums.txt starts with a byte order mark. ' +
+                'Save it as UTF-8 without a byte order mark, then run the build again.');
+        } finally {
+            removeFolder(copy);
+        }
     });
 
     test('text from a list of parts that is not ASCII is printed with the same bytes by both builds', function () {

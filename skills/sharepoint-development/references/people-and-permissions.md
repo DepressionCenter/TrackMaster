@@ -214,11 +214,13 @@ SharePoint describes what a person may do as a mask: two numbers named `High` an
   };
 
   // True when the mask { High, Low } has the permission. kind is a PermissionKind number.
+  // FullMask is Full Control. A site that does not allow custom scripts takes
+  // AddAndCustomizePages (bit 18 of Low) away from everyone, so that bit may be missing.
   function hasPermission(mask, kind) {
       if (!mask) { return false; }
       var high = (parseInt(mask.High, 10) || 0) >>> 0;
       var low = (parseInt(mask.Low, 10) || 0) >>> 0;
-      if (kind === PERMISSION.FullMask) { return high === 0x7FFFFFFF && low === 0xFFFFFFFF; }
+      if (kind === PERMISSION.FullMask) { return high === 0x7FFFFFFF && ((low | (1 << 18)) >>> 0) === 0xFFFFFFFF; }
       var bit = kind - 1;
       if (bit < 32) { return ((low >>> bit) & 1) === 1; }
       return ((high >>> (bit - 32)) & 1) === 1;
@@ -249,7 +251,7 @@ SharePoint describes what a person may do as a mask: two numbers named `High` an
   Design, and Full Control apart by three bits of `High`: `0x100`, `0x4000`, and
   `0x8000`. In Microsoft's list, `0x100` is EditMyUserInfo, and the other two have
   no name. Check these against the levels of your own site before you use them.
-  For Full Control, `FullMask` is the documented test.
+  For Full Control, test `FullMask` as the function above does.
 - **Observation.** A person who was given one list or one file
   has Limited Access on the site itself. That is how SharePoint works. A check
   that requires Read on the site reports a problem for exactly those people.
@@ -261,7 +263,8 @@ SharePoint describes what a person may do as a mask: two numbers named `High` an
   know, try these three checks in order:
 
   1. `web/currentuser?$select=IsSiteAdmin` is `true`.
-  2. `web/effectivebasepermissions` is `FullMask`.
+  2. `web/effectivebasepermissions` is Full Control, as `hasPermission` tests
+     `FullMask` above.
   3. The person's ID is in `web/associatedownergroup/users?$select=Id`.
 
 - **Observation.** On a site that does not allow custom scripts,
@@ -270,14 +273,11 @@ SharePoint describes what a person may do as a mask: two numbers named `High` an
   allows custom scripts.
 - **Constraint (Microsoft Learn).** Microsoft now calls a site collection
   administrator a "site admin". `IsSiteAdmin` is `true` for a site admin.
-- **Observation (2026-12, one test site).** A site admin's
-  `web/effectivebasepermissions` is not always `FullMask`, so check 2 can say no
-  for a site admin. Check 1 says yes for them.
-- **Not tested.** Whether check 2 says no for every owner on a site that does not
-  allow custom scripts, because the mask then lacks `AddAndCustomizePages`, as the
-  observation above says. Until that is known, do not depend on
-  check 2. Checks 1 and 3 find a site admin and a person in the owners group, and
-  miss a person who was given Full Control in some other way.
+- **Observation (2026-12, one test site that does not allow custom scripts).** A
+  site admin's `web/effectivebasepermissions` was every permission except
+  `AddAndCustomizePages`: `High` 2147483647 and `Low` 4294705151. An exact
+  comparison with Microsoft's `FullMask` says no for every owner of such a site,
+  so test Full Control as `hasPermission` does above.
 
 ### Additional resources
 

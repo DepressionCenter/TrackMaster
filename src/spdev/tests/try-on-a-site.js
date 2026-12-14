@@ -7,8 +7,7 @@ Last Modified: 2026-12-14
 Summary: A script to paste into the browser console on a test site. It tries, on a real
          SharePoint site, the things about requests that the SharePoint development skill marks
          "Not tested", through the copy of spdev.js that the page loaded. It prints statuses,
-         counts, yes or no answers, the two numbers of the person's permissions, and the
-         pattern of a row version, with each digit shown as 9 and each letter as a.
+         counts, and yes or no answers only.
 Notes: See README file for documentation and full license information.
        It never prints an address, a name, an account, or what a row holds, so its output is
        safe to share with other people.
@@ -164,12 +163,6 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return items.filter(function (item) { return typeof item.Title === 'string' && item.Title.indexOf(TITLE_PLAIN) === 0; }).length;
     }
 
-    // Gives the pattern of a row version, with each digit written as 9 and each letter as a,
-    // such as "9" or "{aaaaaaaa-9999-...},9". It shows the form without the value.
-    function patternOf(version) {
-        return String(version).replace(/[0-9]/g, '9').replace(/[A-Za-z]/g, 'a').slice(0, 80);
-    }
-
     // Moves one row to the recycle bin with recycle(), sending the given row version.
     function recycleRow(id, version) {
         return SPDev.send({
@@ -247,8 +240,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             inOwners = failureOf(error);
         }
         return 'site admin: ' + yesNo(!!me && me.isSiteAdmin) + ', Full Control: ' + yesNo(fullControl) +
-            ', in the owners group: ' + inOwners + '. The library says: ' + yesNo(await SPDev.permissions.isSiteOwner()) +
-            '. The permission numbers are High ' + mask.high + ' and Low ' + mask.low;
+            ', in the owners group: ' + inOwners + '. The library says: ' + yesNo(await SPDev.permissions.isSiteOwner());
     });
 
     await step(6, 'The picture of the signed-in person loads', function () {
@@ -299,8 +291,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var answer = await SPDev.send({ path: rowPath(firstId, '$select=Id,Title') });
         firstVersion = answer.version;
         return 'HTTP ' + answer.status + '. Version in the answer: ' + yesNo(!!firstVersion) +
-            '. It is a number between double quotes: ' + yesNo(/^"\d+"$/.test(String(firstVersion))) +
-            (firstVersion ? '. Its pattern: ' + patternOf(firstVersion) : '');
+            '. It is a number between double quotes: ' + yesNo(/^"\d+"$/.test(String(firstVersion)));
     });
 
     await step(11, 'Saving with the version that was read', async function () {
