@@ -1,3 +1,4 @@
+0fb3e11bd57e896c5a512afd64864d28a37de45d19835016c87ca1ad19ead969  bootstrap-icons.license.txt
 1fe6958409c8c257a70c587a18b6f7f412b179b456630790d30b2ec9a8e4b7d4  preact.license.txt
 4af7cdda618582e6bd182bfbe5d457962444558c5d41a2bce39274eeebbd0ee8  preact.min.js
 191a2ee554684e1064c897b432f0e1bc6dfa714ca045d3f6ea2cf692cbd398b7  tabulator.license.txt

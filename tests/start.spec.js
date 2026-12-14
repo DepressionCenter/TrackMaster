@@ -3,12 +3,13 @@ This file is part of TrackMaster
 tests/start.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-12
-Summary: Checks, in a browser, that the TrackMaster app starts on the local test page: it shows its name,
-         its version, and who is signed in, loads its files under a Content Security Policy, says which
-         file is missing when one does not load, loads each library once, shows a value as text, and
-         passes an accessibility scan. The checks run against the files in dist/, and the one stand-in
-         for SharePoint answers the app's requests.
+Last Modified: 2026-12-14
+Summary: Checks, in a browser, that the TrackMaster app starts on the local test page: it shows its shell
+         with its version and who is signed in, loads its files under a Content Security Policy, says
+         which file is missing when one does not load, loads each library once, shows a value as text,
+         and passes an accessibility scan. The checks run against the files in dist/, and the one
+         stand-in for SharePoint answers the app's requests. The checks of the sidebar and the
+         screens are in shell.spec.js.
 Notes: See README file for documentation and full license information.
        Every name and address here is made up.
 
@@ -32,7 +33,7 @@ const { AxeBuilder } = require('@axe-core/playwright');
 const { openLocalSite, TENANT_ORIGIN, SITE_URL, PAGE_URL } = require('./local-site');
 const { createStandIn } = require('../src/spdev/tests/sharepoint-stand-in.js');
 const { libraryVersion } = require('../src/spdev/tests/load-library.js');
-const { WCAG_TAGS, versionInSource, buildCodeInDist, watchConsole, appHasStarted } = require('./page-tools');
+const { WCAG_TAGS, versionInSource, buildCodeInDist, watchConsole, appHasStarted, screenTitle, pageWidths } = require('./page-tools');
 
 // The address of the signed-in person's picture, as the page shows it.
 const PICTURE_ADDRESS = SITE_URL + '/_layouts/15/userphoto.aspx?size=M&accountname=pat%40example.org';
@@ -78,8 +79,11 @@ test.describe('The app starts', function () {
             expect(version).not.toBe('');
             expect(buildCode).toMatch(/^[0-9a-f]{12}$/);
             await expect(page.getByText('Version ' + version + ', build ' + buildCode, { exact: true })).toBeVisible();
-            await expect(page.getByText('You are not a site owner of this site.', { exact: true })).toBeVisible();
-            await expect(page.getByText('TrackMaster started. Its screens are not built yet.', { exact: true })).toBeVisible();
+            // The shell opened Home, which a later phase builds. The person is not a site owner, so
+            // the sidebar has no Settings button.
+            await expect(screenTitle(page)).toHaveText('Home');
+            await expect(page.getByText('This screen is not built yet. It is planned for phase 2.', { exact: true })).toBeVisible();
+            await expect(page.getByRole('link', { name: 'Settings' })).toHaveCount(0);
 
             // The picture loaded from SharePoint's own picture page. Its alt text is empty, because
             // the person's name is in the text next to it.
@@ -165,7 +169,8 @@ test.describe('The app starts', function () {
         const problems = watchConsole(page);
         const standIn = await openLocalSite(page, { runTwice: true });
         await appHasStarted(page);
-        await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toHaveCount(1);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+        await expect(screenTitle(page)).toHaveText('Home');
         expect(await page.locator('script[src*="trackmaster.js"]').count()).toBe(2);
         expect(await page.locator('script[src*="preact.min.js"]').count()).toBe(1);
         expect(await page.locator('script[src*="spdev.js"]').count()).toBe(1);
@@ -202,10 +207,10 @@ test.describe('The app starts', function () {
             holder.appendChild(script);
         });
 
-        await expect(page.locator('#trackmaster-app').getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await expect(page.locator('#trackmaster-app').getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
         await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
         // The new div shows the signed-in person, and the app did not ask SharePoint for them again.
-        await expect(page.locator('#trackmaster-app').getByText('Signed in as Pat Example.', { exact: true })).toBeVisible();
+        await expect(page.locator('#trackmaster-app .tm-person-name')).toHaveText('Pat Example');
         expect(countOf(standIn, 'web/currentuser')).toBe(1);
         expect(countOf(standIn, 'contextinfo')).toBe(1);
         expect(await page.locator('script[src*="preact.min.js"]').count()).toBe(1);
@@ -248,7 +253,7 @@ test.describe('The app starts', function () {
         // The first start finishes when the style sheet arrives. It must leave the new div alone.
         await styleSheetArrived;
         await page.evaluate(function () { return new Promise(function (resolve) { setTimeout(resolve, 100); }); });
-        await expect(page.locator('#trackmaster-app').getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
+        await expect(page.locator('#trackmaster-app').getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
         await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
         await appHasStarted(page);
         expect(await page.locator('link[href*="trackmaster.css"]').count()).toBe(1);
@@ -498,11 +503,12 @@ test.describe('Accessibility of the first screen', function () {
         standIn.signOut('401');
         await openLocalSite(page, { standIn: standIn });
         const alert = page.getByRole('alert');
-        await expect(alert).toHaveText('TrackMaster could not find out who is signed in. SharePoint did not accept ' +
+        await expect(alert).toHaveText('Error: TrackMaster could not find out who is signed in. SharePoint did not accept ' +
             'your sign-in (HTTP 401). Sign in to SharePoint again, then reload this page.');
-        // The name and the version stay, and the line about the screens does not show.
+        // The name and the version stay, and the shell does not show.
         await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
-        await expect(page.getByText('TrackMaster started. Its screens are not built yet.')).toHaveCount(0);
+        await expect(page.locator('#trackmaster-app .tm-shell')).toHaveCount(0);
+        await expect(page.getByRole('navigation', { name: 'TrackMaster screens' })).toHaveCount(0);
         const scan = await new AxeBuilder({ page }).withTags(WCAG_TAGS).include('#trackmaster-app').analyze();
         expect(scan.violations).toEqual([]);
     });
@@ -511,33 +517,28 @@ test.describe('Accessibility of the first screen', function () {
     // browser can wrap it only inside the word, which it does only when the style sheet says so.
     const LONG_NAME = 'Patexamplewithaverylongfamilynamethathasnospaceandnohypheninitatallanywhere';
 
-    for (const width of [320, 640]) {
+    for (const width of [320, 640, 1024]) {
         test('needs no sideways scrolling in a window ' + width + ' pixels wide', async function ({ page }) {
             await page.setViewportSize({ width: width, height: 800 });
             await openLocalSite(page);
             await appHasStarted(page);
-            const sizes = await page.evaluate(function () {
-                return { content: document.documentElement.scrollWidth, window: document.documentElement.clientWidth };
-            });
+            const sizes = await pageWidths(page);
             expect(sizes.content).toBeLessThanOrEqual(sizes.window);
         });
     }
 
     test('needs no sideways scrolling in a window 320 pixels wide when the name is long or the app could not start', async function ({ page }) {
         await page.setViewportSize({ width: 320, height: 800 });
-        const widths = function () {
-            return { content: document.documentElement.scrollWidth, window: document.documentElement.clientWidth };
-        };
         const standIn = createStandIn({ person: { Title: LONG_NAME } });
         await openLocalSite(page, { standIn: standIn });
         await appHasStarted(page, LONG_NAME);
-        const withLongName = await page.evaluate(widths);
+        const withLongName = await pageWidths(page);
         expect(withLongName.content).toBeLessThanOrEqual(withLongName.window);
 
         standIn.signOut('401');
         await page.reload();
         await expect(page.getByRole('alert')).toBeVisible();
-        const withMessage = await page.evaluate(widths);
+        const withMessage = await pageWidths(page);
         expect(withMessage.content).toBeLessThanOrEqual(withMessage.window);
     });
 

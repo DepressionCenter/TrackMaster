@@ -3,8 +3,8 @@ This file is part of TrackMaster
 THIRD-PARTY-NOTICES.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
-Summary: Licenses for the third-party libraries included in this repository.
+Last Modified: 2026-12-14
+Summary: Licenses for the third-party libraries and the icons included in this repository.
 Notes: See README file for documentation and full license information.
 
 Copyright © 2026 The Regents of the University of Michigan
@@ -19,8 +19,9 @@ See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license inf
 
 [Back to project README](README.md)
 
-This page lists the libraries that the TrackMaster app includes, with the version and
-the license of each one. It is for anyone who installs, copies, or changes TrackMaster.
+This page lists the libraries and the icons that the TrackMaster app includes, with the
+version and the license of each one. It is for anyone who installs, copies, or changes
+TrackMaster.
 TrackMaster itself is licensed under the GNU General Public License version 3 or later.
 See [LICENSE](LICENSE).
 
@@ -36,12 +37,15 @@ TrackMaster.
 | Preact, with its hooks | 11.3.0 | `preact.min.js` | [preact on npm](https://www.npmjs.com/package/preact), built into one file by `tools/preact/build-preact.js` | MIT License |
 | SheetJS Community Edition | 0.20.3 | `xlsx.full.min.js` | [cdn.sheetjs.com](https://cdn.sheetjs.com/) | Apache License 2.0 |
 | Tabulator | 6.7.1 | `tabulator.min.js`, `tabulator_simple.min.css` | [tabulator-tables on npm](https://www.npmjs.com/package/tabulator-tables) | MIT License |
+| Bootstrap Icons | 1.13.2 | The SVG code of each icon the app uses, in `src/app/parts/icons.js`, which the build puts inside `trackmaster.js` | [bootstrap-icons on npm](https://www.npmjs.com/package/bootstrap-icons) | MIT License |
 
 The same license texts are in `src/lib/preact.license.txt`,
-`src/lib/xlsx.license.txt`, and `src/lib/tabulator.license.txt`. The build copies
-each one next to its library file in `dist/SiteAssets`. The checksum of every file
-in `src/lib` is in `src/lib/sha256sums.txt`, and the build stops when a file does
-not match its checksum.
+`src/lib/xlsx.license.txt`, `src/lib/tabulator.license.txt`, and
+`src/lib/bootstrap-icons.license.txt`. The build copies each one into
+`dist/SiteAssets`, next to its library file. The license text of Bootstrap Icons
+goes into the scripts folder, next to `trackmaster.js`, which holds the icons. The
+checksum of every file in `src/lib` is in `src/lib/sha256sums.txt`, and the build
+stops when a file does not match its checksum.
 
 The tools that only a developer runs are not part of what a site owner uploads, so
 their license texts are not copied here. They are esbuild (MIT License), in
@@ -306,15 +310,46 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### Bootstrap Icons: MIT License
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2019-2024 The Bootstrap Authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
 ### Conclusion
 
-You now know which libraries TrackMaster includes and under which licenses. To
-change the version of SheetJS or Tabulator, replace its files in `src/lib`,
-including its license text. Update their lines in `src/lib/sha256sums.txt`, the
-library's row in the table above, its license text on this page, and its credit
-line in the [project README](README.md). Then run the build. For Preact, do not
-replace the file. Follow the steps for updating Preact in the
-[app plan](docs/app-plan.md#preact), which use the tool in `tools/preact`.
+You now know which libraries and icons TrackMaster includes and under which
+licenses. To change the version of SheetJS or Tabulator, replace its files in
+`src/lib`, including its license text. Update their lines in
+`src/lib/sha256sums.txt`, the library's row in the table above, its license text
+on this page, and its credit line in the [project README](README.md). Then run
+the build. For Preact, do not replace the file. Follow the steps for updating
+Preact in the [app plan](docs/app-plan.md#preact), which use the tool in
+`tools/preact`. To copy the icons from a newer release of Bootstrap Icons, replace
+the SVG code of each icon in `src/app/parts/icons.js`, replace
+`src/lib/bootstrap-icons.license.txt` and its line in `src/lib/sha256sums.txt`,
+and update its row above, its license text on this page, and its credit line in
+the README.
 
 ### Additional resources
 
@@ -324,8 +359,10 @@ replace the file. Follow the steps for updating Preact in the
 - [Preact](https://preactjs.com/)
 - [SheetJS Community Edition](https://docs.sheetjs.com/)
 - [Tabulator](https://tabulator.info/)
+- [Bootstrap Icons](https://icons.getbootstrap.com/)
 - [preact on npm](https://www.npmjs.com/package/preact)
 - [tabulator-tables on npm](https://www.npmjs.com/package/tabulator-tables)
+- [bootstrap-icons on npm](https://www.npmjs.com/package/bootstrap-icons)
 - [cdn.sheetjs.com](https://cdn.sheetjs.com/)
 
 [Back to project README](README.md)

@@ -3,10 +3,11 @@ This file is part of TrackMaster
 tests/page-tools.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Small functions that the checks in a browser share: the version and the build code that the
          page should show, what the page writes to the browser console, waiting until the app has
-         started, and calling a function of the app from a check.
+         started, finding the sidebar and the screen's heading, and calling a function of the app
+         from a check.
 Notes: See README file for documentation and full license information.
        Every name and address here is made up.
 
@@ -100,18 +101,47 @@ function appLines(lines) {
 }
 
 /**
- * Waits until the app shows who is signed in, and until the person's picture has loaded or
- * has been left out. The app sends no request of its own after that.
+ * Waits until the app shows its shell with the signed-in person in the top bar, and until the
+ * person's picture has loaded or has been left out.
  * @param {import('@playwright/test').Page} page The Playwright page.
  * @param {string} [name] The display name of the signed-in person. The default is Pat Example.
  * @returns {Promise<void>}
  */
 async function appHasStarted(page, name) {
-    await expect(page.getByRole('heading', { level: 1, name: 'TrackMaster' })).toBeVisible();
-    await expect(page.getByText('Signed in as ' + (name || PERSON_NAME) + '.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'TrackMaster' })).toBeVisible();
+    await expect(page.locator('#trackmaster-app .tm-person-name')).toHaveText(name || PERSON_NAME);
     await page.waitForFunction(function () {
         const picture = document.querySelector('#trackmaster-app .tm-person-picture');
         return !picture || picture.complete;
+    });
+}
+
+/**
+ * The heading of the screen that is open, which is the one h1 inside the shell.
+ * @param {import('@playwright/test').Page} page The Playwright page.
+ * @returns {import('@playwright/test').Locator} The heading.
+ */
+function screenTitle(page) {
+    return page.locator('#trackmaster-app .tm-main h1');
+}
+
+/**
+ * The sidebar of the app.
+ * @param {import('@playwright/test').Page} page The Playwright page.
+ * @returns {import('@playwright/test').Locator} The sidebar, which is a navigation landmark.
+ */
+function sidebar(page) {
+    return page.getByRole('navigation', { name: 'TrackMaster screens' });
+}
+
+/**
+ * Says whether the page needs sideways scrolling.
+ * @param {import('@playwright/test').Page} page The Playwright page.
+ * @returns {Promise<{content: number, window: number}>} The width of the content and of the window.
+ */
+function pageWidths(page) {
+    return page.evaluate(function () {
+        return { content: document.documentElement.scrollWidth, window: document.documentElement.clientWidth };
     });
 }
 
@@ -159,5 +189,8 @@ module.exports = {
     everyConsoleLine: everyConsoleLine,
     appLines: appLines,
     appHasStarted: appHasStarted,
+    screenTitle: screenTitle,
+    sidebar: sidebar,
+    pageWidths: pageWidths,
     callApp: callApp
 };

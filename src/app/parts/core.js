@@ -6,8 +6,8 @@ Created: 2026-12-11
 Last Modified: 2026-12-14
 Summary: The parts of the app that every screen uses and that draw nothing. This file has
          TrackMaster.core.text, which turns any value into text before a screen shows it. It finds
-         the site the app is open on and the signed-in person, sends the app's requests to
-         SharePoint, and keeps a person's own choices in the browser.
+         the site the app is open on, its title, and the signed-in person, sends the app's
+         requests to SharePoint, and keeps a person's own choices in the browser.
 Notes: See README file for documentation and full license information.
        The build puts this file inside dist/SiteAssets/scripts/trackmaster.js.
        This is the one part of the app that calls SPDev, the shared SharePoint library in
@@ -62,6 +62,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var signedIn = null;
     // The promise of the start, or null when the app has not started or the last start failed.
     var startLoad = null;
+    // The promise of the site's title, or null before it is read or after a failed read.
+    var titleLoad = null;
     // The errors that already have their line in the browser console. The same error can pass
     // through more than one function of this file, and it gets one line.
     var toldConsole = typeof WeakSet === 'function' ? new WeakSet() : null;
@@ -293,6 +295,27 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      */
     function me() {
         return start().then(function () { return copyOfPerson(signedIn); });
+    }
+
+    /**
+     * Gives the title of the site the app is open on, such as "Example Site", which the sidebar
+     * shows under the name TrackMaster. It starts the app first when that has not happened yet,
+     * and asks SharePoint once for each time the page is loaded.
+     * @returns {Promise<string>} The title as text. A site with no title gives ''.
+     * @throws {Error} As request does. A call after a failure asks SharePoint again.
+     */
+    function siteTitle() {
+        if (!titleLoad) {
+            titleLoad = start().then(function () {
+                return request({ path: '/_api/web?$select=Title' });
+            }).then(function (data) {
+                return text(data && data.Title);
+            }).then(null, function (error) {
+                titleLoad = null;
+                throw error;
+            });
+        }
+        return titleLoad;
     }
 
     // ### Requests ###
@@ -576,6 +599,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     TrackMaster.core.start = start;
     TrackMaster.core.site = site;
     TrackMaster.core.me = me;
+    TrackMaster.core.siteTitle = siteTitle;
     TrackMaster.core.request = request;
     TrackMaster.core.send = send;
     TrackMaster.core.readAll = readAll;

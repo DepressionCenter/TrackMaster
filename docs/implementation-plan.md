@@ -25,9 +25,9 @@ page splits that work into 12 phases, and each phase into checkpoints. A
 checkpoint is a place where the work can stop, and the app can be built,
 uploaded, and tried. The page is written for the TrackMaster
 administrator, who approves it, and for the developer who builds each
-phase. Phase 1 is in progress. Checkpoint 1.1 is merged, and
-checkpoint 1.2 is built and was tried on the test site on 2026-12-12
-and 2026-12-14. The checkpoints after it are planned work.
+phase. Phase 1 is in progress. Checkpoints 1.1 and 1.2 are merged.
+Checkpoints 1.3 and 1.4 are built and wait to be tried on the test site.
+Checkpoint 1.5 is planned work.
 
 ### Status
 
@@ -35,7 +35,7 @@ and 2026-12-14. The checkpoints after it are planned work.
 |---|---|
 | This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 180 too. |
 | The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. |
-| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177). The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
+| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 are built on the branch `feature/app-checkpoints-1-3-1-4-shell-and-parts`: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) wait for the administrator's answer. The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
 
 ### Changes from the app plan
 
@@ -290,10 +290,12 @@ means changing every screen that uses it, so they are fixed here.
 | `error.userMessage` | Every failure of a request is an `Error` with `userMessage`: text for the person that says what happened and what to do next, and names no account. A screen shows it. The browser console gets the kind of failure and the HTTP status only (decision 159). | 1.2 |
 | `TrackMaster.core.me()` | Gives the signed-in person's ID, name, account, and picture, and whether they are a site owner. The account is the sign-in name. The picture is SharePoint's own photo address for the person. Site owner uses the three checks of the SharePoint development skill, in order (decision 157). The shared library asks SharePoint for them. | 1.2 |
 | `TrackMaster.core.profile` | Keeps a person's own choices, such as the current team, in the browser's own database (IndexedDB). It keeps them for each site and each person, so that the test site and the current site do not share choices (decision 162). | 1.2 |
+| `TrackMaster.core.siteTitle()` | Gives the site's own title, which the top of the sidebar shows under the name TrackMaster (decision 166). It asks SharePoint once for each time the page is loaded. | 1.3 |
 | `TrackMaster.data.rows(list, query)`, `row(list, id)`, `add(list, values)`, `save(list, id, values, version)`, `recycle(list, id, version)` | Read and save rows of a list. A list is named by the last part of its address, such as `tmPeople`. `query` has the columns to read, and can have conditions, an order, and a page size. `rows` reads every page. `row` gives the row and its version, and takes an optional list of columns. `save` sends the version the person started from, so the app can tell when someone else saved first, and gives the new version. When SharePoint's answer has no version, `save` and `add` give none, and the screen reads the row before its next change. `recycle` takes the row version too. It reads the row's version first, moves nothing when it differs, and otherwise moves the row to the site's recycle bin with SharePoint's `recycle()` request, because a delete removes a row for good and `recycle()` ignores the version (decisions 156 and 174). | 1.2 |
 | `TrackMaster.screens.add(screen)` | Adds one screen to the table of screens: its address alone, such as `settings/list-setup`, its title, its icon, where its button goes and in which order, who sees it, the file it needs, and the Preact component that shows it. The entry of a screen that is not built yet also has its phase number. A later phase replaces that entry by adding a screen with the same address (decisions 163 and 164). | 1.3 |
 | `TrackMaster.screens.open(address)` | Opens a screen by its address. It takes the address alone, such as `person/214`, or the form the browser shows, such as `#tm/person/214` (decision 163). | 1.3 |
-| `TrackMaster.ui` | The shared parts, as Preact components. Phase 1 has `icon`, which gives the element for one icon from the table of icons by its name, and `Dialog`, `SidePanel`, `Message`, `Table`, `Field`, `Menu`, `Tabs`, and `Progress`. Preact puts every value in as text. | 1.3 and 1.4 |
+| `TrackMaster.screens.href(address)`, `current()`, `find(address)`, `entries(place)`, `isOpen(entry, address)`, and `onChange(listener)` | The rest of the table of screens: the address of a screen as a link needs it, such as `#tm/person/214`; the screen the browser's address names, with the parts after the entry's address, such as `['214']`; one entry; the entries of one place in their order; whether an entry's screen or a screen inside it is open; and a function to call when the address or the table changes. The shell uses them, and a screen uses `href` for its links. | 1.3 |
+| `TrackMaster.ui` | The shared parts, as Preact components. Phase 1 has `icon`, which gives the element for one icon from the table of icons by its name, with `hasIcon` and `iconNames`, and `Dialog`, `SidePanel`, `Message`, `Table`, `Field`, `Menu`, `Tabs`, and `Progress`. Preact puts every value in as text. | 1.3 and 1.4 |
 | `TrackMaster.lists` | The table of lists | 2.1 |
 | `TrackMaster.setup.check(site)` and `TrackMaster.setup.run(site)` | Report what a site is missing, and create it | 2.1 |
 | `TrackMaster.saved` | The saved data in the browser: refresh it, search it, and clear it | 2.5 |
@@ -508,6 +510,81 @@ Automated checks added in this phase:
 - An icon name that is not in the table of icons fails a check. The
   app's source has no `.svg` file and no address of an icon file.
 - The accessibility scan passes on the shell and on the parts page.
+
+#### Choices of checkpoints 1.3 and 1.4
+
+The developer made these choices where this page said nothing. They
+are built, and the administrator confirms or changes them.
+
+1. **The parts page is the app with one more screen.** The local
+   server serves it at `/SitePages/parts.aspx`, next to the app's own
+   page. Its script, `tests/parts-page.js`, adds a screen named Parts
+   to the table of screens and opens it, so the parts show inside the
+   shell with the app's own styles. The screen has no sidebar button.
+2. **The version and the build code show under every screen.** One
+   line at the bottom of the screen says "Version 2.0-beta1, build" and
+   the code, whatever width the sidebar has. The sidebar shows the
+   name TrackMaster and the site's title only.
+3. **The width of the sidebar is a choice of the person.** The app
+   keeps it with `TrackMaster.core.profile` under the name `sidebar`,
+   for each person and each site, so the sidebar opens as the person
+   left it.
+4. **The site's title is one request.** `TrackMaster.core.siteTitle()`
+   reads it from `/_api/web` when the page opens. When that read fails,
+   the sidebar shows the name TrackMaster alone, and the browser console
+   gets the status.
+5. **The skip control is a button.** "Skip to the screen" is the first
+   thing the keyboard reaches in the app. It is a button and not a link,
+   because a link to a part of the page would change the address, which
+   names the screen.
+6. **The focus moves to the screen when a screen opens.** The keyboard
+   focus goes to the box that holds the screen, so a screen reader reads
+   the new screen from its heading. It does not move when the page
+   opens, because the person may be reading the SharePoint page around
+   the app.
+7. **The two fixed messages have headings.** "Screen not found" is above
+   "TrackMaster has no screen at this address.", and "Site owners only"
+   is above "Only site owners can open this screen.", so every screen
+   has one heading of level 1. The address that was typed never shows.
+8. **The addresses of More and Settings.** An entry of More has a
+   top-level address, such as `organizations`, because it is a main
+   record. An entry of Settings is under `settings/`, such as
+   `settings/list-setup`, as the example on this page shows.
+9. **The phases of the screens that are not built yet** come from the
+   [phases table](#phases-at-a-glance): Home 2; People and Organizations
+   3; Consultations, Events, and Referrals 4; Peer-to-Peer and Programs
+   5; Add people in bulk, Import, Grid entry, and Email address endings
+   6; Publications, Groups and communities, and Research terms and tags
+   7; Form review, Reminder rules, and Cleanup 8; Reports 9; Calendar
+   and Files 10; Email tracker, Teams, Field settings, and Automation
+   requests 11.
+10. **A screen's view gets four properties:** the address that was
+    opened, the parts after its entry's address, the signed-in person,
+    and its entry. A screen that needs a file, such as the migration,
+    shows a line that says it is loading while `TrackMaster.loadFile`
+    loads the file.
+11. **The words that only a screen reader gets.** The top bar says
+    "Signed in as" before the person's name. A message starts with
+    Note, Done, Warning, or Error, and a step of the progress list
+    starts with Waiting, Running, Done, Failed, or Skipped, so the icon
+    and the color are never the only sign. A box of a form that is not
+    required says "(optional)" after its label, as the mockup does.
+12. **The names of the parts.** The dialog uses the browser's own
+    dialog element. The side panel is a dialog that does not block the
+    screen behind it. The table has a sort button in each column
+    heading when the screen sorts the rows, and its scrolling box can
+    take the keyboard focus. The menu button, the tabs, and the
+    progress list follow the keyboard rules of the
+    [accessibility skill](../skills/accessibility/SKILL.md).
+
+The Tabulator check of checkpoint 1.4 found two things. The automated
+scan reports one problem in the grid: its scrolling box, a `div` that
+can take the focus, is a child of the element with the role `grid`,
+which allows rows only. The Tab key reaches that scrolling box and
+nothing else in the grid, so its column headings, which sort, work with
+the pointer only. The app's own table has neither problem. A screen that
+uses Tabulator corrects both in the app's own code first, as the rule
+above says.
 
 ### Phase 2: Home and Settings
 
