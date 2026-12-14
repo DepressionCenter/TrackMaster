@@ -33,9 +33,9 @@ phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 182 came on 2026-12-14, after the tries and the reviews of checkpoint 1.2. No question is open. See [open questions](#open-questions). |
-| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 180 too. See the [implementation plan](implementation-plan.md). |
-| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, are built on the branch `feature/app-checkpoints-1-3-1-4-shell-and-parts` and wait to be tried. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
+| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 183 came on 2026-12-14, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. No question is open. See [open questions](#open-questions). |
+| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 183 too. See the [implementation plan](implementation-plan.md). |
+| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, are built on the branch `feature/app-checkpoints-1-3-1-4-shell-and-parts`, with their choices confirmed (decision 183), and wait to be tried. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
 The [implementation plan](implementation-plan.md) says how the work is
 split into branches, commits, and pull requests.
@@ -588,7 +588,8 @@ on the test site. Decision 173 confirms the choices of checkpoint 1.2.
 Decisions 174 to 178 come from what the test site showed. Decisions 179
 and 180 are about later phases and two small build checks. Decisions
 181 and 182 came from the fourth review of checkpoint 1.2, the same day,
-and are about the wording of messages.
+and are about the wording of messages. Decision 183 confirms the choices
+of checkpoints 1.3 and 1.4, which were built the same day.
 
 173. The choices of checkpoint 1.2 on the
      [shared SharePoint library](sharepoint-library.md#choices-of-checkpoint-12)
@@ -636,6 +637,21 @@ and are about the wording of messages.
      person cannot fix themself. When a person types the address of a
      site and it is not on this host, the shared library's message says
      what address to use, and nothing is sent.
+183. The twelve choices of checkpoints 1.3 and 1.4, listed in the
+     [implementation plan](implementation-plan.md#choices-of-checkpoints-13-and-14),
+     stay as they were built. The parts page is the app with one more
+     screen, so the parts show inside the shell. The version and the
+     build code show in one line under every screen. The two fixed
+     messages of decision 168 have the headings "Screen not found" and
+     "Site owners only" above their sentences. The width of the sidebar
+     is a choice kept for each person and site, the site's title is one
+     request, the skip control is a button, the keyboard focus moves to
+     the screen when a screen opens, an entry of More has a top-level
+     address and an entry of Settings is under `settings/`, each screen
+     that is not built yet names the phase of the phases table, a
+     screen's view gets the address, the parts after its entry's
+     address, the person, and its entry, and the words that only a
+     screen reader gets stay as built.
 
 ### Findings that change the request
 
