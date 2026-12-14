@@ -49,7 +49,7 @@ var TM_VERSION = '2.0-beta1';
 // The build code: a short checksum of every file the build read. The build replaces the next line,
 // so keep it exactly as written. The app adds the code to the address of each file it loads, as ?v=,
 // so a browser never pairs this file with an older copy of a style sheet or a library that it kept.
-var TM_BUILD = '0b9347fc6700';
+var TM_BUILD = '223dc20feb8d';
 
 // Id of the <div> in dist/SitePages/trackmaster.html.txt that holds the app.
 var TM_MOUNT_ID = 'trackmaster-app';

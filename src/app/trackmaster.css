@@ -133,6 +133,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 }
 #trackmaster-app .tm-shell-narrow .tm-brand { justify-content: center; padding-left: 0.5rem; padding-right: 0.5rem; }
 #trackmaster-app .tm-shell-narrow .tm-nav a, #trackmaster-app .tm-shell-narrow .tm-side-width { justify-content: center; padding-left: 0.5rem; padding-right: 0.75rem; }
+/* The narrow sidebar does not scroll inside itself, because a box that scrolls clips the names
+   that show next to its icons. The narrow sidebar is short, so the page scrolls instead. */
+#trackmaster-app .tm-shell-narrow .tm-side-inner { max-height: none; overflow: visible; }
 
 #trackmaster-app .tm-top { grid-area: top; background: #ffffff; border-bottom: 1px solid var(--tm-rule); }
 #trackmaster-app .tm-top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem 0.75rem; min-height: 3.75rem; padding: 0.5rem 1.5rem; }

@@ -240,16 +240,33 @@ test.describe('The width of the sidebar', function () {
         await page.getByRole('button', { name: 'Make the sidebar narrow' }).click();
         const link = sidebar(page).getByRole('link', { name: 'Programs' });
         const label = link.locator('.tm-nav-label');
-        const labelWidth = function () { return label.evaluate(function (span) { return span.getBoundingClientRect().width; }); };
-        expect(await labelWidth()).toBeLessThanOrEqual(1);
+        // How wide the name is, and whether the middle of it is in view and on top, so nothing
+        // clips or covers it. A name that a scrolling box clips has its width and is not seen.
+        const labelState = function () {
+            return label.evaluate(function (span) {
+                const box = span.getBoundingClientRect();
+                const onTop = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+                return { width: box.width, seen: onTop === span || span.contains(onTop) };
+            });
+        };
+        expect((await labelState()).width).toBeLessThanOrEqual(1);
         // The name shows under the pointer, and when the keyboard moves the focus to the link.
         await link.hover();
-        expect(await labelWidth()).toBeGreaterThan(40);
+        expect(await labelState()).toEqual({ width: expect.any(Number), seen: true });
+        expect((await labelState()).width).toBeGreaterThan(40);
         await page.mouse.move(0, 0);
         await sidebar(page).getByRole('link', { name: 'Events' }).focus();
         await page.keyboard.press('Tab');
         expect(await focused(page)).toBe('Programs');
-        expect(await labelWidth()).toBeGreaterThan(40);
+        expect(await labelState()).toEqual({ width: expect.any(Number), seen: true });
+        // The name of the button at the bottom shows the same way.
+        const widthButton = page.getByRole('button', { name: 'Make the sidebar wide' });
+        await widthButton.hover();
+        expect(await widthButton.locator('.tm-nav-label').evaluate(function (span) {
+            const box = span.getBoundingClientRect();
+            const onTop = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            return box.width > 40 && (onTop === span || span.contains(onTop));
+        })).toBe(true);
         await expectScanPasses(page);
     });
 });
