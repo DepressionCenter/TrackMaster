@@ -929,4 +929,42 @@ test.describe('TrackMaster.core.profile', function () {
             expectNothingPersonal(lines);
         });
     }
+
+    test('keeps only the choice that the database refuses in memory, and keeps a refused remove until the page closes', async function ({ page }) {
+        const lines = everyConsoleLine(page);
+        await openLocalSite(page);
+        await appHasStarted(page);
+        // The database works, and keeps the current team.
+        expect(await callApp(page, 'core.profile.set', ['current-team', { team: 3 }])).toEqual({ ok: true, value: undefined });
+
+        // From now on the database refuses every write. The current team is still read from it.
+        await page.evaluate(function () {
+            window.IDBObjectStore.prototype.put = function () { throw new DOMException('The disk is full.', 'QuotaExceededError'); };
+        });
+        expect(await callApp(page, 'core.profile.set', ['sort', 'name'])).toEqual({ ok: true, value: undefined });
+        expect(await callApp(page, 'core.profile.get', ['sort'])).toEqual({ ok: true, value: 'name' });
+        expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: { team: 3 } });
+        expect(lines).toHaveLength(1);
+
+        // A remove that the database refuses still makes the choice read as removed in this page.
+        await page.evaluate(function () {
+            window.IDBObjectStore.prototype.delete = function () { throw new DOMException('The disk is full.', 'QuotaExceededError'); };
+        });
+        expect(await callApp(page, 'core.profile.remove', ['current-team'])).toEqual({ ok: true, value: undefined });
+        expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: undefined });
+        expect(await callApp(page, 'core.profile.remove', ['sort'])).toEqual({ ok: true, value: undefined });
+        expect(await callApp(page, 'core.profile.get', ['sort'])).toEqual({ ok: true, value: undefined });
+        // A set after the refused remove is read again, from memory.
+        expect(await callApp(page, 'core.profile.set', ['current-team', { team: 4 }])).toEqual({ ok: true, value: undefined });
+        expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: { team: 4 } });
+        expect(lines).toHaveLength(1);
+
+        // The database still holds what it kept before it refused, and nothing of what it refused.
+        await page.reload();
+        await appHasStarted(page);
+        expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: { team: 3 } });
+        expect(await callApp(page, 'core.profile.get', ['sort'])).toEqual({ ok: true, value: undefined });
+        expect(lines).toHaveLength(1);
+        expectNothingPersonal(lines);
+    });
 });

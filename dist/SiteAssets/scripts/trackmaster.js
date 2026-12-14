@@ -49,7 +49,7 @@ var TM_VERSION = '2.0-beta1';
 // The build code: a short checksum of every file the build read. The build replaces the next line,
 // so keep it exactly as written. The app adds the code to the address of each file it loads, as ?v=,
 // so a browser never pairs this file with an older copy of a style sheet or a library that it kept.
-var TM_BUILD = 'bbfe161ba500';
+var TM_BUILD = 'e4404099fe8f';
 
 // Id of the <div> in dist/SitePages/trackmaster.html.txt that holds the app.
 var TM_MOUNT_ID = 'trackmaster-app';
@@ -429,8 +429,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var usesMemory = false;
     // True once the console has been told that choices are kept until the page closes.
     var saidMemory = false;
-    // The choices that are kept until the page closes, by the text of their key.
+    // The choices that are kept until the page closes, by the text of their key. A choice whose
+    // value is REMOVED was removed in this page while the database still holds it.
     var keptUntilPageCloses = {};
+    var REMOVED = {};
 
     // ### Values as Text ###
 
@@ -822,8 +824,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             'data, such as text, a number, or a list.'));
     }
 
-    // Does one thing with one choice in the page's own memory: get, set, or remove. It keeps
-    // and gives a copy, as the database does, so a screen works the same either way.
+    // Does one thing with one choice in the page's own memory: get, set, remove, has, or
+    // mark-removed. It keeps and gives a copy, as the database does, so a screen works the same
+    // either way. mark-removed keeps the REMOVED marker, which stands for a choice that was
+    // removed in this page while the database still holds it: has says yes, and get gives
+    // undefined.
     function inMemory(action, key, value) {
         var keyText = JSON.stringify(key);
         if (action === 'set') {
@@ -833,9 +838,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return undefined;
         }
         if (action === 'remove') { delete keptUntilPageCloses[keyText]; return undefined; }
+        if (action === 'mark-removed') { keptUntilPageCloses[keyText] = REMOVED; return undefined; }
         var kept = Object.prototype.hasOwnProperty.call(keptUntilPageCloses, keyText);
         if (action === 'has') { return kept; }
-        return kept ? copyOfValue(keptUntilPageCloses[keyText]) : undefined;
+        return kept && keptUntilPageCloses[keyText] !== REMOVED ? copyOfValue(keptUntilPageCloses[keyText]) : undefined;
     }
 
     // Does one thing with one choice in the database: get, set, or remove. Resolves with the
@@ -852,8 +858,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // Does one thing with one choice of the signed-in person on this site. A choice that the
     // database refuses to keep, for a reason such as a full disk, is kept in the page's own
-    // memory until the page closes. The database stays open, so the other choices are still
-    // read from it, and a remove reaches both places.
+    // memory until the page closes. A choice that the database refuses to remove is marked as
+    // removed in memory until the page closes, so a read of it gives nothing. The database
+    // stays open, so the other choices are still read from it.
     function withChoice(action, name, value) {
         if (typeof name !== 'string' || !PROFILE_NAME.test(name)) {
             return Promise.reject(mistake(problem('not-sent', 'TrackMaster did not read or keep a choice, because its ' +
@@ -876,6 +883,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                     if (failure && failure.name === 'DataCloneError') { throw valueIsNotData(); }
                     // The browser refused for another reason, such as a full disk.
                     sayMemoryOnce();
+                    if (action === 'remove') { inMemory('mark-removed', key); return undefined; }
                     return inMemory(action, key, value);
                 });
             });
@@ -887,8 +895,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * (IndexedDB) under the name trackmaster:profile. Each choice is kept for one site and one
      * person. When the browser has no database or refuses to open it, the choices are kept until
      * the page closes, and the browser console gets one line that says so. When the database
-     * refuses one choice, that choice is kept until the page closes and the others stay in the
-     * database. Never keep a password,
+     * refuses to keep or to remove one choice, that choice is kept, or stays removed, until the
+     * page closes, and the others stay in the database. Never keep a password,
      * a key, or any other secret here, and keep nothing about another person.
      * Each function starts the app first when that has not happened yet.
      */
