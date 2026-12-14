@@ -3,7 +3,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/references/caml-queries.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Rules for CAML queries sent to SharePoint Online from a browser script.
 Notes: See README file for documentation and full license information.
 
@@ -23,9 +23,8 @@ a CAML query. The labels (Constraint, Default, Observation, Not tested) are
 explained on the main page. `request` and `quoted` are the functions in
 [Requests in code](requests.md).
 
-Everything here is an **Observation (2026-08-02, Gluskin and Boa: one tenant,
-verbose answers)** unless it says otherwise. None of it has been tried in
-TrackMaster, Sitenalyzer, or DataLaVista.
+Everything here is an **Observation (Gluskin and Boa, 2026-08, one tenant,
+verbose answers)** unless it says otherwise.
 
 ### Cases that need CAML
 

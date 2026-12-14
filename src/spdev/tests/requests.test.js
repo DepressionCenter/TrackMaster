@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/requests.test.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Checks of the requests part of spdev.js, the shared SharePoint library: which requests
          are not sent, the headers of the ones that are, the request digest, waiting while
          SharePoint is busy, the sign-in, the network, the time limit, saving rows with their
@@ -794,7 +794,9 @@ tools.PAGES.forEach(function (pageCase) {
             assert.strictEqual(members.list.rows.length, 0);
         });
 
-        // Where a deleted row goes has not been seen on a real site, so the check runs both ways.
+        // A DELETE removes the row for good, as Microsoft Learn's page on data deletion says and
+        // as a test site did. Another page of Microsoft Learn says the row goes to the recycle
+        // bin, so the check runs both ways.
         [true, false].forEach(function (deleteRecycles) {
             test('a DELETE removes the row and gives no data, ' + (deleteRecycles ? 'when the row goes to' : 'when nothing goes to') + ' the recycle bin', async function () {
                 const page = await tools.startedPage(pageCase, { standIn: createStandIn({ deleteRecycles: deleteRecycles }) });
@@ -916,6 +918,67 @@ tools.PAGES.forEach(function (pageCase) {
             assert.deepStrictEqual(rowBefore, { Id: 1, version: 2, values: { Title: 'Pat Example', Status: 'Saved by someone else' } });
             // The library does not answer HTTP 412 by sending the request again.
             assert.strictEqual(page.standIn.fetchCalls.length, sentBefore + 1);
+        });
+
+        test('a POST with a row version sends it in If-Match, and a POST with none sends no If-Match', async function () {
+            const page = await tools.startedPage(pageCase);
+            const members = membersOf(page);
+            const lastCall = function () { return page.standIn.fetchCalls[page.standIn.fetchCalls.length - 1]; };
+            const recyclePath = page.SPDev.listPath({ list: '/Lists/Members', rest: '/items(1)/recycle()' });
+
+            await page.SPDev.send({ method: 'POST', path: members.items, body: { Title: 'Sam Sample' } });
+            assert.strictEqual(lastCall().headers['If-Match'], undefined);
+            assert.strictEqual(lastCall().headers['X-HTTP-Method'], undefined);
+
+            // overwrite is for MERGE, PUT, and DELETE only. On a POST it adds no If-Match: *.
+            await page.SPDev.send({ method: 'POST', path: members.items, overwrite: true, body: { Title: 'Lee Example' } });
+            assert.strictEqual(lastCall().headers['If-Match'], undefined);
+
+            const recycled = await page.SPDev.send({ method: 'POST', path: recyclePath, version: '"1"' });
+            assert.strictEqual(recycled.status, 200);
+            assert.strictEqual(lastCall().method, 'POST');
+            assert.strictEqual(lastCall().headers['If-Match'], '"1"');
+            assert.strictEqual(lastCall().headers['X-HTTP-Method'], undefined);
+            assert.match(lastCall().headers['X-RequestDigest'], /^0x/);
+            assert.deepStrictEqual(page.standIn.recycleBin, [{ list: '/Lists/Members', Id: 1, Title: 'Pat Example' }]);
+        });
+
+        test('a POST to recycle() with an old row version fails with the kind changed, and the row stays', async function () {
+            const page = await tools.startedPage(pageCase);
+            const members = membersOf(page);
+            members.list.rows[0].version = 2;
+            const recyclePath = page.SPDev.listPath({ list: '/Lists/Members', rest: '/items(1)/recycle()' });
+            const error = await tools.failureOf(page.SPDev.send({ method: 'POST', path: recyclePath, version: '"1"' }));
+            assert.strictEqual(error.kind, 'changed');
+            assert.strictEqual(error.status, 412);
+            assert.strictEqual(members.list.rows.length, 1);
+            assert.deepStrictEqual(page.standIn.recycleBin, []);
+        });
+
+        test('a POST with a row version that is *, empty, null, not text, or has a line break is not sent', async function () {
+            const page = await tools.startedPage(pageCase);
+            const members = membersOf(page);
+            const recyclePath = page.SPDev.listPath({ list: '/Lists/Members', rest: '/items(1)/recycle()' });
+            const sentBefore = page.standIn.fetchCalls.length;
+            const refusedOptions = [
+                { version: '*' },
+                { version: ' *' },
+                { version: '' },
+                { version: '   ' },
+                { version: 1 },
+                { version: '"1"\nX-Other: 1' },
+                // send gives a version of null for an answer with none. Passed on to a POST, it
+                // must not turn into a request with no version check.
+                { version: null },
+                { version: null, overwrite: true }
+            ];
+            for (const more of refusedOptions) {
+                const error = await tools.failureOf(page.SPDev.send(Object.assign({ method: 'POST', path: recyclePath }, more)));
+                assertNotSent(error);
+                assert.match(error.message, /its row version must be the text of the version that was read, not empty, not \*, and with no line break\./);
+            }
+            assert.strictEqual(page.standIn.fetchCalls.length, sentBefore);
+            assert.strictEqual(members.list.rows.length, 1);
         });
 
         test('a DELETE with an old row version fails with the kind changed, and the row stays', async function () {

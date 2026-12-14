@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/sharepoint-library.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The plan for spdev.js, a shared JavaScript library for apps that call SharePoint Online from a page as the signed-in person.
 Notes: See README file for documentation and full license information.
 
@@ -28,13 +28,14 @@ the app's phases build it. The page is written for the developer who builds the
 library and for developers of other apps who may use it. Its first four parts
 are built: the site address, requests, the signed-in person, and permissions.
 They came at checkpoint 1.2 of the [implementation plan](implementation-plan.md).
-Nobody has run them on a SharePoint site yet.
+The administrator first ran them on the test site on 2026-12-12. See
+[things to try on the test site](#things-to-try-on-the-test-site).
 
 ### Status
 
 | Item | State |
 |---|---|
-| The library | Its first four parts are built, at checkpoint 1.2: the site address, requests, the signed-in person, and permissions (decision 150 of the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11)). Their checks pass against the stand-in for SharePoint. On 2026-12-12 the administrator opened the app on the test site, and the library found the site, the signed-in person, and their picture, with and without `?csp=enforce`. The other tries are still to do. See [things to try on the test site](#things-to-try-on-the-test-site). The other parts are planned. |
+| The library | Its first four parts are built, at checkpoint 1.2: the site address, requests, the signed-in person, and permissions (decision 150 of the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11)). Their checks pass against the stand-in for SharePoint. On 2026-12-12 the administrator opened the app on the test site, and the library found the site, the signed-in person, and their picture, with and without `?csp=enforce`. The same day the administrator ran the console script, and most rules held. Three did not: a delete removed a row for good, a row version is not a plain number, and a site admin's permissions were not Full Control. The library and the script changed, and a second run of the script is still to do. See [things to try on the test site](#things-to-try-on-the-test-site). The other parts are planned. |
 | Where its code is | In this repository, in `src/spdev/`. It can move once the administrator creates a project for it (decision 147). |
 | Its version | Set by hand in one place, `src/spdev/version.txt`. It starts at 0.1.0, and only the administrator changes it (decision 149). |
 | Its rules | The [SharePoint development skill](../skills/sharepoint-development/SKILL.md), which was added with this page |
@@ -262,48 +263,54 @@ use it too (decision 153).
 - No message holds an account name.
 
 From the top folder of the repository, run the checks with
-`node --test "src/spdev/tests/*.test.js"`. On 2026-12-11 the four parts of
-checkpoint 1.2 passed 932 checks against the stand-in. GitHub runs the same
+`node --test "src/spdev/tests/*.test.js"`. On 2026-12-14 the four parts of
+checkpoint 1.2 passed 944 checks against the stand-in. GitHub runs the same
 checks for each pull request that changes `src/spdev/`. The stand-in was written
 from the same rules as the library, so the checks cannot show that a rule is
-wrong. The library has not run against a real site.
+wrong. Where the test site showed how SharePoint answers, the stand-in answers
+the same way: a delete removes a row for good, and an answer asked for as
+`odata=minimalmetadata` has the version of each row. The stand-in still writes a
+row version as a number between double quotes, which the library never reads.
+Its version check on `recycle()` is an answer that no site has shown yet, and an
+option gives the other answer.
 
 ### Things to try on the test site
 
-Nobody has seen these on a real site yet. The skill marks most of them "Not
-tested". Some are a Default or an Observation in the skill that still has to be
-seen on the test site. The checkpoint that first uses one tries it on the test
-site, and then updates the skill, with the date and what was seen.
+The skill marked each of these "Not tested", or as a Default or an Observation
+that still had to be seen on the test site. The checkpoint that first uses one
+tries it on the test site. It writes the result into the skill as the rule the
+try showed, and writes the date and the result in this table. The result column
+says what the test site showed, or "To try" when nobody has seen it yet.
 
-| What to try | Checkpoint |
-|---|---|
-| The web part loads Preact and the app, with `?csp=enforce` at the end of the page address | 1.1, and again at 1.2 with the library (decision 150) |
-| A page that has no `_spPageContextInfo`: the app still finds the site and the person | 1.2 |
-| The site address from `contextinfo` on a subsite, and the names of the two addresses in its answer | 1.2 |
-| Saving a row with no type named in the body | 1.2 |
-| Reading the version of every row in one read of a list | 1.2 |
-| Whether the answer to a save gives the row's new version | 1.2 |
-| Whether `eq` in a filter ignores the case of letters | 1.2 |
-| A filter whose value is encoded once with `encodeURIComponent` | 1.2 |
-| A time limit for one request | 1.2 |
-| `contextinfo` from the address of a library, which Microsoft says answers with the nearest site | 1.2 |
-| The address of a person's picture, `/_layouts/15/userphoto.aspx` with the person's account | 1.2 |
-| Whether a delete of a row puts the row in the site's recycle bin (decision 156) | 1.2 |
-| The three checks for a site owner, each on its own | 1.2 |
-| A filter with a date and time that has milliseconds, a filter on a Yes/No column written as 0, and a filter with `null` | 1.2 |
-| What SharePoint answers after the sign-in ended: HTTP 401, a sign-in page, or something else (decision 158) | 1.2, if the administrator can try it, and otherwise 2.4 |
-| Creating each kind of column in two steps, and the internal name of each | 2.1 |
-| A token for Microsoft Graph, and what it may read | 2.2 |
-| Adding a person to a site with the small body form | 2.4 |
-| Finding a person on another site collection without adding them there | 2.4 |
-| Uploading a large file in parts | 2.7 |
-| Moving a file to the recycle bin with `recycle` | 2.7 |
-| A file on another person's OneDrive: one that is shared with the signed-in person, the list of a folder, saving a file, and a file name with `%` or `#` in it | 2.7 |
-| The name of a file for the shares route, from an address with a space and from the same address with `%20` | The first phase that needs it |
-| Term values on a row, with one term and with several | 2.8 |
-| The answer to a search for people, in the small answer shape | 3.3 |
-| The answer to a CAML query, in the small answer shape | The first phase that needs it |
-| Saving a term on a row | The first phase that needs it |
+| What to try | Checkpoint | Result |
+|---|---|---|
+| The web part loads Preact and the app, with `?csp=enforce` at the end of the page address | 1.1, and again at 1.2 with the library (decision 150) | Worked on 2026-12-11, and again with the library on 2026-12-12 |
+| A page that has no `_spPageContextInfo`: the app still finds the site and the person | 1.2 | Worked on 2026-12-12. The app's page had no `_spPageContextInfo`, and the library found the site from the page address. |
+| The site address from `contextinfo` on a subsite, and the names of the two addresses in its answer | 1.2 | The names worked on 2026-12-12. The test site is not a subsite, so a subsite is still to try. |
+| Saving a row with no type named in the body | 1.2 | Worked on 2026-12-12, for a new row and for a change |
+| Reading the version of every row in one read of a list | 1.2 | `odata=minimalmetadata` gave a version on every row on 2026-12-12. The `owshiddenversion` column did not give the same text. Whether that version is the same text as a read of one row gives is to try. |
+| Whether the answer to a save gives the row's new version | 1.2 | Yes on 2026-12-12, for a new row and for a change. The version is not a plain number between double quotes. |
+| Whether `eq` in a filter ignores the case of letters | 1.2 | Yes on 2026-12-12 |
+| A filter whose value is encoded once with `encodeURIComponent` | 1.2 | Worked on 2026-12-12, with `'`, `&`, `#`, `%`, and `+` in the value |
+| A time limit for one request | 1.2 | Worked on 2026-12-12 |
+| `contextinfo` from the address of a library, which Microsoft says answers with the nearest site | 1.2 | Worked on 2026-12-12, from the site's Site Assets library |
+| The address of a person's picture, `/_layouts/15/userphoto.aspx` with the person's account | 1.2 | Worked on 2026-12-12, at size `M` |
+| Whether a delete of a row puts the row in the site's recycle bin (decision 156) | 1.2 | No. On 2026-12-12 a delete removed rows for good. The app now moves a row with `recycle()`, which is to try. See [choices of checkpoint 1.2](#choices-of-checkpoint-12). |
+| The three checks for a site owner, each on its own | 1.2 | On 2026-12-12, for a site admin who is not in the owners group: the first check said yes, the second and third said no. Why the second said no is to try. |
+| A filter with a date and time that has milliseconds, a filter on a Yes/No column written as 0, and a filter with `null` | 1.2 | SharePoint accepted all three with HTTP 200 on 2026-12-12. Each filter kept every row of the try, so none of them showed that it leaves a row out. |
+| What SharePoint answers after the sign-in ended: HTTP 401, a sign-in page, or something else (decision 158) | 1.2, if the administrator can try it, and otherwise 2.4 | To try |
+| Creating each kind of column in two steps, and the internal name of each | 2.1 | To try |
+| A token for Microsoft Graph, and what it may read | 2.2 | To try |
+| Adding a person to a site with the small body form | 2.4 | To try |
+| Finding a person on another site collection without adding them there | 2.4 | To try |
+| Uploading a large file in parts | 2.7 | To try |
+| Moving a file to the recycle bin with `recycle` | 2.7 | To try |
+| A file on another person's OneDrive: one that is shared with the signed-in person, the list of a folder, saving a file, and a file name with `%` or `#` in it | 2.7 | To try |
+| The name of a file for the shares route, from an address with a space and from the same address with `%20` | The first phase that needs it | To try |
+| Term values on a row, with one term and with several | 2.8 | To try |
+| The answer to a search for people, in the small answer shape | 3.3 | To try |
+| The answer to a CAML query, in the small answer shape | The first phase that needs it | To try |
+| Saving a term on a row | The first phase that needs it | To try |
 
 ### Security and privacy
 
@@ -390,6 +397,8 @@ changes one is recorded here and in the code in the same pull request.
 | In the app, `TrackMaster.data.rows` takes its conditions as a list of column, comparison, and value, and puts each value into the address itself | A screen writes the text of the filter |
 | In the app, `TrackMaster.data.save` and `add` give no version when SharePoint's answer has none. The screen then reads the row before its next change. A second request for the version could give the version of another person's later save. | Read the version in a second request |
 | When the picture of the signed-in person does not load, the browser writes its own line to the console of that person's browser, and the line has the picture's address, which holds their account. The app cannot stop that line, and it is accepted. | Ask for the picture another way, or show no picture |
+| `TrackMaster.data.recycle` moves a row to the site's recycle bin with a POST to `recycle()` of the row, with the row version. On the test site a delete removed rows for good, as Microsoft Learn's page on data deletion says a delete does, which goes against decision 92. So the app does not send one. A POST in the library sends the row version when the caller gives one. | Send a delete, as decision 156 says, and accept that a row cannot be restored |
+| The console script of decision 161 also prints the two numbers of the person's permissions and the pattern of a row version, with each digit shown as 9 and each letter as a. Neither says anything about a person or a row. | Statuses and counts only, as decision 161 says |
 
 ### Conclusion
 

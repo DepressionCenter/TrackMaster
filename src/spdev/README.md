@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/README.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: A short page about spdev.js, the shared SharePoint library: what it is, how to build and check it, its authors, and its license.
 Notes: See README file for documentation and full license information.
 
@@ -25,8 +25,9 @@ sends requests, says who is signed in, and reads permissions. It adds one name
 to the page, `SPDev`, and it needs no other library. It names no tenant, site,
 list, or app.
 
-Nobody has run this version on a SharePoint site yet. Its checks pass against
-a stand-in for SharePoint.
+Its checks pass against a stand-in for SharePoint. Version 0.1.0 ran on one
+test site on 2026-12-12, and the SharePoint development skill has what that
+site showed.
 
 ### What it has
 
@@ -91,7 +92,9 @@ do not have.
 The stand-in was written from the same rules as the library, so it cannot show
 that a rule is wrong. To try the library on a real site, follow the steps at
 the top of `tests/try-on-a-site.js`. Use a test site, never a site that people
-use. The script prints statuses, counts, and yes or no answers only.
+use. The script prints statuses, counts, yes or no answers, the two numbers of
+the person's permissions, and the pattern of a row version. It never prints an
+address, a name, an account, or what a row holds.
 
 ### Rules for a change
 

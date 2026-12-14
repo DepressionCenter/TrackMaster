@@ -3,11 +3,12 @@ This file is part of TrackMaster
 src/spdev/tests/try-on-a-site.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: A script to paste into the browser console on a test site. It tries, on a real
          SharePoint site, the things about requests that the SharePoint development skill marks
          "Not tested", through the copy of spdev.js that the page loaded. It prints statuses,
-         counts, and yes or no answers only.
+         counts, yes or no answers, the two numbers of the person's permissions, and the
+         pattern of a row version, with each digit shown as 9 and each letter as a.
 Notes: See README file for documentation and full license information.
        It never prints an address, a name, an account, or what a row holds, so its output is
        safe to share with other people.
@@ -20,10 +21,15 @@ Notes: See README file for documentation and full license information.
          4. Open the browser's developer tools (F12), choose Console, paste this whole file,
             and press Enter. If the console asks you to allow pasting, follow what it says.
          5. Wait for the line "Finished." and copy everything from "Results" down to it.
-       The script adds about 16 rows to the list and deletes each one before it ends. Step 22
-       shows whether a deleted row is then in the site's recycle bin. If the last step says
-       that a row could not be deleted, or that a row may still be in the list, delete what is
-       left by hand. Delete the list when you no longer need it.
+       The browser console shows up to two refused requests in red, from steps 12 and 23. Those
+       steps send an old row version on purpose, so the red lines are expected.
+       The script adds about 18 rows to the list. Step 24 moves one row to the site's recycle
+       bin, and step 23 may move another. The script deletes every other row before it ends.
+       When step 22 shows more rows in the recycle bin after its delete than before it, every
+       row that the script deletes goes to the recycle bin too. You can delete the script's
+       rows from the recycle bin afterward. If the last step says that a row could not be
+       deleted, or that a row may still be in the list, delete what is left by hand. Delete
+       the list when you no longer need it.
 
 Copyright © 2026 The Regents of the University of Michigan
 
@@ -151,6 +157,28 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return 'HTTP ' + answer.status + '. ' + rowsWord(found) + ' found, of ' + all.length + ' in the list';
     }
 
+    // Counts the items in the site's recycle bin whose title starts as the titles of this
+    // script's rows do. Items from an earlier run of the script count too.
+    async function binCount() {
+        var items = await SPDev.readAll({ path: '/_api/web/RecycleBin?$select=Id,Title&$top=5000' });
+        return items.filter(function (item) { return typeof item.Title === 'string' && item.Title.indexOf(TITLE_PLAIN) === 0; }).length;
+    }
+
+    // Gives the pattern of a row version, with each digit written as 9 and each letter as a,
+    // such as "9" or "{aaaaaaaa-9999-...},9". It shows the form without the value.
+    function patternOf(version) {
+        return String(version).replace(/[0-9]/g, '9').replace(/[A-Za-z]/g, 'a').slice(0, 80);
+    }
+
+    // Moves one row to the recycle bin with recycle(), sending the given row version.
+    function recycleRow(id, version) {
+        return SPDev.send({
+            path: SPDev.listPath({ list: LIST, rest: '/items(' + SPDev.idOf(id) + ')/recycle()', query: '' }),
+            method: 'POST',
+            version: version
+        });
+    }
+
     // Says how many adds the script sent, and what to do when it cannot tell whether some of
     // them added a row.
     function addsNote() {
@@ -168,7 +196,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return;
     }
     var SPDev = window.SPDev;
-    console.log('Trying spdev.js ' + SPDev.version + ' on this site. This takes about a minute.');
+    console.log('Trying spdev.js ' + SPDev.version + ' on this site. This takes about a minute. ' +
+        'Up to two refused requests show in red, from steps 12 and 23, and they are expected.');
 
     var site = null;
     await step(1, 'The library finds the site', async function () {
@@ -203,7 +232,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     await step(4, 'SharePoint says who is signed in', async function () {
         me = await SPDev.people.me();
         return 'has an ID: ' + yesNo(typeof me.id === 'number') + ', has a sign-in name: ' + yesNo(!!me.signInName) +
-            ', has an email address: ' + yesNo(!!me.email) + ', administrator of the site collection: ' + yesNo(me.isSiteAdmin);
+            ', has an email address: ' + yesNo(!!me.email) + ', site admin: ' + yesNo(me.isSiteAdmin);
     });
 
     await step(5, 'Site owner, by each of the three checks', async function () {
@@ -217,8 +246,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         } catch (error) {
             inOwners = failureOf(error);
         }
-        return 'administrator of the site collection: ' + yesNo(!!me && me.isSiteAdmin) + ', Full Control: ' + yesNo(fullControl) +
-            ', in the owners group: ' + inOwners + '. The library says: ' + yesNo(await SPDev.permissions.isSiteOwner());
+        return 'site admin: ' + yesNo(!!me && me.isSiteAdmin) + ', Full Control: ' + yesNo(fullControl) +
+            ', in the owners group: ' + inOwners + '. The library says: ' + yesNo(await SPDev.permissions.isSiteOwner()) +
+            '. The permission numbers are High ' + mask.high + ' and Low ' + mask.low;
     });
 
     await step(6, 'The picture of the signed-in person loads', function () {
@@ -269,7 +299,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var answer = await SPDev.send({ path: rowPath(firstId, '$select=Id,Title') });
         firstVersion = answer.version;
         return 'HTTP ' + answer.status + '. Version in the answer: ' + yesNo(!!firstVersion) +
-            '. It is a number between double quotes: ' + yesNo(/^"\d+"$/.test(String(firstVersion)));
+            '. It is a number between double quotes: ' + yesNo(/^"\d+"$/.test(String(firstVersion))) +
+            (firstVersion ? '. Its pattern: ' + patternOf(firstVersion) : '');
     });
 
     await step(11, 'Saving with the version that was read', async function () {
@@ -296,7 +327,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var answer = await SPDev.request({ path: itemsPath('$select=Id&$top=5000'), accept: 'application/json;odata=minimalmetadata' });
         var rows = answer && Array.isArray(answer.value) ? answer.value : [];
         var withVersion = rows.filter(function (row) { return typeof row['odata.etag'] === 'string' && row['odata.etag']; }).length;
-        return withVersion + ' of ' + rows.length + (rows.length === 1 ? ' row has' : ' rows have') + ' a version';
+        var first = rows.filter(function (row) { return row.Id === firstId; })[0];
+        var current = await SPDev.send({ path: rowPath(firstId, '$select=Id') });
+        var same = !!first && first['odata.etag'] === current.version;
+        return withVersion + ' of ' + rows.length + (rows.length === 1 ? ' row has' : ' rows have') + ' a version. ' +
+            'The one of the first row is the same as the version that a read of that row gives: ' + yesNo(same);
     });
 
     await step(14, 'The version of every row in one read, from the owshiddenversion column', async function () {
@@ -356,16 +391,44 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     });
 
     await step(22, 'A delete with the row version puts the row in the recycle bin', async function () {
-        var binPath = '/_api/web/RecycleBin?$select=Id&$top=5000';
-        var before = (await SPDev.readAll({ path: binPath })).length;
+        var before = await binCount();
         var current = await SPDev.send({ path: rowPath(firstId, '$select=Id') });
         var answer = await SPDev.send({ path: rowPath(firstId, ''), method: 'DELETE', version: current.version });
         addedIds = addedIds.filter(function (id) { return id !== firstId; });
-        var after = (await SPDev.readAll({ path: binPath })).length;
-        return 'HTTP ' + answer.status + '. Items in the recycle bin before: ' + before + ', after: ' + after;
+        var after = await binCount();
+        return 'HTTP ' + answer.status + '. Rows of this script in the recycle bin before: ' + before + ', after: ' + after;
     });
 
-    await step(23, 'Clean up', async function () {
+    await step(23, 'recycle() with an old version is refused', async function () {
+        var added = await addRow(TITLE_PLAIN + ' recycled late', workingForm);
+        if (!added.data || typeof added.data.Id !== 'number') { return 'not tried, because the add gave no ID'; }
+        var id = added.data.Id;
+        var read = await SPDev.send({ path: rowPath(id, '$select=Id') });
+        await SPDev.send({ path: rowPath(id, ''), method: 'MERGE', version: read.version, body: changeBody(TITLE_PLAIN + ' recycled late, changed') });
+        try {
+            var answer = await recycleRow(id, read.version);
+            addedIds = addedIds.filter(function (kept) { return kept !== id; });
+            return 'no. SharePoint moved the row to the recycle bin with HTTP ' + answer.status;
+        } catch (error) {
+            return error && error.kind === 'changed' ? 'yes, with HTTP ' + error.status : failureOf(error);
+        }
+    });
+
+    await step(24, 'recycle() with the row version puts the row in the recycle bin', async function () {
+        var added = await addRow(TITLE_PLAIN + ' recycled', workingForm);
+        if (!added.data || typeof added.data.Id !== 'number') { return 'not tried, because the add gave no ID'; }
+        var id = added.data.Id;
+        var before = await binCount();
+        var read = await SPDev.send({ path: rowPath(id, '$select=Id') });
+        var answer = await recycleRow(id, read.version);
+        addedIds = addedIds.filter(function (kept) { return kept !== id; });
+        var after = await binCount();
+        var namesItem = !!answer.data && typeof answer.data.value === 'string' && answer.data.value !== '';
+        return 'HTTP ' + answer.status + '. The answer names the recycle bin item: ' + yesNo(namesItem) +
+            '. Rows of this script in the recycle bin before: ' + before + ', after: ' + after;
+    });
+
+    await step(25, 'Clean up', async function () {
         var deleted = 0;
         var notDeleted = 0;
         var lastFailure = '';

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/stand-in.test.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Checks of the stand-in for SharePoint Online itself. It has to answer the way the
          SharePoint development skill says SharePoint does, because the checks of spdev.js, the
          shared SharePoint library, and of the app are only as good as the stand-in.
@@ -341,6 +341,30 @@ describe('The stand-in\'s answers in the verbose shape', function () {
         assert.deepStrictEqual(rows.d.results, [{ Id: 1, __metadata: { etag: '"1"' } }, { Id: 2, __metadata: { etag: '"4"' } }]);
         assert.deepStrictEqual(dataOf(get(standIn, listUrl('/Lists/Members', '/items(2)', '$select=Id,Title'))), { Id: 2, Title: 'Row 2' });
         assert.deepStrictEqual(dataOf(get(standIn, listUrl('/Lists/Members', '/items', '$select=Id&$top=5'))).value, [{ Id: 1 }, { Id: 2 }]);
+    });
+
+    test('an answer asked for as odata=minimalmetadata has the version of each row as odata.etag', function () {
+        const standIn = createStandIn();
+        const list = listWithRows(standIn, 2);
+        list.rows[1].version = 4;
+        const minimal = { method: 'GET', headers: { Accept: 'application/json;odata=minimalmetadata' } };
+        const rows = dataOf(standIn.answer(Object.assign({ url: listUrl('/Lists/Members', '/items', '$select=Id&$top=5') }, minimal)));
+        assert.deepStrictEqual(rows.value, [{ Id: 1, 'odata.etag': '"1"' }, { Id: 2, 'odata.etag': '"4"' }]);
+        const row = standIn.answer(Object.assign({ url: listUrl('/Lists/Members', '/items(2)', '$select=Id') }, minimal));
+        assert.deepStrictEqual(dataOf(row), { Id: 2, 'odata.etag': '"4"' });
+        assert.strictEqual(row.headers.ETag, '"4"');
+    });
+
+    test('odata.etag is in another form than the ETag header when a check asks for that', function () {
+        const standIn = createStandIn({ minimalVersionMatchesHeader: false });
+        listWithRows(standIn, 1);
+        const minimal = { method: 'GET', headers: { Accept: 'application/json;odata=minimalmetadata' } };
+        const rows = dataOf(standIn.answer(Object.assign({ url: listUrl('/Lists/Members', '/items', '$select=Id&$top=5') }, minimal)));
+        const row = standIn.answer(Object.assign({ url: listUrl('/Lists/Members', '/items(1)', '$select=Id') }, minimal));
+        assert.strictEqual(typeof rows.value[0]['odata.etag'], 'string');
+        assert.notStrictEqual(rows.value[0]['odata.etag'], row.headers.ETag);
+        // The small shape still has no version in the body.
+        assert.deepStrictEqual(dataOf(get(standIn, listUrl('/Lists/Members', '/items', '$select=Id&$top=5'))).value, [{ Id: 1 }]);
     });
 
     test('a column with several values is { results: [...] }, and a list in the small shape', function () {
@@ -860,14 +884,60 @@ describe('Changes in the stand-in', function () {
         assert.deepStrictEqual(list.rows[0], { Id: 1, version: 7, values: { Title: 'Row 1', Status: 'Third' } });
     });
 
-    test('a deleted row goes to the recycle bin', function () {
+    test('a deleted row is removed for good, as on a test site, and the recycle bin stays empty', function () {
         const standIn = createStandIn();
         const list = listWithRows(standIn, 2);
         assert.strictEqual(change(standIn, 'DELETE', listUrl('/Lists/Members', '/items(1)'), undefined, { 'If-Match': '"1"' }).status, 200);
         assert.deepStrictEqual(list.rows.map(function (row) { return row.Id; }), [2]);
-        assert.deepStrictEqual(standIn.recycleBin, [{ list: '/Lists/Members', Id: 1 }]);
-        assert.strictEqual(dataOf(get(standIn, SITE_URL + '/_api/web/recyclebin')).value.length, 1);
+        assert.deepStrictEqual(standIn.recycleBin, []);
+        assert.deepStrictEqual(dataOf(get(standIn, SITE_URL + '/_api/web/recyclebin')).value, []);
         assert.strictEqual(get(standIn, listUrl('/Lists/Members', '/items(1)')).status, 404);
+    });
+
+    test('a POST to recycle() moves the row to the recycle bin and names the item there', function () {
+        const standIn = createStandIn();
+        const list = listWithRows(standIn, 2);
+        const answer = change(standIn, 'POST', listUrl('/Lists/Members', '/items(1)/recycle()'), undefined, { 'If-Match': '"1"' });
+        assert.strictEqual(answer.status, 200);
+        const binItemId = dataOf(answer).value;
+        assert.match(binItemId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+        assert.notStrictEqual(binItemId, list.id);
+        assert.deepStrictEqual(list.rows.map(function (row) { return row.Id; }), [2]);
+        assert.deepStrictEqual(standIn.recycleBin, [{ list: '/Lists/Members', Id: 1, Title: 'Row 1' }]);
+        // The answer names the item under the ID that the recycle bin lists it with.
+        assert.deepStrictEqual(dataOf(get(standIn, SITE_URL + '/_api/web/recyclebin')).value, [{ Id: binItemId, Title: 'Row 1' }]);
+        assert.strictEqual(get(standIn, listUrl('/Lists/Members', '/items(1)')).status, 404);
+    });
+
+    test('a POST to recycle() with an old row version is HTTP 412, and the row stays', function () {
+        const standIn = createStandIn();
+        const list = listWithRows(standIn, 1);
+        list.rows[0].version = 2;
+        const answer = change(standIn, 'POST', listUrl('/Lists/Members', '/items(1)/recycle()'), undefined, { 'If-Match': '"1"' });
+        assert.strictEqual(answer.status, 412);
+        assert.strictEqual(list.rows.length, 1);
+        assert.deepStrictEqual(standIn.recycleBin, []);
+    });
+
+    test('a POST to recycle() ignores an old row version when a check asks for that', function () {
+        const standIn = createStandIn({ recycleChecksVersion: false });
+        const list = listWithRows(standIn, 1);
+        list.rows[0].version = 2;
+        const answer = change(standIn, 'POST', listUrl('/Lists/Members', '/items(1)/recycle()'), undefined, { 'If-Match': '"1"' });
+        assert.strictEqual(answer.status, 200);
+        assert.strictEqual(list.rows.length, 0);
+        assert.deepStrictEqual(standIn.recycleBin, [{ list: '/Lists/Members', Id: 1, Title: 'Row 1' }]);
+    });
+
+    test('recycle() takes a POST only, and a row that is not there is HTTP 404', function () {
+        const standIn = createStandIn();
+        const list = listWithRows(standIn, 1);
+        const url = listUrl('/Lists/Members', '/items(1)/recycle()');
+        assert.strictEqual(get(standIn, url).status, 405);
+        assert.strictEqual(change(standIn, 'DELETE', url, undefined, { 'If-Match': '"1"' }).status, 405);
+        assert.strictEqual(change(standIn, 'POST', listUrl('/Lists/Members', '/items(9)/recycle()'), undefined, { 'If-Match': '"1"' }).status, 404);
+        assert.strictEqual(list.rows.length, 1);
+        assert.deepStrictEqual(standIn.recycleBin, []);
     });
 
     test('an unknown column in a body is HTTP 400, and nothing is saved', function () {
@@ -922,13 +992,13 @@ describe('Changes in the stand-in', function () {
         assert.deepStrictEqual(list.rows.map(function (kept) { return kept.Id; }), [2]);
     });
 
-    test('a deleted row is in no recycle bin when a check asks for that', function () {
-        const standIn = createStandIn({ deleteRecycles: false });
+    test('a deleted row goes to the recycle bin when a check asks for that, as Microsoft Learn says', function () {
+        const standIn = createStandIn({ deleteRecycles: true });
         const list = listWithRows(standIn, 2);
         assert.strictEqual(change(standIn, 'DELETE', listUrl('/Lists/Members', '/items(1)'), undefined, { 'If-Match': '"1"' }).status, 200);
         assert.deepStrictEqual(list.rows.map(function (row) { return row.Id; }), [2]);
-        assert.deepStrictEqual(standIn.recycleBin, []);
-        assert.deepStrictEqual(dataOf(get(standIn, SITE_URL + '/_api/web/recyclebin')).value, []);
+        assert.deepStrictEqual(standIn.recycleBin, [{ list: '/Lists/Members', Id: 1, Title: 'Row 1' }]);
+        assert.strictEqual(dataOf(get(standIn, SITE_URL + '/_api/web/recyclebin')).value.length, 1);
         assert.strictEqual(get(standIn, listUrl('/Lists/Members', '/items(1)')).status, 404);
     });
 

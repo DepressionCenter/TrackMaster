@@ -10,7 +10,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/SKILL.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Rules and tested patterns for browser scripts that call SharePoint Online as the signed-in person.
 Notes: See README file for documentation and full license information.
 
@@ -55,8 +55,8 @@ rule.
 |---|---|---|
 | **Constraint** | SharePoint or the browser enforces it. Microsoft documents it, or more than one project saw it every time. | Follow it. |
 | **Default** | The way these projects do it, with the reason. | Follow it. If you have a reason not to, say the reason in a comment. |
-| **Observation** | Someone saw it on the date given, in the setting described. It may not hold on another site or tenant. | Check it on your site before you build on it. |
-| **Not tested** | None of the authors has tried it. | Treat it as a guess. Test it, then change the label. |
+| **Observation** | Seen on a real site, in the setting the label names. It may not hold on another site or tenant. | Check it on your site before you build on it. |
+| **Not tested** | Not yet seen on a real site. | Treat it as a guess. Test it, then change the label. |
 
 After the label comes the source:
 
@@ -64,15 +64,16 @@ After the label comes the source:
   [Additional resources](#additional-resources).
 - **Sitenalyzer and DataLaVista:** two other projects of the center that run in the
   same web part.
-- **TrackMaster:** its script that creates lists, `migration/create-lists.js`.
+- **TrackMaster:** its app, its shared library `spdev.js`, and its script that
+  creates lists, `migration/create-lists.js`.
 - **Gluskin and Boa:** the SharePoint patterns that Jeremy Gluskin wrote, with
   contributions from Shelley Boa, from their apps for the same web part.
 
-When you find a statement wrong, change it in place, and add the date and what you
-saw. Do not leave two statements that disagree. When you test something marked Not
-tested, change its label and add the evidence, such as "Observation (2027-01-15,
-TrackMaster: one test site, 3 rows)". Evidence names the project that saw it. It
-never names a tenant, a site, a list, or a person that it is about.
+When you find a statement wrong, change it in place. Do not leave two statements
+that disagree. When a test settles a statement marked Not tested, rewrite it as the
+rule the test showed, and give it a short source, such as "Observation
+(TrackMaster, 2027-01, one test site)". Write the rule, not the story of the test.
+The source names the project, never a tenant, a site, a list, or a person.
 
 ### The page and its limits
 
@@ -111,18 +112,14 @@ next to SharePoint's own scripts and every other web part on the page.
   its own global name. Sitenalyzer replaces `define.amd` with a getter that returns
   `undefined` until its libraries have loaded, then puts the old value back. A
   library built as a plain script that only sets a global name does not need this.
-- **Observation (2026-12-11, TrackMaster: one test site, Edge).** An entry point in
-  the web part added a `link` element for a style sheet and a `script` element for
-  a second file in Site Assets, and both loaded. The second file was built with
-  esbuild as a plain script that sets two names on the page. The app that needs
-  those names started, so the page's module loader did not keep them from being
-  set. The page showed the same with `?csp=enforce` at the end of its address.
-- **Observation (2026-12-12, TrackMaster: one test site, one person).** The same
-  entry point also loaded the shared library `spdev.js` from Site Assets with a
-  `script` element, before the app started. The library found the site, and the
-  page showed the signed-in person's name and picture. The page showed the same
-  with `?csp=enforce` at the end of its address. What the browser console showed
-  was not recorded.
+- **Observation (TrackMaster, 2026-12, one test site).** An entry point in the web
+  part can add a `link` element for a style sheet and `script` elements for more
+  files in Site Assets, and they load, also with `?csp=enforce`. A file built as a
+  plain script, such as a library, sets its names on the page, and the page's
+  module loader does not stop it.
+- **Observation (TrackMaster, 2026-12, one test site).** An app that marks its
+  element when it starts, as above, starts once after the page is edited and
+  saved.
 - **Observation (Gluskin and Boa).** When the console says the browser refused a
   script because its type is `text/html`, SharePoint sent a sign-in page or an
   "access denied" page in place of the file. Check the person's permission on the
@@ -134,12 +131,11 @@ next to SharePoint's own scripts and every other web part on the page.
 
 ### Site address and the signed-in person
 
-- **Observation (2026-11-27 and 2026-11-28, Gluskin and Boa: one modern page with
-  the web part, one person's session).** `window._spPageContextInfo` did not exist
-  on the page. An app that read the sign-in name from it saved records with an empty
-  name, and later treated the person's own files as someone else's. Three builds did
-  not find the cause, because the stand-in for SharePoint that the tests used
-  supplied the object.
+- **Observation (Gluskin and Boa, 2026-11; TrackMaster, 2026-12).** A modern page
+  with the web part can have no `window._spPageContextInfo`. An app that reads the
+  sign-in name from it saves records with an empty name, and then treats the
+  person's own files as someone else's. A stand-in for SharePoint that supplies the
+  object hides this from the tests.
 - **Observation (Sitenalyzer, DataLaVista).** Both read
   `_spPageContextInfo.webAbsoluteUrl` when it is there. Otherwise they cut the page
   address after `/sites/<name>`, which gives the wrong site on a subsite.
@@ -158,10 +154,10 @@ next to SharePoint's own scripts and every other web part on the page.
 - **Constraint (Microsoft Learn).** `contextinfo` accepts POST only. It answers with
   the address of the nearest site, the address of its site collection, and a request
   digest.
-- **Not tested.** Microsoft's page says the same request works from the address of a
-  library or folder and still answers with the nearest site. None of the authors has
-  tried that on SharePoint Online, and Microsoft's own example writes the address in
-  an unusual order. Try it on a subsite before you depend on it.
+- **Observation (TrackMaster, 2026-12, one test site).** `contextinfo` sent from
+  the address of a library, such as `<site>/SiteAssets`, answers with the site the
+  library is in, as Microsoft Learn says.
+- **Not tested.** The same from a library of a subsite.
 - **Default.** Ask SharePoint who is signed in, once for each page load, with
   `GET <site>/_api/web/currentuser?$select=Id,Title,LoginName,Email,IsSiteAdmin`.
   Do not read the person from the page.
@@ -191,7 +187,7 @@ knows about headers, the request digest, waiting, and errors.
   Sitenalyzer and TrackMaster's script send `include` and check the address first.
   With `same-origin`, the browser also keeps the cookies back if a wrong address
   gets past the check.
-- **Constraint (browser). Observation (2026-11-20, Gluskin and Boa).** Another host
+- **Constraint (browser). Observation (Gluskin and Boa, 2026-11).** Another host
   of the same tenant, such as a person's OneDrive, is another origin. The browser
   blocks the request, whatever the credentials setting.
   [Files and folders](references/files-and-folders.md) has the routes that work.
@@ -207,7 +203,7 @@ knows about headers, the request digest, waiting, and errors.
   | A column with several values | `{ results: [1, 2] }` | `[1, 2]` |
   | The request digest | `data.d.GetContextWebInformation.FormDigestValue` | `data.FormDigestValue` |
   | An error message | `data.error.message.value` | `data['odata.error'].message.value` |
-  | The version of a row | `data.d.__metadata.etag` | Not in the body. See [Saving rows](#saving-rows). |
+  | The version of a row | `data.d.__metadata.etag` | Not in the body. With `odata=minimalmetadata`, it is `odata.etag`. See [Saving rows](#saving-rows). |
 
   Addresses that start with `/_api/v2.1/`, such as the term store, answer in a third
   shape: `value` for a collection, `@odata.nextLink` for the next page, and
@@ -221,6 +217,8 @@ knows about headers, the request digest, waiting, and errors.
   in the text, get a new digest and send the request once more.
 - **Default (Microsoft Learn documents the header).** Send a MERGE or a DELETE as a
   POST with the `X-HTTP-Method` header. MERGE changes only the columns in the body.
+  A DELETE can remove a row for good. To move a row to the recycle bin, see
+  [Saving rows](#saving-rows).
 - **Constraint (Microsoft Learn).** HTTP 429 and HTTP 503 mean SharePoint is too
   busy. Both come with a `Retry-After` header that says how many seconds to wait. A
   request sent again too early counts against the limit.
@@ -283,12 +281,16 @@ app's other requests. Copy it into a project that has no shared library.
   SharePoint does not add or remove an index once a list has more than 20,000 rows.
 - **Default (TrackMaster).** A column's definition says whether it has an index, in
   its `Indexed` property. Read it before you decide which way to filter.
-- **Not tested.** Whether `eq` in `$filter` ignores letter case. A comparison in the
-  browser does not, unless the code makes both sides lowercase first.
-- **Not tested.** Three forms of value in `$filter`: a date and time with
-  milliseconds, such as `Created ge datetime'2026-12-11T15:30:00.000Z'`, a Yes/No
-  column compared with `0` or `1`, and `null`, such as `Title ne null`. Also not
-  tested: whether `ne` with a value finds the rows where the column is empty.
+- **Observation (TrackMaster, 2026-12, one test site).** `eq` in `$filter` ignores
+  letter case: `Title eq 'example row'` finds a row titled "Example Row". A
+  comparison in the browser does not, unless the code makes both sides lowercase
+  first.
+- **Observation (TrackMaster, 2026-12, one test site).** `$filter` accepts a date
+  and time with milliseconds, such as `Created ge datetime'2026-12-11T15:30:00.000Z'`,
+  a Yes/No column compared with `0`, such as `Attachments eq 0`, and `null`, such
+  as `Title ne null`.
+- **Not tested.** Whether `ne` with a value finds the rows where the column is
+  empty.
 - **Constraint (Microsoft Learn).** One query can join at most 12 lookup, person, or
   similar columns. Ask for fewer of them in one request.
 - **Default.** Read a lookup or person column as `<Name>Id`, such as `ManagerId`.
@@ -296,7 +298,7 @@ app's other requests. Copy it into a project that has no shared library.
   needs no `$expand`. Look up the names in data you already have.
 - **Default (Gluskin and Boa).** When you do need a column of the other row, name it
   in both places: `$select=Manager/Title&$expand=Manager`.
-- **Observation (2026-08-02, Gluskin and Boa).** For a column that holds several
+- **Observation (Gluskin and Boa, 2026-08).** For a column that holds several
   people, `$expand` answered HTTP 200 with a link in place of the people. Read
   `<Name>Id` for those columns.
 - **Observation (Gluskin and Boa).** A column with several lines of text cannot be
@@ -344,10 +346,9 @@ the meaning of an address.
   above. The path then holds no text from a person.
 - **Default.** A number in a path, such as the ID in `items(5)`, is checked first:
   it must be a whole number above 0. Anything else stops with an error.
-- **Not tested.** An earlier note from Gluskin and Boa says not to use
-  `encodeURIComponent` in `$filter`. Sitenalyzer encodes a `$filter` this way, and
-  their own code encodes `@` parameters this way. None of the authors has recorded a
-  filter that failed because it was encoded once. If you see one, record it here.
+- **Observation (TrackMaster, 2026-12, one test site).** A `$filter` value that
+  `quoted` encodes once finds text that has `'`, `&`, `#`, `%`, and `+` in it.
+  Sitenalyzer encodes its `$filter` values once in the same way.
 
 ### Saving rows
 
@@ -369,7 +370,8 @@ the meaning of an address.
   var list = await findList(site, sitePath + '/Lists/Members');
   var rowPath = list.path + '/items(' + rowId + ')';
 
-  // Reading one row: send gives the row's version from the ETag header, such as "3".
+  // Reading one row: send gives the row's version from the ETag header. Keep it as
+  // text and send it back as it came. Never build one.
   var read = await send(site, rowPath + '?$select=Id,Title,Status');
   var row = read.data;
   var version = read.version;
@@ -389,25 +391,38 @@ the meaning of an address.
 
   `findList`, `send`, and `request` are in
   [Requests in code](references/requests.md).
-- **Not tested.** Whether the answer to a MERGE gives the row's new version in its
-  `ETag` header. `send` returns it when it is there. Otherwise read the row again
+- **Observation (TrackMaster, 2026-12, one test site).** A row's version is not a
+  plain number such as `"3"`, and the `owshiddenversion` column is not the same
+  text. Keep the version as text, send it back as it came, and never build one.
+- **Observation (TrackMaster, 2026-12, one test site).** The answer to a new row
+  (HTTP 201) and to a MERGE (HTTP 204) has the row's new version in its `ETag`
+  header, and `send` returns it. When an answer has none, read the row again
   before the next save.
-
-- **Not tested.** Getting the version of every row from one read of a list. Two
-  ways to try: ask for `odata=minimalmetadata` and read `odata.etag` on each row, or
-  select the `owshiddenversion` column and send it between double quotes.
+- **Observation (TrackMaster, 2026-12, one test site).** A read of rows with
+  `Accept: application/json;odata=minimalmetadata` has `odata.etag` on every row,
+  so one read gives the version of every row.
+- **Not tested.** Whether `odata.etag` is the same text as the `ETag` header of a
+  read of that row.
 - **Constraint (Microsoft Learn).** The documented body for a new row or a change
   names the row's type: `__metadata: { type: ... }`, sent with
   `Content-Type: application/json;odata=verbose`. Read the type from the list, with
   `$select=ListItemEntityTypeFullName`. Do not build it from the title.
-- **Not tested.** A row saved with no `__metadata` and
-  `Content-Type: application/json;odata=nometadata`. TrackMaster's script created
-  columns that way on 2026-12-08. Neither it nor Sitenalyzer saves rows, so try a
-  row on a test site before you use this form.
-- **Not tested.** Where a row goes after a DELETE. Microsoft Learn shows the
-  request, a POST with `X-HTTP-Method: DELETE` and `If-Match`, and does not say
-  whether the row is then in the site's recycle bin. Count the items of
-  `web/RecycleBin` before and after to find out.
+- **Observation (TrackMaster, 2026-12, one test site).** SharePoint also saves a
+  new row or a MERGE with no `__metadata`, sent with
+  `Content-Type: application/json;odata=nometadata`. The shared library sends this
+  form.
+- **Constraint (Microsoft Learn). Observation (TrackMaster, 2026-12, one test
+  site).** A delete through REST or the client object model removes an item for
+  good, and nothing of it is in the site's recycle bin. A recycle puts the item in
+  the recycle bin. A POST with `X-HTTP-Method: DELETE` removes a row this way. Two
+  other pages of Microsoft Learn say a DELETE moves a list item to the recycle bin.
+- **Default (TrackMaster).** To move a row to the recycle bin, where a site owner
+  can restore it, send `POST <list path>/items(<id>)/recycle()` with the row
+  version in `If-Match`. The answer has the ID of the item in the recycle bin, as
+  `ListItem.Recycle` documents. Send a DELETE only when a row must be gone for
+  good.
+- **Not tested.** `recycle()` of a row on a real site, and whether it refuses an
+  old version in `If-Match` with HTTP 412.
 - **Default (Gluskin and Boa).** Save a lookup or person column through `<Name>Id`.
   In a verbose body, several values are `{ results: [15, 902] }`.
 - **Default.** SharePoint saves one row at a time, so a save of several rows can
@@ -471,27 +486,20 @@ rule that matters most there, and the functions the page has.
 | Files, folders, libraries, and OneDrive | [Files and folders](references/files-and-folders.md) | Never replace a file by default, and send no JSON content type with a file. | `downloadFile`, `uploadFile`, `badNameCharacter`, `looksLikeZip`, `shareId` |
 | Term sets and term values on a row | [Term store](references/term-store.md) | Read through `/_api/v2.1/`. A change may need CSOM instead. | None |
 
-On 2026-12-11 every complete function in these pages was loaded in Node.js, and 81
-checks ran against a stand-in for SharePoint. The checks cover the site address,
-the request functions, creating a list and a column, the permission test, and the
-small text functions. `readPeople`, `ensurePerson`, `searchPeople`, `camlQuery`,
-`downloadFile`, and `uploadFile` were loaded and not run. No function has run
-against a real site, and the stand-in was written from these same rules, so it
-cannot show that a rule is wrong.
-
-The shared library `spdev.js` now has the functions for the site address,
-requests, the signed-in person, and permissions, with its own checks and its own
-stand-in in `src/spdev/tests/`. Its script `try-on-a-site.js` tries the
-statements about requests that are marked Not tested here, on a test site, and
+A stand-in for SharePoint that is written from these rules cannot show that a
+rule is wrong. Only a real site can. In this repository, the shared library
+`spdev.js` has the functions for the site address, requests, the signed-in person,
+and permissions, with its own checks and stand-in in `src/spdev/tests/`. Its
+script `try-on-a-site.js` checks statements about requests on a test site, and
 prints statuses and counts only.
 
 ### Microsoft Graph from a page
 
 - **Constraint.** A script in a web part has no supported way to ask for a Microsoft
   Graph token. Everything below can stop working after a SharePoint update.
-- **Observation (2026-12-09, TrackMaster: one site, one person, a script in the
-  browser console).** Two calls were tried in this order, and the page got a token
-  that could read a group calendar:
+- **Observation (TrackMaster, 2026-12, one site, a script in the browser
+  console).** These two calls, in this order, give a token that can read a group
+  calendar:
 
   1. `window.moduleLoaderPromise` gives an object. Its
      `context.aadTokenProviderFactory.getTokenProvider()` gives a provider, and
@@ -620,6 +628,8 @@ that uses it credits them as well.
 - [Navigate the SharePoint data structure represented in the REST service](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/navigate-the-sharepoint-data-structure-represented-in-the-rest-service)
 - [Determine SharePoint REST service endpoint URIs](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/determine-sharepoint-rest-service-endpoint-uris)
 - [Working with lists and list items with REST](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/working-with-lists-and-list-items-with-rest)
+- [SharePoint data deletion, with a delete and a recycle through the API](https://learn.microsoft.com/sharepoint/sharepoint-data-deletion)
+- [ListItem.Recycle, which moves a row to the recycle bin](https://learn.microsoft.com/dotnet/api/microsoft.sharepoint.client.listitem.recycle?view=sharepoint-csom)
 - [Use OData query operations in SharePoint REST requests](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/use-odata-query-operations-in-sharepoint-rest-requests)
 - [Avoid getting throttled or blocked in SharePoint Online](https://learn.microsoft.com/sharepoint/dev/general-development/how-to-avoid-getting-throttled-or-blocked-in-sharepoint-online)
 - [The list view threshold of 5,000 rows](https://learn.microsoft.com/troubleshoot/sharepoint/lists-and-libraries/items-exceeds-list-view-threshold)

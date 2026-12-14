@@ -3,7 +3,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/references/files-and-folders.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Rules for files, folders, libraries, and OneDrive in browser scripts that call SharePoint Online.
 Notes: See README file for documentation and full license information.
 
@@ -133,10 +133,12 @@ async function uploadFile(site, folderPath, name, bytes, replace) {
 
 - **Default.** Delete in a way that puts the file or folder in the site's recycle
   bin, so that the person can bring it back.
-- **Observation (Gluskin and Boa).** A DELETE sent to a file put the file in the
-  recycle bin, which is what Microsoft Learn says for files, lists, and rows. A
-  DELETE sent to a folder removed the folder for good, so a folder is deleted
-  through `recycle`.
+- **Observation (Gluskin and Boa).** A DELETE moved a file to the recycle bin,
+  and removed a folder for good. Microsoft Learn's page on data deletion says a
+  delete through the API removes a file or a folder for good, and a recycle puts
+  it in the recycle bin. Delete a folder through `recycle`, and check a DELETE of
+  a file on your site before you depend on it. See Saving rows on the
+  [main page](../SKILL.md#saving-rows) for rows.
 - **Not tested.** `recycle` on a file.
 - **Default (Gluskin and Boa).** Move and copy with `flags=0` and
   `boverwrite=false`. SharePoint then refuses when the new path already has a
@@ -195,9 +197,9 @@ A person's OneDrive is a site on another host, such as
 `https://example-my.sharepoint.com/personal/pat_example_org`. For the browser
 that is another origin.
 
-**Observation (2026-11-20 and 2026-11-27, Gluskin and Boa: one tenant, two
-sites, one person; a file of the person's own and a file that another person
-shared with them).** Try each route on your own tenant before you build on it.
+**Observation (Gluskin and Boa, 2026-11, one tenant: a file of the person's own,
+and a file that another person shared with them).** Check each route on your own
+tenant before you build on it.
 
 | Route | Result |
 |---|---|
@@ -234,10 +236,9 @@ var throughShares = site + '/_api/v2.1/shares/' + shareId(otherSite + '/Document
   address in base64, with `=` removed from the end, `/` changed to `_`, `+`
   changed to `-`, and `u!` in front. The address is encoded once. An address
   that is encoded twice has `%2520` where a space was, and names another file.
-- **Not tested.** `shareId` on a real site, in this form. On 2026-12-11 it ran
-  in Node.js only: an address with a space and the same address with `%20` gave
-  the same name, and that name decoded to the address with `%20`. A file name
-  that has a `%` of its own must be passed already encoded, with `%25`.
+- **Not tested.** `shareId` on a real site. It gives the same name for an
+  address with a space and for the same address with `%20`. A file name that has
+  a `%` of its own must be passed already encoded, with `%25`.
 - **Default (Gluskin and Boa).** A link copied from the browser has a marker
   before the path, such as `/:x:/r/personal/...`, and extra values after `?`.
   Remove both to get the path.
@@ -245,9 +246,9 @@ var throughShares = site + '/_api/v2.1/shares/' + shareId(otherSite + '/Document
   sign-in name. Keep it in a setting on the site, never in code.
 - **Not tested.** A file that is shared with the person when they cannot open the
   OneDrive site itself, the list of a folder through `SP.RemoteWeb`, and saving to
-  another person's OneDrive. `GetFileByServerRelativePath` behind `SP.RemoteWeb`
-  is also not tested: Gluskin and Boa used `getfilebyserverrelativeurl` there, as
-  the code above does, so a name with `%` or `#` in it may fail.
+  another person's OneDrive. Also `GetFileByServerRelativePath` behind
+  `SP.RemoteWeb`. The code above uses `getfilebyserverrelativeurl`, as Gluskin and
+  Boa do, so a name with `%` or `#` in it may fail.
 - **Default (Gluskin and Boa).** A script that tries a route in the browser
   console logs the status, the content type, and the number of bytes. It never
   logs what the file holds.

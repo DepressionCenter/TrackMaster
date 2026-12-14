@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/parts/people.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The people part of spdev.js, the shared SharePoint library. It asks SharePoint who is
          signed in, gives the sign-in name in a login name, and gives the address of a
          person's picture.
@@ -62,7 +62,8 @@ function copyOfPerson(person) {
  * @param {number} [options.timeoutSeconds] The time limit. The default is 90 seconds.
  * @returns {Promise<{id: number, name: string, loginName: string, signInName: string, email: string, isSiteAdmin: boolean}>}
  *     The person's ID in this site collection, display name, whole login name, sign-in name,
- *     email address, and whether they are an administrator of the site collection.
+ *     email address, and whether they are a site admin, which SharePoint once called an
+ *     administrator of the site collection.
  * @throws {Error} Of the kind not-data, when the ID in the answer is not a whole number above
  *     0, or when its login name has no sign-in name. Otherwise as send does. A call after a
  *     failure asks SharePoint again.

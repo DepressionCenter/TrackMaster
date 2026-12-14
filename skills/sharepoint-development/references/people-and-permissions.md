@@ -3,7 +3,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/references/people-and-permissions.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Rules for people, identity, access, and permission checks in browser scripts that call SharePoint Online.
 Notes: See README file for documentation and full license information.
 
@@ -48,22 +48,23 @@ functions in [Requests in code](requests.md).
   nothing to do with each other. Read the address from SharePoint.
 - **Default.** Ask SharePoint who is signed in, with `currentuser`. A value from
   `_spPageContextInfo` is optional at most. See the main page.
+- **Observation (TrackMaster, 2026-12, one test site).** The `nometadata` answer
+  of `currentuser` has `Id`, `LoginName`, `Email`, and `IsSiteAdmin`.
 - **Default.** Never save an empty identity. When the ID or the sign-in name is
   missing, stop and say so.
 - **Not tested.** Finding a person on another site collection without adding them
   there: `web/siteusers/getbyloginname(@v)` with the quoted `LoginName`. It is
   expected to answer HTTP 404 when the person is not on that site. `ensureuser`,
-  below, is the way that has been used, and it adds the person.
+  below, is the known way, and it adds the person.
 
 ### Pictures
 
-- **Observation (2026-12-12, TrackMaster: one test site, one person, size `M`).**
-  The address of a person's picture on SharePoint's own picture page showed the
-  signed-in person's picture as an image: `<site>/_layouts/15/userphoto.aspx?size=M&accountname=`
-  and the person's email address, encoded once. `size` is `S`, `M`, or `L`, and
-  only `M` was tried. Many projects use this address, and Microsoft Learn does not
-  document it. The shared library builds it in `people.pictureAddress`. Use it only
-  as the address of an image.
+- **Observation (TrackMaster, 2026-12, one test site, size `M`).** SharePoint's
+  own picture page gives a person's picture as an image:
+  `<site>/_layouts/15/userphoto.aspx?size=M&accountname=` and the person's email
+  address, encoded once. `size` is `S`, `M`, or `L`. Microsoft Learn does not
+  document this page, so use it only as the address of an image. The shared
+  library builds it in `people.pictureAddress`.
 - **Default.** The address of a picture holds the person's account. Keep it out
   of the console and out of the page's own address.
 - **Default.** Give the image empty alternative text when the person's name is
@@ -134,8 +135,8 @@ async function ensurePerson(site, loginName) {
   site with `ensureuser`, then save the ID through `<Name>Id`.
 - **Not tested.** `ensureuser` with a `nometadata` body, as the function above
   sends it. Gluskin and Boa send the same body with
-  `Content-Type: application/json;odata=verbose`. TrackMaster's script sent another
-  call's parameters as `nometadata` on 2026-12-08 and it worked.
+  `Content-Type: application/json;odata=verbose`. Other calls with parameters
+  accept a `nometadata` body (TrackMaster).
 
 ### Searching for people
 
@@ -235,8 +236,8 @@ SharePoint describes what a person may do as a mask: two numbers named `High` an
 - **Default (Gluskin and Boa).** When you must show a level name, test the highest
   level first. A person who can edit can also read, so a test for "read" that runs
   first gives the wrong name. When nothing matches, the name is "No access".
-- **Observation (2026-09, Gluskin and Boa: one tenant).** Masks that were seen for
-  three permission levels:
+- **Observation (Gluskin and Boa, 2026-09, one tenant).** The masks of three
+  permission levels:
 
   | Level | `High` | `Low` | What the function above finds in it |
   |---|---|---|---|
@@ -264,13 +265,24 @@ SharePoint describes what a person may do as a mask: two numbers named `High` an
   3. The person's ID is in `web/associatedownergroup/users?$select=Id`.
 
 - **Observation (Sitenalyzer).** On a site that does not allow custom scripts,
-  SharePoint takes `AddAndCustomizePages` away from everyone, site collection
-  administrators too. Sitenalyzer reads that permission to find out whether a site
+  SharePoint takes `AddAndCustomizePages` away from everyone, site admins
+  too. Sitenalyzer reads that permission to find out whether a site
   allows custom scripts.
+- **Constraint (Microsoft Learn).** Microsoft now calls a site collection
+  administrator a "site admin". `IsSiteAdmin` is `true` for a site admin.
+- **Observation (TrackMaster, 2026-12, one test site).** A site admin's
+  `web/effectivebasepermissions` is not always `FullMask`, so check 2 can say no
+  for a site admin. Check 1 says yes for them.
+- **Not tested.** Whether check 2 says no for every owner on a site that does not
+  allow custom scripts, because the mask then lacks `AddAndCustomizePages`, as the
+  observation from Sitenalyzer above says. Until that is known, do not depend on
+  check 2. Checks 1 and 3 find a site admin and a person in the owners group, and
+  miss a person who was given Full Control in some other way.
 
 ### Additional resources
 
 - [SharePoint development skill](../SKILL.md)
 - [Requests in code](requests.md)
 - [PermissionKind, the number of each permission](https://learn.microsoft.com/dotnet/api/microsoft.sharepoint.client.permissionkind?view=sharepoint-csom)
+- [Manage site admins](https://learn.microsoft.com/sharepoint/manage-site-collection-administrators)
 - [Working with lists and list items with REST](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/working-with-lists-and-list-items-with-rest)

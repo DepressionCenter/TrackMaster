@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/sharepoint-stand-in.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The one stand-in for SharePoint Online that the automated checks use. It answers the
          requests of spdev.js, the shared SharePoint library, the way the SharePoint development
          skill says SharePoint does, from made-up sites, lists, rows, and people kept in memory.
@@ -172,8 +172,14 @@ function filterValue(written) {
  *     to a change. Whether SharePoint sends it has not been seen on a real site.
  * @param {boolean} [options.saveNeedsType] True to refuse, with HTTP 400, a save whose body
  *     names no type. Whether SharePoint accepts such a save has not been seen on a real site.
- * @param {boolean} [options.deleteRecycles] False to delete a row without putting it in the
- *     recycle bin. Where a deleted row goes has not been seen on a real site.
+ * @param {boolean} [options.deleteRecycles] True to put a row that a DELETE removes in the
+ *     recycle bin, as one page of Microsoft Learn says. By default a DELETE removes the row for
+ *     good, as Microsoft Learn's page on data deletion says and as a test site did.
+ * @param {boolean} [options.recycleChecksVersion] False to make a POST to recycle() of one row
+ *     ignore If-Match. Whether SharePoint checks it there has not been seen on a real site.
+ * @param {boolean} [options.minimalVersionMatchesHeader] False to give odata.etag, in an answer
+ *     asked for as odata=minimalmetadata, in another form than the ETag header of a read of the
+ *     row. Whether SharePoint gives the same text has not been seen on a real site.
  * @param {boolean} [options.folderAnswersForSite] False to answer HTTP 404 to a request that
  *     is sent from the address of a folder or library, and not from the address of a site.
  *     Whether SharePoint answers such a request for the nearest site has not been seen on a
@@ -222,7 +228,9 @@ function createStandIn(options) {
         filterIgnoresCase: opts.filterIgnoresCase !== false,
         saveGivesVersion: opts.saveGivesVersion !== false,
         saveNeedsType: opts.saveNeedsType === true,
-        deleteRecycles: opts.deleteRecycles !== false,
+        deleteRecycles: opts.deleteRecycles === true,
+        recycleChecksVersion: opts.recycleChecksVersion !== false,
+        minimalVersionMatchesHeader: opts.minimalVersionMatchesHeader !== false,
         folderAnswersForSite: opts.folderAnswersForSite !== false,
         pictureFound: opts.pictureFound !== false,
         filterAcceptsUnseenForms: opts.filterAcceptsUnseenForms !== false,
@@ -265,18 +273,28 @@ function createStandIn(options) {
         return shown;
     }
 
-    // Returns one object as the small shape has it. That shape has no version of a row in the body.
-    function smallOf(item) {
+    // Returns one object as the small shape has it. That shape has no version of a row in the
+    // body. The shape of odata=minimalmetadata keeps it, as odata.etag, as a test site did for
+    // the rows of a list. Whether that text is the same as the ETag header of a read of the row
+    // has not been seen on a real site. The other answer gives it in another form.
+    function smallOf(item, keepsVersion) {
         if (!item || typeof item !== 'object' || !Object.prototype.hasOwnProperty.call(item, ROW_VERSION)) { return item; }
+        if (keepsVersion) {
+            if (settings.minimalVersionMatchesHeader) { return item; }
+            const otherForm = Object.assign({}, item);
+            otherForm[ROW_VERSION] = item[ROW_VERSION].replace(/^"/, '"other,');
+            return otherForm;
+        }
         const shown = Object.assign({}, item);
         delete shown[ROW_VERSION];
         return shown;
     }
 
     // Writes an answer in the shape that the Accept header of the request asked for: the
-    // verbose shape for odata=verbose, and the small shape otherwise. The stand-in does not
-    // know the shape of odata=minimalmetadata, and answers it in the small shape.
-    function shaped(result, isVerbose) {
+    // verbose shape for odata=verbose, and the small shape otherwise. For odata=minimalmetadata
+    // the stand-in gives the small shape with the version of each row in it, and none of the
+    // other names that SharePoint adds in that shape.
+    function shaped(result, isVerbose, keepsVersion) {
         if (!result.json) { return result; }
         const form = result.json;
         let data = null;
@@ -288,12 +306,12 @@ function createStandIn(options) {
                 data = { d: { results: form.many.map(verboseOf) } };
                 if (form.next) { data.d.__next = form.next; }
             } else {
-                data = { value: form.many.map(smallOf) };
+                data = { value: form.many.map(function (item) { return smallOf(item, keepsVersion); }) };
                 if (form.next) { data['odata.nextLink'] = form.next; }
             }
         } else if (form.one !== null && form.one !== undefined) {
             if (!isVerbose) {
-                data = smallOf(form.one);
+                data = smallOf(form.one, keepsVersion);
             } else if (form.verboseName) {
                 data = { d: {} };
                 data.d[form.verboseName] = verboseOf(form.one);
@@ -374,7 +392,9 @@ function createStandIn(options) {
         return found;
     }
 
-    // The version of a row in the form of an ETag header: a number between double quotes.
+    // The version of a row in the form of an ETag header: a number between double quotes. On a
+    // test site the version was in another form, which the library never reads, so checks may
+    // use this simpler one.
     function versionTag(row) {
         return '"' + row.version + '"';
     }
@@ -587,6 +607,34 @@ function createStandIn(options) {
         return { values: values };
     }
 
+    // The ID of the item at one place in the recycle bin. recycle() answers with it, and
+    // web/RecycleBin lists the item under it. It starts with f so that it is never a list's ID.
+    function binItemId(index) {
+        return 'f0000000-0000-4000-8000-' + String(index + 1).padStart(12, '0');
+    }
+
+    // The item that the recycle bin holds for a row: its list, its ID, and its title.
+    function binItemOf(list, row) {
+        const title = row.values.Title;
+        return { list: list.address, Id: row.Id, Title: title === undefined ? null : title };
+    }
+
+    // Answers a POST to recycle() of one row: the row moves to the recycle bin, and the answer
+    // names the item that the recycle bin holds for it. Whether SharePoint checks If-Match here
+    // has not been seen on a real site. The other answer ignores it.
+    function recycleRow(list, index, method, request) {
+        if (method !== 'POST') { return errorAnswer(405, '-1, System.NotSupportedException', 'The method is not allowed.'); }
+        const row = list.rows[index];
+        const ifMatch = headerOf(request.headers, 'If-Match');
+        if (settings.recycleChecksVersion && ifMatch && ifMatch !== '*' && ifMatch !== versionTag(row)) {
+            return errorAnswer(412, '-1, Microsoft.SharePoint.Client.ClientServiceException',
+                'The request ETag value \'' + ifMatch + '\' does not match the object\'s ETag value \'' + versionTag(row) + '\'.');
+        }
+        list.rows.splice(index, 1);
+        state.recycleBin.push(binItemOf(list, row));
+        return jsonAnswer(200, { value: binItemId(state.recycleBin.length - 1) });
+    }
+
     // Answers a request for the rows of a list or for one row. Returns null for an address
     // after the list that the stand-in does not know.
     function answerItems(site, list, rest, method, request, query, address) {
@@ -600,7 +648,7 @@ function createStandIn(options) {
             list.rows.push(added);
             return jsonAnswer(201, selected(list, added, '').row, { ETag: versionTag(added) });
         }
-        const found = /^\/items\((\d+)\)$/.exec(rest);
+        const found = /^\/items\((\d+)\)(\/recycle\(\))?$/.exec(rest);
         if (!found) { return null; }
         const index = list.rows.findIndex(function (row) { return row.Id === Number(found[1]); });
         if (index === -1) {
@@ -608,6 +656,7 @@ function createStandIn(options) {
                 'Item does not exist. It may have been deleted by another user.');
         }
         const row = list.rows[index];
+        if (found[2]) { return recycleRow(list, index, method, request); }
         if (method === 'GET') {
             const result = selected(list, row, query.$select);
             if (result.unknown) { return unknownColumn(result.unknown); }
@@ -624,9 +673,10 @@ function createStandIn(options) {
         }
         if (method === 'DELETE') {
             list.rows.splice(index, 1);
-            // Where a deleted row goes has not been seen on a real site. The other answer
-            // deletes the row and puts nothing in the recycle bin.
-            if (settings.deleteRecycles) { state.recycleBin.push({ list: list.address, Id: row.Id }); }
+            // A DELETE removes the row for good, as Microsoft Learn's page on data deletion says
+            // and as a test site did. Another page of Microsoft Learn says it moves the row to
+            // the recycle bin, and the other answer does that.
+            if (settings.deleteRecycles) { state.recycleBin.push(binItemOf(list, row)); }
             return jsonAnswer(200, null);
         }
         const read = valuesOf(list, request);
@@ -685,7 +735,9 @@ function createStandIn(options) {
             return collectionAnswer(settings.owners.map(function (id) { return { Id: id }; }));
         }
         if (lowerPath === 'web/recyclebin') {
-            return collectionAnswer(state.recycleBin.map(function (item, index) { return { Id: 'recycled-' + (index + 1) }; }));
+            return collectionAnswer(state.recycleBin.map(function (item, index) {
+                return { Id: binItemId(index), Title: item.Title };
+            }));
         }
         const listCall = /^web\/getlist\(([^)]*)\)(\/.*)?$/i.exec(apiPath);
         if (listCall) {
@@ -763,8 +815,9 @@ function createStandIn(options) {
         const path = decodeURIComponent(address.pathname);
         // The log has the method and the path only, and never the query, which can hold a value.
         state.requests.push({ method: method, path: path });
-        const isVerbose = /odata=verbose/i.test(headerOf(request.headers, 'Accept'));
-        return shaped(answerInside(request, address, method, path), isVerbose);
+        const accept = headerOf(request.headers, 'Accept');
+        const isVerbose = /odata=verbose/i.test(accept);
+        return shaped(answerInside(request, address, method, path), isVerbose, /odata=minimalmetadata/i.test(accept));
     }
 
     /**
@@ -867,7 +920,7 @@ function createStandIn(options) {
         requests: state.requests,
         // Every call of the stand-in for fetch, as { url, method, credentials, headers }, in order.
         fetchCalls: state.fetchCalls,
-        // The rows that were deleted and went to the recycle bin, as { list, Id }.
+        // The rows that went to the recycle bin, as { list, Id, Title }.
         recycleBin: state.recycleBin,
         /** Makes the next requests answer that SharePoint is busy. retryAfter is in seconds, or null for no header. */
         busyFor: function (times, retryAfter, status) {

@@ -49,7 +49,7 @@ var TM_VERSION = '2.0-beta1';
 // The build code: a short checksum of every file the build read. The build replaces the next line,
 // so keep it exactly as written. The app adds the code to the address of each file it loads, as ?v=,
 // so a browser never pairs this file with an older copy of a style sheet or a library that it kept.
-var TM_BUILD = 'b811cf003277';
+var TM_BUILD = '91798fd04f06';
 
 // Id of the <div> in dist/SitePages/trackmaster.html.txt that holds the app.
 var TM_MOUNT_ID = 'trackmaster-app';
@@ -920,7 +920,7 @@ This file is part of TrackMaster
 src/app/parts/data.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Reading and saving the rows of a list. This file has TrackMaster.data.rows, row, add,
          save, and recycle. Each one checks every name and value before it builds an address,
          and sends its request through TrackMaster.core.
@@ -1231,17 +1231,23 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     }
 
     /**
-     * Deletes a row of a list, which puts it in the site's recycle bin. It sends the version
-     * of the row that the person started from.
+     * Moves a row of a list to the site's recycle bin, where a site owner can restore it. It
+     * sends the version of the row that the person started from.
      * @param {string} list The last part of the list's address, such as tmPeople.
      * @param {(number|string)} id The ID of the row.
      * @param {string} version The version of the row, as row gave it.
-     * @returns {Promise<undefined>} Resolves when SharePoint has deleted the row.
-     * @throws {Error} As save does.
+     * @returns {Promise<undefined>} Resolves when SharePoint has moved the row to the recycle bin.
+     * @throws {Error} As rows does. With no version, the kind is not-sent and no request is
+     *     sent. Microsoft does not document whether recycle() refuses an old version with HTTP
+     *     412, which would be the kind changed. The SharePoint development skill says what a
+     *     test site did.
      */
     function recycle(list, id, version) {
         try {
-            return core.send({ path: rowPath(list, id, ''), method: 'DELETE', version: versionToSend(version) })
+            // A DELETE request removed a row for good on a test site, with nothing in the recycle
+            // bin, so the row is sent to recycle(), which Microsoft documents as a move to the bin.
+            var path = core.listPath({ list: listAddress(list), rest: '/items(' + core.idOf(id) + ')/recycle()', query: '' });
+            return core.send({ path: path, method: 'POST', version: versionToSend(version) })
                 .then(function () { return undefined; });
         } catch (failure) {
             return Promise.reject(failure);

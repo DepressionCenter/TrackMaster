@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/app-plan.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-08
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Plan for the TrackMaster app and the migration of the current data, with the decisions, the design, the phases, the risks, and the open questions.
 Notes: See README file for documentation and full license information.
 
@@ -35,7 +35,7 @@ phases and checkpoints.
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
 | This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. No question is open. See [open questions](#open-questions). |
 | Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 172 too. See the [implementation plan](implementation-plan.md). |
-| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again is still to do, and it is now one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. Nobody has tried it on a SharePoint site yet. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
+| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 the administrator opened it on the test site, saved the page again, and ran the console script. The [implementation plan](implementation-plan.md) has the results, and a second run of the script is still to do. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
 The [implementation plan](implementation-plan.md) says how the work is
 split into branches, commits, and pull requests.
@@ -504,6 +504,13 @@ merged, and it says which branches phase 1 uses.
      `TrackMaster.core.send(options)`, gives the status and the row
      version with the data. `TrackMaster.core.request(options)` gives
      the data only.
+     On 2026-12-12 a delete removed rows for good on the test site, as
+     Microsoft Learn's page on data deletion says a delete does. So
+     `recycle` moves the row to the recycle bin with SharePoint's
+     `recycle()` request instead, to keep decision 92. That change waits
+     for the administrator's answer. See the choices of checkpoint 1.2 on
+     the [shared SharePoint library](sharepoint-library.md#choices-of-checkpoint-12)
+     page.
 157. In what `TrackMaster.core.me()` gives, the account is the sign-in
      name. The picture is SharePoint's own photo address for the
      person. Site owner uses the three checks of the SharePoint
@@ -2620,11 +2627,16 @@ phase 8 describes that on the [flow impact page](flow-impact.md).
 
 #### Cleanup and deleted rows
 
-- **Deleting.** Every delete in the app and in the cleanup uses
-  SharePoint's normal delete, which puts the row in the site's recycle bin
-  (decision 92). The row can be restored from there for 93 days from the
+- **Deleting.** Every delete in the app and in the cleanup puts the row in
+  the site's recycle bin (decision 92). On the test site, SharePoint's
+  delete request removed rows for good, as Microsoft Learn's page on data
+  deletion says. So the app moves a row with SharePoint's `recycle()`
+  request. That choice waits for the administrator's answer, in the choices
+  of checkpoint 1.2 on the
+  [shared SharePoint library](sharepoint-library.md#choices-of-checkpoint-12)
+  page. Phase 8 checks the same for the delete in the monthly flow. The row can be restored from there for 93 days from the
   day it was removed. After that, SharePoint deletes it for good. A site
-  collection administrator can restore any removed row. No list has a
+  admin can restore any removed row. No list has a
   column that marks rows as deleted.
 - **Child rows.** When the app removes a row, it also removes the rows
   that belong only to it, such as the people on an interaction and the

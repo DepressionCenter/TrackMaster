@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/parts/permissions.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The permissions part of spdev.js, the shared SharePoint library. It reads what the
          signed-in person may do on a site or a list, tests one permission by the number that
          Microsoft documents for it, and says whether the person is a site owner.
@@ -107,8 +107,10 @@ function hasPermission(mask, kind) {
 
 /**
  * Says whether the signed-in person is an owner of a site. It tries three checks in order and
- * stops at the first that says yes: the person is an administrator of the site collection,
- * the person has Full Control on the site, or the person is in the site's owners group.
+ * stops at the first that says yes: the person is a site admin (once called an administrator
+ * of the site collection), the person's permissions on the site are FullMask, or the person is
+ * in the site's owners group. A site admin's permissions are not always FullMask, and the
+ * SharePoint development skill says when the second check can say no for an owner.
  * Prefer a test of the one permission an action needs, with read and has.
  * @param {Object} [options]
  * @param {string} [options.site] Another site on the same host. The default is the site the page is on.

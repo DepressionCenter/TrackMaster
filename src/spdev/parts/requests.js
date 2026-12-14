@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/parts/requests.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The requests part of spdev.js, the shared SharePoint library. It sends one request to
          SharePoint as the signed-in person, checks the address first, gets the request digest,
          waits while SharePoint is busy, stops after a time limit, and turns a failure into an error.
@@ -442,15 +442,23 @@ async function sendTo(siteAddress, url, options) {
     }
     var headers = { 'Accept': hasOwnAccept ? opts.accept : JSON_PLAIN };
     var init = { method: method === 'GET' ? 'GET' : 'POST', credentials: 'same-origin', headers: headers };
-    if (method === 'MERGE' || method === 'PUT' || method === 'DELETE') {
-        headers['X-HTTP-Method'] = method;
+    var changesRow = method === 'MERGE' || method === 'PUT' || method === 'DELETE';
+    var hasVersion = opts.version !== undefined && opts.version !== null;
+    if (changesRow) { headers['X-HTTP-Method'] = method; }
+    // A POST sends the row version too when the caller names one, such as a POST to recycle()
+    // of one row. A version of null is refused there: send gives null for an answer with no
+    // version, and passing it on must not turn into a request with no version check.
+    if (changesRow || (method === 'POST' && opts.version !== undefined)) {
         if (typeof opts.version === 'string' && HEADER_VALUE.test(opts.version) && opts.version.trim() !== '' && opts.version.trim() !== '*') {
             headers['If-Match'] = opts.version;
-        } else if (opts.overwrite === true && (opts.version === undefined || opts.version === null)) {
+        } else if (changesRow && opts.overwrite === true && !hasVersion) {
             // The caller said to replace the row, whatever another person saved since it was read.
             headers['If-Match'] = '*';
-        } else {
+        } else if (changesRow) {
             throw notSent('a change needs the row version that was read, or overwrite: true to replace the row.');
+        } else {
+            throw notSent('its row version must be the text of the version that was read, not empty, not *, ' +
+                'and with no line break.');
         }
     }
     if (opts.body !== undefined && opts.body !== null) {
@@ -493,8 +501,11 @@ async function sendTo(siteAddress, url, options) {
  * @param {string} [options.method] GET (the default), POST, MERGE, PUT, or DELETE.
  * @param {Object} [options.body] The body, as an object. A body that names a type with __metadata
  *     is sent in the verbose form, and any other body in the small form.
- * @param {string} [options.version] The row version that was read, for MERGE, PUT, and DELETE.
- *     SharePoint refuses the change with HTTP 412 when someone else saved the row since then.
+ * @param {string} [options.version] The row version that was read, for MERGE, PUT, and DELETE,
+ *     and for a POST that changes one row, such as a POST to .../items(5)/recycle(). For MERGE,
+ *     PUT, and DELETE, SharePoint refuses the change with HTTP 412 when someone else saved the
+ *     row since then. For recycle(), the SharePoint development skill says whether it does. A
+ *     POST with a version of null is not sent.
  * @param {boolean} [options.overwrite] True, with no version, to replace the row whatever its
  *     version is. Use it only when replacing the row is the purpose.
  * @param {string} [options.accept] Another Accept header, for the few calls that need one. It

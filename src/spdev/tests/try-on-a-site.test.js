@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/try-on-a-site.test.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Checks of try-on-a-site.js, the script that a person pastes into the browser console
          on a test site. The script runs here in Node.js against the stand-in for SharePoint,
          with the library on a made-up page and a made-up Image. The checks show that it
@@ -50,8 +50,8 @@ const SCRIPT_TEXT = fs.readFileSync(path.join(__dirname, 'try-on-a-site.js'), 'u
 const LIST_ADDRESS = '/Lists/SpdevTry';
 const LIST_COLUMNS = ['Title', 'owshiddenversion', 'Created', 'Attachments'];
 // How many steps the script has, and how many rows it adds when every add works.
-const STEP_COUNT = 23;
-const ROWS_ADDED = 16;
+const STEP_COUNT = 25;
+const ROWS_ADDED = 18;
 // What the output must never hold: the made-up host, site, and list, the made-up person, and
 // the titles of the rows that the script adds.
 const NEVER_PRINTED = [ORIGIN, 'contoso', 'sharepoint.com', SITE_PATH, 'example-site', 'https:', LIST_ADDRESS, 'SpdevTry',
@@ -67,6 +67,11 @@ function isAdd(url, init) {
 // True for a request that deletes a row.
 function isDelete(init) {
     return (init.headers || {})['X-HTTP-Method'] === 'DELETE';
+}
+
+// True for a request that moves a row to the recycle bin with recycle().
+function isRecycle(url) {
+    return /\/recycle\(\)\?/.test(url);
 }
 
 /**
@@ -172,7 +177,8 @@ describe('try-on-a-site.js against the stand-in', function () {
         test('reaches "Finished." with every step in order and nothing private, ' + pageCase.name, async function () {
             const run = await runScript({ pageCase: pageCase });
             assert.strictEqual(run.printed.length, 2);
-            assert.strictEqual(run.printed[0], 'Trying spdev.js ' + libraryVersion() + ' on this site. This takes about a minute.');
+            assert.strictEqual(run.printed[0], 'Trying spdev.js ' + libraryVersion() + ' on this site. This takes about a minute. ' +
+                'Up to two refused requests show in red, from steps 12 and 23, and they are expected.');
             assert.strictEqual(run.lines[0], 'Results (spdev.js ' + libraryVersion() + ', body form used for changes: small)');
             assert.strictEqual(run.lines[run.lines.length - 1], 'Finished.');
 
@@ -186,10 +192,20 @@ describe('try-on-a-site.js against the stand-in', function () {
             assert.strictEqual(lineOf(run, 1), 'The library finds the site: yes, starting from the ' +
                 (pageCase.hasPageObject ? 'page object' : 'page address') + '. The page has its own page object: ' +
                 (pageCase.hasPageObject ? 'yes' : 'no') + '. This site is a subsite: no');
+            assert.strictEqual(lineOf(run, 4), 'SharePoint says who is signed in: has an ID: yes, has a sign-in name: yes, ' +
+                'has an email address: yes, site admin: no');
+            // The made-up person is a member: High 176 and Low 134418543 are the bits of its permissions.
+            assert.strictEqual(lineOf(run, 5), 'Site owner, by each of the three checks: site admin: no, Full Control: no, ' +
+                'in the owners group: no (1 person in the group). The library says: no. ' +
+                'The permission numbers are High 176 and Low 134418543');
             assert.strictEqual(lineOf(run, 6), 'The picture of the signed-in person loads: yes, 1 by 1 pixels');
             assert.strictEqual(lineOf(run, 8), 'Adding a row with no type named in the body: HTTP 201. ' +
                 'The answer has the new row\'s ID: yes. The answer gives the row version: yes');
+            assert.strictEqual(lineOf(run, 10), 'Reading one row gives its version: HTTP 200. Version in the answer: yes. ' +
+                'It is a number between double quotes: yes. Its pattern: "9"');
             assert.strictEqual(lineOf(run, 12), 'Saving again with the old version is refused: yes, with HTTP 412');
+            assert.strictEqual(lineOf(run, 13), 'The version of every row in one read, asked for as odata=minimalmetadata: ' +
+                '2 of 2 rows have a version. The one of the first row is the same as the version that a read of that row gives: yes');
             assert.strictEqual(lineOf(run, 14), 'The version of every row in one read, from the owshiddenversion column: ' +
                 '2 of 2 rows have the column. Between double quotes it is the same as the row version: yes');
             assert.strictEqual(lineOf(run, 17), 'Reading every page, 5 rows at a time: 16 rows in pages, 16 rows in one page. The same: yes');
@@ -201,12 +217,16 @@ describe('try-on-a-site.js against the stand-in', function () {
                 'HTTP 200. 16 rows found, of 16 in the list');
             assert.strictEqual(lineOf(run, 21), 'A filter that compares Title with null: HTTP 200. 16 rows found, of 16 in the list');
 
+            // On a test site a DELETE removed the row for good, and the stand-in does the same.
             assert.strictEqual(lineOf(run, 22), 'A delete with the row version puts the row in the recycle bin: ' +
-                'HTTP 200. Items in the recycle bin before: 0, after: 1');
-            assert.strictEqual(lineOf(run, 23), 'Clean up: 15 rows deleted, of 15 that the script still had. The script sent 16 adds.');
-            // Every row that the script added is gone.
+                'HTTP 200. Rows of this script in the recycle bin before: 0, after: 0');
+            assert.strictEqual(lineOf(run, 23), 'recycle() with an old version is refused: yes, with HTTP 412');
+            assert.strictEqual(lineOf(run, 24), 'recycle() with the row version puts the row in the recycle bin: HTTP 200. ' +
+                'The answer names the recycle bin item: yes. Rows of this script in the recycle bin before: 0, after: 1');
+            assert.strictEqual(lineOf(run, 25), 'Clean up: 16 rows deleted, of 16 that the script still had. The script sent 18 adds.');
+            // Every row that the script added is gone, and only the row of step 24 is in the recycle bin.
             assert.strictEqual(run.list.rows.length, 0);
-            assert.strictEqual(run.standIn.recycleBin.length, ROWS_ADDED);
+            assert.deepStrictEqual(run.standIn.recycleBin, [{ list: LIST_ADDRESS, Id: 18, Title: 'SpdevTry row recycled' }]);
         });
     });
 
@@ -241,8 +261,9 @@ describe('try-on-a-site.js against the stand-in', function () {
     test('reaches "Finished." and reports each failure when the stand-in gives the answers that have not been seen', async function () {
         const run = await runScript({
             standInOptions: {
-                saveNeedsType: true, deleteRecycles: false, folderAnswersForSite: false, pictureFound: false,
-                filterAcceptsUnseenForms: false, saveGivesVersion: false
+                saveNeedsType: true, deleteRecycles: true, recycleChecksVersion: false, minimalVersionMatchesHeader: false,
+                folderAnswersForSite: false,
+                pictureFound: false, filterAcceptsUnseenForms: false, saveGivesVersion: false
             }
         });
         assert.strictEqual(run.lines[0], 'Results (spdev.js ' + libraryVersion() + ', body form used for changes: verbose)');
@@ -254,13 +275,18 @@ describe('try-on-a-site.js against the stand-in', function () {
         assert.strictEqual(lineOf(run, 8), 'Adding a row with no type named in the body: failed (failed, HTTP 400)');
         assert.strictEqual(lineOf(run, 9), 'Adding a row with the type named in the body: HTTP 201. The answer gives the row version: yes');
         assert.strictEqual(lineOf(run, 11), 'Saving with the version that was read: HTTP 204. The answer gives the new version: no');
+        assert.strictEqual(lineOf(run, 13), 'The version of every row in one read, asked for as odata=minimalmetadata: ' +
+            '1 of 1 row has a version. The one of the first row is the same as the version that a read of that row gives: no');
         assert.strictEqual(lineOf(run, 19), 'A filter on Created with a date and time that has milliseconds: failed (failed, HTTP 400)');
         assert.strictEqual(lineOf(run, 20), 'A filter on the Yes/No column Attachments, with the value written as 0: failed (failed, HTTP 400)');
         assert.strictEqual(lineOf(run, 21), 'A filter that compares Title with null: failed (failed, HTTP 400)');
         assert.strictEqual(lineOf(run, 22), 'A delete with the row version puts the row in the recycle bin: ' +
-            'HTTP 200. Items in the recycle bin before: 0, after: 0');
+            'HTTP 200. Rows of this script in the recycle bin before: 0, after: 1');
+        assert.strictEqual(lineOf(run, 23), 'recycle() with an old version is refused: no. SharePoint moved the row to the recycle bin with HTTP 200');
+        assert.strictEqual(lineOf(run, 24), 'recycle() with the row version puts the row in the recycle bin: HTTP 200. ' +
+            'The answer names the recycle bin item: yes. Rows of this script in the recycle bin before: 2, after: 3');
         // SharePoint refused one add and said so, so the script knows that it added no row.
-        assert.strictEqual(lineOf(run, 23), 'Clean up: 14 rows deleted, of 14 that the script still had. The script sent 16 adds.');
+        assert.strictEqual(lineOf(run, 25), 'Clean up: 14 rows deleted, of 14 that the script still had. The script sent 18 adds.');
         assert.strictEqual(run.list.rows.length, 0);
     });
 });
@@ -270,11 +296,11 @@ describe('try-on-a-site.js against the stand-in', function () {
 describe('The clean-up step of try-on-a-site.js', function () {
     [
         { name: 'one row that fails', failing: [5], kind: 'failed', status: 500, left: 1,
-            line: 'Clean up: 14 rows deleted, of 15 that the script still had. 1 row could not be deleted. ' +
-                'The try failed (failed, HTTP 500). Delete that row by hand, or delete the list. The script sent 16 adds.' },
+            line: 'Clean up: 15 rows deleted, of 16 that the script still had. 1 row could not be deleted. ' +
+                'The try failed (failed, HTTP 500). Delete that row by hand, or delete the list. The script sent 18 adds.' },
         { name: 'three rows that fail', failing: [3, 5, 9], kind: 'refused', status: 403, left: 3,
-            line: 'Clean up: 12 rows deleted, of 15 that the script still had. 3 rows could not be deleted. ' +
-                'The last try failed (refused, HTTP 403). Delete those rows by hand, or delete the list. The script sent 16 adds.' }
+            line: 'Clean up: 13 rows deleted, of 16 that the script still had. 3 rows could not be deleted. ' +
+                'The last try failed (refused, HTTP 403). Delete those rows by hand, or delete the list. The script sent 18 adds.' }
     ].forEach(function (failure) {
         test('goes on after ' + failure.name + ', and reports both counts and what to do', async function () {
             let deletes = 0;
@@ -282,7 +308,8 @@ describe('The clean-up step of try-on-a-site.js', function () {
             const run = await runScript({
                 arrange: function (standIn) { made.standIn = standIn; },
                 change: function (url, init, sendOn) {
-                    // The first delete is the step before the clean-up. The clean-up sends the others.
+                    // The first delete is step 22. Steps 23 and 24 send recycle() and no delete, so
+                    // the clean-up sends every other delete.
                     if (isDelete(init)) {
                         deletes += 1;
                         if (failure.failing.indexOf(deletes) !== -1) { made.standIn.failNext(failure.status, 'The request failed for pat@example.org.'); }
@@ -291,9 +318,10 @@ describe('The clean-up step of try-on-a-site.js', function () {
                 }
             });
             assert.strictEqual(run.lines[run.lines.length - 1], 'Finished.');
-            assert.strictEqual(lineOf(run, 23), failure.line);
-            // Every row was tried, and only the rows that failed are left.
-            assert.strictEqual(deletes, ROWS_ADDED);
+            assert.strictEqual(lineOf(run, 25), failure.line);
+            // Every row was tried, and only the rows that failed are left. The row of step 24
+            // left the list through recycle() and not through a DELETE.
+            assert.strictEqual(deletes, ROWS_ADDED - 1);
             assert.strictEqual(run.list.rows.length, failure.left);
             assertNothingPrivate(run);
         });
@@ -301,22 +329,23 @@ describe('The clean-up step of try-on-a-site.js', function () {
 
     test('goes on after the read of a row fails, and still deletes the rows after it', async function () {
         let readsInCleanUp = 0;
-        let deletes = 0;
+        let recycles = 0;
         const made = { standIn: null };
         const run = await runScript({
             arrange: function (standIn) { made.standIn = standIn; },
             change: function (url, init, sendOn) {
-                if (isDelete(init)) { deletes += 1; }
-                // After the first delete, each read of one row is the read before a delete of the clean-up.
-                if (deletes >= 1 && init.method === 'GET' && /\/items\(\d+\)\?/.test(url)) {
+                if (isRecycle(url)) { recycles += 1; }
+                // After the two recycles of steps 23 and 24, each read of one row is the read
+                // before a delete of the clean-up.
+                if (recycles >= 2 && init.method === 'GET' && /\/items\(\d+\)\?/.test(url)) {
                     readsInCleanUp += 1;
                     if (readsInCleanUp === 2) { made.standIn.signOut('401'); } else { made.standIn.signIn(); }
                 }
                 return sendOn();
             }
         });
-        assert.strictEqual(lineOf(run, 23), 'Clean up: 14 rows deleted, of 15 that the script still had. 1 row could not be deleted. ' +
-            'The try failed (signed-out, HTTP 401). Delete that row by hand, or delete the list. The script sent 16 adds.');
+        assert.strictEqual(lineOf(run, 25), 'Clean up: 15 rows deleted, of 16 that the script still had. 1 row could not be deleted. ' +
+            'The try failed (signed-out, HTTP 401). Delete that row by hand, or delete the list. The script sent 18 adds.');
         assert.strictEqual(run.list.rows.length, 1);
     });
 
@@ -332,8 +361,8 @@ describe('The clean-up step of try-on-a-site.js', function () {
         assert.strictEqual(run.lines[run.lines.length - 1], 'Finished.');
         assert.strictEqual(lineOf(run, 8), 'Adding a row with no type named in the body: HTTP 204. ' +
             'The answer has the new row\'s ID: no. The answer gives the row version: no');
-        assert.strictEqual(lineOf(run, 23), 'Clean up: 0 rows deleted, of 0 that the script still had. The script sent 16 adds. ' +
-            'It could not tell whether 16 adds added a row, so rows may still be in the list. ' +
+        assert.strictEqual(lineOf(run, 25), 'Clean up: 0 rows deleted, of 0 that the script still had. The script sent 18 adds. ' +
+            'It could not tell whether 18 adds added a row, so rows may still be in the list. ' +
             'Open the list and delete what is left, or delete the list.');
         assert.strictEqual(run.list.rows.length, ROWS_ADDED);
         assertNothingPrivate(run);
@@ -352,7 +381,7 @@ describe('The clean-up step of try-on-a-site.js', function () {
             }
         });
         assert.strictEqual(lineOf(run, 15), 'eq in a filter ignores the case of letters: failed (no-answer, HTTP 0)');
-        assert.strictEqual(lineOf(run, 23), 'Clean up: 14 rows deleted, of 14 that the script still had. The script sent 16 adds. ' +
+        assert.strictEqual(lineOf(run, 25), 'Clean up: 15 rows deleted, of 15 that the script still had. The script sent 18 adds. ' +
             'It could not tell whether 1 add added a row, so a row may still be in the list. ' +
             'Open the list and delete what is left, or delete the list.');
         assert.strictEqual(run.list.rows.length, 1);
@@ -427,7 +456,8 @@ describe('The text of try-on-a-site.js', function () {
             named.push(found[1]);
             assert.match(lines[index - 1], /^\s*\/\/ \S/, 'The function ' + found[1] + ' has no comment above it.');
         });
-        ['say', 'failureOf', 'step', 'yesNo', 'rowsWord', 'itemsPath', 'rowPath', 'addRow', 'changeBody', 'countWhere', 'addsNote']
+        ['say', 'failureOf', 'step', 'yesNo', 'rowsWord', 'itemsPath', 'rowPath', 'addRow', 'changeBody', 'countWhere',
+            'binCount', 'patternOf', 'recycleRow', 'addsNote']
             .forEach(function (name) { assert.notStrictEqual(named.indexOf(name), -1, 'The script has no function named ' + name + '.'); });
     });
 

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/references/lists-and-columns.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Functions and observations for creating SharePoint lists and columns under their internal names from a browser script.
 Notes: See README file for documentation and full license information.
 
@@ -75,8 +75,8 @@ async function createList(site, sitePath, internalName, displayName) {
 }
 ```
 
-- **Observation (2026-12-08, TrackMaster: 37 lists on one new site).** Each list
-  got the address `/Lists/<internal name>`, and kept it after the list got its
+- **Observation (TrackMaster, 2026-12, one new site).** A list created this way
+  gets the address `/Lists/<internal name>`, and keeps it after it gets its
   display name.
 - **Default (TrackMaster).** Read the site's lists first, and create nothing when
   the address is already taken. The function above does that, so running it twice
@@ -146,18 +146,14 @@ async function createTextColumn(site, listPath, internalName, displayName, inDef
 }
 ```
 
-- **Observation (2026-09, Gluskin and Boa: about 85 columns on two lists, no
-  `Options` sent).** With one request and two different names, SharePoint ignored
-  `Name` and `StaticName`. It made the internal name from the display name,
-  encoded and sometimes cut short, and reported no error. Only columns whose
-  `Name` and `DisplayName` were the same text got the name that was asked for.
-  The two steps above were their correction, and it worked every time.
-- **Observation (2026-12-08, TrackMaster: the columns of 37 lists on one new site,
-  `Options` 24, which is 8 plus 16).** With one request, two different names, and
-  option 8, every
-  column got the `Name` in the XML as its internal name. The script compares each
-  answer and stops at the first difference, and it did not stop. So option 8
-  worked on that site. The two steps do not depend on it.
+- **Observation (Gluskin and Boa, 2026-09, no `Options` sent).** With one request
+  and two different names, SharePoint ignores `Name` and `StaticName`. It makes
+  the internal name from the display name, encoded and sometimes cut short, and
+  reports no error. A column gets the name that was asked for only when `Name` and
+  `DisplayName` are the same text. The two steps above avoid this.
+- **Observation (TrackMaster, 2026-12, one new site, `Options` 24, which is 8 plus
+  16).** With one request, two different names, and option 8, a column gets the
+  `Name` in the XML as its internal name. The two steps do not depend on it.
 - **Observation (Gluskin and Boa).** The MERGE in step 2 names the type
   `SP.Field`. TrackMaster's script names the column's own type, such as
   `SP.FieldText` or `SP.FieldCalculated`.

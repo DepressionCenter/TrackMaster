@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/sharepoint.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Checks, in a browser, of what the TrackMaster app does with SharePoint: finding the site and
          the signed-in person, what it shows when the sign-in has ended or SharePoint refuses, reading
          and saving rows with TrackMaster.data, and keeping a person's choices in the browser. The
@@ -514,7 +514,7 @@ test.describe('TrackMaster.data', function () {
         const changes = [];
         page.on('request', function (request) {
             if (request.method() === 'POST' && request.url().indexOf('/items') !== -1) {
-                changes.push({ headers: request.headers(), body: request.postData() });
+                changes.push({ url: request.url(), headers: request.headers(), body: request.postData() });
             }
         });
 
@@ -534,7 +534,7 @@ test.describe('TrackMaster.data', function () {
 
         const recycled = await callApp(page, 'data.recycle', [LIST_NAME, 14, saved.value.version]);
         expect(recycled).toEqual({ ok: true, value: undefined });
-        expect(made.standIn.recycleBin).toEqual([{ list: LIST_ADDRESS, Id: 14 }]);
+        expect(made.standIn.recycleBin).toEqual([{ list: LIST_ADDRESS, Id: 14, Title: HARD_TITLE }]);
         expect(made.list.rows).toHaveLength(13);
         expect(lines).toEqual([]);
 
@@ -546,14 +546,16 @@ test.describe('TrackMaster.data', function () {
         expectNothingPersonal(lines);
 
         // The new row and the change went in the small form, with no type named. The change and
-        // the delete sent the version that was read.
+        // the move to the recycle bin sent the version that was read. The move is a POST to
+        // recycle(), because a DELETE removed a row for good on a test site.
         expect(changes).toHaveLength(3);
         expect(changes[0].headers['content-type']).toBe('application/json;odata=nometadata');
         expect(JSON.parse(changes[0].body)).toEqual({ Title: HARD_TITLE, Status: 'New' });
         expect(changes[1].headers['content-type']).toBe('application/json;odata=nometadata');
         expect([changes[1].headers['x-http-method'], changes[1].headers['if-match']]).toEqual(['MERGE', '"1"']);
         expect(JSON.parse(changes[1].body)).toEqual({ Status: 'Done', Amount: 12.5 });
-        expect([changes[2].headers['x-http-method'], changes[2].headers['if-match']]).toEqual(['DELETE', '"2"']);
+        expect(changes[2].url).toContain('/items(14)/recycle()?@a=');
+        expect([changes[2].headers['x-http-method'], changes[2].headers['if-match']]).toEqual([undefined, '"2"']);
         expect(changes[2].body).toBeNull();
     });
 
@@ -578,6 +580,8 @@ test.describe('TrackMaster.data', function () {
         // The change was sent once, and not again.
         expect(made.standIn.requests.length).toBe(before + 1);
 
+        // The stand-in refuses recycle() with an old version, which is the answer that protects
+        // the other person's change. Whether SharePoint refuses it has not been seen on a real site.
         const recycled = await callApp(page, 'data.recycle', [LIST_NAME, 3, read.version]);
         expect([recycled.ok, recycled.kind, recycled.status]).toEqual([false, 'changed', 412]);
         expect(made.list.rows).toHaveLength(13);

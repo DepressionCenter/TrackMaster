@@ -59,7 +59,7 @@ This file is part of TrackMaster
 src/spdev/parts/requests.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The requests part of spdev.js, the shared SharePoint library. It sends one request to
          SharePoint as the signed-in person, checks the address first, gets the request digest,
          waits while SharePoint is busy, stops after a time limit, and turns a failure into an error.
@@ -498,15 +498,23 @@ async function sendTo(siteAddress, url, options) {
     }
     var headers = { 'Accept': hasOwnAccept ? opts.accept : JSON_PLAIN };
     var init = { method: method === 'GET' ? 'GET' : 'POST', credentials: 'same-origin', headers: headers };
-    if (method === 'MERGE' || method === 'PUT' || method === 'DELETE') {
-        headers['X-HTTP-Method'] = method;
+    var changesRow = method === 'MERGE' || method === 'PUT' || method === 'DELETE';
+    var hasVersion = opts.version !== undefined && opts.version !== null;
+    if (changesRow) { headers['X-HTTP-Method'] = method; }
+    // A POST sends the row version too when the caller names one, such as a POST to recycle()
+    // of one row. A version of null is refused there: send gives null for an answer with no
+    // version, and passing it on must not turn into a request with no version check.
+    if (changesRow || (method === 'POST' && opts.version !== undefined)) {
         if (typeof opts.version === 'string' && HEADER_VALUE.test(opts.version) && opts.version.trim() !== '' && opts.version.trim() !== '*') {
             headers['If-Match'] = opts.version;
-        } else if (opts.overwrite === true && (opts.version === undefined || opts.version === null)) {
+        } else if (changesRow && opts.overwrite === true && !hasVersion) {
             // The caller said to replace the row, whatever another person saved since it was read.
             headers['If-Match'] = '*';
-        } else {
+        } else if (changesRow) {
             throw notSent('a change needs the row version that was read, or overwrite: true to replace the row.');
+        } else {
+            throw notSent('its row version must be the text of the version that was read, not empty, not *, ' +
+                'and with no line break.');
         }
     }
     if (opts.body !== undefined && opts.body !== null) {
@@ -549,8 +557,11 @@ async function sendTo(siteAddress, url, options) {
  * @param {string} [options.method] GET (the default), POST, MERGE, PUT, or DELETE.
  * @param {Object} [options.body] The body, as an object. A body that names a type with __metadata
  *     is sent in the verbose form, and any other body in the small form.
- * @param {string} [options.version] The row version that was read, for MERGE, PUT, and DELETE.
- *     SharePoint refuses the change with HTTP 412 when someone else saved the row since then.
+ * @param {string} [options.version] The row version that was read, for MERGE, PUT, and DELETE,
+ *     and for a POST that changes one row, such as a POST to .../items(5)/recycle(). For MERGE,
+ *     PUT, and DELETE, SharePoint refuses the change with HTTP 412 when someone else saved the
+ *     row since then. For recycle(), the SharePoint development skill says whether it does. A
+ *     POST with a version of null is not sent.
  * @param {boolean} [options.overwrite] True, with no version, to replace the row whatever its
  *     version is. Use it only when replacing the row is the purpose.
  * @param {string} [options.accept] Another Accept header, for the few calls that need one. It
@@ -850,7 +861,7 @@ This file is part of TrackMaster
 src/spdev/parts/people.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The people part of spdev.js, the shared SharePoint library. It asks SharePoint who is
          signed in, gives the sign-in name in a login name, and gives the address of a
          person's picture.
@@ -909,7 +920,8 @@ function copyOfPerson(person) {
  * @param {number} [options.timeoutSeconds] The time limit. The default is 90 seconds.
  * @returns {Promise<{id: number, name: string, loginName: string, signInName: string, email: string, isSiteAdmin: boolean}>}
  *     The person's ID in this site collection, display name, whole login name, sign-in name,
- *     email address, and whether they are an administrator of the site collection.
+ *     email address, and whether they are a site admin, which SharePoint once called an
+ *     administrator of the site collection.
  * @throws {Error} Of the kind not-data, when the ID in the answer is not a whole number above
  *     0, or when its login name has no sign-in name. Otherwise as send does. A call after a
  *     failure asks SharePoint again.
@@ -978,7 +990,7 @@ This file is part of TrackMaster
 src/spdev/parts/permissions.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: The permissions part of spdev.js, the shared SharePoint library. It reads what the
          signed-in person may do on a site or a list, tests one permission by the number that
          Microsoft documents for it, and says whether the person is a site owner.
@@ -1082,8 +1094,10 @@ function hasPermission(mask, kind) {
 
 /**
  * Says whether the signed-in person is an owner of a site. It tries three checks in order and
- * stops at the first that says yes: the person is an administrator of the site collection,
- * the person has Full Control on the site, or the person is in the site's owners group.
+ * stops at the first that says yes: the person is a site admin (once called an administrator
+ * of the site collection), the person's permissions on the site are FullMask, or the person is
+ * in the site's owners group. A site admin's permissions are not always FullMask, and the
+ * SharePoint development skill says when the second check can say no for an owner.
  * Prefer a test of the one permission an action needs, with read and has.
  * @param {Object} [options]
  * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
