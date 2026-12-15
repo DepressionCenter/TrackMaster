@@ -256,7 +256,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         });
         var settingsEntry = screens.find('settings');
         var showsSettings = settingsEntry && (!settingsEntry.siteOwnersOnly || person.isSiteOwner === true);
-        var widthLabel = props.narrow ? 'Make the sidebar wide' : 'Make the sidebar narrow';
+        var widthLabel = props.narrow ? 'Expand sidebar' : 'Collapse sidebar';
 
         return h('nav', { class: 'tm-side', id: SIDEBAR_ID, 'aria-label': 'TrackMaster screens' },
             h('div', { class: 'tm-side-inner' },
@@ -276,7 +276,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                     h('li', null,
                         h('button', {
                             type: 'button', class: 'tm-side-width', onClick: function () { props.onWidth(!props.narrow); }
-                        }, icon('layout-sidebar'), h('span', { class: 'tm-nav-label' }, widthLabel))))));
+                        }, props.narrow ? icon('arrow-bar-right') : icon('arrow-bar-left'), h('span', { class: 'tm-nav-label' }, widthLabel))))));
     }
 
     /**
@@ -760,8 +760,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     /**
      * A button that opens a menu of choices, such as the menu under a person's name. The arrow
-     * keys move through the choices, Home and End go to the first and the last, Escape closes
-     * the menu and puts the focus back on the button, and a click outside closes it.
+     * keys move through the choices and skip one that cannot be used, Home and End go to the
+     * first and the last, Escape closes the menu and puts the focus back on the button, and a
+     * click outside closes it.
      * @param {Object} props
      * @param {string} props.label The button's text, which also names the menu.
      * @param {string} [props.icon] The name of an icon for the button.
@@ -786,10 +787,21 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return listRef.current ? Array.prototype.slice.call(listRef.current.querySelectorAll('[role="menuitem"]')) : [];
         }
 
-        function focusChoice(index) {
+        // Moves the focus to the choice at an index, or past it in a direction when that choice
+        // cannot be used, because the browser gives a disabled button no focus. step is 1 for
+        // down the list and -1 for up it, and the list goes around at either end.
+        function focusChoice(index, step) {
             var buttons = choiceButtons();
             if (buttons.length === 0) { return; }
-            focusElement(buttons[((index % buttons.length) + buttons.length) % buttons.length]);
+            var move = step === -1 ? -1 : 1;
+            var at = ((index % buttons.length) + buttons.length) % buttons.length;
+            for (var tried = 0; tried < buttons.length; tried++) {
+                if (!buttons[at].disabled) {
+                    focusElement(buttons[at]);
+                    return;
+                }
+                at = (at + move + buttons.length) % buttons.length;
+            }
         }
 
         function close(focusButton) {
@@ -799,7 +811,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
         useEffect(function () {
             if (!open) { return undefined; }
-            focusChoice(startRef.current);
+            focusChoice(startRef.current, startRef.current === -1 ? -1 : 1);
             function onPointerDown(event) {
                 var inside = (listRef.current && listRef.current.contains(event.target)) ||
                     (buttonRef.current && buttonRef.current.contains(event.target));
@@ -820,10 +832,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         function onListKeyDown(event) {
             var buttons = choiceButtons();
             var index = buttons.indexOf(document.activeElement);
-            if (event.key === 'ArrowDown') { focusChoice(index + 1); }
-            else if (event.key === 'ArrowUp') { focusChoice(index - 1); }
-            else if (event.key === 'Home') { focusChoice(0); }
-            else if (event.key === 'End') { focusChoice(buttons.length - 1); }
+            if (event.key === 'ArrowDown') { focusChoice(index + 1, 1); }
+            else if (event.key === 'ArrowUp') { focusChoice(index - 1, -1); }
+            else if (event.key === 'Home') { focusChoice(0, 1); }
+            else if (event.key === 'End') { focusChoice(buttons.length - 1, -1); }
             else if (event.key === 'Escape') { close(true); }
             else if (event.key === 'Tab') { setOpen(false); return; }
             else { return; }

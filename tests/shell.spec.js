@@ -214,9 +214,9 @@ test.describe('The width of the sidebar', function () {
         const shell = page.locator('#trackmaster-app .tm-shell');
         await expect(shell).not.toHaveClass(/tm-shell-narrow/);
 
-        await page.getByRole('button', { name: 'Make the sidebar narrow' }).click();
+        await page.getByRole('button', { name: 'Collapse sidebar' }).click();
         await expect(shell).toHaveClass(/tm-shell-narrow/);
-        await expect(page.getByRole('button', { name: 'Make the sidebar wide' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
         // The sidebar is narrower, and each link still has its name.
         const narrowWidth = await sidebar(page).evaluate(function (nav) { return nav.getBoundingClientRect().width; });
         expect(narrowWidth).toBeLessThan(80);
@@ -227,7 +227,7 @@ test.describe('The width of the sidebar', function () {
         await page.reload();
         await appHasStarted(page);
         await expect(shell).toHaveClass(/tm-shell-narrow/);
-        await page.getByRole('button', { name: 'Make the sidebar wide' }).click();
+        await page.getByRole('button', { name: 'Expand sidebar' }).click();
         await expect(shell).not.toHaveClass(/tm-shell-narrow/);
         const wideWidth = await sidebar(page).evaluate(function (nav) { return nav.getBoundingClientRect().width; });
         expect(wideWidth).toBeGreaterThan(200);
@@ -237,7 +237,7 @@ test.describe('The width of the sidebar', function () {
     test('a narrow sidebar passes the accessibility scan and shows a name when the keyboard focus is on its link', async function ({ page }) {
         await openLocalSite(page);
         await appHasStarted(page);
-        await page.getByRole('button', { name: 'Make the sidebar narrow' }).click();
+        await page.getByRole('button', { name: 'Collapse sidebar' }).click();
         const link = sidebar(page).getByRole('link', { name: 'Programs' });
         const label = link.locator('.tm-nav-label');
         // How wide the name is, and whether the middle of it is in view and on top, so nothing
@@ -260,7 +260,7 @@ test.describe('The width of the sidebar', function () {
         expect(await focused(page)).toBe('Programs');
         expect(await labelState()).toEqual({ width: expect.any(Number), seen: true });
         // The name of the button at the bottom shows the same way.
-        const widthButton = page.getByRole('button', { name: 'Make the sidebar wide' });
+        const widthButton = page.getByRole('button', { name: 'Expand sidebar' });
         await widthButton.hover();
         expect(await widthButton.locator('.tm-nav-label').evaluate(function (span) {
             const box = span.getBoundingClientRect();

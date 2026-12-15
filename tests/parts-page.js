@@ -236,10 +236,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             var chosen = chosenState[0];
             var setChosen = chosenState[1];
             return h(Section, { id: 'menu', title: 'Menu button' },
-                h('p', null, 'The arrow keys move through the choices, Escape closes the menu, and a click outside closes it.'),
+                h('p', null, 'The arrow keys move through the choices and skip the one that cannot be used, Escape closes the menu, and a click outside closes it.'),
                 h(ui.Menu, {
                     label: 'Current team', icon: 'people', items: [
                         { label: 'Outreach', onSelect: function () { setChosen('Outreach'); } },
+                        { label: 'Past team', disabled: true },
                         { label: 'Peer-to-Peer', onSelect: function () { setChosen('Peer-to-Peer'); } },
                         { label: 'Profile settings', icon: 'gear', href: screens.href('settings') }
                     ]

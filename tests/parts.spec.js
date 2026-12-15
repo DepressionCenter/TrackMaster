@@ -270,17 +270,21 @@ test.describe('The boxes of a form', function () {
 });
 
 test.describe('The menu button', function () {
-    test('opens with a click or the Down arrow, moves with the arrow keys, closes with Escape, and tells the screen the choice', async function ({ page }) {
+    test('opens with a click or the Down arrow, moves with the arrow keys past a choice that cannot be used, closes with Escape, and tells the screen the choice', async function ({ page }) {
         await openParts(page);
         const button = page.getByRole('button', { name: 'Current team' });
         await expect(button).toHaveAttribute('aria-expanded', 'false');
         await button.click();
         const menu = page.getByRole('menu', { name: 'Current team' });
         await expect(menu).toBeVisible();
-        await expect(menu.getByRole('menuitem')).toHaveText(['Outreach', 'Peer-to-Peer', 'Profile settings']);
+        await expect(menu.getByRole('menuitem')).toHaveText(['Outreach', 'Past team', 'Peer-to-Peer', 'Profile settings']);
+        await expect(menu.getByRole('menuitem', { name: 'Past team' })).toBeDisabled();
         expect(await focusedText(page)).toBe('Outreach');
+        // The Down arrow skips the choice that cannot be used, in both directions.
         await page.keyboard.press('ArrowDown');
         expect(await focusedText(page)).toBe('Peer-to-Peer');
+        await page.keyboard.press('ArrowUp');
+        expect(await focusedText(page)).toBe('Outreach');
         await page.keyboard.press('End');
         expect(await focusedText(page)).toBe('Profile settings');
         await page.keyboard.press('ArrowDown');
