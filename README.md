@@ -3,7 +3,7 @@ This file is part of TrackMaster
 README.md - Main documentation file for the TrackMaster application.
 Author(s): Author(s): Gabriel Mongefranco; Victoria Bennett; Conni Harrigan; et. all.
 Created: 2023
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: TrackMaster is a membership tracking tool and CRM for research centers and institutes at the University of Michigan.
 Notes: See README file for documentation and full license information.
 
@@ -145,6 +145,7 @@ A huge thank you to the ITS Summer Internship teams who created TrackMaster fo
 + [Preact](https://preactjs.com/) - Draws the parts of a screen, and changes only the parts that differ when the data changes. The TrackMaster app uses it to draw every screen. A copy of Preact 11.3.0, with its hooks, is included in `dist/SiteAssets/scripts`. License: MIT.
 + [SheetJS](https://sheetjs.com/) - Reads and writes spreadsheet files. The TrackMaster app includes it to read and write Excel files. A copy of SheetJS Community Edition 0.20.3 is included in `dist/SiteAssets/scripts`. License: Apache License 2.0.
 + [Tabulator](https://tabulator.info/) - Creates interactive tables. The TrackMaster app includes it for tables that people sort and filter. A copy of Tabulator 6.7.1 is included in `dist/SiteAssets`. License: MIT.
++ [Bootstrap Icons](https://icons.getbootstrap.com/) - An open-source set of icons. The TrackMaster app draws its icons from it, and the SVG code of each icon it uses is copied from Bootstrap Icons 1.13.2 into `dist/SiteAssets/scripts/trackmaster.js`, so a site needs no icon files. License: MIT.
 + See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the full license texts of the included libraries.
 
 

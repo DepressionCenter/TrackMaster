@@ -3,14 +3,15 @@ This file is part of TrackMaster
 tests/local-site.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-12
+Last Modified: 2026-12-14
 Summary: The local server for the local test page of the TrackMaster app. It answers the way a SharePoint
          site does: a page that holds the markup from dist/SitePages/trackmaster.html.txt, the files
          of dist/SiteAssets, and the app's requests to SharePoint, which the one stand-in for
          SharePoint in src/spdev/tests/sharepoint-stand-in.js answers from made-up rows and a made-up
-         signed-in person. The page is sent with a Content Security Policy that blocks inline
-         scripts, as SharePoint Online does. The automated checks use it through Playwright, and a
-         person can open it in a browser. Every name and address here is made up.
+         signed-in person. It also serves the parts page, which adds the screen of tests/parts-page.js
+         to the app. The pages are sent with a Content Security Policy that blocks inline scripts, as
+         SharePoint Online does. The automated checks use it through Playwright, and a person can open
+         it in a browser. Every name and address here is made up.
 Notes: See README file for documentation and full license information.
        Run the build first, because the local server serves the files in dist/.
        Usage, from the top folder of the repository, to look at the app in your own browser:
@@ -48,6 +49,23 @@ const SITE_PATH = '/sites/example-site';
 const SITE_URL = TENANT_ORIGIN + SITE_PATH;
 const PAGE_PATH = SITE_PATH + '/SitePages/trackmaster.aspx';
 const PAGE_URL = TENANT_ORIGIN + PAGE_PATH;
+// The parts page: the same app, with one more screen that shows each shared part with made-up
+// data. Its script is tests/parts-page.js, which is never in dist/.
+const PARTS_PAGE_PATH = SITE_PATH + '/SitePages/parts.aspx';
+const PARTS_PAGE_URL = TENANT_ORIGIN + PARTS_PAGE_PATH;
+const PARTS_SCRIPT_PATH = SITE_PATH + '/_pretend/parts-page.js';
+const PARTS_SCRIPT_FILE = path.join(__dirname, 'parts-page.js');
+// The style sheet of the parts page alone: the grid of icons and the room between the parts.
+const PARTS_STYLE_PATH = SITE_PATH + '/_pretend/parts-page.css';
+const PARTS_STYLE = [
+    '#trackmaster-app .tm-parts-section { padding-top: 1rem; border-top: 1px solid #c9d3dc; }',
+    '#trackmaster-app .tm-parts-section > * + * { margin-top: 0.75rem; }',
+    '#trackmaster-app .tm-parts-grid { margin-top: 1rem; }',
+    '#trackmaster-app .tm-parts-grid > * + * { margin-top: 0.5rem; }',
+    '#trackmaster-app .tm-parts-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.5rem; }',
+    '#trackmaster-app .tm-parts-icons li { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.5rem; border: 1px solid #c9d3dc; border-radius: 4px; font-size: 0.875rem; }',
+    ''
+].join('\n');
 const ASSETS_PATH = SITE_PATH + '/SiteAssets/';
 const DIST_DIR = path.resolve(__dirname, '..', 'dist');
 const DEFAULT_PORT = 8377;
@@ -91,6 +109,8 @@ function webPartMarkup() {
  * @param {boolean} [options.pageObject] True to give the page window._spPageContextInfo with
  *     webAbsoluteUrl, as some SharePoint pages have. By default the page has no such object,
  *     as some modern pages do not.
+ * @param {boolean} [options.partsPage] True for the parts page, which also loads
+ *     tests/parts-page.js and its own style sheet after the web part's markup.
  * @returns {string} The page's markup.
  */
 function pageMarkup(options) {
@@ -103,8 +123,9 @@ function pageMarkup(options) {
         '<head>',
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        '<title>trackmaster - Example Site</title>',
+        '<title>' + (opts.partsPage ? 'parts' : 'trackmaster') + ' - Example Site</title>',
         '<link rel="stylesheet" href="' + SITE_PATH + '/_pretend/page.css">',
+        opts.partsPage ? '<link rel="stylesheet" href="' + PARTS_STYLE_PATH + '">' : '',
         opts.moduleLoader ? '<script src="' + SITE_PATH + '/_pretend/module-loader.js"></script>' : '',
         // The page's policy blocks a script written into the page, so the object comes from a file.
         opts.pageObject ? '<script src="' + SITE_PATH + '/_pretend/page-object.js"></script>' : '',
@@ -117,6 +138,7 @@ function pageMarkup(options) {
         markup,
         opts.runTwice ? scriptTag : '',
         '</div>',
+        opts.partsPage ? '<script src="' + PARTS_SCRIPT_PATH + '"></script>' : '',
         '</main>',
         '</body>',
         '</html>'
@@ -155,13 +177,20 @@ function answer(requestPath, options) {
     const address = new URL(requestPath, TENANT_ORIGIN);
     const pathname = decodeURIComponent(address.pathname);
 
-    if (pathname === PAGE_PATH) {
-        const page = textAnswer(200, 'text/html; charset=utf-8', pageMarkup(options));
+    if (pathname === PAGE_PATH || pathname === PARTS_PAGE_PATH) {
+        const pageOptions = Object.assign({}, options, { partsPage: pathname === PARTS_PAGE_PATH });
+        const page = textAnswer(200, 'text/html; charset=utf-8', pageMarkup(pageOptions));
         page.headers['Content-Security-Policy'] = CONTENT_SECURITY_POLICY;
         return page;
     }
     if (pathname === SITE_PATH + '/_pretend/page.css') {
         return textAnswer(200, 'text/css', 'body { margin: 0; font-family: sans-serif; }\nheader p { margin: 0; padding: 8px 16px; }\n');
+    }
+    if (pathname === PARTS_STYLE_PATH) {
+        return textAnswer(200, 'text/css', PARTS_STYLE);
+    }
+    if (pathname === PARTS_SCRIPT_PATH) {
+        return textAnswer(200, 'application/javascript', fs.readFileSync(PARTS_SCRIPT_FILE));
     }
     if (pathname === SITE_PATH + '/_pretend/module-loader.js') {
         // A SharePoint page has a module loader. This one records what registers with it. It also sets
@@ -238,6 +267,8 @@ function answerSharePoint(standIn, request, localOrigin) {
  * @param {Object} [options.standIn] A stand-in that the check created with createStandIn, so
  *     that the check can choose the signed-in person and the lists. The default is a new one.
  * @param {boolean} [options.open] False to set up the answers without opening the page.
+ * @param {boolean} [options.parts] True to open the parts page in place of the app's page.
+ * @param {string} [options.hash] The hash to open the page with, such as #tm/people.
  * @returns {Promise<Object>} The stand-in that answers the page's requests to SharePoint.
  */
 async function openLocalSite(page, options) {
@@ -254,7 +285,13 @@ async function openLocalSite(page, options) {
             answer(address.pathname + address.search, opts);
         return route.fulfill({ status: result.status, headers: result.headers, body: result.body });
     });
-    if (opts.open !== false) { await page.goto(PAGE_URL); }
+    if (opts.open !== false) {
+        const target = (opts.parts ? PARTS_PAGE_URL : PAGE_URL) + (opts.hash || '');
+        // A browser that is already on the page treats a new hash as a change inside the page, so
+        // the page is left first, and the app then starts again with this stand-in.
+        if (page.url().split('#')[0] === target.split('#')[0]) { await page.goto('about:blank'); }
+        await page.goto(target);
+    }
     return standIn;
 }
 
@@ -280,10 +317,10 @@ function readBody(request) {
  * for SharePoint answers the app's requests, so a row that the person adds stays until the
  * local server stops. The made-up site has one list, with three rows.
  * @param {number} port The port to listen on, or 0 for any port that is free.
- * @returns {Promise<{pageAddress: string, person: string, list: string, rowCount: number, close: Function}>}
- *     The address to open in a browser, the display name of the made-up signed-in person, the
- *     address of the made-up list after the site address, how many rows it has, and a function
- *     that stops the local server and returns a promise.
+ * @returns {Promise<{pageAddress: string, partsAddress: string, person: string, list: string, rowCount: number, close: Function}>}
+ *     The address to open in a browser, the address of the parts page, the display name of the
+ *     made-up signed-in person, the address of the made-up list after the site address, how
+ *     many rows it has, and a function that stops the local server and returns a promise.
  * @throws {Error} The promise is rejected when the local server cannot listen on the port.
  */
 function serve(port) {
@@ -320,6 +357,7 @@ function serve(port) {
             localOrigin = 'http://127.0.0.1:' + server.address().port;
             resolve({
                 pageAddress: localOrigin + PAGE_PATH,
+                partsAddress: localOrigin + PARTS_PAGE_PATH,
                 person: standIn.person.Title,
                 list: '/Lists/' + EXAMPLE_LIST,
                 rowCount: exampleRows.length,
@@ -351,8 +389,10 @@ if (require.main === module) {
     serve(port).then(function (site) {
         console.log('The local test page is ready. Open this address in your browser:');
         console.log('  ' + site.pageAddress);
-        console.log('The page shows the name TrackMaster, its version and build code, a picture, and the lines ' +
-            '"Signed in as ' + site.person + '." and "You are not a site owner of this site."');
+        console.log('The page shows the TrackMaster sidebar, the top bar with the picture and the name of ' + site.person +
+            ', and the screen that the address names. Each screen of a later phase says it is not built yet.');
+        console.log('The parts page shows each shared part of the app with made-up data. Open this address for it:');
+        console.log('  ' + site.partsAddress);
         console.log('A stand-in answers in place of SharePoint, so the person and every row are made up. The made-up site ' +
             'has one list, ' + site.list + ', with ' + (site.rowCount === 1 ? '1 row' : site.rowCount + ' rows') + ' and the columns Title and Status.');
         console.log('To read its rows, paste this line into the browser console:');
@@ -378,5 +418,6 @@ module.exports = {
     SITE_PATH: SITE_PATH,
     SITE_URL: SITE_URL,
     PAGE_URL: PAGE_URL,
+    PARTS_PAGE_URL: PARTS_PAGE_URL,
     DIST_DIR: DIST_DIR
 };

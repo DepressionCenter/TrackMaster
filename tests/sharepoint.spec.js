@@ -141,12 +141,13 @@ test.describe('The site and the signed-in person', function () {
         await appHasStarted(page, PERSON_ACCOUNT);
     });
 
-    test('a display name of spaces only is shown by the sign-in name, and a name that ends in a period gets no second one', async function ({ page }) {
+    test('a display name of spaces only is shown by the sign-in name, and a name is shown as it is', async function ({ page }) {
         await openLocalSite(page, { standIn: createStandIn({ person: { Title: '   ' } }) });
         await appHasStarted(page, PERSON_ACCOUNT);
         await openLocalSite(page, { standIn: createStandIn({ person: { Title: 'Pat Example Jr.' } }) });
-        await expect(page.getByText('Signed in as Pat Example Jr.', { exact: true })).toBeVisible();
-        await expect(page.getByText('Jr..')).toHaveCount(0);
+        await appHasStarted(page, 'Pat Example Jr.');
+        // The words before the name are for screen readers only.
+        expect(await page.locator('#trackmaster-app .tm-person-text').textContent()).toBe('Signed in as Pat Example Jr.');
     });
 
     test('a name that looks like markup shows as those characters, and no dialog opens', async function ({ page }) {
@@ -182,7 +183,7 @@ test.describe('The site and the signed-in person', function () {
         await page.goto(PAGE_URL);
         await appHasStarted(page);
         await expect(page.locator('#trackmaster-app img')).toHaveCount(0);
-        await expect(page.getByText('You are not a site owner of this site.', { exact: true })).toBeVisible();
+        await expect(page.locator('#trackmaster-app .tm-person-name')).toBeVisible();
         // The browser writes its own line for the picture that did not load. The text of that line
         // names no person. The browser attaches the picture's address to it, which the app cannot stop.
         expect(appLines(lines)).toEqual([]);
@@ -202,10 +203,8 @@ test.describe('The site and the signed-in person', function () {
             const standIn = createStandIn(item.options);
             await openLocalSite(page, { standIn: standIn });
             await appHasStarted(page);
-            const shown = item.isOwner ? 'You are a site owner of this site.' : 'You are not a site owner of this site.';
-            const notShown = item.isOwner ? 'You are not a site owner of this site.' : 'You are a site owner of this site.';
-            await expect(page.getByText(shown, { exact: true })).toBeVisible();
-            await expect(page.getByText(notShown, { exact: true })).toHaveCount(0);
+            // The sidebar has a Settings button for a site owner only.
+            await expect(page.getByRole('link', { name: 'Settings' })).toHaveCount(item.isOwner ? 1 : 0);
             expect((await callApp(page, 'core.me')).value.isSiteOwner).toBe(item.isOwner);
             // The three checks run in order, and stop at the first that says yes.
             expect(countOf(standIn, 'GET', '/sites/example-site/_api/web/associatedownergroup/users')).toBe(item.groupReads);
@@ -231,7 +230,8 @@ test.describe('A request that fails', function () {
                 standIn.signOut(item.how);
                 await openLocalSite(page, { standIn: standIn, pageObject: kind.pageObject });
 
-                await expect(page.getByRole('alert')).toHaveText('TrackMaster could not find out who is signed in. ' + item.message);
+                // The word before the message is for screen readers.
+                await expect(page.getByRole('alert')).toHaveText('Error: TrackMaster could not find out who is signed in. ' + item.message);
                 await expect(page.getByRole('status')).toHaveCount(0);
                 await expect(page.locator('#trackmaster-app img')).toHaveCount(0);
                 // The request is not sent again, because a page cannot sign in again.
@@ -291,7 +291,7 @@ test.describe('A request that fails', function () {
         standIn.failNext(403, REFUSED_TEXT);
         await openLocalSite(page, { standIn: standIn });
 
-        await expect(page.getByRole('alert')).toHaveText('TrackMaster could not find out who is signed in. SharePoint did ' +
+        await expect(page.getByRole('alert')).toHaveText('Error: TrackMaster could not find out who is signed in. SharePoint did ' +
             'not allow the request (HTTP 403). You may not have permission for it. Ask a site owner to check.');
         const shown = await page.locator('#trackmaster-app').innerText();
         expect(shown).not.toContain(PERSON_ACCOUNT);
@@ -897,7 +897,8 @@ test.describe('TrackMaster.core.profile', function () {
                 }
             } });
         } },
-        { title: 'opens IndexedDB and then refuses to keep a value in it', change: function () {
+        // The shell reads a choice when the page opens. That read works here, so the page says nothing until a choice is kept.
+        { title: 'opens IndexedDB and then refuses to keep a value in it', saysAtOnce: false, change: function () {
             window.IDBObjectStore.prototype.put = function () { throw new DOMException('The disk is full.', 'QuotaExceededError'); };
         } }
     ];
@@ -908,7 +909,11 @@ test.describe('TrackMaster.core.profile', function () {
             await page.addInitScript(item.change);
             await openLocalSite(page);
             await appHasStarted(page);
-            expect(lines).toEqual([]);
+            const memoryLine = 'TrackMaster cannot use this browser\'s own database (IndexedDB), ' +
+                'so it keeps a person\'s choices only until this page closes.';
+            // The shell reads the width of the sidebar when it opens, so the page says so at once,
+            // and only once, however many choices are read or kept after that.
+            await expect.poll(function () { return lines.slice(); }).toEqual(item.saysAtOnce === false ? [] : [memoryLine]);
 
             expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: undefined });
             expect(await callApp(page, 'core.profile.set', ['current-team', { team: 3 }])).toEqual({ ok: true, value: undefined });
@@ -916,16 +921,14 @@ test.describe('TrackMaster.core.profile', function () {
             expect(await callApp(page, 'core.profile.remove', ['current-team'])).toEqual({ ok: true, value: undefined });
             expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: undefined });
             expect(await callApp(page, 'core.profile.set', ['current-team', 'kept for now'])).toEqual({ ok: true, value: undefined });
-            expect(lines).toEqual(['TrackMaster cannot use this browser\'s own database (IndexedDB), ' +
-                'so it keeps a person\'s choices only until this page closes.']);
+            expect(lines).toEqual([memoryLine]);
 
             // The choice is gone when the page is opened again, and the new page says so once more.
             await page.reload();
             await appHasStarted(page);
             expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: undefined });
             expect(await callApp(page, 'core.profile.set', ['current-team', 'kept again'])).toEqual({ ok: true, value: undefined });
-            expect(lines).toHaveLength(2);
-            expect(lines[1]).toBe(lines[0]);
+            expect(lines).toEqual([memoryLine, memoryLine]);
             expectNothingPersonal(lines);
         });
     }

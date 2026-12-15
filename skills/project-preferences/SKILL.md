@@ -88,7 +88,9 @@ PowerShell 7 for the checks of the build:
    `node --test "src/spdev/tests/*.test.js"`. It checks the shared SharePoint
    library against a stand-in for SharePoint, and it needs no package.
 4. To look at the app yourself, go to the top folder of the repository, run
-   `node tests/local-site.js`, and open the address it prints.
+   `node tests/local-site.js`, and open the address it prints. It also prints the
+   address of the parts page, which shows each shared part of the app with
+   made-up data. The parts page is in `tests/` and never in `dist/`.
 
 GitHub runs the same checks for every pull request, in
 `.github/workflows/ci.yml`. It runs only the checks that the changed files need.

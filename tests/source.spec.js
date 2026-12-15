@@ -3,11 +3,11 @@ This file is part of TrackMaster
 tests/source.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-11
+Last Modified: 2026-12-14
 Summary: Checks of the app's source files. They have nothing that SharePoint blocks or that the project
          rules forbid, they send no request outside the shared SharePoint library, only one part of
-         the app calls that library, they name no tenant and no site, they have no icon file, and each
-         one starts with the file header.
+         the app calls that library, they name no tenant and no site, they name only icons that are in
+         the table of icons, they have no icon file, and each one starts with the file header.
 Notes: See README file for documentation and full license information.
 
 Copyright © 2026 The Regents of the University of Michigan
@@ -98,6 +98,29 @@ test.describe('The app\'s source', function () {
         // The library is started in one place, so the site is found once.
         const starts = appFiles.find(function (file) { return file.name === CORE_PART; }).text.match(/\bSPDev\.start\(/g);
         expect(starts).toHaveLength(1);
+    });
+
+    test('names only icons that are in the table of icons', function () {
+        const files = sourceFiles();
+        const iconsFile = files.find(function (file) { return file.name === 'src/app/parts/icons.js'; });
+        expect(iconsFile).toBeTruthy();
+        // The keys of the table: a name in quotes, then a colon and an opening bracket.
+        const inTable = [];
+        const keyPattern = /^\s*'([a-z0-9-]+)':\s*\[/gm;
+        let key;
+        while ((key = keyPattern.exec(iconsFile.text)) !== null) { inTable.push(key[1]); }
+        expect(inTable.length).toBeGreaterThan(30);
+        expect(new Set(inTable).size).toBe(inTable.length);
+        // Every name the app draws or puts in an entry, as icon('name') or icon: 'name'.
+        const missing = [];
+        files.filter(function (file) { return file.name.indexOf('src/app/') === 0; }).forEach(function (file) {
+            const usePattern = /\bicon(?:\(\s*|:\s*)'([^']*)'/g;
+            let use;
+            while ((use = usePattern.exec(file.text)) !== null) {
+                if (inTable.indexOf(use[1]) === -1) { missing.push(file.name + ': ' + use[1]); }
+            }
+        });
+        expect(missing).toEqual([]);
     });
 
     test('names no tenant and has no icon file', function () {
