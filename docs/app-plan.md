@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/app-plan.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-08
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Summary: Plan for the TrackMaster app and the migration of the current data, with the decisions, the design, the phases, the risks, and the open questions.
 Notes: See README file for documentation and full license information.
 
@@ -23,8 +23,8 @@ This page is the plan for building the TrackMaster app, the single-page app
 that people will use to work with the new lists, and the migration that
 moves the current data into those lists. It is written for the TrackMaster
 administrator, who approves it, and for the developer who builds each
-phase. Phase 1 is in progress, and its first checkpoint, 1.1, is built.
-Everything else on this page is planned work. The
+phase. Phase 1 is in progress. The [status](#status) table says what is
+built, and the rest of this page is planned work. The
 [implementation plan](implementation-plan.md) splits the work into
 phases and checkpoints.
 
@@ -33,9 +33,9 @@ phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. No question is open. See [open questions](#open-questions). |
-| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 184 too. See the [implementation plan](implementation-plan.md). |
-| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, are built on the branch `feature/app-checkpoints-1-3-1-4-shell-and-parts`, with their choices confirmed (decision 183). On 2026-12-15 the administrator opened the page on the test site and saw the sidebar with the site's title, the picture and the name, the Home screen, and the version line. The other tries are to come. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
+| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 191 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. No question is open. See [open questions](#open-questions). |
+| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 191 too. See the [implementation plan](implementation-plan.md). |
+| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, were merged with pull request 16 on 2026-12-15, with their choices confirmed (decision 183). The same day the administrator opened the page on the test site and saw the sidebar with the site's title, the picture and the name, the Home screen, and the version line. The other tries are to come. The themes, the color palettes, Profile settings, and full screen (decisions 185 to 189) are built on the branch `feature/app-themes-and-full-screen` and wait to be tried on the test site. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
 The [implementation plan](implementation-plan.md) says how the work is
 split into branches, commits, and pull requests.
@@ -658,6 +658,46 @@ came on 2026-12-15, from the first look at the shell on the test site.
      that points the way the sidebar will move. Not "Make the sidebar
      narrow" and "Make the sidebar wide".
 
+### Decisions confirmed on 2026-12-15
+
+The administrator found the first shell plain, looked at several drawings
+of the same screens, and decided these. A dark blue band across the top of
+every screen was one of the drawings. It was not chosen, because it is the
+first thing a person sees on a screen that they open for a list or a record.
+
+185. The app has two themes. A theme decides the shapes. **Calm** is a
+     plain page with thin lines, and everyone starts with it.
+     **Layered** has a tinted header with an icon, and cards on a
+     tinted page. The names say what a person sees.
+186. The app has eight color palettes, and each one works with either
+     theme: Navy, Sky, Forest, Plum, Slate, Night, High contrast light,
+     and High contrast dark. Calm starts with Navy and Layered with Sky,
+     until the person chooses a palette. Every palette meets the
+     contrast rules of the
+     [accessibility skill](../skills/accessibility/SKILL.md), and the
+     automated checks measure every pair of colors.
+187. The app uses dark colors while the person's computer is in dark
+     mode, which many computers turn on at night. Navy, Sky, Forest,
+     Plum, and Slate then change to Night, and High contrast light
+     changes to High contrast dark. A person can turn this off.
+188. Each person chooses their own theme and colors in Profile settings,
+     which the menu under their name opens. Profile settings and that
+     menu are built now, and later phases add the rest of both. Settings
+     stays for site owners only.
+189. The app fills the whole browser window when it opens. Everyone can
+     choose "Exit full screen". A site owner can choose "Edit this
+     page", which brings SharePoint's own bars back and opens the page
+     for editing. See [full screen](#full-screen).
+190. The [SharePoint development skill](../skills/sharepoint-development/SKILL.md)
+     has three kinds of patterns: internal site, internal app, and
+     external site. The pages of an internal site, such as its home
+     page, keep the dark blue band. An internal app, which people work
+     in every day, uses the two themes and the eight palettes, with Calm
+     to start with. The skill also has a page on full-screen apps.
+191. Decisions 185 to 190 have their own branch and pull request,
+     between checkpoints 1.4 and 1.5. Phase 1 then has five of each.
+     This changes decision 172.
+
 ### Findings that change the request
 
 These came up while reading the current code and flows. Each one changes
@@ -887,15 +927,15 @@ look through menus for it (decision 100).
 | Place | What is there |
 |---|---|
 | Sidebar on the left | Home, People, Peer-to-Peer, Consultations, Events, Programs, Calendar, Files, Reports, and More. Each one is a button with an icon and its name. |
-| Bottom of the sidebar | Settings, for site owners only. It replaces "Add people". |
+| Bottom of the sidebar | Settings, for site owners only. It replaces "Add people". Below it, "Exit full screen" or "Full screen" (decision 189), and "Collapse sidebar" or "Expand sidebar" (decision 184). |
 | Top of every screen | The search box, an "Add" button, To-dos with the number that are open, My meetings, and at the right the person's picture, their name, and the name of their current team |
-| Menu under the person's picture | Current team, which opens the list of the person's teams, and Profile settings |
+| Menu under the person's picture | Current team, which opens the list of the person's teams, Profile settings, and, for site owners, "Edit this page" (decision 189) |
 | "Add" button | A person, an interaction, an event, or people in bulk |
 | More | Records: Organizations, Referrals, Publications, Email tracker, Form review, and Groups and communities. Bulk entry: Add people in bulk, Import, and Grid entry. |
 | Settings | List setup, Site check, Migration from TrackMaster 1.0, Teams, Field settings, Reminder rules, Cleanup, Research terms and tags, Email address endings, and Automation requests |
-| Profile settings | Split view or full width, and "Clear saved data" |
+| Profile settings | Theme, colors, and "Use dark colors when this computer does" (decisions 185 to 188). Phase 2 adds "Clear saved data", and phase 3 adds split view or full width. |
 
-- **Two kinds of settings.** Settings is for the people who run the site.
+- **Two kinds of settings.** Settings is for site owners.
   Profile settings is each person's own choices. The app hides Settings
   from everyone who is not a site owner, and SharePoint permissions still
   decide what a person can change.
@@ -916,6 +956,57 @@ look through menus for it (decision 100).
   (decision 103).
 - **Small screens.** At 320 pixels wide, or at 200% text size, the sidebar
   becomes one Menu button that opens the same list.
+
+#### Themes and colors
+
+The theme and the palette are two separate choices (decisions 185 and
+186). The theme changes the shapes of the header, the cards, the sidebar,
+and the filter buttons. The palette changes the colors and nothing else.
+
+| Palette | Colors | While the computer is in dark mode |
+|---|---|---|
+| Navy | Dark blue and gold. Calm starts with it. | Night |
+| Sky | Bright blue and gold. Layered starts with it. | Night |
+| Forest | Green and gold | Night |
+| Plum | Purple and gold | Night |
+| Slate | Gray and gold | Night |
+| Night | Light text on dark blue | Stays |
+| High contrast light | Black on white, with strong lines | High contrast dark |
+| High contrast dark | White and yellow on black | Stays |
+
+- **Contrast.** Text has a contrast of 4.5 to 1 or more on every
+  background it can be on, and 7 to 1 or more in the two high contrast
+  palettes. The edge of a box or a button and the line around the
+  control with the keyboard focus have 3 to 1 or more.
+- **Where the choice is kept.** In the browser, for each person and each
+  site, like the width of the sidebar (decision 162). It is not saved to
+  SharePoint, so another computer starts with Calm and Navy. When the
+  browser refuses to store data, the app uses the choice until the page
+  closes, and says so.
+- **Colors that a computer sets.** When a person turns on a contrast
+  theme in Windows, the browser uses that theme's colors in place of the
+  palette's.
+
+#### Full screen
+
+The app covers the window from the start, with SharePoint's bars behind it
+(decision 189).
+
+- **Leaving it.** "Exit full screen" at the bottom of the sidebar puts the
+  app back in its place on the page, and a long screen stays where the
+  person was reading. The choice lasts until the person closes the
+  browser tab. "Full screen" covers the window again.
+- **Editing the page.** "Edit this page", in the menu under a site
+  owner's name, turns full screen off and selects SharePoint's own Edit
+  button. When the app cannot find that button, it says where it is.
+  SharePoint still decides who can edit the page.
+- **The page behind the app.** The keyboard and screen readers cannot
+  reach what the app covers, so the focus never goes to a place that
+  nobody can see. SharePoint's own panels and notices show above the
+  app and still work.
+- **A page that stays uncovered.** The app never covers a page that is
+  open for editing. It also covers nothing until it has started, so a
+  person who sees an error message can still use the SharePoint page.
 
 #### How screens open
 
@@ -999,9 +1090,11 @@ address, and the web part's own tag gets none (decision 149).
 | `src/app/parts/data.js` | Reading and saving rows, field settings, saved views, and the saved data in the browser |
 | `src/app/parts/lists.js` | The table of lists: every list, its columns, and its starting rows |
 | `src/app/parts/setup.js` | The List setup and Site check screens |
-| `src/app/parts/ui.js` | Shared parts, as Preact components: the sidebar, the side panel, the split view, tables, filters, forms, the person picker, dialogs, messages, and charts |
+| `src/app/parts/look.js` | The themes and the color palettes, the choice each person made, and the change to dark colors with the computer (decisions 185 to 188) |
+| `src/app/parts/full-screen.js` | Full screen, SharePoint's bars, and its Edit button (decision 189) |
+| `src/app/parts/ui.js` | Shared parts, as Preact components: the header of a screen, the sidebar, the side panel, the split view, tables, filters, forms, the person picker, dialogs, messages, and charts |
 | `src/app/parts/icons.js` | The table of icons: the SVG code of each Bootstrap Icons icon the app uses, under the icon's name |
-| `src/app/parts/home.js` | Home, the search box, the menu under the person's picture, and Profile settings |
+| `src/app/parts/home.js` | Home, the search box, the current team, and what phase 2 adds to Profile settings |
 | `src/app/parts/people.js` | People, the person screen, adding a person, and organizations |
 | `src/app/parts/activity.js` | Consultations, interactions, events, the email tracker, and form review |
 | `src/app/parts/programs.js` | Program tracking, Peer-to-Peer, and program setup |
@@ -2948,8 +3041,8 @@ added.
 | Phase | Name | What it adds | Done when |
 |---|---|---|---|
 | 0 | Plan and mockups | This page and the three mockups | A direction is chosen and the plan is approved |
-| 1 | App shell and build | The build scripts, the file with TrackMaster's version (decision 149), the tool that builds the Preact file, and Preact, SheetJS, and Tabulator with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, their credit lines in `README.md`, and the build and test steps in the project preferences. The entry point, the style sheet in direction A, the first parts of the shared SharePoint library, with the site address, requests to SharePoint, and the signed-in person, the sidebar and top bar with their icons from Bootstrap Icons, the table of screens by the rules under [adding another process later](#adding-another-process-later), and the first shared parts, including the side panel. A local test page, the automated checks, and the GitHub Actions workflows that run them (decision 151). Decisions 60 to 170 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. The daily summary's rule and the monthly cleanup flow are the exception, and phase 8 describes them. A short architecture page and a how-to page for building and installing the app. | The app opens on the test site, every sidebar button opens its screen, and both builds write the same files |
-| 2 | Home and Settings | Settings, with List setup, which does what `create-lists.js` does, and the table of lists. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, reading the person's own calendar, and reading a flow run from Power Automate work. The migration from TrackMaster 1.0, with the updated migration plan, attached files copied into the Record Files library, Primary Team for each person on a team, the counts that prove nothing was lost, and an optional copy of the events of the Events calendar. The Home screen, the search box, the saved data in the browser, and the menu under the person's picture, with the current team and Profile settings. | The test site has the migrated data, the counts match, and Home finds a migrated person by typing |
+| 1 | App shell and build | The build scripts, the file with TrackMaster's version (decision 149), the tool that builds the Preact file, and Preact, SheetJS, and Tabulator with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, their credit lines in `README.md`, and the build and test steps in the project preferences. The entry point, the style sheet in direction A, the first parts of the shared SharePoint library, with the site address, requests to SharePoint, and the signed-in person, the sidebar and top bar with their icons from Bootstrap Icons, the table of screens by the rules under [adding another process later](#adding-another-process-later), and the first shared parts, including the side panel. The two themes, the eight color palettes, the menu under the person's name with Profile settings, and full screen (decisions 185 to 189). A local test page, the automated checks, and the GitHub Actions workflows that run them (decision 151). Decisions 60 to 170 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. The daily summary's rule and the monthly cleanup flow are the exception, and phase 8 describes them. A short architecture page and a how-to page for building and installing the app. | The app opens on the test site, every sidebar button opens its screen, and both builds write the same files |
+| 2 | Home and Settings | Settings, with List setup, which does what `create-lists.js` does, and the table of lists. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, reading the person's own calendar, and reading a flow run from Power Automate work. The migration from TrackMaster 1.0, with the updated migration plan, attached files copied into the Record Files library, Primary Team for each person on a team, the counts that prove nothing was lost, and an optional copy of the events of the Events calendar. The Home screen, the search box, the saved data in the browser, the current team in the menu under the person's picture, and "Clear saved data" in Profile settings. | The test site has the migrated data, the counts match, and Home finds a migrated person by typing |
 | 3 | People and organizations | The parts of a list screen, with the split view and remembered filters. The People list with its nine starting columns, filters, and saved views. The person menu, with "Update now". The person screen with history, the person form in its starting sections, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role. | A person can be found, read, added, and edited, and "Update now" adds its request row |
 | 4 | Consultations, interactions, and events | Their lists, and their forms in the starting sections, with the preview of an event recording. The "Add interaction" button with its eight types, referrals that close themselves and add a to-do, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and the files of every record in the Record Files library | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
 | 5 | Programs and Peer-to-Peer | Program tracking, steps, money, contacts by role, the Peer-to-Peer schools screen and school year screen, adding an application from a person and a school year from a school, and program setup. The steps as a shared part, and the table of program types. | The Peer-to-Peer team can run a school year in the app. A made-up program type with its own steps, labels, and sidebar button works with no change to the shared files. |
@@ -3215,7 +3308,10 @@ about the Failed status and the Result column of
 `tmAutomationRequests`. Decisions 149 to 171 answer the questions that
 came up when phase 1 started, and decision 172 says which branches
 phase 1 uses. Decisions 173 to 182 answer the choices, tries, and
-reviews of checkpoint 1.2, and say how later phases are split.
+reviews of checkpoint 1.2, and say how later phases are split. Decisions
+183 and 184 confirm the choices of checkpoints 1.3 and 1.4. Decisions 185
+to 191 say how the app looks, how it fills the window, and which patterns
+the SharePoint skill has.
 
 ### Conclusion
 
@@ -3225,14 +3321,10 @@ formatting are checked against the new lists, and no field is missing.
 The screens are built with Preact, and the app calls SharePoint through
 a shared library that this project builds. The administrator confirmed
 the choices that came with Preact and the library (decisions 146 and
-147), and no question is open. Phase 1 is in progress. Checkpoint 1.1
-is merged, with the build scripts, the Preact file, the entry point,
-and the style sheet in direction A. Checkpoint 1.2 is built on its own
-branch, with the first parts of the shared SharePoint library. It was
-tried on the test site, and every choice it raised is answered. The
-next step is for the administrator to merge it. The
-administrator can also run the updated `create-lists.js`
-on the test site. Read the implementation plan next.
+147), and no question is open. Phase 1 is in progress, and the
+[status](#status) table says what is merged and what waits to be tried on
+the test site. The administrator can also run the updated
+`create-lists.js` on the test site. Read the implementation plan next.
 
 ### Additional resources
 

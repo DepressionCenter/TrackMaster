@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/shell.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-14
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Summary: Checks, in a browser, of the shell of the TrackMaster app on the local test page: the sidebar,
          the top bar, the addresses of the screens, the More and Settings screens, the two fixed
          messages, the narrow sidebar, the Menu button of a narrow window, the keyboard, and the
@@ -31,7 +31,7 @@ const { test, expect } = require('@playwright/test');
 const { AxeBuilder } = require('@axe-core/playwright');
 const { openLocalSite, PAGE_URL } = require('./local-site');
 const { createStandIn } = require('../src/spdev/tests/sharepoint-stand-in.js');
-const { WCAG_TAGS, PERSON_NAME, watchConsole, everyConsoleLine, appLines, appHasStarted, screenTitle, sidebar, pageWidths, callApp } = require('./page-tools');
+const { WCAG_TAGS, PERSON_NAME, watchConsole, everyConsoleLine, appLines, appHasStarted, screenTitle, sidebar, pageWidths, personButton, callApp } = require('./page-tools');
 
 // The buttons of the sidebar, in order, with the address and the phase of each one's screen.
 // More is the last one, and Settings is at the bottom for site owners.
@@ -50,6 +50,10 @@ const MORE_LINKS = ['Organizations', 'Referrals', 'Publications', 'Email tracker
     'Add people in bulk', 'Import', 'Grid entry'];
 const SETTINGS_LINKS = ['List setup', 'Site check', 'Migration from TrackMaster 1.0', 'Teams', 'Field settings', 'Reminder rules',
     'Cleanup', 'Research terms and tags', 'Email address endings', 'Automation requests'];
+// What More shows under each title, in the same order.
+const MORE_ABOUTS = ['Schools, departments, and partners', 'People sent from one team to another', 'Papers and talks, with their authors',
+    'Emails you record for people and groups', 'New form answers to check', 'Groups, and who belongs to each one',
+    'Paste a list of names or email addresses', 'Add rows from a spreadsheet', 'Type several rows at once'];
 const NO_SCREEN = 'TrackMaster has no screen at this address.';
 const OWNERS_ONLY = 'Only site owners can open this screen.';
 
@@ -134,7 +138,11 @@ test.describe('The sidebar and the top bar', function () {
         await sidebar(page).getByRole('link', { name: 'More' }).click();
         await expect(screenTitle(page)).toHaveText('More');
         const moreLinks = page.locator('#trackmaster-app .tm-links a');
-        await expect(moreLinks).toHaveText(MORE_LINKS);
+        await expect(moreLinks.locator('.tm-link-title')).toHaveText(MORE_LINKS);
+        await expect(moreLinks.locator('.tm-link-about')).toHaveText(MORE_ABOUTS);
+        await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Records', 'Bulk entry']);
+        // A screen reader reads the title and then what the screen is for, with a space between them.
+        await expect(page.getByRole('link', { name: 'Import Add rows from a spreadsheet', exact: true })).toHaveCount(1);
         await moreLinks.filter({ hasText: 'Organizations' }).click();
         await expect(screenTitle(page)).toHaveText('Organizations');
         await expect(page.getByText('This screen is not built yet. It is planned for phase 3.', { exact: true })).toBeVisible();
@@ -143,7 +151,8 @@ test.describe('The sidebar and the top bar', function () {
         await sidebar(page).getByRole('link', { name: 'Settings' }).click();
         await expect(screenTitle(page)).toHaveText('Settings');
         const settingsLinks = page.locator('#trackmaster-app .tm-links a');
-        await expect(settingsLinks).toHaveText(SETTINGS_LINKS);
+        await expect(settingsLinks.locator('.tm-link-title')).toHaveText(SETTINGS_LINKS);
+        await expect(settingsLinks.locator('.tm-link-about')).toHaveCount(SETTINGS_LINKS.length);
         await settingsLinks.filter({ hasText: 'Cleanup' }).click();
         await expect(screenTitle(page)).toHaveText('Cleanup');
         await expect(page.getByText('This screen is not built yet. It is planned for phase 8.', { exact: true })).toBeVisible();
@@ -269,9 +278,143 @@ test.describe('The width of the sidebar', function () {
         })).toBe(true);
         await expectScanPasses(page);
     });
+
+    test('on a touch screen, the name next to an icon does not stay over the next screen', async function ({ browser }) {
+        const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 1280, height: 720 } });
+        const page = await context.newPage();
+        await openLocalSite(page);
+        await appHasStarted(page);
+        await page.getByRole('button', { name: 'Collapse sidebar' }).tap();
+        const link = sidebar(page).getByRole('link', { name: 'Consultations' });
+        await link.tap();
+        await expect(screenTitle(page)).toHaveText('Consultations');
+        expect(await link.locator('.tm-nav-label').evaluate(function (span) { return span.getBoundingClientRect().width; })).toBeLessThanOrEqual(1);
+        await context.close();
+    });
+
+    test('Escape hides the name first, and then closes the side panel', async function ({ page }) {
+        await openLocalSite(page, { parts: true, moduleLoader: true });
+        await appHasStarted(page);
+        await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+        await page.getByRole('button', { name: 'Open the side panel' }).click();
+        const link = sidebar(page).getByRole('link', { name: 'People' });
+        const width = function () { return link.locator('.tm-nav-label').evaluate(function (span) { return span.getBoundingClientRect().width; }); };
+        await link.hover();
+        expect(await width()).toBeGreaterThan(30);
+        await page.keyboard.press('Escape');
+        await expect.poll(width).toBeLessThanOrEqual(1);
+        const panel = page.getByRole('dialog', { name: 'Meeting with Alex Example' });
+        await expect(panel).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(panel).toHaveCount(0);
+    });
+
+    test('a narrow sidebar hides the name with Escape, and marks the current screen with a dark edge', async function ({ page }) {
+        await openLocalSite(page);
+        await appHasStarted(page);
+        await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+        const width = function (name) {
+            return sidebar(page).getByRole('link', { name: name }).locator('.tm-nav-label').evaluate(function (span) { return span.getBoundingClientRect().width; });
+        };
+        // The pointer is on one link, and the focus is in the screen.
+        await page.locator('#tm-main').focus();
+        await sidebar(page).getByRole('link', { name: 'Programs' }).hover();
+        expect(await width('Programs')).toBeGreaterThan(40);
+        await page.keyboard.press('Escape');
+        await expect.poll(function () { return width('Programs'); }).toBeLessThanOrEqual(1);
+        // The name of the next link shows again, for the pointer and for the keyboard.
+        await sidebar(page).getByRole('link', { name: 'Events' }).hover();
+        await expect.poll(function () { return width('Events'); }).toBeGreaterThan(30);
+        await page.keyboard.press('Escape');
+        await page.mouse.move(600, 300);
+        await sidebar(page).getByRole('link', { name: 'People' }).focus();
+        await page.keyboard.press('Tab');
+        await expect.poll(function () { return width('Peer-to-Peer'); }).toBeGreaterThan(40);
+
+        // The edge has the dark color of a filled button, because the bold name does not show.
+        expect(await sidebar(page).locator('a[aria-current="page"]').evaluate(function (link) { return getComputedStyle(link).borderLeftColor; }))
+            .toBe('rgb(0, 39, 76)');
+    });
+});
+
+test.describe('The menu under the person\'s name', function () {
+    test('opens Profile settings for everyone, and has nothing for site owners in it', async function ({ page }) {
+        await openLocalSite(page);
+        await appHasStarted(page);
+        await expect(personButton(page)).toHaveAccessibleName('Signed in as ' + PERSON_NAME);
+        await personButton(page).click();
+        await expect(page.getByRole('menu', { name: 'Your menu' }).getByRole('menuitem')).toHaveText(['Profile settings']);
+        await expectScanPasses(page);
+        await page.keyboard.press('Enter');
+        await expect(screenTitle(page)).toHaveText('Profile settings');
+        expect(new URL(page.url()).hash).toBe('#tm/profile-settings');
+        await expect(page.getByRole('menu')).toHaveCount(0);
+        // No button of the sidebar is marked, because Profile settings is not in the sidebar.
+        await expect(sidebar(page).locator('a[aria-current="page"]')).toHaveCount(0);
+    });
+
+    test('has the way to edit the page for a site owner', async function ({ page }) {
+        await openLocalSite(page, { standIn: ownerStandIn() });
+        await appHasStarted(page);
+        await personButton(page).press('ArrowDown');
+        await expect(page.getByRole('menuitem')).toHaveText(['Profile settings', 'Edit this page']);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('menu')).toHaveCount(0);
+        await expect(personButton(page)).toBeFocused();
+    });
+
+    test('closes when the person goes back to another screen, and keeps the focus for the screen that is already open', async function ({ page }) {
+        await openLocalSite(page, { hash: '#tm/home' });
+        await appHasStarted(page);
+        await sidebar(page).getByRole('link', { name: 'People' }).click();
+        await expect(screenTitle(page)).toHaveText('People');
+        await personButton(page).press('Enter');
+        await expect(page.getByRole('menuitem', { name: 'Profile settings' })).toBeFocused();
+        await page.goBack();
+        await expect(screenTitle(page)).toHaveText('Home');
+        await expect(page.getByRole('menu')).toHaveCount(0);
+        await expect.poll(function () { return focused(page); }).toBe('tm-main');
+
+        // From another screen the focus moves to the new screen.
+        await personButton(page).press('Enter');
+        await page.keyboard.press('Enter');
+        await expect(screenTitle(page)).toHaveText('Profile settings');
+        await expect.poll(function () { return focused(page); }).toBe('tm-main');
+        // The address does not change the second time, so the focus stays on the button of the menu.
+        await personButton(page).press('Enter');
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('menu')).toHaveCount(0);
+        await expect(personButton(page)).toBeFocused();
+    });
 });
 
 test.describe('The keyboard', function () {
+    test('the skip button covers nothing until the keyboard reaches it, and then shows inside the app', async function ({ page }) {
+        await openLocalSite(page, { bars: true });
+        await appHasStarted(page);
+        // The app is in its place on the page, with SharePoint's bars above it.
+        await page.getByRole('button', { name: 'Exit full screen' }).click();
+        const skip = page.locator('#trackmaster-app .tm-skip');
+        const place = function () {
+            return skip.evaluate(function (button) {
+                const box = button.getBoundingClientRect();
+                const app = document.querySelector('#trackmaster-app .tm-app').getBoundingClientRect();
+                // Every point of the bars above the app, every 8 pixels, that the button would cover.
+                let covers = 0;
+                for (let y = 2; y < app.top; y += 8) {
+                    for (let x = 2; x < 320; x += 8) { if (document.elementFromPoint(x, y) === button) { covers++; } }
+                }
+                const middle = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+                return { covers: covers, isInside: box.top >= app.top && box.left >= app.left, isSeen: box.width > 40 && middle === button };
+            });
+        };
+        expect(await page.locator('#trackmaster-app .tm-app').evaluate(function (app) { return app.getBoundingClientRect().top; })).toBeGreaterThan(100);
+        expect(await place()).toEqual({ covers: 0, isInside: true, isSeen: false });
+        await skip.focus();
+        expect(await place()).toEqual({ covers: 0, isInside: true, isSeen: true });
+        await expectScanPasses(page);
+    });
+
     test('reaches the skip button first, then each button, and opens a screen with Enter', async function ({ page }) {
         await openLocalSite(page);
         await appHasStarted(page);
@@ -352,6 +495,41 @@ test.describe('A narrow window', function () {
         await expect(sidebar(page)).toBeHidden();
         expect((await pageWidths(page)).content).toBeLessThanOrEqual((await pageWidths(page)).window);
 
+        // So does choosing the screen that is already open, and the Menu button then has the focus.
+        await menu.click();
+        await sidebar(page).getByRole('link', { name: 'Settings' }).press('Enter');
+        await expect(sidebar(page)).toBeHidden();
+        await expect.poll(function () { return focused(page); }).toBe('Menu');
+
+        // The drawer closes when the keyboard focus goes on to what it covers.
+        await menu.click();
+        await sidebar(page).getByRole('button', { name: 'Exit full screen' }).focus();
+        await page.keyboard.press('Tab');
+        await expect(sidebar(page)).toBeHidden();
+        await expect.poll(function () { return focused(page); }).toBe('Menu');
+
+        // A click on a part of the drawer that is not a control changes nothing, and Escape still works.
+        await menu.click();
+        await sidebar(page).getByText('TrackMaster', { exact: true }).click();
+        await expect(sidebar(page)).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(sidebar(page)).toBeHidden();
+        await expect.poll(function () { return focused(page); }).toBe('Menu');
+
+        // So does a click on the shaded part next to it.
+        await menu.click();
+        await page.mouse.click(310, 400);
+        await expect(sidebar(page)).toBeHidden();
+        await expect.poll(function () { return focused(page); }).toBe('Menu');
+
+        // The focus is never lost when the window becomes wide or narrow.
+        await menu.click();
+        await page.setViewportSize({ width: 1000, height: 700 });
+        await expect.poll(function () { return focused(page); }).toBe('Settings');
+        await page.setViewportSize({ width: 320, height: 700 });
+        await expect.poll(function () { return focused(page); }).toBe('Menu');
+        await expect(sidebar(page)).toBeHidden();
+
         // The Close button closes it too.
         await menu.click();
         await sidebar(page).getByRole('button', { name: 'Close menu' }).click();
@@ -395,14 +573,16 @@ test.describe('TrackMaster.screens', function () {
                 { address: 'fine', title: 'Fine', phase: 13 },
                 { address: 'fine', title: 'Fine', phase: 3, place: 'menu' },
                 { address: 'fine', title: 'Fine', phase: 3, icon: 'no-such-icon' },
-                { address: 'fine', title: 'Fine', phase: 3, file: '../other.js' }
+                { address: 'fine', title: 'Fine', phase: 3, file: '../other.js' },
+                { address: 'fine', title: 'Fine', phase: 3, about: { text: 'Not text' } },
+                { address: 'fine', title: 'Fine', phase: 3, group: '' }
             ];
             return wrong.map(function (entry) {
                 try { screens.add(entry); return 'added'; } catch (error) { return error.message; }
             }).concat([screens.find('fine') === null, screens.entries('sidebar').length]);
         });
-        expect(results.slice(0, 10).every(function (message) { return message.indexOf('TrackMaster.screens.add did not add the screen, because ') === 0; })).toBe(true);
-        expect(results.slice(10)).toEqual([true, 11]);
+        expect(results.slice(0, 12).every(function (message) { return message.indexOf('TrackMaster.screens.add did not add the screen, because ') === 0; })).toBe(true);
+        expect(results.slice(12)).toEqual([true, 11]);
     });
 
     test('href and open take either form of an address, and refuse one with other characters', async function ({ page }) {
@@ -445,6 +625,7 @@ test.describe('Accessibility of the shell', function () {
         { title: 'Home', hash: '' },
         { title: 'More', hash: '#tm/more' },
         { title: 'Settings', hash: '#tm/settings', owner: true },
+        { title: 'Profile settings', hash: '#tm/profile-settings' },
         { title: 'a screen that is not built yet', hash: '#tm/people' },
         { title: 'the message for an unknown address', hash: '#tm/nothing-here' },
         { title: 'the message for site owners only', hash: '#tm/settings' }

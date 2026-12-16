@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/parts.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-14
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Summary: Checks, in a browser, of the shared parts of the TrackMaster app on the parts page of the local
          test page: the dialog, the side panel, the messages, the table and the Tabulator grid next to
          it, the boxes of a form, the menu button, the tabs, the progress list, and the icons, each
@@ -35,7 +35,7 @@ const { readFolder } = require('./files');
 const { WCAG_TAGS, watchConsole, appHasStarted, screenTitle, pageWidths } = require('./page-tools');
 
 // The headings of the parts page, in order.
-const SECTIONS = ['Messages', 'Dialog', 'Side panel', 'Table', 'Boxes of a form', 'Menu button', 'Tabs', 'Progress list', 'Icons'];
+const SECTIONS = ['Header of a screen', 'Cards and badges', 'Your to-dos', 'People you worked with recently', 'Filter buttons', 'Messages', 'Dialog', 'Side panel', 'Table', 'Boxes of a form', 'Menu button', 'Tabs', 'Progress list', 'Icons'];
 
 // Opens the parts page and waits for its screen and for the Tabulator grid.
 async function openParts(page, options) {
@@ -99,6 +99,44 @@ test.describe('The parts page', function () {
     });
 });
 
+test.describe('The header, the cards, and the filter buttons', function () {
+    test('the header has one title, its numbers with their words, and a dash for a number that has not arrived', async function ({ page }) {
+        await openParts(page);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+        const numbers = page.locator('#trackmaster-app .tm-numbers > div');
+        await expect(numbers).toHaveText(['people1,240', 'added this month18', 'with open to-dos\u2013Not known yet']);
+        await expect(page.getByRole('button', { name: 'Add a person' })).toBeVisible();
+    });
+
+    test('a card is a region with its heading, and a badge is plain text', async function ({ page }) {
+        await openParts(page);
+        const card = page.getByRole('region', { name: 'Your to-dos' });
+        await expect(card.getByRole('link', { name: 'All 12 to-dos' })).toBeVisible();
+        await expect(card.locator('.tm-badge')).toHaveText(['Due today', 'Thursday']);
+    });
+
+    test('a filter button says whether it is on, and the count line says how many rows show', async function ({ page }) {
+        await openParts(page);
+        const filters = page.getByRole('group', { name: 'Role' });
+        const count = page.locator('section[aria-labelledby="filters-title"] [role="status"]');
+        await expect(filters.getByRole('button', { name: 'Teacher 2' })).toHaveAttribute('aria-pressed', 'true');
+        await expect(filters.getByRole('button', { name: 'Nurse 1' })).toHaveAttribute('aria-pressed', 'false');
+        await expect(count).toHaveText('2 of 6 people');
+        await filters.getByRole('button', { name: 'Nurse 1' }).press('Enter');
+        await expect(filters.getByRole('button', { name: 'Nurse 1' })).toHaveAttribute('aria-pressed', 'true');
+        await expect(count).toHaveText('3 of 6 people');
+        await filters.getByRole('button', { name: 'Nurse 1' }).click();
+        await filters.getByRole('button', { name: 'Teacher 2' }).click();
+        await expect(count).toHaveText('6 people');
+        const words = await page.evaluate(function () {
+            const ui = window.TrackMaster.ui;
+            return [ui.countText(1, 1, 'person', 'people'), ui.countText(0, 0, 'person', 'people'), ui.countText(3, 3, 'person', 'people'),
+                ui.countText(6, 1240, 'person', 'people'), ui.countText(0, 1, 'person', 'people')];
+        });
+        expect(words).toEqual(['1 person', '0 people', '3 people', '6 of 1,240 people', '0 of 1 person']);
+    });
+});
+
 test.describe('The dialog', function () {
     test('keeps the keyboard inside it, closes with Escape, and puts the focus back on the button that opened it', async function ({ page }) {
         await openParts(page);
@@ -158,6 +196,117 @@ test.describe('The side panel', function () {
         await panel.getByRole('button', { name: 'Close' }).click();
         await expect(panel).toBeHidden();
         expect(await focusedText(page)).toBe('Open the side panel');
+    });
+
+    test('closes with Escape from the screen behind it too, and then leaves the focus where it is', async function ({ page }) {
+        await openParts(page);
+        await page.getByRole('button', { name: 'Open the side panel' }).click();
+        const panel = page.getByRole('dialog', { name: 'Meeting with Alex Example' });
+        await expect(panel).toBeVisible();
+        const behind = page.getByRole('button', { name: 'Open the dialog' });
+        await behind.focus();
+        await expect(panel).toBeVisible();
+        // Escape closes a dialog first, and the panel stays.
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('dialog', { name: 'Add a person' })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog', { name: 'Add a person' })).toHaveCount(0);
+        await expect(panel).toBeVisible();
+        await expect(behind).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(panel).toHaveCount(0);
+        await expect(behind).toBeFocused();
+    });
+
+    test('closes in a narrow window when the keyboard focus leaves it', async function ({ page }) {
+        await page.setViewportSize({ width: 320, height: 700 });
+        await openParts(page);
+        await page.getByRole('button', { name: 'Open the side panel' }).click();
+        const panel = page.getByRole('dialog', { name: 'Meeting with Alex Example' });
+        await expect(panel).toBeVisible();
+        // The Tab key goes through the panel, and the panel closes when the focus gets to the screen.
+        for (let count = 0; count < 20 && await panel.count() > 0; count++) { await page.keyboard.press('Tab'); }
+        await expect(panel).toHaveCount(0);
+        // The focus goes on to the next control, and not back to the button that opened the panel.
+        await expect(page.getByRole('button', { name: 'Open the side panel' })).not.toBeFocused();
+        expect(await page.evaluate(function () {
+            const box = document.activeElement.getBoundingClientRect();
+            const seen = document.elementFromPoint(box.left + box.width / 2, box.top + Math.min(box.height, 40) / 2);
+            return document.activeElement !== document.body && document.activeElement.contains(seen);
+        })).toBe(true);
+    });
+
+    for (const width of [320, 1280]) {
+        test('stays open after a click on its text in a window ' + width + ' pixels wide, and gives the focus back', async function ({ page }) {
+            await page.setViewportSize({ width: width, height: 700 });
+            await openParts(page);
+            const opener = page.getByRole('button', { name: 'Open the side panel' });
+            await opener.click();
+            const panel = page.getByRole('dialog', { name: 'Meeting with Alex Example' });
+            await panel.locator('p').first().click();
+            await expect(panel).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(panel).toHaveCount(0);
+            await expect(opener).toBeFocused();
+        });
+    }
+
+    test('keeps what the person typed in it, and lets a label change its check box, in a narrow window', async function ({ page }) {
+        await page.setViewportSize({ width: 320, height: 700 });
+        await openLocalSite(page);
+        await appHasStarted(page);
+        // A screen with a form in the panel, which is the last thing on the screen.
+        await page.evaluate(function () {
+            const h = window.preact.h;
+            const ui = window.TrackMaster.ui;
+            window.TrackMaster.screens.add({
+                address: 'panel-check', title: 'Panel check', view: function () {
+                    const state = window.preactHooks.useState(true);
+                    return h('div', null, h('h1', null, 'Panel check'), h('button', { type: 'button' }, 'Behind the panel'),
+                        h(ui.SidePanel, { open: state[0], title: 'Example form', onClose: function () { state[1](false); } },
+                            h('p', null, 'Type a note.'), h(ui.Field, { label: 'Note' }), h(ui.Field, { label: 'Send a copy', type: 'checkbox' })));
+                }
+            });
+            window.TrackMaster.screens.open('panel-check');
+        });
+        const panel = page.getByRole('dialog', { name: 'Example form' });
+        await panel.getByRole('textbox', { name: /^Note/ }).fill('A made-up note');
+        await panel.getByText('Type a note.').click();
+        await panel.getByText('Send a copy').click();
+        await expect(panel.getByRole('checkbox')).toBeChecked();
+        await expect(panel.getByRole('textbox', { name: /^Note/ })).toHaveValue('A made-up note');
+        // After the last control the focus leaves the page, and the panel closes when it comes back.
+        for (let count = 0; count < 6 && await panel.count() > 0; count++) { await page.keyboard.press('Tab'); }
+        await expect(panel).toHaveCount(0);
+    });
+
+    test('gets the focus when the window becomes narrow while the focus is behind it', async function ({ page }) {
+        await openParts(page);
+        await page.getByRole('button', { name: 'Open the side panel' }).click();
+        await page.getByRole('button', { name: 'Open the dialog' }).focus();
+        await page.setViewportSize({ width: 640, height: 480 });
+        await expect(page.getByRole('heading', { name: 'Meeting with Alex Example' })).toBeFocused();
+        // The same when the focus is in the sidebar, which a narrow window does not show.
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await page.getByRole('button', { name: 'Collapse sidebar' }).focus();
+        await page.setViewportSize({ width: 640, height: 480 });
+        await expect(page.getByRole('heading', { name: 'Meeting with Alex Example' })).toBeFocused();
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await expect(page.getByRole('heading', { name: 'Meeting with Alex Example' })).toBeFocused();
+    });
+
+    test('the box that a person types in keeps the focus when the window changes its width', async function ({ page }) {
+        await openParts(page);
+        await page.getByRole('button', { name: 'Collapse sidebar' }).focus();
+        await page.setViewportSize({ width: 640, height: 720 });
+        await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeFocused();
+        const notes = page.getByRole('textbox', { name: /^Notes/ });
+        await notes.click();
+        await page.keyboard.type('first ');
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible();
+        await page.keyboard.type('second');
+        await expect(notes).toHaveValue('first second');
     });
 
     test('covers the whole width of a narrow window', async function ({ page }) {
@@ -311,6 +460,25 @@ test.describe('The menu button', function () {
         await expect(menu).toBeVisible();
         await page.getByRole('heading', { name: 'Menu button' }).click();
         await expect(menu).toBeHidden();
+    });
+});
+
+test.describe('A click that chooses nothing in an open menu', function () {
+    test('leaves the menu open, with the keyboard in it', async function ({ page }) {
+        await openParts(page);
+        const button = page.getByRole('button', { name: 'Current team' });
+        const menu = page.getByRole('menu', { name: 'Current team' });
+        await button.click();
+        await menu.getByRole('menuitem', { name: 'Past team' }).click({ force: true });
+        await expect(menu).toBeVisible();
+        await page.keyboard.press('ArrowDown');
+        await expect(menu.getByRole('menuitem').first()).toBeFocused();
+        // Escape closes it also while the focus is on its button.
+        await button.focus();
+        await expect(menu).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(menu).toHaveCount(0);
+        await expect(button).toBeFocused();
     });
 });
 

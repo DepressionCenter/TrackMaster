@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/parts-page.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-14
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Summary: The parts page of the local test page. It adds one screen, "Parts", to the app that the local
          server serves, and that screen shows each shared part of src/app/parts/ui.js with made-up
          data: the dialog, the side panel, the messages, the table next to a Tabulator grid with the
@@ -88,6 +88,41 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return h('section', { class: 'tm-parts-section', 'aria-labelledby': props.id + '-title' },
                 h('h2', { id: props.id + '-title' }, props.title),
                 props.children);
+        }
+
+        function HeaderPart() {
+            return h(Section, { id: 'header', title: 'Header of a screen' },
+                h('p', null, 'The header at the top of this page is the same part. It can have key numbers, and a number that has not arrived shows as a dash.'));
+        }
+
+        function CardsPart() {
+            return h(Section, { id: 'cards', title: 'Cards and badges' },
+                h('div', { class: 'tm-cards' },
+                    h(ui.Card, { title: 'Your to-dos', action: h('a', { href: screens.href('home') }, 'All 12 to-dos') },
+                        h('ul', { class: 'tm-card-list' },
+                            h('li', null, h('span', null, 'Send the study design notes'), h(ui.Badge, { label: 'Due today', strong: true })),
+                            h('li', null, h('span', null, 'Confirm the training date'), h(ui.Badge, { label: 'Thursday' })))),
+                    h(ui.Card, { title: 'People you worked with recently' },
+                        h('ul', { class: 'tm-card-list' },
+                            h('li', null, h('a', { href: screens.href('people') }, 'Alex Example'), h('span', null, 'Yesterday')),
+                            h('li', null, h('a', { href: screens.href('people') }, 'Sam Sample'), h('span', null, 'December 11'))))));
+        }
+
+        function FiltersPart() {
+            var chosenState = useState(['Teacher']);
+            var chosen = chosenState[0];
+            var setChosen = chosenState[1];
+            var roles = PEOPLE.map(function (row) { return row.Role; }).filter(function (role, index, all) { return all.indexOf(role) === index; });
+            function countOf(role) { return PEOPLE.filter(function (row) { return row.Role === role; }).length; }
+            var shown = chosen.length === 0 ? PEOPLE.length : PEOPLE.filter(function (row) { return chosen.indexOf(row.Role) !== -1; }).length;
+            return h(Section, { id: 'filters', title: 'Filter buttons' },
+                h(ui.FilterButtons, {
+                    label: 'Role', chosen: chosen, choices: roles.map(function (role) { return { value: role, label: role, count: countOf(role) }; }),
+                    onToggle: function (value, isOn) {
+                        setChosen(isOn ? chosen.concat([value]) : chosen.filter(function (one) { return one !== value; }));
+                    }
+                }),
+                h('p', { class: 'tm-hint', role: 'status' }, ui.countText(shown, PEOPLE.length, 'person', 'people')));
         }
 
         function Messages() {
@@ -317,9 +352,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
         function PartsPage() {
             return h(Fragment, null,
-                h('h1', null, 'Parts'),
-                h('p', { class: 'tm-lead' }, 'Each shared part of the app, with made-up data. This page is on the local test page only.'),
-                h(Messages), h(DialogPart), h(SidePanelPart), h(TablePart), h(FieldsPart), h(MenuPart), h(TabsPart), h(ProgressPart), h(IconsPart));
+                h(ui.Header, {
+                    title: 'Parts', icon: 'grid-3x3', about: 'Each shared part of the app, with made-up data. This page is on the local test page only.',
+                    numbers: [{ label: 'people', value: 1240 }, { label: 'added this month', value: 18 }, { label: 'with open to-dos', value: null }],
+                    actions: h('button', { type: 'button', class: 'tm-btn tm-btn-primary' }, ui.icon('person-plus'), 'Add a person')
+                }),
+                h(HeaderPart), h(CardsPart), h(FiltersPart), h(Messages), h(DialogPart), h(SidePanelPart), h(TablePart), h(FieldsPart), h(MenuPart), h(TabsPart), h(ProgressPart), h(IconsPart));
         }
 
         screens.add({ address: PARTS_ADDRESS, title: 'Parts', place: 'none', view: PartsPage });

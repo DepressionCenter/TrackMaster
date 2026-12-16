@@ -3,17 +3,20 @@ This file is part of TrackMaster
 src/app/parts/ui.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Summary: The shell of the app and its shared parts, as Preact components. The shell is
          TrackMaster.ui.App, which the entry point shows: the sidebar with a button for each main
-         screen, the top bar with the signed-in person, and the screen that the browser's address
-         names. The shared parts are the dialog, the side panel, the message, the table, the
-         boxes of a form, the menu button, the tabs, and the progress list for a long job.
+         screen, the top bar with the signed-in person and their menu, and the screen that the
+         browser's address names. Profile settings, where a person chooses the theme and the
+         colors, is here too. The shared parts are the header of a screen, the card, the badge,
+         the filter buttons, the dialog, the side panel, the message, the table, the boxes of a
+         form, the menu button, the tabs, and the progress list for a long job.
 Notes: See README file for documentation and full license information.
        The build puts this file inside dist/SiteAssets/scripts/trackmaster.js.
        A component describes what to show with preact.h. It never builds, changes, or removes
-       elements itself. The one thing a component does to an element is to move the keyboard
-       focus to it, which is how a screen reader learns that a screen or a panel opened.
+       elements itself. The things a component does to an element are to move the keyboard focus
+       to it, which is how a screen reader learns that a screen or a panel opened, to scroll it
+       into view or to its top, and to open and close the browser's own dialog.
        Every value from SharePoint goes through TrackMaster.core.text before it is shown.
 
 Copyright © 2026 The Regents of the University of Michigan
@@ -38,10 +41,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var Fragment = preact.Fragment;
     var useState = preactHooks.useState;
     var useEffect = preactHooks.useEffect;
+    var useLayoutEffect = preactHooks.useLayoutEffect;
     var useRef = preactHooks.useRef;
     var useId = preactHooks.useId;
     var core = TrackMaster.core;
     var screens = TrackMaster.screens;
+    var look = TrackMaster.look;
+    var fullScreen = TrackMaster.fullScreen;
     var icon = TrackMaster.ui.icon;
     var text = core.text;
 
@@ -60,8 +66,18 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var NARROW_WINDOW = '(max-width: 47.99rem)';
     // The id of the element that holds the screen. The skip button moves the focus to it.
     var MAIN_ID = 'tm-main';
+    // A side panel that is open.
+    var OPEN_PANEL = '#trackmaster-app .tm-side-panel';
     // The id of the sidebar, which the Menu button names in aria-controls.
     var SIDEBAR_ID = 'tm-side';
+    // The address of the screen with the person's own choices.
+    var PROFILE_SETTINGS = 'profile-settings';
+    // What a person reads when the browser does not keep a choice, such as when it refuses to store data.
+    var KEPT_UNTIL_CLOSE_MESSAGE = 'Your browser did not keep this choice, so TrackMaster uses it only until you close ' +
+        'this page. To keep it, allow this site to store data in your browser, reload this page, and choose again.';
+    // What a person reads when a choice in Profile settings could not be kept for another reason.
+    var NOT_KEPT_MESSAGE = 'TrackMaster could not keep this choice. Reload this page, then choose again. ' +
+        'If this message shows again, contact your administrator.';
     // The kinds of message, with the icon and the word a screen reader gets before the text.
     var MESSAGE_KINDS = {
         info: { icon: 'info-circle', word: 'Note', className: '' },
@@ -105,6 +121,113 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return h('p', null, h('a', { href: screens.href(screens.home) }, 'Go to Home'));
     }
 
+    // ### The Header of a Screen, the Card, the Badge, and the Filter Buttons ###
+
+    // Returns a whole number with commas, such as 1,240, and any other value as text.
+    function withCommas(value) {
+        return typeof value === 'number' && isFinite(value) ? value.toLocaleString('en-US') : text(value);
+    }
+
+    /**
+     * The header at the top of a screen: its title as the one heading of level 1, with an
+     * optional sentence, key numbers, and buttons. Every screen starts with it. The theme
+     * decides how it looks, and whether the icon shows.
+     * @param {Object} props
+     * @param {string} props.title The screen's title.
+     * @param {string} [props.icon] The name of an icon, such as people. Only some themes show it.
+     * @param {string} [props.about] One sentence about the screen.
+     * @param {Array<{label: string, value: (string|number|null)}>} [props.numbers] A few numbers
+     *     that answer "how many". A value that is null or left out shows as a dash, so the
+     *     header does not move when the number arrives.
+     * @param {*} [props.actions] The screen's main buttons.
+     * @param {*} [props.children] More of the header, such as a large search box.
+     * @returns {Object} The description that Preact draws.
+     */
+    function Header(props) {
+        var numbers = Array.isArray(props.numbers) ? props.numbers : [];
+        return h('div', { class: 'tm-head' },
+            h('div', { class: 'tm-head-row' },
+                props.icon ? h('span', { class: 'tm-head-icon' }, icon(props.icon)) : null,
+                h('div', { class: 'tm-head-text' },
+                    h('h1', null, text(props.title)),
+                    props.about ? h('p', { class: 'tm-lead' }, text(props.about)) : null),
+                numbers.length > 0 ? h('dl', { class: 'tm-numbers' }, numbers.map(function (number, index) {
+                    var isKnown = number.value !== undefined && number.value !== null;
+                    return h('div', { key: index },
+                        h('dt', null, text(number.label)),
+                        h('dd', null, isKnown ? withCommas(number.value) : h(Fragment, null,
+                            h('span', { 'aria-hidden': 'true' }, '\u2013'), h('span', { class: 'tm-vh' }, 'Not known yet'))));
+                })) : null,
+                props.actions ? h('div', { class: 'tm-actions' }, props.actions) : null),
+            props.children);
+    }
+
+    /**
+     * A card: a box with a heading of level 2 that holds one group of things, such as a short list.
+     * @param {Object} props
+     * @param {string} props.title The card's heading.
+     * @param {*} [props.action] A link or a button next to the heading, such as "All to-dos".
+     * @param {*} [props.children] What the card holds.
+     * @returns {Object} The description that Preact draws.
+     */
+    function Card(props) {
+        var titleId = useId();
+        return h('section', { class: 'tm-card', 'aria-labelledby': titleId },
+            h('div', { class: 'tm-card-head' }, h('h2', { id: titleId }, text(props.title)), props.action || null),
+            props.children);
+    }
+
+    /**
+     * A badge: one or two words about a row, such as "Due today". Its color never says anything
+     * that its text does not say.
+     * @param {Object} props
+     * @param {string} props.label The text.
+     * @param {boolean} [props.strong] True for the one badge that a person should see first.
+     * @returns {Object} The description that Preact draws.
+     */
+    function Badge(props) {
+        return h('span', { class: classes('tm-badge', props.strong && 'tm-badge-strong') }, text(props.label));
+    }
+
+    /**
+     * Filter buttons for a filter with few values. Each button is on or off, and a screen reader
+     * says which.
+     * @param {Object} props
+     * @param {string} props.label What the buttons filter by, for a screen reader, such as "Contact type".
+     * @param {Array<{value: string, label: string, count: number}>} props.choices The buttons:
+     *     the value that tells them apart, the text, and how many rows it has, when that is known.
+     * @param {Array<string>} [props.chosen] The values that are on.
+     * @param {Function} props.onToggle Called with the value and true or false when the person
+     *     selects a button.
+     * @returns {Object} The description that Preact draws.
+     */
+    function FilterButtons(props) {
+        var chosen = Array.isArray(props.chosen) ? props.chosen : [];
+        return h('div', { class: 'tm-filters', role: 'group', 'aria-label': text(props.label) },
+            (Array.isArray(props.choices) ? props.choices : []).map(function (choice) {
+                var isOn = chosen.indexOf(choice.value) !== -1;
+                return h('button', {
+                    key: text(choice.value), type: 'button', class: 'tm-filter', 'aria-pressed': isOn ? 'true' : 'false',
+                    onClick: function () { props.onToggle(choice.value, !isOn); }
+                }, text(choice.label) + (choice.count === undefined ? '' : ' ' + withCommas(choice.count)));
+            }));
+    }
+
+    /**
+     * The words that say how many rows show, such as "1 person", "3 people", or
+     * "6 of 1,240 people". A list screen puts them in one line with role="status" that stays on
+     * the page, and changes only its text, so a screen reader says the new count.
+     * @param {number} shown How many rows show.
+     * @param {number} all How many rows there are.
+     * @param {string} one The word for one row, such as person.
+     * @param {string} many The word for more than one, such as people.
+     * @returns {string} The words.
+     */
+    function countText(shown, all, one, many) {
+        var words = withCommas(all) + ' ' + (all === 1 ? one : many);
+        return shown === all ? words : withCommas(shown) + ' of ' + words;
+    }
+
     // ### The Fixed Screens ###
 
     /**
@@ -116,7 +239,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      */
     function NotBuilt(props) {
         return h(Fragment, null,
-            h('h1', null, text(props.entry.title)),
+            h(Header, { title: props.entry.title, icon: props.entry.icon }),
             h('p', null, 'This screen is not built yet. It is planned for phase ' + text(props.entry.phase) + '.')
         );
     }
@@ -124,7 +247,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // The screen for an address that names no screen. It never shows the address.
     function NoScreen() {
         return h(Fragment, null,
-            h('h1', null, 'Screen not found'),
+            h(Header, { title: 'Screen not found', icon: 'info-circle' }),
             h('p', null, 'TrackMaster has no screen at this address.'),
             goToHome()
         );
@@ -133,17 +256,33 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // The screen for a site owners' address that someone else opened.
     function OwnersOnly() {
         return h(Fragment, null,
-            h('h1', null, 'Site owners only'),
+            h(Header, { title: 'Site owners only', icon: 'info-circle' }),
             h('p', null, 'Only site owners can open this screen.'),
             goToHome()
         );
     }
 
+    // Returns the entries in their groups, in the order in which each group first appears.
+    function inGroups(items) {
+        var groups = [];
+        items.forEach(function (entry) {
+            var group = groups.filter(function (one) { return one.title === entry.group; })[0];
+            if (!group) {
+                group = { title: entry.group, entries: [] };
+                groups.push(group);
+            }
+            group.entries.push(entry);
+        });
+        return groups;
+    }
+
     /**
-     * A screen that lists the entries of one place as links, such as More and Settings in
-     * phase 1. An entry for site owners only is left out for everyone else.
+     * A screen that lists the entries of one place as links, such as More and Settings. Each
+     * link has the entry's icon, its title, and what it is for. Entries with a group are under
+     * the group's heading. An entry for site owners only is left out for everyone else.
      * @param {Object} props
-     * @param {string} props.title The screen's title.
+     * @param {Object} props.entry The entry of this screen, which has its title and its icon.
+     * @param {string} props.about One sentence about the screen.
      * @param {string} props.place The place whose entries are listed: more or settings.
      * @param {{isSiteOwner: boolean}} props.person The signed-in person.
      * @returns {Object} The description that Preact draws.
@@ -152,22 +291,155 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var items = screens.entries(props.place).filter(function (entry) {
             return !entry.siteOwnersOnly || props.person.isSiteOwner === true;
         });
+        function links(entries) {
+            return h('ul', { class: 'tm-links' }, entries.map(function (entry) {
+                return h('li', { key: entry.address },
+                    h('a', { href: screens.href(entry.address) },
+                        entry.icon ? h('span', { class: 'tm-link-icon' }, icon(entry.icon)) : null,
+                        h('span', { class: 'tm-link-text' },
+                            h('span', { class: 'tm-link-title' }, text(entry.title)),
+                            entry.about ? h('span', { class: 'tm-link-about' }, text(entry.about)) : null)));
+            }));
+        }
         return h(Fragment, null,
-            h('h1', null, text(props.title)),
-            items.length === 0 ? h('p', null, 'There is nothing here yet.') :
-                h('ul', { class: 'tm-links' }, items.map(function (entry) {
-                    return h('li', { key: entry.address },
-                        h('a', { href: screens.href(entry.address) }, entry.icon ? icon(entry.icon) : null, text(entry.title)));
-                }))
-        );
+            h(Header, { title: props.entry.title, icon: props.entry.icon, about: props.about }),
+            items.length === 0 ? h('p', null, 'There is nothing here yet.') : null,
+            inGroups(items).map(function (group) {
+                return h('div', { key: group.title || '', class: 'tm-link-group' },
+                    group.title ? h('h2', null, text(group.title)) : null,
+                    links(group.entries));
+            }));
     }
 
     function MoreScreen(props) {
-        return h(LinkList, { title: 'More', place: 'more', person: props.person });
+        return h(LinkList, { entry: props.entry, about: 'Records you open less often, and ways to add many at once.', place: 'more', person: props.person });
     }
 
     function SettingsScreen(props) {
-        return h(LinkList, { title: 'Settings', place: 'settings', person: props.person });
+        return h(LinkList, { entry: props.entry, about: 'Tools for site owners.', place: 'settings', person: props.person });
+    }
+
+    // ### Profile Settings ###
+
+    // The look that the app shows now. The component draws again when the person chooses another
+    // one, and when the computer changes between light and dark mode. It listens before the browser
+    // can do anything else, because the kept choices can arrive right after the first drawing.
+    function useLook() {
+        var lookState = useState(look.current());
+        var setLook = lookState[1];
+        useLayoutEffect(function () {
+            return look.onChange(function () { setLook(look.current()); });
+        }, []);
+        return lookState[0];
+    }
+
+    // One choice of a theme or a palette: a radio button with a name, a few words, and a sample.
+    function LookChoice(props) {
+        return h('label', { class: 'tm-choice' },
+            h('input', { type: 'radio', name: props.name, value: props.entry.id, checked: props.checked, onChange: function () { props.onChoose(props.entry.id); } }),
+            h('span', { class: 'tm-choice-text' },
+                h('span', { class: 'tm-choice-name' }, text(props.entry.name)),
+                h('span', { class: 'tm-choice-about' }, text(props.entry.about))),
+            props.children);
+    }
+
+    // A small picture of a theme, drawn by the style sheet in the colors that show now.
+    function ThemeSample(props) {
+        return h('span', { class: 'tm-sample', 'data-theme': props.theme, 'aria-hidden': 'true' },
+            h('span', { class: 'tm-sample-side' }), h('span', { class: 'tm-sample-head' }),
+            h('span', { class: 'tm-sample-card' }), h('span', { class: 'tm-sample-card' }));
+    }
+
+    // A few colors of a palette. data-palette gives this element that palette's colors.
+    function PaletteSample(props) {
+        return h('span', { class: 'tm-swatch', 'data-palette': props.palette, 'aria-hidden': 'true' },
+            h('span', { class: 'tm-swatch-solid' }), h('span', { class: 'tm-swatch-soft' }), h('span', { class: 'tm-swatch-mark' }));
+    }
+
+    // Returns the name of a palette, such as Night.
+    function paletteName(id) {
+        var found = look.palettes.filter(function (palette) { return palette.id === id; })[0];
+        return found ? found.name : '';
+    }
+
+    /**
+     * Profile settings: the choices that each person makes for themself. It has the theme, the
+     * colors, and whether the app uses dark colors while the computer does. A choice changes the
+     * app at once, and is kept for the person on this site in this browser.
+     * @param {Object} props
+     * @param {Object} props.entry The entry of this screen, which has its title and its icon.
+     * @returns {Object} The description that Preact draws.
+     */
+    function ProfileSettings(props) {
+        var shown = useLook();
+        var groupName = useId();
+        // The message about the last choice, or null: which choice it is about, such as theme and
+        // calm, its kind, and its text.
+        var problemState = useState(null);
+        var problem = problemState[0];
+        var setProblem = problemState[1];
+        var problemRef = useRef(null);
+
+        // A message under a choice at the bottom of the window would be out of view.
+        useLayoutEffect(function () {
+            if (problem && problemRef.current) { problemRef.current.scrollIntoView({ block: 'nearest' }); }
+        }, [problem]);
+
+        function choose(name, value) {
+            var choice = {};
+            choice[name] = value;
+            look.choose(choice).then(function (isKept) {
+                setProblem(isKept ? null : { name: name, value: value, kind: 'warning', text: KEPT_UNTIL_CLOSE_MESSAGE });
+            }, function (error) {
+                setProblem({
+                    name: name, value: value, kind: 'error',
+                    text: error && typeof error.userMessage === 'string' && error.userMessage ? error.userMessage : NOT_KEPT_MESSAGE
+                });
+            });
+        }
+
+        // The message about one choice, right after it, or null. A screen reader says it at once.
+        function problemAt(name, value) {
+            if (!problem || problem.name !== name || problem.value !== value) { return null; }
+            return h('div', { class: 'tm-choices-problem', ref: problemRef, role: problem.kind === 'warning' ? 'alert' : null },
+                h(Message, { kind: problem.kind }, problem.text));
+        }
+
+        return h(Fragment, null,
+            h(Header, {
+                title: props.entry.title, icon: props.entry.icon,
+                about: 'Your choices change TrackMaster at once. They are kept for you in this browser, for this site.'
+            }),
+            h('fieldset', { class: 'tm-choices' },
+                h('legend', null, h('h2', null, 'Theme')),
+                h('div', { class: 'tm-choices-list' }, look.themes.map(function (theme) {
+                    return h(Fragment, { key: theme.id },
+                        h(LookChoice, {
+                            entry: theme, name: groupName + '-theme', checked: shown.theme === theme.id,
+                            onChoose: function (id) { choose('theme', id); }
+                        }, h(ThemeSample, { theme: theme.id })),
+                        problemAt('theme', theme.id));
+                }))),
+            h('fieldset', { class: 'tm-choices' },
+                h('legend', null, h('h2', null, 'Colors')),
+                h('div', { class: 'tm-choices-list' }, look.palettes.map(function (palette) {
+                    return h(Fragment, { key: palette.id },
+                        h(LookChoice, {
+                            entry: palette, name: groupName + '-palette', checked: shown.chosenPalette === palette.id,
+                            onChoose: function (id) { choose('palette', id); }
+                        }, h(PaletteSample, { palette: palette.id })),
+                        problemAt('palette', palette.id));
+                })),
+                h(Field, {
+                    label: 'Use dark colors when this computer does', type: 'checkbox', markOptional: false, value: shown.followsComputer,
+                    onChange: function (event) { choose('followsComputer', event.target.checked); },
+                    hint: 'While your computer is in dark mode, TrackMaster shows Night, or High contrast dark if you chose High contrast light.'
+                }),
+                problemAt('followsComputer', shown.followsComputer),
+                // The line stays on the page, so a screen reader says the text when it changes.
+                h('p', { class: 'tm-choices-now', role: 'status' }, shown.isDarkForComputer ?
+                    'Your computer is in dark mode now, so TrackMaster shows ' + paletteName(shown.palette) + ' instead of ' +
+                    paletteName(shown.chosenPalette) + '.' : '')));
     }
 
     // ### The Screen That the Address Names ###
@@ -212,11 +484,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         if (!mayOpen) { return h(OwnersOnly); }
         if (!entry.view) { return h(NotBuilt, { entry: entry }); }
         if (neededFile && (file.file !== neededFile || file.status === 'loading')) {
-            return h('p', { role: 'status' }, 'TrackMaster is loading ' + text(entry.title) + '.');
+            return h(Fragment, null,
+                h(Header, { title: entry.title, icon: entry.icon }),
+                h('p', { role: 'status' }, 'TrackMaster is loading ' + text(entry.title) + '.'));
         }
         if (neededFile && file.status === 'failed') {
             return h(Fragment, null,
-                h('h1', null, text(entry.title)),
+                h(Header, { title: entry.title, icon: entry.icon }),
                 h(Message, { kind: 'error' }, text(file.message)));
         }
         return h(entry.view, { address: current.address, parts: current.parts, person: person, entry: entry });
@@ -230,22 +504,27 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var entry = props.entry;
         return h('li', null,
             h('a', {
-                href: screens.href(entry.address),
+                href: screens.href(entry.address), onClick: props.onFollow,
                 'aria-current': screens.isOpen(entry, props.address) ? 'page' : null
             }, entry.icon ? icon(entry.icon) : null, h('span', { class: 'tm-nav-label' }, text(entry.title))));
     }
 
     /**
      * The sidebar: the name TrackMaster and the site's title at its top, a link for each main
-     * screen, and Settings at its bottom for site owners. In a narrow window it opens as a
-     * drawer from the Menu button, with a Close button.
+     * screen, and at its bottom Settings for site owners, the button for full screen, and the
+     * button for the width of the sidebar. In a narrow window it opens as a drawer from the Menu
+     * button, with a Close button.
      * @param {Object} props
      * @param {Object} props.person The signed-in person.
      * @param {string} props.siteTitle The site's title, or '' before it is read.
      * @param {string} props.address The address that is open.
      * @param {boolean} props.narrow True when the sidebar shows icons only.
      * @param {Function} props.onWidth Called with true to make the sidebar narrow and false to make it wide.
+     * @param {Function} props.onFullScreen Called with true to cover the window and false to stop.
+     * @param {boolean} props.covers True while the app covers the window.
+     * @param {boolean} props.canCover False when the app cannot cover the window on this page.
      * @param {Function} props.onClose Called when the person closes the drawer.
+     * @param {Function} [props.onFollow] Called when the person selects the link of a screen.
      * @param {Object} props.closeRef The ref that gets the Close button, so the shell can focus it.
      * @returns {Object} The description that Preact draws.
      */
@@ -269,19 +548,24 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                         type: 'button', class: 'tm-btn tm-btn-small tm-side-close', ref: props.closeRef, onClick: props.onClose
                     }, icon('x-lg'), 'Close', h('span', { class: 'tm-vh' }, ' menu'))),
                 h('ul', { class: 'tm-nav' }, mainEntries.map(function (entry) {
-                    return h(SidebarLink, { key: entry.address, entry: entry, address: props.address });
+                    return h(SidebarLink, { key: entry.address, entry: entry, address: props.address, onFollow: props.onFollow });
                 })),
                 h('ul', { class: 'tm-nav tm-nav-bottom' },
-                    showsSettings ? h(SidebarLink, { entry: settingsEntry, address: props.address }) : null,
+                    showsSettings ? h(SidebarLink, { entry: settingsEntry, address: props.address, onFollow: props.onFollow }) : null,
+                    props.canCover ? h('li', null,
+                        h('button', {
+                            type: 'button', class: 'tm-side-btn', onClick: function () { props.onFullScreen(!props.covers); }
+                        }, props.covers ? icon('fullscreen-exit') : icon('fullscreen'),
+                        h('span', { class: 'tm-nav-label' }, props.covers ? 'Exit full screen' : 'Full screen'))) : null,
                     h('li', null,
                         h('button', {
-                            type: 'button', class: 'tm-side-width', onClick: function () { props.onWidth(!props.narrow); }
+                            type: 'button', class: 'tm-side-btn tm-side-width', onClick: function () { props.onWidth(!props.narrow); }
                         }, props.narrow ? icon('arrow-bar-right') : icon('arrow-bar-left'), h('span', { class: 'tm-nav-label' }, widthLabel))))));
     }
 
     /**
-     * Shows who is signed in: the person's picture and their name. Every value from SharePoint
-     * is shown as text.
+     * Shows who is signed in: the person's picture and their name, on the button that opens
+     * their menu. Every value from SharePoint is shown as text.
      * @param {Object} props
      * @param {{name: string, account: string, picture: string}} props.person The signed-in
      *     person, as TrackMaster.core.me gives them.
@@ -298,7 +582,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var name = text(person.name).trim() || text(person.account).trim();
         var picture = text(person.picture);
 
-        return h('div', { class: 'tm-person' },
+        return h('span', { class: 'tm-person' },
             // The alt text is empty, because the person's name is in the text next to the picture.
             showsPicture && picture ? h('img', {
                 class: 'tm-person-picture', src: picture, alt: '', width: 32, height: 32,
@@ -310,8 +594,18 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         );
     }
 
+    // The menu under the person's name: their own choices, and for a site owner the way to edit
+    // the SharePoint page, whose own Edit button is behind the app in full screen.
+    function PersonMenu(props) {
+        var items = [{ label: 'Profile settings', icon: 'person-gear', href: screens.href(PROFILE_SETTINGS) }];
+        if (props.person.isSiteOwner === true) {
+            items.push({ label: 'Edit this page', icon: 'pencil-square', onSelect: props.onEditPage });
+        }
+        return h(Menu, { label: 'Your menu', face: h(SignedInPerson, { person: props.person }), items: items, end: true });
+    }
+
     // The top bar: the Menu button and the name TrackMaster, which show in a narrow window
-    // only, and the signed-in person.
+    // only, and the signed-in person with their menu.
     function TopBar(props) {
         return h('div', { class: 'tm-top' },
             h('div', { class: 'tm-top-row' },
@@ -320,7 +614,24 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                     'aria-expanded': props.menuOpen ? 'true' : 'false', 'aria-controls': SIDEBAR_ID, onClick: props.onMenuOpen
                 }, icon('list'), 'Menu'),
                 h('span', { class: 'tm-top-brand' }, 'TrackMaster'),
-                h('div', { class: 'tm-top-right' }, h(SignedInPerson, { person: props.person }))));
+                h('div', { class: 'tm-top-right' }, h(PersonMenu, { person: props.person, onEditPage: props.onEditPage }))));
+    }
+
+    // The distance from the top of the window at which a part of the app that stays in one place
+    // starts, such as an open side panel. In full screen it is the top of the app. Otherwise it is
+    // under SharePoint's bars, which would cover the part's first controls. isUsed says whether the
+    // part shows now. covers is whether the app covers the window, when the caller knows it.
+    function useTopOfPage(isUsed, covers) {
+        var topState = useState(0);
+        var setTop = topState[1];
+        useLayoutEffect(function () {
+            if (!isUsed) { return undefined; }
+            function measure() { setTop(fullScreen.topOfPage()); }
+            measure();
+            // The shell has drawn the app in its new place by the next frame.
+            return fullScreen.onChange(function () { window.requestAnimationFrame(measure); });
+        }, [isUsed, covers]);
+        return topState[0];
     }
 
     // ### The Shell ###
@@ -332,6 +643,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * focus to the screen when the address changes, so a screen reader reads the new screen.
      * @param {Object} props
      * @param {Object} props.person The signed-in person, as TrackMaster.core.me gives them.
+     * @param {{covers: boolean, canCover: boolean, top: number}} props.full Whether the app covers
+     *     the window now, whether it can on this page, and how far from the top of the window it
+     *     then starts.
+     * @param {Object} props.layerRef The ref of the app's own element, which scrolls in full screen.
      * @returns {Object} The description that Preact draws.
      */
     function Shell(props) {
@@ -348,6 +663,17 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var titleState = useState('');
         var siteTitle = titleState[0];
         var setSiteTitle = titleState[1];
+        // True while the app says where SharePoint's Edit button is, because it could not find it.
+        var editHelpState = useState(false);
+        var showsEditHelp = editHelpState[0];
+        var setShowsEditHelp = editHelpState[1];
+        // True after the Escape key hid the name that shows next to an icon of the narrow sidebar.
+        var hiddenNamesState = useState(false);
+        var hidesNames = hiddenNamesState[0];
+        var setHidesNames = hiddenNamesState[1];
+        var pageTop = useTopOfPage(true, props.full.covers);
+        // Where the sidebar starts. It is as tall as the rest of the window.
+        var top = props.full.covers ? props.full.top : pageTop;
         var mainRef = useRef(null);
         var menuRef = useRef(null);
         var closeRef = useRef(null);
@@ -356,7 +682,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var openedRef = useRef(null);
 
         // The screen follows the browser's address and the table of screens.
-        useEffect(function () {
+        useLayoutEffect(function () {
             return screens.onChange(function () {
                 setCurrent(screens.current());
                 setMenuOpen(false);
@@ -376,8 +702,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         }, []);
 
         // When the address changes, the focus moves to the screen. Not when the page opens,
-        // because the person may be reading the SharePoint page around the app.
-        useEffect(function () {
+        // because the person may be reading the SharePoint page around the app. When the app covers
+        // the control that has the focus, useFullScreen moves it.
+        useLayoutEffect(function () {
             if (openedRef.current === null) {
                 openedRef.current = current.address;
                 return;
@@ -385,22 +712,71 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             if (openedRef.current === current.address) { return; }
             openedRef.current = current.address;
             focusElement(mainRef.current);
+            // In full screen the app scrolls and not the page, so the new screen starts at its top.
+            if (props.full.covers && props.layerRef.current) { props.layerRef.current.scrollTop = 0; }
         }, [current.address]);
 
-        // The drawer takes the focus when it opens. When the window becomes wide, the drawer closes.
-        useEffect(function () {
-            if (!menuOpen) { return undefined; }
-            focusElement(closeRef.current);
-            var query = window.matchMedia(NARROW_WINDOW);
-            function onWindowChange() { if (!query.matches) { setMenuOpen(false); } }
-            query.addEventListener('change', onWindowChange);
-            return function () { query.removeEventListener('change', onWindowChange); };
+        // The drawer takes the focus when it opens.
+        useLayoutEffect(function () {
+            if (menuOpen) { focusElement(closeRef.current); }
         }, [menuOpen]);
 
-        // Closes the drawer. The focus goes back to the Menu button first, because the drawer is
-        // about to be hidden, and the browser would otherwise drop the focus.
+        // The sidebar is a drawer in a narrow window only. When the window changes to wide or to
+        // narrow, the control that has the focus in the sidebar can go away, and so can the Menu
+        // button. The focus then moves to the Menu button, or to the link of the open screen.
+        useLayoutEffect(function () {
+            var query = window.matchMedia(NARROW_WINDOW);
+            var sidebar = sidebarRef.current;
+            // True while the focus is in the sidebar or on the Menu button. The browser takes the focus
+            // from a control that is no longer shown before it says that the window changed, and that
+            // does not count.
+            var hasFocus = false;
+            function onFocusIn(event) { hasFocus = sidebar.contains(event.target) || event.target === menuRef.current; }
+            function onFocusOut(event) { if (event.target.getClientRects().length > 0) { hasFocus = false; } }
+            function onWindowChange() {
+                setMenuOpen(false);
+                // An open side panel covers a narrow window, and takes the focus itself.
+                if (!hasFocus || (query.matches && document.querySelector(OPEN_PANEL))) { return; }
+                focusElement(query.matches ? menuRef.current : sidebar.querySelector('a[aria-current="page"]') || sidebar.querySelector('a'));
+            }
+            document.addEventListener('focusin', onFocusIn);
+            document.addEventListener('focusout', onFocusOut);
+            query.addEventListener('change', onWindowChange);
+            return function () {
+                document.removeEventListener('focusin', onFocusIn);
+                document.removeEventListener('focusout', onFocusOut);
+                query.removeEventListener('change', onWindowChange);
+            };
+        }, []);
+
+        // The buttons at the bottom of the sidebar keep the focus when the person selects them. The
+        // sidebar then has another height, so the button can be out of view until something scrolls
+        // to it. Before the new height is known, the wrong part would scroll.
+        useLayoutEffect(function () {
+            var focused = document.activeElement;
+            if (top !== fullScreen.topOfPage()) { return; }
+            if (sidebarRef.current && sidebarRef.current.contains(focused)) { focused.scrollIntoView({ block: 'nearest' }); }
+        }, [props.full.covers, top, narrow]);
+
+        // The name next to an icon can cover a part of the screen, so the Escape key hides it, also
+        // when only the pointer is on the icon. It does that before anything else that Escape does.
+        useEffect(function () {
+            if (!narrow || hidesNames) { return undefined; }
+            function onKeyDown(event) {
+                if (event.key !== 'Escape' || window.matchMedia(NARROW_WINDOW).matches) { return; }
+                if (!sidebarRef.current.querySelector('a:hover, button:hover, a:focus-visible, button:focus-visible')) { return; }
+                event.preventDefault();
+                setHidesNames(true);
+            }
+            document.addEventListener('keydown', onKeyDown, true);
+            return function () { document.removeEventListener('keydown', onKeyDown, true); };
+        }, [narrow, hidesNames]);
+
+        // Closes the drawer. The focus goes back to the Menu button first, because the drawer and
+        // the shaded part are about to go away, and the browser would otherwise drop the focus.
         function closeDrawer() {
-            if (sidebarRef.current && sidebarRef.current.contains(document.activeElement)) { focusElement(menuRef.current); }
+            var focused = document.activeElement;
+            if (!focused || focused === document.body || focused.closest('.tm-side-holder, .tm-backdrop')) { focusElement(menuRef.current); }
             setMenuOpen(false);
         }
 
@@ -410,27 +786,107 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 .then(null, function () { /* The choice is kept for this page only. The failure has its line in the console. */ });
         }
 
+        // The drawer closes, as it does when the person opens a screen from it.
+        function onFullScreen(on) {
+            if (menuOpen) { closeDrawer(); }
+            fullScreen.set(on);
+        }
+
+        function onEditPage() {
+            if (!fullScreen.editPage()) { setShowsEditHelp(true); }
+        }
+
         function onSidebarKeyDown(event) {
-            if (event.key === 'Escape' && menuOpen) {
+            if (event.key === 'Escape' && menuOpen && !event.defaultPrevented) {
                 event.preventDefault();
                 closeDrawer();
             }
         }
 
-        return h('div', { class: classes('tm-shell', narrow && 'tm-shell-narrow', menuOpen && 'tm-menu-open') },
+        // The drawer covers a part of the screen, so it closes when the keyboard focus leaves it.
+        // The shaded part next to it closes it by itself.
+        function onSidebarFocusOut(event) {
+            var next = event.relatedTarget;
+            if (!menuOpen || !next || sidebarRef.current.contains(next) || next.closest('.tm-backdrop')) { return; }
+            setMenuOpen(false);
+        }
+
+        // The names show again when the focus or the pointer gets to another control of the sidebar.
+        function onSidebarEnter(event) {
+            var control = event.target.closest('a, button');
+            if (hidesNames && control && !control.contains(event.relatedTarget)) { setHidesNames(false); }
+        }
+
+        return h('div', {
+            class: classes('tm-shell', narrow && 'tm-shell-narrow', hidesNames && 'tm-names-hidden', menuOpen && 'tm-menu-open'),
+            style: { '--tm-top': top + 'px' }
+        },
             h('button', { type: 'button', class: 'tm-skip', onClick: function () { focusElement(mainRef.current); } }, 'Skip to the screen'),
-            h('div', { class: 'tm-side-holder', ref: sidebarRef, onKeyDown: onSidebarKeyDown },
+            // The open drawer can have the focus itself, so a click on a part of it that is not a
+            // control keeps the focus in it, and Escape still works.
+            h('div', {
+                class: 'tm-side-holder', ref: sidebarRef, tabindex: menuOpen ? -1 : null, onKeyDown: onSidebarKeyDown, onFocusOut: onSidebarFocusOut,
+                onFocusIn: onSidebarEnter, onPointerOver: onSidebarEnter
+            },
                 h(Sidebar, {
                     person: person, siteTitle: siteTitle, address: current.address, narrow: narrow,
-                    onWidth: onWidth, onClose: closeDrawer, closeRef: closeRef
+                    covers: props.full.covers, canCover: props.full.canCover, onFullScreen: onFullScreen,
+                    onWidth: onWidth, onClose: closeDrawer, onFollow: menuOpen ? closeDrawer : null, closeRef: closeRef
                 })),
             menuOpen ? h('button', {
                 type: 'button', class: 'tm-backdrop', tabindex: -1, 'aria-label': 'Close menu', onClick: closeDrawer
             }) : null,
-            h(TopBar, { person: person, menuOpen: menuOpen, menuRef: menuRef, onMenuOpen: function () { setMenuOpen(true); } }),
+            h(TopBar, {
+                person: person, menuOpen: menuOpen, menuRef: menuRef, onEditPage: onEditPage,
+                onMenuOpen: function () { setMenuOpen(true); }
+            }),
             h('div', { class: 'tm-main', id: MAIN_ID, tabindex: -1, ref: mainRef },
                 h(ScreenView, { current: current, person: person }),
-                h('p', { class: 'tm-foot' }, versionLine())));
+                h('p', { class: 'tm-foot' }, versionLine())),
+            h(Dialog, { open: showsEditHelp, title: 'Edit this page', onClose: function () { setShowsEditHelp(false); } },
+                h('p', null, 'TrackMaster could not find SharePoint\'s Edit button. Close this message, then select Edit ' +
+                    'in the bar at the top of this page.')));
+    }
+
+    // Covers the window with the app while full screen is on. layerRef is the ref of the app's own
+    // element, and isReady is true once the shell shows, so a person always has a way out of full
+    // screen. Returns whether the app covers the window, whether it can on this page, and how far
+    // from the top of the window it starts.
+    function useFullScreen(layerRef, isReady) {
+        var onState = useState(fullScreen.isOn);
+        var isOn = onState[0];
+        var setIsOn = onState[1];
+        var canCoverState = useState(fullScreen.canCover);
+        var setCanCover = canCoverState[1];
+        var topState = useState(0);
+        var setTop = topState[1];
+        var covers = isReady && isOn;
+
+        useLayoutEffect(function () {
+            return fullScreen.onChange(function () {
+                setIsOn(fullScreen.isOn());
+                setCanCover(fullScreen.canCover());
+            });
+        }, []);
+
+        // The style sheet has made the element cover the window by now, so the app can measure it.
+        useLayoutEffect(function () {
+            var app = layerRef.current;
+            if (!covers || !app) { return undefined; }
+            var focused = document.activeElement;
+            var uncover = fullScreen.cover(app, setTop);
+            fullScreen.keepPlace(app);
+            // The browser takes the focus away from a part that is covered, so it moves into the app.
+            if (focused && focused.closest('[inert]')) { focusElement(document.getElementById(MAIN_ID)); }
+            // By the time this runs, the app is back in its place on the page.
+            return function () {
+                uncover();
+                fullScreen.keepPlace(app);
+                setTop(0);
+            };
+        }, [covers]);
+
+        return { covers: covers, canCover: canCoverState[0], top: covers ? topState[0] : 0 };
     }
 
     /**
@@ -438,7 +894,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * It is a region with a name, not a main landmark, because the SharePoint page around the
      * web part already has one. It starts the app, which asks SharePoint who is signed in, and
      * then shows the shell. While SharePoint has not answered, it shows a line that says so,
-     * and when the start fails, a message that says what went wrong and what to do next.
+     * and when the start fails, a message that says what went wrong and what to do next. It
+     * gives the region the theme and the color palette that the person chose, and covers the
+     * window with it once the shell shows.
      * @returns {Object} The description of the app that Preact draws.
      */
     function App() {
@@ -446,8 +904,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var viewState = useState({ status: 'asking', person: null, message: '' });
         var view = viewState[0];
         var setView = viewState[1];
+        var layerRef = useRef(null);
+        var shownLook = useLook();
+        var full = useFullScreen(layerRef, view.status === 'known');
 
         useEffect(function () {
+            // The kept choices need the signed-in person, so they arrive just after the shell does.
+            look.load();
             // The web part can write a new <div> while SharePoint still answers. This component
             // is then gone, and an answer that arrives later must not change it.
             var isShown = true;
@@ -464,16 +927,16 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return function () { isShown = false; };
         }, []);
 
-        if (view.status === 'known') {
-            return h('section', { class: 'tm-app', 'aria-label': 'TrackMaster' }, h(Shell, { person: view.person }));
-        }
-        return h('section', { class: 'tm-main tm-start', 'aria-labelledby': 'tm-start-title' },
-            h('h1', { id: 'tm-start-title' }, 'TrackMaster'),
-            h('p', { class: 'tm-lead' }, versionLine()),
-            view.status === 'failed' ?
-                h(Message, { kind: 'error' }, text(view.message)) :
-                h('p', { role: 'status' }, 'TrackMaster is finding out who is signed in.')
-        );
+        return h('section', {
+            class: classes('tm-app', full.covers && 'tm-full'), 'aria-label': 'TrackMaster', ref: layerRef,
+            'data-theme': shownLook.theme, 'data-palette': shownLook.palette, style: full.top > 0 ? { top: full.top + 'px' } : null
+        }, view.status === 'known' ? h(Shell, { person: view.person, full: full, layerRef: layerRef }) :
+            h('div', { class: 'tm-start' },
+                h('h1', null, 'TrackMaster'),
+                h('p', { class: 'tm-lead' }, versionLine()),
+                view.status === 'failed' ?
+                    h(Message, { kind: 'error' }, text(view.message)) :
+                    h('p', { role: 'status' }, 'TrackMaster is finding out who is signed in.')));
     }
 
     // ### The Dialog ###
@@ -536,9 +999,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     /**
      * A panel on the right that shows something related to the record on the screen, which
-     * stays behind it. It takes the keyboard focus when it opens, closes with the Escape key,
-     * and puts the focus back on the button or link that opened it. In a narrow window it
-     * covers the whole screen. A screen that puts the panel in the address opens and closes
+     * stays behind it. It takes the keyboard focus when it opens, closes with the Escape key
+     * wherever the focus is in the app, and puts the focus back on the button or link that opened
+     * it, unless the person moved on to something else. In a narrow window it covers the whole
+     * screen, so it also closes when the focus leaves it. A screen that puts the panel in the address opens and closes
      * it from the address, so the Back button closes it too.
      * @param {Object} props
      * @param {boolean} props.open True to show the panel.
@@ -550,32 +1014,65 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * @returns {(Object|null)} The description that Preact draws, or null when the panel is closed.
      */
     function SidePanel(props) {
+        var panelRef = useRef(null);
         var titleRef = useRef(null);
         var openerRef = useRef(null);
+        // The latest onClose, because the listener for the Escape key stays while the panel is open.
+        var onCloseRef = useRef(null);
         var titleId = useId();
+        var top = useTopOfPage(props.open === true);
+        onCloseRef.current = props.onClose;
 
-        useEffect(function () {
+        useLayoutEffect(function () {
             if (!props.open) { return undefined; }
             openerRef.current = document.activeElement;
             focusElement(titleRef.current);
+            var query = window.matchMedia(NARROW_WINDOW);
+
+            // True for an element outside the panel and outside a dialog that is open over it.
+            function isElsewhere(element) {
+                var panel = panelRef.current;
+                return !!panel && !panel.contains(element) && !element.contains(panel) && !element.closest('dialog');
+            }
+            // In a narrow window the panel covers the screen, so it closes when the focus is behind it.
+            function onFocusIn(event) {
+                if (query.matches && isElsewhere(event.target)) { onCloseRef.current(); }
+            }
+            // The window can become narrow while the focus is in the part that the panel then covers.
+            function onWindowChange() {
+                var focused = document.activeElement;
+                if (!query.matches || (focused && (panelRef.current.contains(focused) || focused.closest('dialog')))) { return; }
+                focusElement(titleRef.current);
+            }
+            // Escape belongs first to a menu or a dialog that is open, and to the SharePoint page when
+            // the focus is there.
+            function onKeyDown(event) {
+                var from = event.target;
+                if (event.key !== 'Escape' || event.defaultPrevented || from.closest('dialog')) { return; }
+                if (from !== document.body && !from.closest('.tm-app')) { return; }
+                event.preventDefault();
+                onCloseRef.current();
+            }
+            document.addEventListener('focusin', onFocusIn);
+            document.addEventListener('keydown', onKeyDown);
+            query.addEventListener('change', onWindowChange);
             return function () {
+                document.removeEventListener('focusin', onFocusIn);
+                document.removeEventListener('keydown', onKeyDown);
+                query.removeEventListener('change', onWindowChange);
                 var opener = openerRef.current;
+                var focused = document.activeElement;
                 openerRef.current = null;
-                focusElement(opener);
+                if (!focused || focused === document.body || (panelRef.current && panelRef.current.contains(focused))) { focusElement(opener); }
             };
         }, [props.open]);
 
         if (!props.open) { return null; }
 
-        function onKeyDown(event) {
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                event.stopPropagation();
-                props.onClose();
-            }
-        }
-
-        return h('div', { class: 'tm-side-panel', role: 'dialog', 'aria-labelledby': titleId, onKeyDown: onKeyDown },
+        // The panel can have the focus itself, so a click on its text does not count as leaving it.
+        return h('div', {
+            class: 'tm-side-panel', role: 'dialog', 'aria-labelledby': titleId, tabindex: -1, ref: panelRef, style: { top: top + 'px' }
+        },
             h('div', { class: 'tm-side-panel-head' },
                 h('h2', { id: titleId, tabindex: -1, ref: titleRef }, text(props.title)),
                 h('div', { class: 'tm-side-panel-actions' },
@@ -761,10 +1258,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     /**
      * A button that opens a menu of choices, such as the menu under a person's name. The arrow
      * keys move through the choices and skip one that cannot be used, Home and End go to the
-     * first and the last, Escape closes the menu and puts the focus back on the button, and a
-     * click outside closes it.
+     * first and the last, and Escape closes the menu and puts the focus back on the button. The
+     * menu also closes with a click outside it and when the focus leaves it.
      * @param {Object} props
      * @param {string} props.label The button's text, which also names the menu.
+     * @param {*} [props.face] What the button shows in place of its text and icon, such as a
+     *     person's picture and name. It must have text in it, which names the button.
      * @param {string} [props.icon] The name of an icon for the button.
      * @param {Array<{label: string, icon: string, href: string, onSelect: Function, disabled: boolean}>} props.items
      *     The choices. A choice with href is a link, and one with onSelect is a button.
@@ -809,7 +1308,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             if (focusButton) { focusElement(buttonRef.current); }
         }
 
-        useEffect(function () {
+        useLayoutEffect(function () {
             if (!open) { return undefined; }
             focusChoice(startRef.current, startRef.current === -1 ? -1 : 1);
             function onPointerDown(event) {
@@ -825,28 +1324,41 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
                 startRef.current = event.key === 'ArrowUp' ? -1 : 0;
+                if (open) { focusChoice(startRef.current, startRef.current === -1 ? -1 : 1); }
                 setOpen(true);
             }
+        }
+
+        // Escape closes the menu also while the focus is on its button.
+        function onMenuKeyDown(event) {
+            if (event.key !== 'Escape' || !open || event.defaultPrevented) { return; }
+            event.preventDefault();
+            close(true);
         }
 
         function onListKeyDown(event) {
             var buttons = choiceButtons();
             var index = buttons.indexOf(document.activeElement);
             if (event.key === 'ArrowDown') { focusChoice(index + 1, 1); }
-            else if (event.key === 'ArrowUp') { focusChoice(index - 1, -1); }
+            // The list itself has the focus after a click between its choices.
+            else if (event.key === 'ArrowUp') { focusChoice(index === -1 ? -1 : index - 1, -1); }
             else if (event.key === 'Home') { focusChoice(0, 1); }
             else if (event.key === 'End') { focusChoice(buttons.length - 1, -1); }
-            else if (event.key === 'Escape') { close(true); }
             else if (event.key === 'Tab') { setOpen(false); return; }
             else { return; }
             event.preventDefault();
+        }
+
+        // The browser names no next control when its window loses the focus. The menu stays open then.
+        function onFocusOut(event) {
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) { setOpen(false); }
         }
 
         function choice(item, index) {
             var content = [item.icon ? icon(item.icon) : null, text(item.label)];
             if (item.href) {
                 return h('li', { key: index, role: 'none' },
-                    h('a', { role: 'menuitem', class: 'tm-menu-item', href: item.href, tabindex: -1, onClick: function () { setOpen(false); } }, content));
+                    h('a', { role: 'menuitem', class: 'tm-menu-item', href: item.href, tabindex: -1, onClick: function () { close(true); } }, content));
             }
             return h('li', { key: index, role: 'none' },
                 h('button', {
@@ -855,14 +1367,16 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 }, content));
         }
 
-        return h('div', { class: classes('tm-menu', props.end && 'tm-menu-end') },
+        return h('div', { class: classes('tm-menu', props.end && 'tm-menu-end'), onFocusOut: onFocusOut, onKeyDown: onMenuKeyDown },
             h('button', {
-                type: 'button', class: classes('tm-btn', props.small && 'tm-btn-small'), ref: buttonRef,
+                type: 'button', class: classes('tm-btn', props.small && 'tm-btn-small', props.face && 'tm-btn-face'), ref: buttonRef,
                 'aria-haspopup': 'menu', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': listId,
                 onClick: function () { startRef.current = 0; setOpen(!open); }, onKeyDown: onButtonKeyDown
-            }, props.icon ? icon(props.icon) : null, text(props.label), icon('chevron-down')),
-            open ? h('ul', { class: 'tm-menu-list', id: listId, role: 'menu', 'aria-label': text(props.label), ref: listRef, onKeyDown: onListKeyDown },
-                items.map(choice)) : null);
+            }, props.face || [props.icon ? icon(props.icon) : null, text(props.label)], icon('chevron-down')),
+            // The list can have the focus itself, so a click on a choice that cannot be used keeps it open.
+            open ? h('ul', {
+                class: 'tm-menu-list', id: listId, role: 'menu', 'aria-label': text(props.label), tabindex: -1, ref: listRef, onKeyDown: onListKeyDown
+            }, items.map(choice)) : null);
     }
 
     // ### Tabs ###
@@ -993,9 +1507,15 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     screens.add({ address: 'more', title: 'More', icon: 'three-dots', place: 'sidebar', order: 100, view: MoreScreen });
     screens.add({ address: 'settings', title: 'Settings', icon: 'gear', place: 'sidebar', order: 110, siteOwnersOnly: true, view: SettingsScreen });
+    screens.add({ address: PROFILE_SETTINGS, title: 'Profile settings', icon: 'person-gear', view: ProfileSettings });
 
     TrackMaster.ui.App = App;
     TrackMaster.ui.NotBuilt = NotBuilt;
+    TrackMaster.ui.Header = Header;
+    TrackMaster.ui.Card = Card;
+    TrackMaster.ui.Badge = Badge;
+    TrackMaster.ui.FilterButtons = FilterButtons;
+    TrackMaster.ui.countText = countText;
     TrackMaster.ui.Dialog = Dialog;
     TrackMaster.ui.SidePanel = SidePanel;
     TrackMaster.ui.Message = Message;

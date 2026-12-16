@@ -5,7 +5,7 @@ description: Apply repository-specific preferences when planning, implementing, 
 
 <!--
 This file is part of TrackMaster
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Copyright © 2023-2026 The Regents of the University of Michigan
 Licensed under the GNU Free Documentation License v1.3 or later.
 See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license information.
@@ -90,7 +90,8 @@ PowerShell 7 for the checks of the build:
 4. To look at the app yourself, go to the top folder of the repository, run
    `node tests/local-site.js`, and open the address it prints. It also prints the
    address of the parts page, which shows each shared part of the app with
-   made-up data. The parts page is in `tests/` and never in `dist/`.
+   made-up data. The parts page is in `tests/` and never in `dist/`. Both pages
+   have pretend SharePoint bars around the app, from `tests/sharepoint-bars.js`.
 
 GitHub runs the same checks for every pull request, in
 `.github/workflows/ci.yml`. It runs only the checks that the changed files need.
@@ -209,6 +210,18 @@ later checkpoint.
   `preact.h('h1', null, 'People')`, with no JSX. A screen gives Preact a
   description of what to show. It does not build, change, or remove elements
   itself, and it never uses `dangerouslySetInnerHTML`.
+- Start every screen with `TrackMaster.ui.Header`, which has the screen's one
+  heading of level 1. Return the screen's parts in a `preact.Fragment`, not inside
+  another element, so that the header reaches both edges of the window.
+- Use the named colors of `src/app/trackmaster.css`, such as `var(--tm-text)`, and
+  never a color value, so that a screen works in every palette. A theme decides the
+  shapes and a palette decides the colors. A new palette needs an entry in
+  `src/app/parts/look.js`, its colors in the style sheet, and a line in
+  `tests/look.spec.js`, which measures the contrast of every pair of colors. A dark
+  palette also goes into the list of the rule for paper in the style sheet.
+- The app fills the browser window. Draw everything inside the app's own element,
+  because a menu or a dialog that is added to the page itself shows behind the app.
+  Keep the names of SharePoint's own elements in `src/app/parts/full-screen.js` only.
 - Do not edit `src/lib/preact.min.js` by hand. The tool in `tools/preact/`
   builds it from one exact version. To change the version, follow the steps in
   the [app plan](../../docs/app-plan.md#preact).
@@ -287,6 +300,12 @@ messages, help, and documentation. For example, "participant", not "subject" or
 - **Build code:** the 12 characters that the build works out from every file it
   reads, and that the app shows next to its version. Not "build number" or
   "hash".
+- **Theme:** the shapes of the app, which a person chooses: Calm or Layered. Not
+  "skin" or "style".
+- **Color palette:** the colors of the app, which a person chooses, such as Navy.
+  Interface text says "Colors". Not "color scheme".
+- **Full screen:** the app fills the browser window, and SharePoint's bars are
+  behind it. Not "maximized" or "focus mode".
 - **Administrator:** the person a message tells someone to contact when a problem
   needs help, as in "If this message shows again, contact your administrator."
   Not "the person who looks after the app" or "support". A message says it only
@@ -297,7 +316,8 @@ messages, help, and documentation. For example, "participant", not "subject" or
 - [SharePoint development](../sharepoint-development/SKILL.md): read it before you
   write, review, or debug JavaScript that calls SharePoint from a page. It is
   reusable in other projects, so it has its own folder and names no TrackMaster
-  list or site.
+  list or site. TrackMaster follows its internal app patterns and its rules for
+  full-screen apps.
 
 The constraints above apply to every change.
 

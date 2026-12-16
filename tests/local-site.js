@@ -3,13 +3,14 @@ This file is part of TrackMaster
 tests/local-site.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Summary: The local server for the local test page of the TrackMaster app. It answers the way a SharePoint
          site does: a page that holds the markup from dist/SitePages/trackmaster.html.txt, the files
          of dist/SiteAssets, and the app's requests to SharePoint, which the one stand-in for
          SharePoint in src/spdev/tests/sharepoint-stand-in.js answers from made-up rows and a made-up
          signed-in person. It also serves the parts page, which adds the screen of tests/parts-page.js
-         to the app. The pages are sent with a Content Security Policy that blocks inline scripts, as
+         to the app. A page can have pretend SharePoint bars around the app, from
+         tests/sharepoint-bars.js, so that full screen can be tried. The pages are sent with a Content Security Policy that blocks inline scripts, as
          SharePoint Online does. The automated checks use it through Playwright, and a person can open
          it in a browser. Every name and address here is made up.
 Notes: See README file for documentation and full license information.
@@ -69,6 +70,22 @@ const PARTS_STYLE = [
 const ASSETS_PATH = SITE_PATH + '/SiteAssets/';
 const DIST_DIR = path.resolve(__dirname, '..', 'dist');
 const DEFAULT_PORT = 8377;
+// The script and the style sheet of the pretend SharePoint bars, which are never in dist/.
+const BARS_SCRIPT_PATH = SITE_PATH + '/_pretend/sharepoint-bars.js';
+const BARS_SCRIPT_FILE = path.join(__dirname, 'sharepoint-bars.js');
+const BARS_STYLE_PATH = SITE_PATH + '/_pretend/sharepoint-bars.css';
+const BARS_STYLE = [
+    'html, body { height: 100%; }',
+    'body { display: flex; flex-direction: column; overflow: hidden; }',
+    '#SuiteNavWrapper, #spSiteHeader, #spCommandBar { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 1rem; padding: 0 1rem; }',
+    '#SuiteNavWrapper { position: relative; z-index: 900; height: 48px; background: #00274c; color: #ffffff; }',
+    '#spSiteHeader { min-height: 64px; border-bottom: 1px solid #d0d0d0; }',
+    '#spSiteHeader p { padding: 0; font-weight: bold; }',
+    '#spCommandBar { min-height: 44px; border-bottom: 1px solid #d0d0d0; }',
+    '.pretend-scroll { flex: 1 1 auto; overflow: auto; }',
+    '.pretend-panel { position: fixed; top: 0; right: 0; bottom: 0; width: 20rem; padding: 1rem; background: #ffffff; border-left: 1px solid #555555; z-index: 1000000; }',
+    ''
+].join('\n');
 // Stricter than SharePoint Online, which also allows eval. A script or a style sheet runs only when
 // it is a file on the site's own address. Inline scripts, inline handlers, and <style> elements do not.
 // img-src 'self' allows a person's picture, which is on SharePoint's own picture page on the same host.
@@ -111,6 +128,9 @@ function webPartMarkup() {
  *     as some modern pages do not.
  * @param {boolean} [options.partsPage] True for the parts page, which also loads
  *     tests/parts-page.js and its own style sheet after the web part's markup.
+ * @param {boolean} [options.bars] True to put pretend SharePoint bars around the app: the
+ *     Microsoft 365 bar, the site header with its navigation, the page's toolbar with an Edit
+ *     button, which arrives a moment late, and a comment box under the app.
  * @returns {string} The page's markup.
  */
 function pageMarkup(options) {
@@ -126,12 +146,17 @@ function pageMarkup(options) {
         '<title>' + (opts.partsPage ? 'parts' : 'trackmaster') + ' - Example Site</title>',
         '<link rel="stylesheet" href="' + SITE_PATH + '/_pretend/page.css">',
         opts.partsPage ? '<link rel="stylesheet" href="' + PARTS_STYLE_PATH + '">' : '',
+        opts.bars ? '<link rel="stylesheet" href="' + BARS_STYLE_PATH + '">' : '',
         opts.moduleLoader ? '<script src="' + SITE_PATH + '/_pretend/module-loader.js"></script>' : '',
         // The page's policy blocks a script written into the page, so the object comes from a file.
         opts.pageObject ? '<script src="' + SITE_PATH + '/_pretend/page-object.js"></script>' : '',
         '</head>',
         '<body>',
-        '<header><p>Example Site</p></header>',
+        opts.bars ? '<div id="SuiteNavWrapper"><button type="button">App launcher</button><span>SharePoint</span></div>' : '',
+        opts.bars ? '<header id="spSiteHeader"><p>Example Site</p><nav aria-label="Site"><a href="#site-home">Site home</a> ' +
+            '<button type="button">Edit navigation</button></nav></header>' : '<header><p>Example Site</p></header>',
+        opts.bars ? '<div id="spCommandBar" role="menubar" aria-label="Page"></div>' : '',
+        opts.bars ? '<div class="pretend-scroll" data-automation-id="contentScrollRegion">' : '',
         // A SharePoint page has its own main region, and the web part is inside it.
         '<main>',
         '<div data-pretend="modern-script-editor">',
@@ -140,6 +165,9 @@ function pageMarkup(options) {
         '</div>',
         opts.partsPage ? '<script src="' + PARTS_SCRIPT_PATH + '"></script>' : '',
         '</main>',
+        opts.bars ? '<section aria-label="Comments"><label for="pretend-comment">Comment</label> <input id="pretend-comment"></section></div>' : '',
+        // SharePoint puts its panels into an element like this one, which is empty until a panel opens.
+        opts.bars ? '<div id="pretend-panels"></div><script src="' + BARS_SCRIPT_PATH + '"></script>' : '',
         '</body>',
         '</html>'
     ].join('\n');
@@ -191,6 +219,12 @@ function answer(requestPath, options) {
     }
     if (pathname === PARTS_SCRIPT_PATH) {
         return textAnswer(200, 'application/javascript', fs.readFileSync(PARTS_SCRIPT_FILE));
+    }
+    if (pathname === BARS_STYLE_PATH) {
+        return textAnswer(200, 'text/css', BARS_STYLE);
+    }
+    if (pathname === BARS_SCRIPT_PATH) {
+        return textAnswer(200, 'application/javascript', fs.readFileSync(BARS_SCRIPT_FILE));
     }
     if (pathname === SITE_PATH + '/_pretend/module-loader.js') {
         // A SharePoint page has a module loader. This one records what registers with it. It also sets
@@ -343,7 +377,7 @@ function serve(port) {
                     answerSharePoint(standIn, { method: request.method, url: address.href, headers: request.headers, body: body },
                         localOrigin);
             } else {
-                result = answer(request.url || '/', { moduleLoader: true });
+                result = answer(request.url || '/', { moduleLoader: true, bars: true });
             }
         } catch (problem) {
             result = notFound();
