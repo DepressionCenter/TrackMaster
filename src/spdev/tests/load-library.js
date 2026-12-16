@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/load-library.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-12
+Last Modified: 2026-12-16
 Summary: Joins the parts of spdev.js the way the build does, and runs the library in Node.js on
          a made-up page, so that its checks need no browser, no build, and no package.
 Notes: See README file for documentation and full license information.
@@ -135,13 +135,15 @@ function joinLibrary() {
  * @param {boolean} [options.realTimers] True to wait for real time. By default a wait ends
  *     without waiting, the wait that is due first ends first, and its length in seconds is
  *     added to waits when it ends.
- * @returns {{SPDev: Object, window: Object, standIn: Object, waits: Array<number>, loadAgain: Function, moveTime: Function}}
+ * @returns {{SPDev: Object, window: Object, standIn: Object, waits: Array<number>, loadAgain: Function, moveTime: Function, runInPage: Function}}
  *     The library's object, the made-up page's window, the stand-in, the waits that ended, in
  *     seconds and in the order they ended, loadAgain, which runs the built file once more
  *     on the same page, as a web part can, and gives back the page's SPDev object, and
  *     moveTime, which takes a number of seconds and makes the date and time of the page that
  *     much later, or earlier for a number below 0. Until a check calls moveTime, the page has
- *     the real date and time. moveTime ends no wait.
+ *     the real date and time. moveTime ends no wait. runInPage takes an object of names, the
+ *     text of a script, and its file name. It puts the names on the page and runs the script
+ *     there, next to the library, as an app on the same page does.
  */
 function loadLibrary(options) {
     const opts = options || {};
@@ -230,7 +232,11 @@ function loadLibrary(options) {
             vm.runInContext(builtText, page, { filename: 'spdev.js' });
             return window.SPDev;
         },
-        moveTime: function (seconds) { timeMovedBy += seconds * 1000; }
+        moveTime: function (seconds) { timeMovedBy += seconds * 1000; },
+        runInPage: function (names, text, fileName) {
+            Object.assign(page, names);
+            return vm.runInContext(text, page, { filename: fileName });
+        }
     };
 }
 

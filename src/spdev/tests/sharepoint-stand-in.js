@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/sharepoint-stand-in.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-16
 Summary: The one stand-in for SharePoint Online that the automated checks use. It answers the
          requests of spdev.js, the shared SharePoint library, the way the SharePoint development
          skill says SharePoint does, from made-up sites, lists, rows, and people kept in memory.
@@ -14,6 +14,7 @@ Notes: See README file for documentation and full license information.
        real answer has not been seen yet, a comment says so, and an option gives the other answer.
        It knows only the addresses that the library uses today. Add an address when a new part
        of the library needs it, and answer it the way the skill says SharePoint does.
+       stand-in-lists.js has the answers about creating and changing lists and columns.
 
 Copyright © 2026 The Regents of the University of Michigan
 
@@ -31,6 +32,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 'use strict';
+
+const { createListAnswers } = require('./stand-in-lists');
 
 // ### Load Configuration ###
 
@@ -96,6 +99,9 @@ const MASKS = {
     // AddAndCustomizePages away from everyone, as on a test site.
     fullControlWithoutScripts: { High: '2147483647', Low: '4294705151' },
     member: maskOf(['ViewListItems', 'AddListItems', 'EditListItems', 'DeleteListItems', 'OpenItems', 'ViewVersions',
+        'ViewFormPages', 'Open', 'ViewPages', 'BrowseUserInfo', 'UseClientIntegration', 'UseRemoteAPIs', 'CreateAlerts']),
+    // A person who may create and change lists and may not change who can open them.
+    listManager: maskOf(['ViewListItems', 'AddListItems', 'EditListItems', 'DeleteListItems', 'OpenItems', 'ViewVersions', 'ManageLists',
         'ViewFormPages', 'Open', 'ViewPages', 'BrowseUserInfo', 'UseClientIntegration', 'UseRemoteAPIs', 'CreateAlerts']),
     visitor: maskOf(['ViewListItems', 'OpenItems', 'ViewVersions', 'ViewFormPages', 'Open', 'ViewPages',
         'BrowseUserInfo', 'UseClientIntegration', 'UseRemoteAPIs', 'CreateAlerts'])
@@ -212,6 +218,15 @@ function versionText(id, number) {
  *     number compared with a Yes/No value. By default they are accepted, as on a test site.
  * @param {boolean} [options.neFindsEmpty] False to make ne in a filter leave out the rows
  *     whose value is empty. Whether SharePoint gives those rows has not been seen on a real site.
+ * @param {string} [options.comments] What SharePoint does with the list setting DisableCommenting:
+ *     works (the default), unknown to refuse a request that names it, or ignored to accept a
+ *     change and keep the earlier value. Microsoft Learn does not document the setting, and
+ *     which of the three a real site does has not been seen.
+ * @param {boolean} [options.calculatedFromXmlOnly] True to refuse a calculated column that is
+ *     created from its properties, so that a check can see the second way, from XML.
+ * @param {string} [options.renamesColumns] The internal name of a column that SharePoint creates
+ *     under another name, with a 0 at its end.
+ * @param {boolean} [options.hasMembersGroup] False for a site that has no members group.
  * @returns {Object} The stand-in. See the end of this function for what it has.
  */
 function createStandIn(options) {
@@ -227,7 +242,9 @@ function createStandIn(options) {
         goodDigests: {},
         requests: [],
         fetchCalls: [],
-        recycleBin: []
+        recycleBin: [],
+        recycledLists: [],
+        failWhen: null
     };
     const person = Object.assign({
         Id: 7,
@@ -254,8 +271,17 @@ function createStandIn(options) {
         folderAnswersForSite: opts.folderAnswersForSite !== false,
         pictureFound: opts.pictureFound !== false,
         filterAcceptsUnseenForms: opts.filterAcceptsUnseenForms !== false,
-        neFindsEmpty: opts.neFindsEmpty !== false
+        neFindsEmpty: opts.neFindsEmpty !== false,
+        comments: opts.comments || 'works',
+        calculatedFromXmlOnly: opts.calculatedFromXmlOnly === true,
+        renamesColumns: opts.renamesColumns || '',
+        hasMembersGroup: opts.hasMembersGroup !== false
     };
+    // The answers about creating and changing lists and columns.
+    const listAnswers = createListAnswers({
+        jsonAnswer: jsonAnswer, collectionAnswer: collectionAnswer, errorAnswer: errorAnswer, headerOf: headerOf,
+        hasPermission: hasPermission, addList: addList, settings: settings, state: state
+    });
 
     // ### Answers ###
 
@@ -410,6 +436,13 @@ function createStandIn(options) {
             if ((site.path + address).toLowerCase() === wanted) { found = site.lists[address]; }
         });
         return found;
+    }
+
+    // True when the signed-in person has a permission on a list, or on the site for no list.
+    function hasPermission(site, list, kind) {
+        const mask = (list && list.mask) || settings.siteMask;
+        const bit = PERMISSION_KINDS[kind] - 1;
+        return bit < 32 ? ((Number(mask.Low) >>> bit) & 1) === 1 : ((Number(mask.High) >>> (bit - 32)) & 1) === 1;
     }
 
     // The version of a row in the form that a test site gave it in the ETag header: an ID and
@@ -663,7 +696,7 @@ function createStandIn(options) {
             const read = valuesOf(list, request);
             if (read.refused) { return read.refused; }
             list.lastId += 1;
-            const added = { Id: list.lastId, version: 1, values: read.values };
+            const added = { Id: list.lastId, version: 1, values: Object.assign(listAnswers.defaultsFor(list, read.values), read.values) };
             list.rows.push(added);
             return jsonAnswer(201, selected(list, added, '').row, { ETag: versionTag(added) });
         }
@@ -771,7 +804,8 @@ function createStandIn(options) {
             }
             const rest = (listCall[2] || '').toLowerCase();
             if (rest === '') {
-                return jsonAnswer(200, { Id: list.id, Title: list.title, ListItemEntityTypeFullName: list.rowType });
+                const one = listAnswers.shownList(site, list, query);
+                return one.refused || jsonAnswer(200, one.shown);
             }
             if (rest === '/effectivebasepermissions') {
                 const mask = list.mask || settings.siteMask;
@@ -780,6 +814,8 @@ function createStandIn(options) {
             const itemsAnswer = answerItems(site, list, rest, method, request, query, address);
             if (itemsAnswer) { return itemsAnswer; }
         }
+        const listsAnswer = listAnswers.answer(site, apiPath, method, request, query);
+        if (listsAnswer) { return listsAnswer; }
         return errorAnswer(404, '-1, Microsoft.SharePoint.Client.ResourceNotFoundException',
             'Cannot find resource for the request ' + apiPath.split('/').pop() + '.');
     }
@@ -811,6 +847,8 @@ function createStandIn(options) {
             state.nextFailure = null;
             return errorAnswer(failure.status, failure.code, failure.text);
         }
+        const failure = state.failWhen ? state.failWhen({ method: method, path: path, body: String(request.body || '') }) : null;
+        if (failure) { return errorAnswer(failure.status, failure.code || '-1, Microsoft.SharePoint.SPException', failure.text); }
         return answerApi(site, path.slice(apiAt + '/_api/'.length), method, request, address);
     }
 
@@ -903,6 +941,12 @@ function createStandIn(options) {
      * @param {Array<string>} [list.columns] The internal names of its columns, besides Id. The default is ['Title'].
      * @param {Array<Object>} [list.rows] The values of its first rows. Each row gets the next Id and version 1.
      * @param {{High: string, Low: string}} [list.mask] What the person may do on this list. The default is the site's mask.
+     * @param {string} [list.title] Its display name. The default is the last part of its address.
+     * @param {string} [list.description] Its description.
+     * @param {number} [list.template] 100 for a list, which is the default, or 101 for a library.
+     * @param {boolean} [list.hidden] True for a list that SharePoint hides from people.
+     * @param {boolean} [list.attachments] False when its rows cannot have attached files.
+     * @param {boolean} [list.versions] False when SharePoint keeps no earlier versions of its rows.
      * @returns {Object} The list, with rows, each row as { Id, version, values }.
      */
     function addList(address, list) {
@@ -911,10 +955,10 @@ function createStandIn(options) {
         const name = address.split('/').pop();
         const added = {
             address: address,
-            id: '00000000-0000-4000-8000-' + String(Object.keys(site.lists).length + 1).padStart(12, '0'),
-            title: name,
+            id: '00000000-0000-4000-8000-' + String(listAnswers.nextListNumber(site)).padStart(12, '0'),
+            title: given.title || name,
             rowType: 'SP.Data.' + name + 'ListItem',
-            columns: given.columns || ['Title'],
+            columns: (given.columns || ['Title']).slice(),
             mask: given.mask || null,
             rows: [],
             lastId: 0
@@ -923,6 +967,7 @@ function createStandIn(options) {
             added.lastId += 1;
             added.rows.push({ Id: added.lastId, version: 1, values: Object.assign({}, values) });
         });
+        listAnswers.prepareList(added, given);
         site.lists[address] = added;
         return added;
     }
@@ -943,6 +988,34 @@ function createStandIn(options) {
         fetchCalls: state.fetchCalls,
         // The rows that went to the recycle bin, as { list, Id, Title }.
         recycleBin: state.recycleBin,
+        // The addresses of the lists that went to the recycle bin, such as /Lists/Members.
+        recycledLists: state.recycledLists,
+        /** Deletes every list from both recycle bins, so that its address is free again. */
+        emptyRecycleBinOfLists: function () { state.recycledLists.length = 0; },
+        /** Gives the list at an address after the site address, such as /Lists/Members, or null. */
+        listAt: function (address, sitePath) {
+            const site = sites.find(function (candidate) { return candidate.path === (sitePath || SITE_PATH); });
+            return listAt(site, site.path + address);
+        },
+        /** Gives every list of a site, in the order they were added. */
+        allLists: function (sitePath) {
+            const site = sites.find(function (candidate) { return candidate.path === (sitePath || SITE_PATH); });
+            return Object.keys(site.lists).map(function (address) { return site.lists[address]; });
+        },
+        /** Removes a list for good, as after a person deleted it from both recycle bins. */
+        removeList: function (address) { delete sites[0].lists[address]; },
+        /** Adds a row to a list of the first site, with the next Id. */
+        addRow: function (address, values) {
+            const list = sites[0].lists[address];
+            list.lastId += 1;
+            list.rows.push({ Id: list.lastId, version: 1, values: Object.assign({}, values) });
+        },
+        /** Adds a column to a list of the first site, as a person does in SharePoint. field has
+         * InternalName, Title, TypeAsString, and any other setting. */
+        addField: function (address, field) { return listAnswers.addField(sites[0].lists[address], field); },
+        /** Makes every request fail for which a function gives { status, text }. The function gets
+         * the method, the path, and the body. null answers every request again. */
+        failWhen: function (chooses) { state.failWhen = chooses; },
         /** Makes the next requests answer that SharePoint is busy. retryAfter is in seconds, or null for no header. */
         busyFor: function (times, retryAfter, status) {
             state.busy = { times: times, retryAfter: retryAfter === undefined ? 1 : retryAfter, status: status || 429 };
