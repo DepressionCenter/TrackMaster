@@ -174,7 +174,7 @@ async function createTextColumn(site, listPath, internalName, displayName, inDef
   [CAML queries](caml-queries.md) does that.
 - **Default.** To add a column that already exists to a view, send a POST to
   `views/getbytitle('All Items')/viewfields/addviewfield('<InternalName>')`.
-- **Observation.** A digit or a symbol at the start of a name becomes a code too, such
+- **Not tested.** A digit or a symbol at the start of a name becomes a code too, such
   as `_x0032_026_x0020_Goal` for "2026 Goal". So a name that starts with an
   underscore is not always one of SharePoint's own.
 - **Default.** A column that someone adds by hand in SharePoint follows the same
