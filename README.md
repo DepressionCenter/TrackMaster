@@ -3,7 +3,7 @@ This file is part of TrackMaster
 README.md - Main documentation file for the TrackMaster application.
 Author(s): Author(s): Gabriel Mongefranco; Victoria Bennett; Conni Harrigan; et. all.
 Created: 2023
-Last Modified: 2026-12-15
+Last Modified: 2026-12-16
 Summary: TrackMaster is a membership tracking tool and CRM for research centers and institutes at the University of Michigan.
 Notes: See README file for documentation and full license information.
 
@@ -83,6 +83,8 @@ TrackMaster is a SharePoint Online application — no local server or build step
 View the documentation at the [Depression Center Knowledge Base](https://teamdynamix.umich.edu/TDClient/210/DepressionCenter/KB/?CategoryID=846).
 
 Design and planning pages for developers are in the [docs folder](docs/README.md): redesign overview, target data model, entity relationship diagrams, organizations and Peer-to-Peer design, Power Automate flow impact, and data migration plan.
+
+A new interface, the TrackMaster app, is being built. Its pages are in the [app documentation folder](docs/app/README.md): how to use it, how to build and install it, and its architecture.
 
 
 ## Additional Resources

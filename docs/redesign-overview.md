@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/redesign-overview.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-08
+Last Modified: 2026-12-16
 Summary: Design document for restructuring TrackMaster's SharePoint lists into a relational model, with organizations, schools, and Peer-to-Peer tracking.
 Notes: See README file for documentation and full license information.
 
@@ -101,8 +101,8 @@ Goals, in priority order:
 
 Non-goals for this phase:
 
-- Changing document libraries, site pages, or navigation beyond pointing them
-  at the new lists.
+- Changing the existing document libraries, site pages, or navigation beyond
+  pointing them at the new lists. One library is new: Record Files.
 - Rebuilding the MCommunity and Office 365 sync logic. Those flows keep their
   logic and only change where they read and write.
 - Migrating the Publicity (`Promotions`) and Team Members lists, and the
@@ -139,6 +139,13 @@ These rules decide every structural choice in the
 - No term store columns. Research terms and tags are rows in TrackMaster's
   own lists, and link rows put them on a record. Term store columns are
   hard to read and write from code.
+- No attached files and no comments on the new lists. The files of a record
+  are in the Record Files library, where each one can be shared and has its
+  own versions. A comment is a Note interaction, so every note is in one list
+  that can be filtered and exported. A flow adds a system note there instead
+  of a comment.
+- No column for deleted rows. A row that someone deletes goes to the site's
+  recycle bin, where it can be restored.
 - No stored totals. The app calculates counts, sums, balances, and step
   progress from the rows each time it shows them. A stored total is wrong
   until something recalculates it, and that takes a flow. There are two
@@ -186,15 +193,19 @@ The full list is in the [target data model](data-model.md). In short:
   `tmProgramBudgetEntries`.
 - Activities: `tmConsultations`, `tmEvents` with child `tmEventParticipants`,
   `tmPublications`, `tmCitations`, `tmReferrals`, `tmEmailTracker` with
-  child `tmEmailRecipients`, and `tmFormSubmissions`.
-- App settings, reminders, and to-dos: `tmFieldSettings`,
-  `tmReminderRules`, and `tmTodos`.
+  child `tmEmailRecipients`, `tmFormSubmissions`, and `tmInteractions` with
+  child `tmInteractionPeople` (meetings, phone calls, emails, chats, and
+  notes).
+- App settings, reminders, and to-dos: `tmFieldSettings`, `tmSavedViews`,
+  `tmEmailDomains`, `tmReminderRules`, `tmTodos`, and `tmCleanupRules`.
 - Research terms and tags: `tmTaxonomy` and `tmTags`, with the link lists
   `tmTaxonomyLinks` and `tmTagLinks` that put a term or a tag on a record.
 - Administration: `tmAutomations`, `tmAutomationRequests` (created empty),
   and `tmDigitalAssets`.
+- Files: the Record Files document library, `tmRecordFiles`, with one folder
+  for each record that has files.
 
-Every new list also has `LegacyKey`. No new list has a term store column:
+That is 42 lists and one document library. Every new list also has `LegacyKey`. No new list has a term store column:
 Tags, Research Areas, Research Methodologies and Applications, and
 Population Focus are rows, as described under
 [research terms and tags](#research-terms-and-tags).
@@ -287,9 +298,11 @@ by hand or asks the administrator for a reminder rule.
   their overdue to-dos. A person who works on two teams has one manager:
   whoever they report to. Managers are entered by hand on the person
   screen, because the U-M directory does not list them.
-- **Primary team is gone.** Staff team membership comes from the Teams
-  list, which already handles a person on two teams. For everyone else,
-  community groups show which cores work with a person.
+- **Primary team is for staff only.** A person who is on a team has a
+  Primary Team. It decides who gets notifications and assignments. Which
+  teams a person is on comes from the Teams list, so a person can be on two.
+  For everyone else the column is empty, and community groups show which
+  cores work with them.
 - **Locked fields.** When someone corrects a job title or department by
   hand, the app records that field as locked, and the directory sync flows
   stop overwriting it.
@@ -353,6 +366,16 @@ someone removes a person who still matches a rule, the flow adds the
 person again the next day. That is intended, because a community lists
 everyone who matches its rules.
 
+### Interactions
+
+An interaction is a record of a meeting, a phone call, an email, a chat, or a
+note: its date, the people involved, and who logged it. It answers who at the
+center talked to a person, when, and about what. `tmInteractions` has one row
+for each one, and `tmInteractionPeople` has one row for each person on it, so
+one meeting shows in the history of everyone who was there. Everyone with
+access to the site can read every interaction. The
+[app plan](app-plan.md#interactions) has the details.
+
 ### Reminders and to-dos
 
 `tmReminderRules` holds rules such as "remind the assignee 3 days and 1
@@ -363,6 +386,11 @@ each person one message that lists their to-dos, by email or in Microsoft
 Teams. People check to-dos off in the app, and anyone can add a one-time
 to-do. The rule screen builds its choices from the list's own columns, so
 rules work on custom columns too. These replace flows 286, 300, and 301.
+
+The app also builds to-dos from the rules when a person opens it, so to-dos
+work before the flow does. Two other things add a to-do. Saving a referral
+adds one for the receiving team or person, and typing `@` and a name in a note
+adds one for that person or team.
 
 ### Form submissions
 
@@ -375,7 +403,10 @@ screen lets the team add the person, link the submission to someone
 already in TrackMaster, or dismiss it. Senders with an `@umich.edu` or
 `@med.umich.edu` email are still added automatically, because the
 directory fills in their details. Every submission is saved, whoever sent
-it. The migration applies the same rule to the past: 60 people that a form
+it. A submission does not create a referral. A request for membership
+reaches the team through the review to-do.
+
+The migration applies the same rule to the past: 60 people that a form
 flow added with only an outside email, and that no other list uses, are
 not migrated. Their submissions keep the name and email as typed.
 
@@ -401,29 +432,49 @@ has a Tags box, and it can copy the email's tags to every recipient.
 
 The new interface is the TrackMaster app: a single-page app made of
 scripts, installed through one React Modern Script Editor web part on one
-SharePoint page. Each row below is a screen in the app. The app uses the
-same browser-session REST approach as the existing export, import, and
-people search tools under `src/site-assets/`.
+SharePoint page. Each row below is a screen in the app, or a part of one. The
+app calls the SharePoint REST service as the person who is signed in, through
+the [shared SharePoint library](sharepoint-library.md). The
+[app plan](app-plan.md) has the details of the screens, and the
+[app's own documentation](app/README.md) describes what is built.
 
 | Screen | Replaces | Main actions |
 |---|---|---|
+| Home | New | Search for a person, see your to-dos, and open the people you worked with recently. |
+| People list | The current People list | Filter people, choose the columns, save a view, and open a person in a split view. |
 | Program tracking workspace | Bulk-add flow, milestone copy flow, title and totals flows, L1 to L9 budget columns | Pick a program, and a cycle when the program has them. See applications by status and next step, add one or many by pasting UniqNames or picking schools, check off steps with their dates, numbers, and amounts spent, add budget and expense lines, attach contacts by role, set a follow-up, and end a cycle. The app calculates totals and balances by category each time the screen loads. |
 | Program setup | Milestones template on each program | Set a program's type and edit its checklist: step names, order, optional steps, the number or amount a step asks for, and the status a step sets. |
-| Teams | Flow 285 | Edit a team's leader and members. |
+| Teams | Part of flow 285 | Edit a team's leader and members. Saving a team also sets the Primary Team of a new member who has none. |
 | Organization directory | Company drop-down, School Affiliation drop-down, empty Organizations list | Browse the hierarchy, see current and past contacts by role, change a principal without editing history, see every application for a school by year. |
-| Person profile | Existing people search pages | Show the picture, affiliations, email addresses, assistant and manager, group memberships, events, consultations, and applications in one place. Pick the preferred address and check Do not contact. Editing a directory field by hand locks it. |
+| Person profile | Existing people search pages | Show the picture, affiliations, email addresses, assistant and manager, group memberships, events, consultations, and applications in one place. Pick the preferred address and check Do not contact. Editing a directory field by hand locks it. "Update now" asks the flows to update the person, and site owners and team leaders can merge two people who are the same person. |
+| Interactions | Comments on list rows | Record a meeting, a phone call, an email, a chat, or a note about one or more people. Fill in a meeting from your Outlook calendar, pin a note, and mention a colleague. |
+| My meetings | New | See your past and upcoming Outlook meetings, log one, and read a brief about the people in the next one. |
+| Referral form | The Referrals form, flow 253 | Send a person to another team. The team gets a to-do, and the referral closes itself. |
 | Consultation form | Standard consultation form, flow 301 | Record a consultation, link it to a project or application, start a project from it, set a follow-up, and get a warning when a member of the providing team is picked as an attendee. |
 | Event participants manager | Update Event Participants flows and the four multi-value lookups | Paste UniqNames, mark registered and attended, add speakers and vendors. |
+| Mailing lists | New | Build a list of people from groups, tags, and filters. Copy the addresses, download them, or save the people as a group. |
+| Add people in bulk, Import, and Grid entry | The bulk import requests and their flows | Add people, events, and consultations from pasted rows, a spreadsheet, or a Zoom report, after a review. |
 | Groups and communities | Auto-add columns on the Groups list | See members of any group, and add or change the rules that fill a community. |
 | Form review | People created by flows 299 and 302 | Review each new form submission and check off its to-do. For an unknown sender: add the person, link to an existing person, or dismiss. |
 | Email tracker | Flow 288 | Record an email on a form like an Outlook message, with To, CC, and BCC lines. Save it as a draft or as sent outside TrackMaster, see each group's members and which addresses matched, and add unmatched U-M people. |
 | Taxonomy and tags | The term store and the Enterprise Keywords column | Administrators add, rename, move, merge, and retire research terms, and rename and merge tags. Anyone adds a tag from the Tags box on a form. |
 | My to-dos | Reminder emails from flow 286 | See your to-dos and your teams' to-dos, check them off, add a one-time to-do, and choose email or Microsoft Teams for the daily summary. |
 | Reminder rules | Flows 286, 300, and 301 | Create and edit reminder rules. Anyone can make rules that remind themselves; team leaders and site owners can make rules for others. |
-| Migration console | New | Runs the migration plan in dry-run and live mode, with per-list counts and a downloadable log. |
+| Cleanup | New | Set how long rows such as old interactions are kept, and remove the ones that are older. |
+| Reports | New | Read a chart and a table with the same numbers, and download them. |
+| Calendar | New | See the Events list and the group calendar together, by month, week, or year. |
+| Files | Attached files on list rows | Browse, add, open, share, and delete files, and open the files of a record. |
+| List setup | The console script `create-lists.js` | Create the lists on a site, and add what is missing. |
+| Site check | New | See what works on this site, such as reading the group calendar. |
+| Field settings | New | Show, hide, or rename a field for a team, with no code change. |
+| Email address endings | New | Change which organization the app suggests for an email address. |
+| Automation requests | New | See the work that the app asked a flow to do, and its status. |
+| Migration from TrackMaster 1.0 | New | Copies the current lists to the new lists. It has a check that changes nothing, counts for each list, and a report. |
+| Profile settings | New | Each person chooses their theme and colors. |
 
-The existing People search scripts read `SchoolAffiliation` and `Company`
-as text. They need a small update to read the new lookups.
+The existing People search pages read `SchoolAffiliation` and `Company` from
+the old list. The app replaces them, and phase 11 of the
+[implementation plan](implementation-plan.md) removes them.
 
 ### Team-specific fields
 
@@ -435,9 +486,10 @@ first and avoids the second.
    new field, the administrator adds a normal column to the list, then adds
    a row to `tmFieldSettings` that says which team, program type, or
    program sees it, its label, and where it goes on the form. The app
-   reads both when the page loads, so no code changes. The value is a
-   typed column that exports, flows, and reports can filter, sort, and
-   total. The
+   reads both when the page loads, so no code changes. A site owner changes
+   those rows on the Field settings screen. Every field shows to every team
+   until someone hides it. The value is a typed column that exports, flows,
+   and reports can filter, sort, and total. The
    [data model page](data-model.md#tmfieldsettings-field-settings) has the
    columns and two examples.
 2. **Generic user-defined fields (not used).** This design stores
@@ -471,15 +523,16 @@ through the settings list instead of deleting it, so its past values stay.
 
 The [flow impact page](flow-impact.md) classifies all 66 automations:
 
-- 21 to retire, because the schema, the app, or reminder rules make them
+- 22 to retire, because the schema, the app, or reminder rules make them
   unnecessary.
-- 25 that need logic changes beyond pointing at a new list.
-- 18 that only need their list and column references updated.
-- 2 generic sub-flows that take the list name as a parameter and need no
+- 28 that need logic changes beyond pointing at a new list.
+- 15 that only need their list and column references updated.
+- 1 generic sub-flow that takes the list name as a parameter and needs no
   change.
 
 Two new daily flows are added: one builds to-dos from the reminder rules,
-and one sends each person their daily summary.
+and one sends each person their daily summary. A third new flow runs the
+cleanup rules once a month.
 
 A flow stays only when the work runs on a schedule, starts from something
 outside the app, or needs something the browser cannot do. The
@@ -487,14 +540,20 @@ outside the app, or needs something the browser cannot do. The
 
 ### Migration
 
-The [migration plan](migration-plan.md) is written so a developer can
-implement it as JavaScript that runs in the browser against the SharePoint
-REST API, the same way the export and import tools work. It covers list
-creation order, reference data seeding, a reviewed crosswalk from the old
-drop-down values to organizations, per-list field mappings, how to preserve
-created and modified dates and authors, attachments, comments, verification
-counts, cutover, and rollback. The past Automation Requests rows are the one
-set of data that is not migrated; they stay in the archive.
+The migration is a screen in the app, "Migration from TrackMaster 1.0". It
+copies the data from the current site to a destination site. It is tried on a
+test site first, and then run on the current site, which is then both the
+source and the destination.
+
+The [migration plan](migration-plan.md) has the rules: reference data, a
+reviewed crosswalk from the old drop-down values to organizations, the
+mapping of every field, the created and modified dates and authors,
+verification counts, cutover, and rollback. Attached files go to the Record
+Files library, and each old comment becomes a Note interaction. The past
+Automation Requests rows are the one set of data that is not migrated; they
+stay in the archive. The
+[implementation plan](implementation-plan.md#migration-from-trackmaster-10)
+says how the screen works.
 
 ### Confirmed decisions
 
@@ -512,6 +571,9 @@ The TrackMaster administrator confirmed these on 2026-11-05:
    `tmAutomationRequests` is created empty so the spreadsheet import flows
    keep working. A JavaScript import page that processes an uploaded
    template may replace those flows later, and then the list can be retired.
+   This changed on 2026-12-11: the app replaces the import flows, and the list
+   stays, because the app asks a flow for work through it (decisions 119 and
+   121).
 5. The four managed metadata columns (Tags, Research Areas, Research
    Methodologies and Applications, Population Focus) are added by hand to
    every new list before the migration runs. Tags is the Enterprise
@@ -540,7 +602,9 @@ The TrackMaster administrator confirmed these on 2026-11-08:
     `StaffNotificationPreference` are added. The social media and profile
     columns use
     their official names, and each holds one account, the main one, as
-    listed in MCommunity when it is there.
+    listed in MCommunity when it is there. On 2026-12-11,
+    `PrimaryTeamEngagement` came back as `PrimaryTeam`, for people on a team
+    only (decision 106).
 12. Form submissions from unknown outside senders wait for review instead
     of creating People rows.
 13. Consultations have no column for staff attendees.
@@ -563,7 +627,8 @@ The TrackMaster administrator confirmed these on 2026-12-04:
     administrator adds a reminder rule later.
 18. The migration posts each old comment as a new comment on the new item,
     oldest first, with the original author and date at the start of the
-    text. The comments are not kept in a text column.
+    text. The comments are not kept in a text column. Decision 139 replaced
+    this on 2026-12-11: each old comment becomes a Note interaction.
 19. `City`, `StateProvince`, and `CountryRegion` stay on People.
 20. Form flows add a sender to People only when the email ends in
     `@umich.edu` or `@med.umich.edu`. Every submission is saved in
@@ -597,7 +662,9 @@ The TrackMaster administrator confirmed these on 2026-12-04:
     consultation and a publication can link to a project or application.
 33. A flow stays only when the work runs on a schedule, starts outside
     the app, or needs something the browser cannot do. Flows 285, 294,
-    295, 297, and 298 are retired, which makes 18.
+    295, 297, and 298 are retired, which makes 18. Flow 285 stays after all,
+    because it sets Primary Team when someone changes a team directly in the
+    list (decision 106).
 34. Do not contact is the checkbox on People and nothing else. The Do Not
     Contact List is not migrated, and a reason goes in the person's Notes.
 35. Each email address of a person is a row in `tmPersonEmails`, and an
@@ -692,10 +759,245 @@ The TrackMaster administrator confirmed these on 2026-12-07:
     message is `StaffNotificationPreference`, shown as "Notification
     Preference (Staff Only)". It was `DailySummary` before.
 
+Decisions 60 to 196 came while the TrackMaster app was planned and phase 1 of it
+was built. Each one is here in a short form. The
+[app plan](app-plan.md#decisions-confirmed-on-2026-12-08) has the full text
+and the reasons. A decision that a later one changed says so.
+
+The TrackMaster administrator confirmed these on 2026-12-08:
+
+60. The migration is tried on a separate site and then run on the current
+    site. Decision 128 replaced the two scripts of this decision with a
+    screen in the app.
+61. Saved filters and views are rows in a new list, `tmSavedViews`. A person
+    keeps a view to themselves or shares it with a team or with everyone.
+62. The app builds to-dos from the reminder rules, as well as the daily flow.
+    Both use the same match key, so no to-do is added twice.
+63. Spreadsheet-style entry adds new rows only, after a review. It never
+    changes rows that exist.
+
+The TrackMaster administrator confirmed these on 2026-12-09:
+
+64. The migration is built second, right after the foundation of the app.
+65. The repository has a local test page and tools for automated checks.
+66. The app may include open-source libraries, and a build step prepares the
+    files to upload. The libraries are SheetJS, Tabulator, and Apache ECharts.
+67. Every attendee in a Zoom report who has an email address starts checked to
+    add. For an outside address, a person types a name first.
+68. The screens that are on this page and were not in the request for the app
+    stay in the plan.
+69. There is no separate screen for the group calendar. See decision 71.
+70. The app suggests an organization from a list of email address endings.
+71. One calendar shows the events of the Events list and of the group
+    calendar. Group calendar events are read only.
+72. The email address endings are rows in a new list, `tmEmailDomains`.
+73. Each library is its own file, and the app loads it when a screen first
+    needs it. The page refers to one script only.
+74. The app reads and writes Excel files with SheetJS Community Edition.
+75. Whether list screens use Tabulator is decided before phase 3. Decision 136
+    answers it.
+
+The TrackMaster administrator confirmed these on 2026-12-10:
+
+76. One button, "Add interaction", replaces "Add a consultation". A type
+    other than Consultation saves to a new list, `tmInteractions`. Decision 96
+    adds Referral.
+77. A second new list, `tmInteractionPeople`, has one row for each person on an
+    interaction.
+78. An interaction form takes an email, a calendar item, or a document that a
+    person drops on it.
+79. A meeting has a Calendar button that lists the person's own Outlook
+    meetings.
+80. An email is saved with its current message only, without the earlier
+    messages below it.
+81. Everyone with access to the site can read every interaction and note.
+82. A note can be pinned to the top of a person's screen.
+83. A flow may later add emails from a shared mailbox. The lists are ready for
+    it.
+84. The app does not use Outlook tasks or Microsoft To Do.
+85. Consultations keep their Notes column. A closer link with OneNote is a
+    possible later feature.
+86. Site owners and team leaders can merge two people who are the same person.
+87. Each person screen shows the person's last contact, and lists of people can
+    be filtered on it.
+88. The search box can also search the text of interactions and of
+    consultation notes.
+89. A My meetings screen lists a person's meetings, with a brief about each
+    attendee of an upcoming one.
+90. The consultation form has the same Calendar button as a meeting.
+91. Interactions are kept for 2 years by default. Site owners set cleanup rules,
+    and the app and a monthly flow remove the rows those rules find.
+92. Every delete puts the row in the site's recycle bin. No list has a column for
+    deleted rows.
+93. When a person asks to be removed, TrackMaster keeps their data. Do not
+    contact is the way to stop contacting them.
+94. Typing `@` in an interaction or in a consultation's Notes mentions a person
+    or a team. Each mention adds a to-do.
+95. A "Message in Teams" button opens a chat with a draft message, which the
+    person sends.
+96. Referrals stay for reporting. Saving one adds a to-do for the receiving team
+    or person, and the app closes the referral at once.
+97. Form submissions no longer create referrals, so flow 305 is retired.
+
+The TrackMaster administrator confirmed these on 2026-12-11:
+
+98. The migration sets every referral to Completed and adds no to-do for it.
+99. The app is built in design direction A, with a sidebar on the left.
+100. The sidebar has Home, People, Peer-to-Peer, Consultations, Events, Programs,
+     Calendar, Files, Reports, and More, and Settings for site owners.
+101. A main record opens as a full page, something related to it opens in a
+     side panel, and adding something opens a dialog.
+102. A list screen shows in full width or in a split view. Each person chooses.
+103. In full width, the Reports button opens a menu of the reports.
+104. Each staff member chooses a default team. Decision 124 replaced this.
+105. Each screen keeps the filters a person used last, until they reset them or
+     close the browser.
+106. People keeps the Primary Team Engagement column under the name Primary Team,
+     only for people who are on a team. It decides who gets notifications and
+     assignments. This changes decision 11.
+107. A Files screen shows the site's document libraries.
+108. Sharing a file uses SharePoint's own Share dialog.
+109. The Files screen has a Sync button, and the calendar has a "Connect to
+     Outlook" button.
+110. Reports that people build themselves are a later feature.
+111. Home has a greeting, a large search box, the person's to-dos, recent people,
+     and shortcuts.
+112. The files of a record are in a document library, Record Files, and not
+     attached to the row.
+113. The daily summary lists a team to-do for the people whose Primary Team it
+     is, and always for the team leader.
+114. Every list of people starts with the same nine columns.
+115. One action, "Update now", asks the flows to update a person's directory
+     details and publications.
+116. A site owner can refresh the publications of every person of one contact
+     type.
+117. The app's forms start from the sections of the current forms.
+118. Another process with its own steps and status can be added later without
+     rebuilding the shared parts.
+119. The app asks a flow for work by adding a row to Automation Requests, which
+     flow 162 reads. So the list stays, which changes decision 4.
+120. An Automation requests screen shows each request and its status.
+121. The app's import screens replace the bulk imports that flows do today.
+122. Every field shows to every team to start with. A site owner can hide one for
+     a team on the Field settings screen.
+123. The app never shows System Version and System Flow.
+124. Each staff member has a current team, which the whole app uses. It replaces
+     the default team of decision 104.
+125. The app has no "Alert me".
+126. The app is built in this order: the shell, then Home and Settings, then
+     People.
+127. A List setup screen creates the lists and brings them up to date.
+128. A screen in Settings, "Migration from TrackMaster 1.0", copies the data from a
+     source site to a destination site.
+129. Each phase has one branch and one pull request. Decisions 172, 179, and 191
+     changed this.
+130. `create-lists.js` is removed once List setup works.
+131. A list or a column is created under its internal name, and then gets its
+     display name.
+132. The migration can copy the events of the Events calendar to another site.
+     That is off to start with.
+133. List setup adds the starting rows only when a site owner checks a box.
+134. The source address of the migration starts with the site the app is open on.
+     The destination address starts empty.
+135. A file in `tests/` has the names and types of the current site's columns, for
+     checking the migration's rules. It has no rows.
+136. The app uses Tabulator for a table where it fits.
+137. Excel files from the app need no bold text or colors.
+138. Icons come from Bootstrap Icons, with their SVG code in the app's source.
+139. The migration turns each old comment into a Note interaction. Comments are
+     turned off on the new lists. This replaces decision 18.
+140. `README.md` credits each library and Bootstrap Icons.
+141. The app's screens are built with Preact, written as plain function calls.
+142. The repository builds Preact into one plain script file and keeps the file.
+143. The app calls SharePoint through a shared library, `spdev.js`.
+144. A SharePoint development skill has the rules for code that calls SharePoint.
+145. `README.md` credits Jeremy Gluskin and Shelley Boa as contributors.
+146. The choices that came with Preact are confirmed, such as a screen being a
+     Preact component named `view`.
+147. The choices about the shared library are confirmed.
+148. The current team is kept in the browser and starts from Primary Team.
+     Automation Requests has the Failed status and the Result column.
+149. The versions of TrackMaster and of the library are set by hand. The build
+     works out a build code from every file it reads.
+150. The build writes `spdev.js` from checkpoint 1.2 on.
+151. The automated checks use Playwright, axe, and the test runner of Node.js, and
+     GitHub Actions run them.
+152. Every library is added in its newest release on that day, wherever possible.
+153. There is one stand-in for SharePoint, in `src/spdev/tests/`.
+154. `build-files.txt` lists the source files that the build joins, and both build
+     scripts write the same bytes.
+155. The comment at the top of `trackmaster.html.txt` has short installing steps.
+156. `TrackMaster.data.recycle` takes the version of the row. Decision 174 changed
+     how it removes the row.
+157. The signed-in person's account, picture, and site owner answer come from
+     SharePoint in the ways that the SharePoint skill names.
+158. When the sign-in ends during a long job, the job stops with a message and is
+     safe to start again.
+159. An error's message has the status only. SharePoint's own text never goes to the
+     browser console.
+160. One request has a time limit of 90 seconds, which a caller can change.
+161. A short console script tried the shared library on the test site.
+162. A person's choices are kept in the browser, for each site and each person.
+163. The browser's address shows `#tm/` and then the address of the screen.
+164. The entry of a screen also has an icon, an order, and, when it is not built
+     yet, its phase.
+165. In phase 1, More and Settings list their entries as links.
+166. The sidebar has no headings, and its top shows the name TrackMaster and the
+     site's title.
+167. A button makes the sidebar narrow.
+168. The messages "TrackMaster has no screen at this address." and "Only site
+     owners can open this screen." have a "Go to Home" link.
+169. One command starts the local test page. The parts page is never in `dist/`.
+170. `.gitignore` keeps the data workbook and the installed tools out of the
+     repository.
+171. The shared library keeps the GNU General Public License v3.0 or later.
+172. Phase 1 has four branches and four pull requests. Decision 191 added a fifth.
+
+The TrackMaster administrator confirmed these on 2026-12-14 and 2026-12-15:
+
+173. The choices of checkpoint 1.2 stay as they were built, apart from decisions
+     174 to 177.
+174. The app removes a row by checking its version and then moving it to the
+     recycle bin.
+175. The test for Full Control allows one permission to be missing, which SharePoint
+     takes away on a site with no custom scripts.
+176. The console script prints statuses, counts, and yes or no answers only.
+177. The signed-in person's picture comes from SharePoint's own picture page.
+178. Two tries of checkpoint 1.2 are dropped.
+179. Before each later phase, the developer proposes its branches and pull requests,
+     and the administrator chooses.
+180. The build refuses a list of checksums that starts with a byte order mark.
+181. A message that needs help ends with "contact your administrator".
+182. A message says that only for a problem the person cannot fix themself.
+183. The choices of checkpoints 1.3 and 1.4 stay as they were built.
+184. The button of decision 167 says "Collapse sidebar" or "Expand sidebar".
+185. The app has two themes, Calm and Layered. Everyone starts with Calm.
+186. The app has eight color palettes, and each one works with both themes.
+187. The app uses dark colors while the person's computer is in dark mode. A person
+     can turn this off.
+188. Each person chooses their theme and colors in Profile settings.
+189. The app fills the browser window when it opens. Everyone can exit full screen,
+     and a site owner can choose "Edit this page".
+190. The SharePoint skill has patterns for an internal site, an internal app, and an
+     external site.
+191. The look and full screen have their own branch and pull request.
+192. SharePoint's Copilot button stays visible above the app and works.
+
+The TrackMaster administrator confirmed these on 2026-12-16:
+
+193. The choices made while the look and full screen were built stay as they are.
+194. The documentation of the app has its own folder, `docs/app/`. At the release of
+     TrackMaster 2.0, its pages move up and replace the pages that are out of date.
+195. The choices made while checkpoint 1.5 was written stay as they are. Flow 285
+     stays with one job, which changes decision 33.
+196. Flow 273 adds a system note instead of a comment. A system note is a type of
+     interaction that only flows add. It can be about any record, such as a
+     person, a consultation, or an event. No one can pin it, and the cleanup
+     removes it after 2 years.
+
 ### Open decisions
 
-None. The TrackMaster administrator closed the last four on 2026-12-05, as
-decisions 41 to 44.
+No decision is open.
 
 ### Risks
 
@@ -706,11 +1008,9 @@ decisions 41 to 44.
   School). The migration must not run until the crosswalk is approved.
 - Version history cannot be copied through the REST API. The old lists stay
   as a read-only archive so history is not lost.
-- SharePoint sets the author and date of every new comment, so migrated
-  comments show the account that ran the migration and the migration date.
-  The plan puts the original author and date at the start of each
-  comment's text, and posts the comments oldest first so they stay in
-  order.
+- An old comment becomes a Note interaction with its own date and author. Its
+  author needs a row in People, so the migration saves no comment until each
+  author has one.
 - The SharePoint list view lookup threshold is 12 lookup-type columns per
   query. `tmProgramApplications` has nine lookups and `tmConsultations`
   has eight, and Created By and Modified By count as two more. App
@@ -726,9 +1026,10 @@ decisions 41 to 44.
   a column is renamed or deleted, its rules and settings stop matching. The
   build to-dos flow logs each rule whose column no longer exists, and the
   administrator should hide columns instead of deleting them.
-- Dropped columns, such as Mailing Address with 1,458 values and Primary
-  Team Engagement with 858, stay only in the archive lists and the final
-  JSON export. So do the 60 people who are not migrated.
+- Dropped columns, such as Mailing Address with 1,458 values, stay only in
+  the archive lists and the final JSON export. So do the values of Primary
+  Team Engagement for people who are not on a team, and the 60 people who are
+  not migrated.
 - An email address can belong to one person only. One address is on three
   people today, and the administrator has to fix that in the old list
   before the live run.
@@ -739,6 +1040,10 @@ decisions 41 to 44.
   today. Counts come from the new status stages, so they can differ from
   the old ones. Where they differ, the migration keeps the old numbers in
   the cycle's notes.
+- Interactions and notes can mention a person's health or a student. Everyone
+  with access to the site can read them. The
+  [risks in the app plan](app-plan.md#risks) say what to ask the privacy
+  office.
 - The app's logic runs only when people edit through the app. An edit
   made directly in a SharePoint list skips it. For example, an application
   added that way gets no steps. The new lists stay out of the site
@@ -761,14 +1066,23 @@ decisions 41 to 44.
 - `docs/organizations-and-schools.md`: organization and P2P design.
 - `docs/flow-impact.md`: automation checklist.
 - `docs/migration-plan.md`: migration steps and REST details.
+- `docs/app-plan.md`: every screen of the app, with the full text of decisions
+  60 to 196.
+- `docs/implementation-plan.md`: the order in which the app is built.
+- `docs/sharepoint-library.md`: the shared library that sends the app's
+  requests to SharePoint.
+- `docs/app/`: the documentation of the app, for the people who use, install,
+  and change it.
+- `migration/create-lists.js`: the script that creates the new lists until the
+  app does.
 - `src/lists/<List name>/`: current schema exports (`schema.xml`,
   `fields.csv`), column formatting under `columns/`, and views under
   `views/`. Calculated column formulas and column formatting are copied from
   here when the new lists are created.
 - `src/site-assets/TrackMaster-Export.js` and `TrackMaster-Import.js`: the
-  browser-based tools whose REST helpers the migration script should reuse.
-- `src/site-assets/TrackMaster-People-Search-*.js`: scripts that need the
-  small lookup update described above.
+  tools that export and import the lists of the current site.
+- `src/site-assets/TrackMaster-People-Search-*.js`: the current People search
+  pages, which the app replaces.
 
 ### Conclusion
 
@@ -784,6 +1098,10 @@ to do, and users can set up their own reminders. Read the [target data model](da
 - [Organizations, schools, and Peer-to-Peer](organizations-and-schools.md)
 - [Power Automate flow impact](flow-impact.md)
 - [Data migration plan](migration-plan.md)
+- [TrackMaster app plan](app-plan.md)
+- [TrackMaster app implementation plan](implementation-plan.md)
+- [Shared SharePoint library](sharepoint-library.md)
+- [TrackMaster app documentation](app/README.md)
 - [TrackMaster knowledge base](https://teamdynamix.umich.edu/TDClient/210/DepressionCenter/KB/?CategoryID=846)
 - [Modern Script Editor web part](https://github.com/pnp/sp-dev-fx-webparts/tree/main/samples/react-script-editor)
 

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/data-model.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-11
+Last Modified: 2026-12-16
 Summary: Target SharePoint list structure for TrackMaster, with every list, column, lookup, the Record Files library, and the rename map from the current lists.
 Notes: See README file for documentation and full license information.
 
@@ -28,10 +28,12 @@ structure.
 
 The lists and columns on this page are current, and
 [create-lists.js](../migration/create-lists.js) creates exactly these.
-Decisions 60 to 140 in the [app plan](app-plan.md) also change some rules
-that this page describes, such as the starting reminder rules and who
-gets a team to-do in the daily summary. Phase 1 of the app plan updates
-those paragraphs.
+The rules on this page include the decisions through 2026-12-16 in the
+[redesign overview](redesign-overview.md#confirmed-decisions), with one
+exception. Checkpoint 8.4 of the
+[implementation plan](implementation-plan.md#phase-8-to-dos-reminders-and-cleanup)
+changes who gets a team to-do in the daily summary. The
+[To-dos section](#tmtodos-to-dos) says where.
 
 ### Naming rules
 
@@ -63,15 +65,13 @@ program has a checklist of steps and can have cycles. An application
 belongs to a program and, when the program has cycles, to a cycle. It
 points to a person or an organization and has three child lists: contacts
 by role, steps, and budget lines. A consultation or a publication can
-point to an application. Events, groups, organizations, and tracked emails
-connect to people through bridge lists. Each email address of a person is
+point to an application. Events, groups, organizations, tracked emails, and
+interactions connect to people through bridge lists. Each email address of
+a person is
 a row in its own list. Community rules fill community groups, and reminder
 rules create to-dos. Research terms and tags are rows in their own lists,
-and link rows put them on any record.
-
-The diagrams do not show what was added on 2026-12-11 yet: interactions
-and the people on them, saved views, email address endings, cleanup
-rules, the Record Files library, and Primary Team on People.
+and link rows put them on any record. The files of a record are in the
+Record Files library.
 
 ### List rename map
 
@@ -148,6 +148,19 @@ as reminders.
 Rows on the new lists have no attached files. The files of a record are
 in the [Record Files library](#record-files), so attached files are
 turned off on every new list.
+
+Rows on the new lists have no comments either. A comment is a Note
+interaction in [tmInteractions](#tminteractions-interactions), so every note
+is in one list that can be filtered, exported, and imported. A flow that
+added comments adds a system note there instead. The migration
+turns each old comment into a Note interaction. Checkpoint 2.7 of the
+[implementation plan](implementation-plan.md#phase-2-home-and-settings) turns
+comments off on the new lists.
+
+No list has a column that marks a row as deleted. When someone deletes a row in
+the app, the app moves the row to the site's recycle bin, where it can be
+restored for 93 days. It also moves the rows that belong only to that row, such
+as the people on an interaction, and the record's folder of files.
 
 No new list has a term store column. Tags, Research Areas, Research
 Methodologies and Applications, and Population Focus are not columns any
@@ -280,6 +293,11 @@ Internal teams and cores. Source: `Teams List` (7 rows).
 Dropped: the five projected columns, `_hiddenTeamMemberEmails`, and
 `TeamMembersAccounts`, a copy of the members' Microsoft 365 accounts.
 `TeamMembers` already says who is on the team.
+
+When someone saves a team in the app, each new member who has no
+`PrimaryTeam` on `tmPeople` gets this team. When a person leaves their
+Primary Team, it changes to another team they are on, or to empty. Flow 285
+does the same when someone changes a team directly in the list.
 
 The columns that Teams and Groups both have use the same internal names
 on both lists: `Description`, `Leader`, `SharedDrive`, `WebPage`, `Slack`,
@@ -1158,6 +1176,14 @@ renames:
 `Assignee` on `tmReferrals` is a Person column today and becomes a lookup
 to tmPeople.
 
+A referral records that one team sent a person to another team. It stays for
+reporting. When someone saves a referral, the app adds one to-do for the
+assignee, or for the receiving team when nobody is assigned. The to-do is due
+on the referral's `FollowUpDate`. The app then sets `ReferralStatus` to
+Completed, which means that the referral reached the other team, so nobody has
+to open it again. The migration sets every old referral to Completed and adds
+no to-do for it.
+
 `tmPublications` also gets one new column, Projects and Applications
 (`Applications`), a multi-value lookup to tmProgramApplications. With it, a
 publication can point to the project or application it came from. The
@@ -1336,7 +1362,9 @@ When a submission arrives, the flow looks for the submitter email in
 of every person. If one matches, it sets `Submitter` and Linked. If the email ends in `@umich.edu`
 or `@med.umich.edu`, the flow adds the person as it does today, because the
 directory fills in their details. For any other email, it adds no person
-and sets New. Every submission is saved in this list, whoever sent it.
+and sets New. Every submission is saved in this list, whoever sent it. A
+submission never creates a referral. When Membership Requested is Yes, the
+form review screen shows it, and the review to-do brings it to the team.
 
 Then the flow adds one to-do, "Review form submission", for the team that
 runs the form's program, whoever the sender is. It is a team to-do: one
@@ -1357,25 +1385,32 @@ submissions keep the name, email, and organization as typed, with
 
 #### tmInteractions (Interactions)
 
-One row per meeting, phone call, email, chat, or note that is not a
-consultation. New list. The [app plan](app-plan.md#interactions) describes
-how the app fills it. Everyone with access to the site can read every
-row.
+One row per meeting, phone call, email, chat, note, or system note that is
+not a consultation. New list. The [app plan](app-plan.md#interactions)
+describes how the app fills it. Everyone with access to the site can read
+every row.
+
+A flow adds a [system note](app-plan.md#system-notes) to record something
+about a row, such as what the flow changed. The row can be in any list, such
+as `tmConsultations` or `tmEvents`, and List and Item ID say which row it is.
+No one can pin a system note, so the
+[cleanup rule](#tmcleanuprules-cleanup-rules) for interactions removes it
+after 2 years.
 
 | Display name | Internal name | Type | Required | Notes |
 |---|---|---|---|---|
 | Subject | `Title` | Text | Yes | Such as "Planning meeting for the spring symposium" |
-| Interaction Type | `InteractionType` | Choice: Chat, Email, Meeting, Note, Phone call, Other; indexed | Yes | |
+| Interaction Type | `InteractionType` | Choice: Chat, Email, Meeting, Note, Phone call, System note, Other; indexed | Yes | Only flows add a system note |
 | Interaction Date | `InteractionDate` | Date and time, indexed; default now | Yes | When it happened, or when the note was written |
 | End Date | `EndDate` | Date and time | | When a meeting or a call ended |
 | Details | `Details` | Note, plain text | | The notes, the current message of an email, or the text of a file. It holds about 64,000 characters. |
-| Logged By | `LoggedBy` | Lookup to tmPeople, indexed | Yes | The staff member who logged it |
+| Logged By | `LoggedBy` | Lookup to tmPeople, indexed | | The staff member who logged it. Empty for a system note. The app requires it for every other type. |
 | Team | `Team` | Lookup to tmTeams | | The [current team](app-plan.md#current-team-and-remembered-filters) of the person who logged it |
 | List | `ListName` | Text | | The list of the record this interaction is about, such as `tmOrganizations`. Empty when it is about people only. |
 | Item ID | `ItemId` | Number, indexed | | The record's item ID in that list |
-| Pinned | `IsPinned` | Yes/No | | Only a note can be pinned |
+| Pinned | `IsPinned` | Yes/No | | Only a note can be pinned, and not a system note |
 | Follow Up Date | `FollowUpDate` | Date | | |
-| Source | `Source` | Choice: TrackMaster app, Shared mailbox, Migration; default TrackMaster app | Yes | How the row was added |
+| Source | `Source` | Choice: TrackMaster app, Shared mailbox, Migration, Flow; default TrackMaster app | Yes | How the row was added. A system note has Flow. |
 | Match Key | `MatchKey` | Text, indexed | | `Email:` and the email's message ID, `Meeting:` and the meeting's `iCalUId`, as on `tmConsultations`, or `Merge:` and the item IDs of the two people in a [merge](app-plan.md#merging-people). The app and the flow use it to find an email, a meeting, or a merge that was already logged. An ID longer than the column allows is saved as its SHA-256 hash. Not shown on forms. |
 | Tags, LegacyKey | | | | |
 
@@ -1393,7 +1428,7 @@ which is why this is a bridge list, like `tmEventParticipants`.
 | Interaction | `Interaction` | Lookup to tmInteractions, indexed | Yes | |
 | Person | `Person` | Lookup to tmPeople, indexed | | Empty when the address matched nobody |
 | Address | `Address` | Text, indexed | | The email address found for this person in an email or a meeting. Empty when someone picked the person by name. |
-| Contact Date | `ContactDate` | Date, indexed | | The date of the interaction, copied here so the app can find recent contacts with one filter. Empty for a note. |
+| Contact Date | `ContactDate` | Date, indexed | | The date of the interaction, copied here so the app can find recent contacts with one filter. Empty for a note or a system note. |
 | LegacyKey | | | | |
 
 ### Administration lists
@@ -1741,15 +1776,18 @@ list, so rules can use custom columns too.
 | Active | `Active` | Yes/No | | |
 | Notes, LegacyKey | | | | |
 
-The migration creates these rules. They do what flows 286, 300, and 301
-do today, plus the cycle reminder teams asked for:
+The migration creates these four rules. They do what flows 286, 300, and
+301 do today for consultations and applications, plus the cycle reminder
+teams asked for and a rule for interactions:
 
 | Rule | List and date | When | Condition | Send to |
 |---|---|---|---|---|
 | Consultation follow-up | `tmConsultations`, `FollowUpDate` | 3 days and 1 day before, and on the date | `Status` is not one of Completed; Declined; Declined on Resubmission; Withdrawn | `Assignee`, or the consultation's team when empty |
-| Referral follow-up | `tmReferrals`, `FollowUpDate` | On the date | `ReferralStatus` is not one of Completed; Cancelled | `Assignee`, or `ReferredToTeam` when empty |
+| Interaction follow-up | `tmInteractions`, `FollowUpDate` | On the date | None | `LoggedBy` |
 | Application follow-up | `tmProgramApplications`, `FollowUpDate` | On the date | `Status` is not one of Completed; Declined; Withdrawn | `Assignee`, or the program's team when empty |
 | Application closing | `tmProgramCycles`, `ApplicationClosingDate` | 7 days and 1 day before | `Status` is not one of Cycle Ended; Closed | The program's team |
+
+A referral has no rule, because saving one adds its to-do at once.
 
 A rule reads one list. Steps have their own due dates, so a team that
 types due dates on its steps can add a rule on `tmApplicationSteps`, such
@@ -1760,12 +1798,13 @@ None of the starting rules does this, because step due dates start empty.
 
 #### tmTodos (To-dos)
 
-One row per follow-up that a person or a team needs to do. Most to-dos are
-created by the reminder flow from a rule. The form flows add one for each
-form submission. Anyone can also add a one-time to-do in the app, on an
-item or on its own. The app shows each person
-their own to-dos and the open to-dos of their teams, and they check them
-off when done.
+One row per follow-up that a person or a team needs to do. Most to-dos come
+from a reminder rule, and both the app and the reminder flow add those. The
+form flows add one for each form submission. In the app, saving a referral
+adds one, and typing `@` and the name of a person or a team in a note adds one
+for them. Anyone can also add a one-time to-do in the app, on an item or on
+its own. The app shows each person their own to-dos and the open to-dos of
+their teams, and they check them off when done.
 
 A to-do belongs to one person or to one team, never both. A team to-do is
 a single row, not a copy for each member. Every member sees that one row
@@ -1787,8 +1826,13 @@ shows who did it.
 | Status | `Status` | Choice: Open, Done, Dismissed; default Open | Yes | Indexed |
 | Completed Date | `CompletedDate` | Date | | |
 | Last Sent Date | `LastSentDate` | Date | | The last day the to-do was in a daily summary |
-| Match Key | `MatchKey` | Text, indexed | | Filled by the flow as rule ID, list, item ID, person or team, and due date, so it can find the to-do again. For a form review to-do, `Form:<submission ID>`. Not shown on forms. |
+| Match Key | `MatchKey` | Text, indexed | | Filled by the app or the flow as rule ID, list, item ID, person or team, and due date, so both can find the to-do again and neither adds it twice. For a form review to-do, `Form:<submission ID>`. For a referral, `Referral:<referral ID>`. For a mention, `Mention:` and the list, the item ID, and the person or team, such as `Mention:tmInteractions:4120:Person:214`. Not shown on forms. |
 | Notes, LegacyKey | | | | |
+
+The app builds to-dos from the rules too. When a person opens it, it checks the
+rules for that person's records and their teams' records, at most once every few
+hours. It adds a to-do only when no to-do has the same match key, so to-dos work
+before the flows below are built.
 
 Two daily flows use these lists:
 
@@ -1814,7 +1858,9 @@ Two daily flows use these lists:
    Sent Date
    and moves Next Reminder Date to the next Days Before date, to the next
    day when the to-do is overdue and the rule says to keep reminding, or
-   clears it.
+   clears it. Checkpoint 8.4 changes one part of this message. It lists a team
+   to-do only for the people whose Primary Team it is, and always for the team
+   leader (decision 113). The app still shows it to everyone on the team.
 
 Done and dismissed to-dos stay on the list for reporting. The flows and
 the app filter on the indexed `Status` column, so the list can grow past
@@ -1832,6 +1878,13 @@ the app plan.
 
 Site members can read this list and only site owners can change it,
 because a rule removes rows.
+
+The migration adds two rules:
+
+| Rule | List and date | Keep for | Condition |
+|---|---|---|---|
+| Interactions older than 2 years | `tmInteractions`, `InteractionDate` | 24 months | `IsPinned` does not equal Yes |
+| Finished to-dos older than 2 years | `tmTodos`, `DueDate` | 24 months | `Status` is one of Done; Dismissed |
 
 | Display name | Internal name | Type | Required | Notes |
 |---|---|---|---|---|

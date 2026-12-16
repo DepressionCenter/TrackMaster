@@ -5,7 +5,7 @@ description: Apply repository-specific preferences when planning, implementing, 
 
 <!--
 This file is part of TrackMaster
-Last Modified: 2026-12-15
+Last Modified: 2026-12-16
 Copyright © 2023-2026 The Regents of the University of Michigan
 Licensed under the GNU Free Documentation License v1.3 or later.
 See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license information.
@@ -57,6 +57,7 @@ person who is signed in.
 - `scripts/` has the PowerShell scripts.
 - `migration/` has the scripts that move TrackMaster to the new lists.
 - `docs/` has the design and planning pages. Start at [docs/README.md](../../docs/README.md).
+- `docs/app/` has the documentation of the TrackMaster app, the new interface.
 - `images/` has the two placeholder preview images from the template.
   `README.md` does not show them.
 - `styles/` has the University of Michigan style sheet from the template.
@@ -224,14 +225,16 @@ later checkpoint.
   Keep the names of SharePoint's own elements in `src/app/parts/full-screen.js` only.
 - Do not edit `src/lib/preact.min.js` by hand. The tool in `tools/preact/`
   builds it from one exact version. To change the version, follow the steps in
-  the [app plan](../../docs/app-plan.md#preact).
+  the [build and install page](../../docs/app/how-to/build-and-install-the-app.md#update-preact).
 - Add a source file of the app to `src/app/build-files.txt`, after the parts it
   needs. Each part keeps its own names inside one function and adds what other
   parts use to the `TrackMaster` object.
 - Write a value that starts with `=`, `+`, `-`, or `@` to a downloaded file as
   text, so that a spreadsheet does not run it as a formula.
 - When a change adds, renames, or removes a file that a site owner uploads,
-  update the installing steps in `docs/` in the same change.
+  update the installing steps in
+  [docs/app/how-to](../../docs/app/how-to/build-and-install-the-app.md) in the
+  same change.
 
 **Icons.** These rules apply to the TrackMaster app and to any other page in this
 repository that shows an icon.
@@ -261,6 +264,15 @@ repository that shows an icon.
 **Information about people.** The TrackMaster lists hold information about real
 people. Do not add list rows, site exports, or screenshots that show them to this
 repository. Use made-up examples in code, tests, and documentation.
+
+**The documentation of the app.** Put every page about using, installing, or
+changing the app in `docs/app/`, and describe only what works today. Plans stay in
+`docs/`. When a change adds or changes what a person sees or does, update
+[the usage page](../../docs/app/usage.md) in the same change. When it changes how
+the app is put together, update
+[the architecture page](../../docs/app/architecture.md). Link these pages to each other
+with addresses inside the folder, such as `usage.md`. Those links then still work when
+the pages move up to `docs/` at the release of TrackMaster 2.0.
 
 **The README.** Keep `README.md` short, as section 15 of `AGENTS.md` says. New
 detail belongs in `docs/` or the knowledge base. Do not change its Description
@@ -332,6 +344,7 @@ Bootstrap Icons with their SVG code in the source.
 ### Additional resources
 
 - [Documentation index](../../docs/README.md)
+- [TrackMaster app documentation](../../docs/app/README.md)
 - [SharePoint development skill](../sharepoint-development/SKILL.md)
 - [Shared SharePoint library](../../docs/sharepoint-library.md)
 - [TrackMaster knowledge base](https://teamdynamix.umich.edu/TDClient/210/DepressionCenter/KB/?CategoryID=846)

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/implementation-plan.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-15
+Last Modified: 2026-12-16
 Summary: The order in which the TrackMaster app is built: 12 phases, each split into checkpoints where the work can stop and the app can be tried.
 Notes: See README file for documentation and full license information.
 
@@ -25,24 +25,25 @@ page splits that work into 12 phases, and each phase into checkpoints. A
 checkpoint is a place where the work can stop, and the app can be built,
 uploaded, and tried. The page is written for the TrackMaster
 administrator, who approves it, and for the developer who builds each
-phase. Phase 1 is in progress. Checkpoints 1.1 to 1.4 are merged. The
-themes, the color palettes, and full screen are built and wait to be
-tried on the test site. Checkpoint 1.5 is planned work.
+phase. Checkpoints 1.1 to 1.4 are merged, and so are the themes, the
+color palettes, and full screen. Checkpoint 1.5, the documentation, is the
+last one of phase 1.
 
 ### Status
 
 | Item | State |
 |---|---|
-| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 192 too. |
-| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 192 add the themes, the color palettes, and full screen. |
-| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 were merged with pull request 16 on 2026-12-15: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) on 2026-12-14 (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The [look and full screen](#look-and-full-screen) are built on the branch `feature/app-themes-and-full-screen`. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
+| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 196 too. |
+| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 192 add the themes, the color palettes, and full screen, and decision 193 confirms their choices. Decision 194 gives the documentation of the app its own folder. Decision 195 confirms the choices of checkpoint 1.5, and decision 196 adds system notes. |
+| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 were merged with pull request 16 on 2026-12-15: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) on 2026-12-14 (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The [look and full screen](#look-and-full-screen) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5 is on the branch `feature/app-checkpoint-1-5-documentation`. It changes pages only, so there is nothing to upload. The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
 
 ### Changes from the app plan
 
-The administrator decided these from 2026-12-11 to 2026-12-15. They are
+The administrator decided these from 2026-12-11 to 2026-12-16. They are
 decisions 126 to 172 ([2026-12-11](app-plan.md#decisions-confirmed-on-2026-12-11)),
 173 to 184 ([2026-12-14](app-plan.md#decisions-confirmed-on-2026-12-14)),
-and 185 to 192 ([2026-12-15](app-plan.md#decisions-confirmed-on-2026-12-15))
+185 to 192 ([2026-12-15](app-plan.md#decisions-confirmed-on-2026-12-15)),
+and 193 to 196 ([2026-12-16](app-plan.md#decisions-confirmed-on-2026-12-16))
 in the app plan.
 
 | Decision | The change | What it replaces |
@@ -114,6 +115,10 @@ in the app plan.
 | 190 | The SharePoint development skill has three kinds of patterns, for an internal site, an internal app, and an external site, and a page on full-screen apps. | Two kinds of patterns |
 | 191 | Decisions 185 to 190 have their own branch and pull request, between checkpoints 1.4 and 1.5. | The four branches of decision 172. Phase 1 now has five. |
 | 192 | In full screen, SharePoint's Copilot button stays visible above the app, and it works. The app makes room for the pane that Copilot's chat opens in. | Nothing. The button showed, and could not be selected. |
+| 193 | The fifteen choices under [look and full screen](#look-and-full-screen) stay as they were built. | Nothing. It confirms what the developer chose where the decisions said nothing. |
+| 194 | The documentation of the app, which is the new interface, has its own folder, `docs/app/`. When TrackMaster 2.0 is released, its pages move up to `docs/` and replace the pages that are out of date by then. | `docs/architecture.md` and `docs/how-to/`, next to the planning pages |
+| 195 | The [choices of checkpoint 1.5](#choices-of-checkpoint-15) stay as they are. | The part of decision 33 that retired flow 285 |
+| 196 | Flow 273 adds a [system note](app-plan.md#system-notes), a type of interaction that only flows add. It can be about any record, such as a consultation or an event. No one can pin it, and the cleanup removes it after 2 years. | Flow 273 added a comment to a row, and the new lists have no comments |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -198,7 +203,10 @@ See the [risks of this order](#risks-of-this-order).
 11. **The test site comes first.** Nothing changes the current site
     before phase 12.
 12. **Documentation is part of the phase.** The pages in `docs/` that a
-    phase makes wrong are corrected in the same pull request.
+    phase makes wrong are corrected in the same pull request. A phase that
+    adds a screen or a step also adds it to the
+    [documentation of the app](app/README.md), in `docs/app/`
+    (decision 194).
 13. **Icons come from Bootstrap Icons.** The app uses an icon from
     [Bootstrap Icons](https://icons.getbootstrap.com/) wherever it has
     one that fits (decision 138). The icon's SVG code is copied into
@@ -375,7 +383,7 @@ it can be tried on any site.
 | 1.3 Sidebar, top bar, and addresses | `screens.js`, `icons.js`, and the layout in `ui.js`. The sidebar with Home, People, Peer-to-Peer, Consultations, Events, Programs, Calendar, Files, Reports, and More, and Settings for site owners, with no headings between the buttons. The top of the sidebar, with the name TrackMaster and the site's own title (decision 166). The button that makes the sidebar narrow (decision 167). The top bar with the person's picture and name. A More screen and a Settings screen, each with its entries as links (decision 165). A screen for each button and each link that says it is not built yet. The two fixed messages, each followed by a "Go to Home" link (decision 168). | Choose each button. Open More and Settings, and choose a link in each. Make the sidebar narrow and wide again. Use the browser's Back button. Bookmark a screen and open the bookmark. Do all of it with the keyboard only, and again in a window 320 pixels wide. |
 | 1.4 First shared parts | In `ui.js`, as Preact components: the dialog, the side panel, messages, a table, the boxes of a form, the menu button, tabs, and the progress list for a long job. A parts page, on the local test page only, that shows each part with made-up data. The parts page is never in `dist/` (decision 169). | On the developer's computer, start the local server with `node tests/local-site.js` and open the parts page in a browser (decision 169). Open and close the dialog and the side panel with the keyboard. Read the page with a screen reader. |
 | Look and full screen (decision 191) | `look.js` and `full-screen.js`. The two themes and the eight palettes in `trackmaster.css`. The header of a screen, the card, the badge, and the filter buttons in `ui.js`. More and Settings as tiles that say what each screen is for. The menu under the person's name, with Profile settings and, for site owners, "Edit this page". Full screen. The skip button, which no longer covers what is above the app. In the SharePoint development skill, a page for internal apps and a page for full-screen apps. | The steps are under [look and full screen](#look-and-full-screen). |
-| 1.5 Documentation | Decisions 60 to 171 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. The daily summary's rule and the monthly cleanup flow are the exception, and checkpoint 8.4 describes them. The line of the [data migration plan](migration-plan.md) that still leaves out Primary Team, corrected. Checkpoint 2.9 updates the rest of that page. A short architecture page, `docs/architecture.md`, which phase 11 completes. A how-to page, `docs/how-to/build-and-install-the-app.md`, with the steps for updating Preact. A line for each of the two pages in `docs/README.md`. | Read the pages. |
+| 1.5 Documentation | Decisions 60 to 196 in the redesign overview, in a short form, with the rules they change in the data model, the diagrams, and the flow impact page. The daily summary's rule and the monthly cleanup flow are the exception, and checkpoint 8.4 describes them. The line of the [data migration plan](migration-plan.md) that still left out Primary Team, corrected. Checkpoint 2.9 updates the rest of that page. A folder for the documentation of the app, [docs/app](app/README.md) (decision 194), with three pages: a short [architecture](app/architecture.md) page, which phase 11 completes, a page on [using the app](app/usage.md), which each phase adds to, and a how-to page, [build and install the app](app/how-to/build-and-install-the-app.md), with the steps for updating Preact. | Read the pages. The [choices of checkpoint 1.5](#choices-of-checkpoint-15) say what the developer decided. |
 
 More about this phase:
 
@@ -399,8 +407,9 @@ More about this phase:
   build scripts must write the same files (decision 149).
 - **Installing steps.** The comment at the top of
   `src/app/trackmaster.html.txt` has short steps, and each checkpoint
-  report lists the files to upload. The full how-to page comes at
-  checkpoint 1.5 (decision 155).
+  report lists the files to upload. The full how-to page came at
+  checkpoint 1.5 (decision 155):
+  [build and install the app](app/how-to/build-and-install-the-app.md).
 - **Test tools and GitHub Actions.** The automated checks in `tests/`
   use `@playwright/test` and `@axe-core/playwright`, as Sitenalyzer
   does, in their newest releases. The library's own checks use the test
@@ -434,9 +443,10 @@ More about this phase:
   its checksum. The checkpoint uses the newest release of Preact on
   that day, after reading its security notices, and runs `npm audit` on
   the tool's two packages. A check builds the file again and fails when
-  it differs from the one in the repository. The app plan has the
-  [steps for updating Preact](app-plan.md#preact), and what was tested
-  on 2026-12-11.
+  it differs from the one in the repository. The how-to page has the
+  [steps for updating Preact](app/how-to/build-and-install-the-app.md#update-preact),
+  and the app plan has [what was tested](app-plan.md#preact) on
+  2026-12-11.
 - **The shared SharePoint library.** Checkpoint 1.2 builds its first
   parts. Later checkpoints add the others, as the
   [shared SharePoint library](sharepoint-library.md#parts-of-the-library)
@@ -637,7 +647,8 @@ checkpoints 1.4 and 1.5 (decision 191). Try them on the test site:
    opens at the right side, the app gets narrower. Close the chat. The app
    fills the window again. The parts of the app near the button work too.
 
-The developer made these choices where the decisions said nothing:
+The developer made these choices where the decisions said nothing, and the
+administrator confirmed them on 2026-12-16 (decision 193).
 
 1. **Everyone has a way out.** "Exit full screen" is at the bottom of
    the sidebar for everyone, next to "Collapse sidebar". In a narrow
@@ -693,9 +704,38 @@ The developer made these choices where the decisions said nothing:
     the app that opens a pane next to it. It is never in `dist/`.
 
 The names of SharePoint's own bars and of its Edit button are not
-documented, and the local test page only imitates them. The test site
-has to show that full screen, "Exit full screen", and "Edit this page"
-work there.
+documented, and the local test page only imitates them. So each change to
+full screen, "Exit full screen", or "Edit this page" is tried on the test
+site too.
+
+#### Choices of checkpoint 1.5
+
+The developer made these choices where this page said nothing. The
+administrator confirmed them on 2026-12-16 (decision 195):
+
+1. **Short decisions in the overview.** The redesign overview has each
+   decision from 60 to 196 in one or two sentences. The app plan keeps the
+   full text, so that a detail is in one place only.
+2. **A page for the people who use the app.** The usage pages were planned
+   for phase 11. The first one is here already, because people can choose a
+   theme, colors, and full screen today.
+3. **Four starting reminder rules.** Decision 96 removed the rule for
+   referrals, and the app plan added one for interactions. The data model now
+   has that one in its place, so the number of starting rules is still four.
+4. **Flow 285 stays.** Decision 33 retired it. The app plan then gave it one
+   job, to keep Primary Team right when someone changes a team directly in
+   the list. The flow impact page counts it under the flows to change.
+5. **Flows 162, 249, and 303 count as changed.** They no longer need only
+   new list names, because the app asks for their work through Automation
+   Requests.
+6. **The import flows wait.** The import screens of phase 6 replace four
+   flows. The flow impact page says not to change them before then.
+
+One question came up. Comments are turned off on the new lists, and flow 273
+adds comments. Decision 196 answers it: the flow adds a
+[system note](app-plan.md#system-notes) instead. `create-lists.js` has the new
+interaction type System note and the new source Flow, and no longer requires
+Logged By. List setup in checkpoint 2.1 uses the same list definitions.
 
 ### Phase 2: Home and Settings
 
@@ -764,7 +804,7 @@ List setup is the first screen in Settings. It does what
 - **The console script.** The last commit of checkpoint 2.1 removes
   `migration/create-lists.js` (decision 130), after the administrator
   has tried List setup on the test site. Its instructions move to a
-  how-to page in `docs/`.
+  how-to page in `docs/app/how-to/`.
 - **Checks carried over.** The checks that `create-lists.js` passes
   against the stand-in today become automated checks of List setup. The
   [migration scripts page](../migration/README.md#what-has-been-tested)
@@ -894,9 +934,9 @@ column added after 2026-10-23 is reported too.
   step can run again. "Check only" counts the comments of each list and
   the authors who are not in the People list. The screen shows who
   those authors are, and the report has only the count. Step 7 saves
-  nothing until each of them has a row in People, because Logged By is
-  required. The migration posts no comments, and checkpoint 2.7 has
-  List setup turn comments off on the new lists.
+  nothing until each of them has a row in People, because only a system
+  note may have no Logged By. The migration posts no comments, and
+  checkpoint 2.7 has List setup turn comments off on the new lists.
 - **Running a step again.** Saving a row changes its Modified details.
   So after any of steps 1 to 7 runs again, step 8 runs again too. The
   screen says so.
@@ -1030,11 +1070,15 @@ row.
 | Checkpoint | What it adds | Try it |
 |---|---|---|
 | 4.1 Consultations | The Consultations list, screen, and form. The files of a record, in the record's folder in Record Files. | Enter a consultation from a person and add a file to it. |
-| 4.2 Interactions | "Add interaction" with its eight types, the people on an interaction, pinned notes, referrals that close themselves and add a to-do, and last contact on the person screen | Record a meeting with three people. It shows in the history of each of them. |
+| 4.2 Interactions | "Add interaction" with its eight types, the people on an interaction, pinned notes, the history of a record with its [system notes](app-plan.md#system-notes), referrals that close themselves and add a to-do, and last contact on the person screen | Record a meeting with three people. It shows in the history of each of them. In the list, add a system note about a person and one about a consultation. Each one shows in the history on that record's screen, with no Pin button. |
 | 4.3 Your calendar | The Calendar button on a meeting and a consultation, the My meetings screen, and meeting briefs | Fill in a meeting from your Outlook calendar. Try to log the same meeting again. The app says it is already logged. |
-| 4.4 Events | The Event Summary list, screen, and form, the preview of a recording, event participants, "Add a person" in every person picker, and starting a project from a consultation | Enter an event, paste ten uniqnames as participants, and mark who attended. |
+| 4.4 Events | The Event Summary list, screen, and form, the preview of a recording, event participants, the history of an event, "Add a person" in every person picker, and starting a project from a consultation | Enter an event, paste ten uniqnames as participants, and mark who attended. In the list, add a system note about the event. It shows on the event's screen. |
 
-Checkpoint 4.2 adds the function that saves a to-do, because a referral
+Checkpoint 4.2 builds the history of a record as a shared part and adds it
+to the person, organization, and consultation screens. Every record screen
+that a later checkpoint builds has it too.
+
+Checkpoint 4.2 also adds the function that saves a to-do, because a referral
 needs it. The to-dos screen comes in phase 8. Until then a person sees
 and checks off their to-dos on Home.
 
@@ -1103,7 +1147,7 @@ events. Step 9 of the migration copies the events.
 | 11.2 Teams | The Teams screen, which sets Primary Team for a new member | Add a made-up person to a team. |
 | 11.3 Field settings | Showing and hiding a field or a section for a team | Hide a section for one team and check it as a person on that team. |
 | 11.4 Flow requests | "Refresh publications" for a contact type, and the Automation requests screen | Change a request's status in the list. The screen shows it within a minute. |
-| 11.5 Review | The usage pages, the rest of the architecture page that checkpoint 1.5 starts, a full accessibility review of every screen, and removing the old People search pages | Read the review's results. |
+| 11.5 Review | The rest of the usage page and of the architecture page that checkpoint 1.5 starts, a full accessibility review of every screen, and removing the old People search pages | Read the review's results. |
 
 ### Phase 12: go-live
 
@@ -1113,6 +1157,7 @@ events. Step 9 of the migration copies the events.
 | 12.2 The current site gets the app and the lists | The administrator uploads `dist` to the current site and runs List setup there. A new list keeps its internal name as its display name while an old list has the name. | Site check reports no problem on the current site |
 | 12.3 Live migration | With the flows off, the migration runs with the current site as both source and destination. The events option is unavailable, because both are the same site. | The verification report has no failure |
 | 12.4 Cutover | The cutover steps of the [data migration plan](migration-plan.md#phase-7-cutover), with the flows changed as the [flow impact page](flow-impact.md) says | The team works in the app on the current site |
+| 12.5 Documentation | The pages in `docs/app/` move up to `docs/` and replace the pages that are out of date (decision 194). `README.md` then describes the app. | Every link in the pages works, and no page describes the earlier interface |
 
 After the old lists are removed, which the migration plan sets at 12
 months or more after the cutover, one pull request takes the migration
@@ -1194,7 +1239,8 @@ phase 1 uses. A question that comes up while a phase is built goes in that
 phase's pull request. The [shared SharePoint library](sharepoint-library.md#choices-of-checkpoint-12)
 page lists the choices the developer made while building checkpoint
 1.2. The administrator answered them on 2026-12-14 (decisions 173 to
-177).
+177). Decisions 195 and 196 answer the questions of checkpoint 1.5. No
+question is open.
 
 ### Conclusion
 
@@ -1202,17 +1248,17 @@ The build starts with the shell, the build scripts, the Preact file,
 and the first parts of the shared SharePoint library. It then makes the
 app able to set up a site and fill it with the center's data, and then
 adds the screens in the order of the app plan. The choices that came
-with decisions 141 to 145 are confirmed. Phase 1 is in progress.
-Checkpoints 1.1 to 1.4 are merged. The look and full screen are built on
-their own branch (decision 191), and the administrator tried them on the
-test site. The next step is for the administrator to try the Copilot
-button there and merge the pull request, and then checkpoint 1.5 starts. Read the [app plan](app-plan.md) for what each screen does,
-and the [data migration plan](migration-plan.md) for the rule of every
+with decisions 141 to 145 are confirmed. Checkpoints 1.1 to 1.4 and the
+look and full screen are merged. Checkpoint 1.5 ends phase 1. Before phase
+2 starts, the developer proposes its branches and pull requests, and the
+administrator chooses (decision 179). Read the [app plan](app-plan.md) for
+what each screen does, and the [data migration plan](migration-plan.md) for the rule of every
 column.
 
 ### Additional resources
 
 - [TrackMaster app plan](app-plan.md)
+- [TrackMaster app documentation](app/README.md)
 - [Shared SharePoint library](sharepoint-library.md)
 - [SharePoint development skill](../skills/sharepoint-development/SKILL.md)
 - [Data migration plan](migration-plan.md)

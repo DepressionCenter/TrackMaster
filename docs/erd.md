@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/erd.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-08
+Last Modified: 2026-12-16
 Summary: Entity relationship diagrams for the new TrackMaster lists, showing each list's columns and lookups.
 Notes: See README file for documentation and full license information.
 
@@ -51,6 +51,7 @@ Markdown preview.
 | URL | Hyperlink |
 | Lookup, LookupMulti | Lookup, allowing one or several rows |
 | Calculated | Calculated |
+| File | The file itself, in a document library |
 
 The diagrams leave out the columns that are on every list, to save space:
 `LegacyKey` and the built-in Created, Modified, Created By, and Modified By
@@ -58,6 +59,10 @@ columns. The [common columns table](data-model.md#columns-on-every-list)
 lists them. No list has a term store column. Research terms and tags are
 rows in their own lists, shown in the
 [last diagram](#research-terms-and-tags).
+
+Some lists name a record by its list and its item ID, and not through a lookup,
+because the record can be in any list. To-dos, interactions, and the link rows
+of terms and tags do this. No line connects them to the record's list.
 
 ### All lists
 
@@ -71,6 +76,7 @@ erDiagram
     tmUmSchools |o--o{ tmPeople : "U-M school of"
     tmUmDepartments |o--o{ tmPeople : "department of"
     tmPeople |o--o{ tmPeople : "assistant or manager of"
+    tmTeams |o--o{ tmPeople : "primary team of"
     tmPeople ||--o{ tmPersonEmails : "has address"
     tmGroups ||--o{ tmGroupMemberships : "has member"
     tmPeople ||--o{ tmGroupMemberships : "member of"
@@ -100,18 +106,28 @@ erDiagram
     tmPublications |o--o{ tmCitations : "cited by"
     tmPeople ||--o{ tmReferrals : "client of"
     tmTeams ||--o{ tmReferrals : "referred to"
+    tmPeople ||--o{ tmInteractions : "logged by"
+    tmTeams |o--o{ tmInteractions : "logged for"
+    tmInteractions ||--o{ tmInteractionPeople : "involves"
+    tmPeople |o--o{ tmInteractionPeople : "takes part in"
     tmTeams |o--o{ tmEmailTracker : "sent by"
     tmEmailTracker ||--o{ tmEmailRecipients : "sent to"
     tmPeople |o--o{ tmEmailRecipients : "received"
     tmGroups |o--o{ tmEmailRecipients : "reached through"
     tmPeople |o--o{ tmFormSubmissions : "submitted by"
     tmAutomations |o--o{ tmAutomationRequests : "runs"
+    tmPeople |o--o{ tmAutomationRequests : "update asked for"
     tmTeams ||--o{ tmDigitalAssets : "owns"
     tmTeams |o--o{ tmFieldSettings : "applies to"
     tmPrograms |o--o{ tmFieldSettings : "applies to"
+    tmPeople ||--o{ tmSavedViews : "saved by"
+    tmTeams |o--o{ tmSavedViews : "shared with"
+    tmOrganizations |o--o{ tmEmailDomains : "uses address ending"
     tmReminderRules |o--o{ tmTodos : "creates"
     tmTeams |o--o{ tmTodos : "team to-do"
     tmPeople |o--o{ tmTodos : "assigned to"
+    tmCleanupRules
+    tmRecordFiles
     tmTaxonomy |o--o{ tmTaxonomy : "parent of"
     tmTaxonomy ||--o{ tmTaxonomyLinks : "used on a record"
     tmTags ||--o{ tmTagLinks : "used on a record"
@@ -122,7 +138,7 @@ lookup. People connect to organizations in two ways: one primary
 organization on the person, and any number of role rows in organization
 contacts. U-M schools contain U-M departments, and a person can point to
 both. A person can point to another person as their assistant and their
-manager. People join groups through group membership rows, and community
+manager, and a staff member points to their primary team. People join groups through group membership rows, and community
 rules fill community groups. Teams run programs. A program has a checklist
 of steps and can have cycles. An application belongs to a program and can
 belong to a cycle. It points to a person or an organization and has three
@@ -132,11 +148,17 @@ consultation type, which belongs to a team, and can point to an
 application. Events have participant rows that point to people.
 Publications point to a first author, are cited by citations, and can
 point to applications. Referrals point to a client and to
-teams. A tracked email has one row for each recipient, and that row can
+teams. An interaction points to the staff member who logged it and to a team,
+and it has one row for each person involved. A tracked email has one row for each recipient, and that row can
 point to a person and to the group the person was reached through. Email
 outreach, form submissions, digital assets, automation requests, and
 field settings point to people, teams, programs, or automations.
+A saved view belongs to the person who saved it and can be shared with a team.
+An email address ending can point to the organization that uses it.
 Reminder rules create to-dos, and a to-do belongs to a person or a team.
+Cleanup rules and the Record Files library point to no other list. A cleanup
+rule names a list, and a folder in Record Files is named after a list and an
+item ID.
 Each email address of a person is a row that points to that person. No
 list has a Person or Group column: a column that names a person is a
 lookup to people. Research terms form a tree, and a link row puts a term
@@ -155,6 +177,7 @@ erDiagram
     tmPeople ||--o{ tmOrganizationContacts : "is contact"
     tmPeople |o--o{ tmPeople : "assistant of"
     tmPeople |o--o{ tmPeople : "manager of"
+    tmTeams |o--o{ tmPeople : "primary team of"
     tmPeople ||--o{ tmPersonEmails : "has address"
     tmGroups ||--o{ tmGroupMemberships : "has member"
     tmPeople ||--o{ tmGroupMemberships : "member of"
@@ -218,6 +241,7 @@ erDiagram
         Lookup AppointingDepartment FK "tmUmDepartments"
         Lookup Assistant FK "tmPeople"
         Lookup Manager FK "tmPeople, staff only, entered by hand"
+        Lookup PrimaryTeam FK "tmTeams, staff only"
         Text PreferredEmail "one of the person's addresses"
         Person TeamsAccount "Michigan Medicine account"
         YesNo DoNotContact "send this person nothing"
@@ -295,7 +319,8 @@ erDiagram
 Text description of the diagram: a U-M department belongs to one U-M school.
 An organization can belong to a parent organization. A person can point to
 one organization, one U-M school, one appointing department, an assistant,
-and a manager, where the assistant and manager are also people. Each
+and a manager, where the assistant and manager are also people. A person who
+is on a team also points to their primary team. Each
 email address of a person is a row in person emails, and an address can
 belong to one person only.
 Organization contact rows link a person to an organization with a role and
@@ -446,7 +471,7 @@ budget amount or an expense, in one of seven categories, and an expense
 can point to the step it was spent on. Totals and counts are not columns.
 The app calculates them.
 
-### Consultations, events, and publications
+### Consultations, events, interactions, and publications
 
 ```mermaid
 erDiagram
@@ -463,6 +488,10 @@ erDiagram
     tmPublications |o--o{ tmCitations : "cited by"
     tmPeople ||--o{ tmReferrals : "client of"
     tmTeams ||--o{ tmReferrals : "referred to"
+    tmPeople ||--o{ tmInteractions : "logged by"
+    tmTeams |o--o{ tmInteractions : "logged for"
+    tmInteractions ||--o{ tmInteractionPeople : "involves"
+    tmPeople |o--o{ tmInteractionPeople : "takes part in"
 
     tmConsultationTypes {
         Counter ID PK
@@ -500,6 +529,7 @@ erDiagram
         Lookup Assignee FK "tmPeople"
         LookupMulti RelatedEmails FK "tmEmailTracker"
         Text ReferralSource
+        Text MatchKey "the calendar meeting it came from"
     }
     tmEvents {
         Counter ID PK
@@ -564,8 +594,32 @@ erDiagram
         Lookup ReferredByTeam FK "tmTeams"
         Lookup ReferredToTeam FK "tmTeams"
         Lookup Assignee FK "tmPeople"
-        Choice ReferralStatus
+        Choice ReferralStatus "Completed as soon as it is saved in the app"
         Date FollowUpDate
+    }
+    tmInteractions {
+        Counter ID PK
+        Text Title "Subject"
+        Choice InteractionType "Chat, Email, Meeting, Note, Phone call, System note, or Other"
+        Date InteractionDate
+        Date EndDate
+        Note Details
+        Lookup LoggedBy FK "tmPeople, empty for a system note"
+        Lookup Team FK "tmTeams"
+        Text ListName "the list of the record it is about, if any"
+        Number ItemId "the item ID of that record"
+        YesNo IsPinned "notes only, not system notes"
+        Date FollowUpDate
+        Choice Source "TrackMaster app, Shared mailbox, Migration, or Flow"
+        Text MatchKey
+    }
+    tmInteractionPeople {
+        Counter ID PK
+        Text Title
+        Lookup Interaction FK "tmInteractions"
+        Lookup Person FK "tmPeople, empty when the address matches nobody"
+        Text Address
+        Date ContactDate "empty for a note or a system note"
     }
 ```
 
@@ -576,7 +630,10 @@ for. An event can belong to a program and has participant rows, one per
 person, with a role and registered and attended flags. A publication has a
 first author, any number of authors, and any number of citations, and can
 point to the projects or applications it came from. A referral has a
-client and the teams that referred and received it.
+client and the teams that referred and received it. An interaction is logged
+by one person, can belong to a team, and has one row for each person involved.
+It can name the record it is about by list and item ID. A row for a person can
+have an address that matches nobody.
 
 ### Outreach, reminders, and administration
 
@@ -592,9 +649,13 @@ erDiagram
     tmOrganizations |o--o{ tmFormSubmissions : "about"
     tmPrograms |o--o{ tmFormSubmissions : "for"
     tmAutomations |o--o{ tmAutomationRequests : "runs"
+    tmPeople |o--o{ tmAutomationRequests : "update asked for"
     tmTeams ||--o{ tmDigitalAssets : "owns"
     tmTeams |o--o{ tmFieldSettings : "applies to"
     tmPrograms |o--o{ tmFieldSettings : "applies to"
+    tmPeople ||--o{ tmSavedViews : "saved by"
+    tmTeams |o--o{ tmSavedViews : "shared with"
+    tmOrganizations |o--o{ tmEmailDomains : "uses address ending"
     tmTeams |o--o{ tmReminderRules : "team filter"
     tmPrograms |o--o{ tmReminderRules : "program filter"
     tmReminderRules |o--o{ tmTodos : "creates"
@@ -661,7 +722,9 @@ erDiagram
         Counter ID PK
         Text Title "Submission"
         Choice AutomationType
-        Choice Status
+        Choice Status "Submitted, Running, Finished, Failed, or Canceled"
+        Lookup Person FK "tmPeople, the person to update"
+        Note Result "written by the flow"
         Lookup PI FK "tmPeople"
         Lookup Event FK "tmEvents"
         Lookup Group FK "tmGroups"
@@ -703,6 +766,31 @@ erDiagram
         Text HelpText
         YesNo Active
     }
+    tmSavedViews {
+        Counter ID PK
+        Text Title "View Name"
+        Text ListName "the list the view shows"
+        Lookup Owner FK "tmPeople"
+        Choice SharedWith "Only me, A team, or Everyone"
+        Lookup Team FK "tmTeams"
+        Note ViewSettings "written by the app"
+        Note Notes
+    }
+    tmEmailDomains {
+        Counter ID PK
+        Text Title UK "Domain"
+        Text OrganizationName
+        Choice OrganizationType
+        Text ParentOrganizationName
+        Text City
+        Text StateProvince
+        Text CountryRegion
+        URL Website
+        Text NcesId
+        Choice Confidence "High or Medium"
+        Note Source
+        Lookup Organization FK "tmOrganizations, empty at first"
+    }
     tmReminderRules {
         Counter ID PK
         Text Title "Rule Name"
@@ -740,6 +828,24 @@ erDiagram
         Date LastSentDate
         Text MatchKey
     }
+    tmCleanupRules {
+        Counter ID PK
+        Text Title "Rule Name"
+        Choice ListName
+        Text DateColumn
+        Number KeepForMonths
+        Text ConditionColumn
+        Choice Condition
+        Text ConditionValue
+        YesNo Active
+        Date LastRunDate
+        Number RowsRemoved
+        Note Notes
+    }
+    tmRecordFiles {
+        File FileLeafRef "in a folder such as tmConsultations/412"
+        Text LegacyKey
+    }
 ```
 
 Text description of the diagram: an email outreach row has a status,
@@ -750,11 +856,15 @@ person was reached through. A form submission keeps the sender's name,
 email, and organization as typed, has a review status, and can point to
 the person who sent it, an organization, a program, and a team. An
 automation request points to the
-automation that runs it. A digital asset belongs to a team. A field
+automation that runs it and can point to the person to update. A digital asset
+belongs to a team. A field
 settings row can apply to one team, one program type, one program, or
-everyone. A reminder
+everyone. A saved view belongs to a person and can be shared with a team. An
+email address ending can point to the organization that uses it. A reminder
 rule can be limited to one team or program and creates to-dos. A to-do is
-assigned to a person or a team and can point to the rule that created it.
+assigned to a person or a team and can point to the rule that created it. A
+cleanup rule names a list and how many months to keep its rows. Record Files is
+a document library with one folder for each record that has files.
 `tmAutomationRequests` starts empty, and the migration fills
 `tmFieldSettings` with five starting rows for the Project type.
 
