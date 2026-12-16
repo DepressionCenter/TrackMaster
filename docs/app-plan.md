@@ -33,9 +33,9 @@ phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 191 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. No question is open. See [open questions](#open-questions). |
-| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 191 too. See the [implementation plan](implementation-plan.md). |
-| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, were merged with pull request 16 on 2026-12-15, with their choices confirmed (decision 183). The same day the administrator opened the page on the test site and saw the sidebar with the site's title, the picture and the name, the Home screen, and the version line. The other tries are to come. The themes, the color palettes, Profile settings, and full screen (decisions 185 to 189) are built on the branch `feature/app-themes-and-full-screen` and wait to be tried on the test site. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
+| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 192 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. No question is open. See [open questions](#open-questions). |
+| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 192 too. See the [implementation plan](implementation-plan.md). |
+| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, were merged with pull request 16 on 2026-12-15, with their choices confirmed (decision 183). The same day the administrator opened the page on the test site and saw the sidebar with the site's title, the picture and the name, the Home screen, and the version line. The other tries are to come. The themes, the color palettes, Profile settings, and full screen (decisions 185 to 189) are built on the branch `feature/app-themes-and-full-screen`. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The correction is built, and it has not been tried on the test site yet. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
 The [implementation plan](implementation-plan.md) says how the work is
 split into branches, commits, and pull requests.
@@ -697,6 +697,8 @@ first thing a person sees on a screen that they open for a list or a record.
 191. Decisions 185 to 190 have their own branch and pull request,
      between checkpoints 1.4 and 1.5. Phase 1 then has five of each.
      This changes decision 172.
+192. In full screen, SharePoint's Copilot button stays visible above the
+     app, and it works.
 
 ### Findings that change the request
 
@@ -1002,8 +1004,8 @@ The app covers the window from the start, with SharePoint's bars behind it
   SharePoint still decides who can edit the page.
 - **The page behind the app.** The keyboard and screen readers cannot
   reach what the app covers, so the focus never goes to a place that
-  nobody can see. SharePoint's own panels and notices show above the
-  app and still work.
+  nobody can see. SharePoint's own panels and notices and its Copilot
+  button show above the app and still work (decision 192).
 - **A page that stays uncovered.** The app never covers a page that is
   open for editing. It also covers nothing until it has started, so a
   person who sees an error message can still use the SharePoint page.
@@ -3310,7 +3312,7 @@ came up when phase 1 started, and decision 172 says which branches
 phase 1 uses. Decisions 173 to 182 answer the choices, tries, and
 reviews of checkpoint 1.2, and say how later phases are split. Decisions
 183 and 184 confirm the choices of checkpoints 1.3 and 1.4. Decisions 185
-to 191 say how the app looks, how it fills the window, and which patterns
+to 192 say how the app looks, how it fills the window, and which patterns
 the SharePoint skill has.
 
 ### Conclusion

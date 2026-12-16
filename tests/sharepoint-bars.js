@@ -39,8 +39,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var toolbar = document.getElementById('spCommandBar');
     var webPart = document.querySelector('[data-pretend="modern-script-editor"]');
     var scriptAddress = webPart.querySelector('script').src;
-    // How many times the Edit button was selected, for the automated checks.
+    // How many times the Edit button and the Copilot button were selected, for the automated checks.
     window.pretendEdits = 0;
+    window.pretendCopilotClicks = 0;
 
     // ### The Toolbar ###
 
@@ -89,5 +90,33 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         showButton('Edit', openForEditing);
     }
 
-    setTimeout(function () { showButton('Edit', openForEditing); }, TOOLBAR_DELAY_MS);
+    // ### The Copilot Button ###
+
+    // SharePoint puts its Copilot button into a see-through layer over the whole window, at the
+    // z-index 999999. A click anywhere else goes through the layer.
+    function addCopilotButton() {
+        var layer = document.createElement('div');
+        layer.setAttribute('data-automation-id', 'copilot-dab-root');
+        layer.style.cssText = 'position: fixed; inset: 0px; pointer-events: none; z-index: 999999;';
+        var group = document.createElement('div');
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', 'Copilot');
+        group.style.cssText = 'position: absolute; right: 24px; bottom: 24px; pointer-events: auto;';
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('data-automation-id', 'copilot-dab-button');
+        button.textContent = 'Copilot';
+        button.style.cssText = 'height: 48px;';
+        button.addEventListener('click', function () { window.pretendCopilotClicks++; });
+        // The real button is several elements deep in the layer.
+        var inside = layer;
+        for (var depth = 0; depth < 3; depth++) { inside = inside.appendChild(document.createElement('div')); }
+        inside.appendChild(group).appendChild(document.createElement('div')).appendChild(button);
+        document.body.appendChild(layer);
+    }
+
+    setTimeout(function () {
+        showButton('Edit', openForEditing);
+        addCopilotButton();
+    }, TOOLBAR_DELAY_MS);
 })();

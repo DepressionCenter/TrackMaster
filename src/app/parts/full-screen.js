@@ -41,8 +41,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // the choice must outlive this copy of the app. It ends when the person closes the tab.
     var OFF_NAME = 'trackmaster:full-screen-off:';
     // How high the app is drawn in full screen, as the style sheet has it. It is above the
-    // Microsoft 365 bar, and below SharePoint's own panels and notices, which are at 1000000.
-    var LAYER_HEIGHT = 999999;
+    // Microsoft 365 bar. It is just below SharePoint's Copilot button, which is at 999999, and
+    // below SharePoint's own panels and notices, which are at 1000000.
+    var LAYER_HEIGHT = 999998;
     // The web part's <div>, the app's own element in it, and the class of that element while it
     // covers the window.
     var MOUNT_ID = 'trackmaster-app';
@@ -66,7 +67,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var EDIT_BUTTON = '[data-automation-id="pageCommandBarEditButton"]';
     // An element that SharePoint has on a page only while the page is open for editing.
     var EDITED_PART = '[data-automation-id="CanvasZoneEdit"]';
-    // How many elements deep a panel of SharePoint is inside the element that it adds to the body.
+    // How many elements deep the app looks for something that takes room on the page, inside an
+    // element that SharePoint adds to the body for its panels.
     var PANEL_DEPTH = 3;
     // Elements that show nothing, so they need no change when the app covers the page.
     var SHOWS_NOTHING = ['SCRIPT', 'STYLE', 'LINK', 'META', 'TEMPLATE', 'NOSCRIPT', 'BASE', 'TITLE'];
@@ -345,21 +347,36 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // ### The Page That the App Covers ###
 
-    // True for an open dialog or popover that the browser itself draws above the whole page. A
-    // browser that does not know one of the two names refuses it.
-    function isAbovePage(element) {
-        return [':modal', ':popover-open'].some(function (state) {
-            try { return element.matches(state); } catch (unknown) { return false; }
-        });
+    // True when something around an element keeps it from being drawn above the app, whatever its
+    // own z-index says. The parts of such an element are stacked among themselves only.
+    function isHeldDown(element, layer) {
+        for (var node = element.parentElement; node && !node.contains(layer); node = node.parentElement) {
+            var style = window.getComputedStyle(node);
+            if (style.position === 'fixed' || style.position === 'sticky' || (style.position !== 'static' && style.zIndex !== 'auto') ||
+                style.transform !== 'none' || style.filter !== 'none' || style.opacity !== '1' || style.isolation === 'isolate') { return true; }
+        }
+        return false;
     }
 
-    // True when an element is drawn above the app, such as one of SharePoint's own panels, or has
-    // one inside it. A panel is one or two elements below the one that SharePoint adds to the page,
-    // so the search stops at the depth it is given.
-    function isDrawnAbove(element, depth) {
-        var height = parseInt(window.getComputedStyle(element).zIndex, 10);
-        if ((!isNaN(height) && height > LAYER_HEIGHT) || isAbovePage(element)) { return true; }
-        return depth > 0 && Array.prototype.some.call(element.children, function (child) { return isDrawnAbove(child, depth - 1); });
+    // Returns the elements of the page that are drawn above the app, at any depth: SharePoint's own
+    // panels and notices, the see-through layer with its Copilot button, and an open dialog or
+    // popover, which the browser itself draws above the whole page.
+    function drawnAbove(layer) {
+        var found = [];
+        function search(element) {
+            if (element === layer) { return; }
+            if (parseInt(window.getComputedStyle(element).zIndex, 10) > LAYER_HEIGHT && !isHeldDown(element, layer)) {
+                found.push(element);
+                return;
+            }
+            Array.prototype.forEach.call(element.children, search);
+        }
+        Array.prototype.forEach.call(document.body.children, search);
+        [':modal', ':popover-open'].forEach(function (state) {
+            // A browser that does not know one of the two names refuses it.
+            try { found = found.concat(Array.prototype.slice.call(document.querySelectorAll(state))); } catch (unknown) { return; }
+        });
+        return found;
     }
 
     // True when an element, or one inside it down to a depth, takes room on the page. An element
@@ -375,8 +392,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * the Tab key would move through SharePoint's bars behind the app, where nobody sees the
      * focus. It gives each covered element the browser's inert attribute, and removes the
      * attribute when the app no longer covers the page or is no longer on it. SharePoint's own
-     * panels and notices show above the app, so they are left alone, also when one opens in an
-     * element that was covered. So is an element right inside the body with text alone in it,
+     * panels and notices and its Copilot button show above the app, so they are left alone, also
+     * when one opens in an element that was covered. So is an element right inside the body with text alone in it,
      * because a screen reader reads SharePoint's announcements from there. An element that
      * SharePoint adds later gets the attribute when it arrives.
      *
@@ -389,6 +406,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      */
     function cover(layer, onTop) {
         var changed = [];
+        // What people see above the app: the bars at its top, and SharePoint's panels and buttons.
+        var above = [];
         var top = null;
         var isDone = false;
 
@@ -397,7 +416,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             for (var inside = layer; inside && inside !== document.body; inside = inside.parentElement) {
                 var siblings = inside.parentElement ? inside.parentElement.children : [];
                 for (var i = 0; i < siblings.length; i++) {
-                    if (siblings[i] !== inside) { coverOne(siblings[i], inside.parentElement === document.body ? PANEL_DEPTH : 0); }
+                    if (siblings[i] !== inside) { coverOne(siblings[i]); }
                 }
             }
         }
@@ -410,40 +429,38 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             changed.splice(index, 1);
         }
 
-        // Gives inert to one element, or takes it away again when a panel opened in the element. depth
-        // is how deep a panel can be in it. It is PANEL_DEPTH for an element right inside the body.
-        function coverOne(element, depth) {
-            var isInBody = element.parentElement === document.body;
+        // Gives inert to one element, or takes it away again when a panel opened in the element.
+        function coverOne(element) {
             if (SHOWS_NOTHING.indexOf(element.tagName) !== -1) { return; }
-            if (barsOnTop.indexOf(element) !== -1) {
+            if (above.indexOf(element) !== -1) {
                 release(element);
                 return;
             }
-            // A bar can be a small part of something that is covered, such as the site header. Only the
-            // bar stays in reach then.
-            if (barsOnTop.some(function (bar) { return element.contains(bar); })) {
+            // What people see above the app can be a small part of something that is covered, such as
+            // the site header. Only that part stays in reach then.
+            if (above.some(function (part) { return element.contains(part); })) {
                 release(element);
-                Array.prototype.forEach.call(element.children, function (child) { coverOne(child, Math.max(0, depth - 1)); });
-                return;
-            }
-            if (isDrawnAbove(element, depth)) {
-                release(element);
+                Array.prototype.forEach.call(element.children, coverOne);
                 return;
             }
             // SharePoint puts its panels and its announcements into elements right inside the body.
-            var isHolder = isInBody && ((element.childElementCount === 0 && element.tabIndex < 0) || !takesRoom(element, PANEL_DEPTH));
+            var isHolder = element.parentElement === document.body && ((element.childElementCount === 0 && element.tabIndex < 0) || !takesRoom(element, PANEL_DEPTH));
             if (isHolder || element.inert === true) { return; }
             element.inert = true;
             changed.push(element);
         }
 
-        // The bars over the app are found first, because they stay in reach. The browser does not find
-        // what is inert, and a bar can arrive inside a part that is covered, so nothing is inert then.
+        // What is drawn above the app is found first, because it stays in reach. A bar can arrive
+        // inside a part that is covered, and the browser does not find what is inert, so such a part
+        // is not inert while the app looks for the bars.
         function update() {
             if (isDone) { return; }
-            changed.forEach(function (element) { element.inert = false; });
+            var high = drawnAbove(layer);
+            changed.filter(function (element) {
+                return high.some(function (part) { return element.contains(part); });
+            }).forEach(release);
             var newTop = coveredTop(layer);
-            changed.forEach(function (element) { element.inert = true; });
+            above = barsOnTop.concat(high);
             coverAll();
             if (newTop === null) { newTop = top === null ? 0 : top; }
             if (newTop === top) { return; }

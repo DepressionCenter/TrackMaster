@@ -122,11 +122,14 @@ test.describe('The app in full screen', function () {
                 const active = document.activeElement;
                 // After its last control, the browser gives the focus to the page itself for a moment.
                 if (active === document.body) { return 'page'; }
+                // SharePoint's Copilot button is drawn above the app, so people see it.
+                if (active.dataset.automationId === 'copilot-dab-button') { return 'above'; }
                 return document.getElementById('trackmaster-app').contains(active) ? 'app' : 'behind: ' + (active.id || active.textContent);
             }));
         }
         expect(reached.filter(function (place) { return place.indexOf('behind') === 0; })).toEqual([]);
         expect(reached.filter(function (place) { return place === 'app'; }).length).toBeGreaterThan(20);
+        expect(reached).toContain('above');
     });
 
     test('does nothing while the page is quiet, so it never answers its own changes without end', async function ({ page }) {
@@ -449,6 +452,47 @@ test.describe('What the app does not cover', function () {
         await page.evaluate(function () { document.querySelector('.pretend-scroll').appendChild(document.createElement('div')); });
         await twoFrames(page);
         expect(await app.evaluate(function (element) { return element.scrollTop; })).toBe(scrolled);
+    });
+
+    for (const place of ['right inside the body', 'deep inside a part that the app covers']) {
+        test('SharePoint\'s Copilot button works above the app, ' + place, async function ({ page }) {
+            await openWithBars(page);
+            const copilot = page.getByRole('button', { name: 'Copilot' });
+            await expect(copilot).toBeVisible();
+            if (place !== 'right inside the body') {
+                await page.evaluate(function () {
+                    const holder = document.createElement('div');
+                    holder.appendChild(document.createElement('button')).textContent = 'Behind the app';
+                    holder.appendChild(document.createElement('div')).appendChild(document.querySelector('[data-automation-id="copilot-dab-root"]'));
+                    document.querySelector('.pretend-scroll').appendChild(holder);
+                });
+            }
+            await twoFrames(page);
+            await copilot.click({ timeout: 5000 });
+            expect(await page.evaluate(function () { return window.pretendCopilotClicks; })).toBe(1);
+            // Its layer covers the window and lets every other click through to the app.
+            expect(await state(page)).toEqual(COVERING);
+            await sidebar(page).getByRole('link', { name: 'People' }).click();
+            await expect(screenTitle(page)).toHaveText('People');
+            if (place !== 'right inside the body') {
+                expect(await page.getByText('Behind the app').evaluate(function (button) { return button.closest('[inert]') !== null; })).toBe(true);
+            }
+        });
+    }
+
+    test('a part that only says it is high, inside a lower one, stays behind the app', async function ({ page }) {
+        await openWithBars(page);
+        await page.evaluate(function () {
+            const menu = document.createElement('div');
+            menu.style.cssText = 'position: absolute; top: 0; left: 200px; z-index: 1000001;';
+            menu.appendChild(document.createElement('button')).textContent = 'In the hidden menu';
+            const header = document.getElementById('spSiteHeader');
+            header.style.position = 'relative';
+            header.style.zIndex = '10';
+            header.appendChild(menu);
+        });
+        await twoFrames(page);
+        expect(await page.getByText('In the hidden menu').evaluate(function (button) { return button.closest('[inert]') !== null; })).toBe(true);
     });
 
     test('a dialog that the browser draws above the whole page stays in reach', async function ({ page }) {

@@ -164,9 +164,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-none { color: var(--tm-muted); }
 
 /* --- Full screen --- */
-/* The app covers the window and scrolls by itself. SharePoint draws its own panels and notices at
-   1000000, so they still show above the app. full-screen.js has the same number. */
-#trackmaster-app .tm-full { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 999999; overflow: auto; overscroll-behavior: contain; }
+/* The app covers the window and scrolls by itself. SharePoint draws its Copilot button at 999999 and its own
+   panels and notices at 1000000, so they still show above the app. full-screen.js has the same number. */
+#trackmaster-app .tm-full { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 999998; overflow: auto; overscroll-behavior: contain; }
 #trackmaster-app .tm-full .tm-shell { min-height: 100%; }
 /* The buttons at the bottom of the sidebar are then at the bottom of the window. In a narrow window
    the sidebar is a drawer, which has its own rules. */
@@ -387,7 +387,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-side-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--tm-rule); }
 #trackmaster-app .tm-side-panel-head h2 { font-size: 1.1875rem; }
 #trackmaster-app .tm-side-panel-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-#trackmaster-app .tm-side-panel-body { padding: 1rem; }
+/* SharePoint's Copilot button is over the lower right corner of the window. The room at the end lets a person
+   scroll the last control out from under it. */
+#trackmaster-app .tm-side-panel-body { padding: 1rem 1rem 6rem; }
 #trackmaster-app .tm-side-panel-body > * + * { margin-top: 0.875rem; }
 
 /* --- The table --- */

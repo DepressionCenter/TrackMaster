@@ -33,16 +33,16 @@ tried on the test site. Checkpoint 1.5 is planned work.
 
 | Item | State |
 |---|---|
-| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 191 too. |
-| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 191 add the themes, the color palettes, and full screen. |
-| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 were merged with pull request 16 on 2026-12-15: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) on 2026-12-14 (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The [look and full screen](#look-and-full-screen) are built on the branch `feature/app-themes-and-full-screen` and have not been tried on the test site. The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
+| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 192 too. |
+| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 192 add the themes, the color palettes, and full screen. |
+| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 were merged with pull request 16 on 2026-12-15: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) on 2026-12-14 (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The [look and full screen](#look-and-full-screen) are built on the branch `feature/app-themes-and-full-screen`. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The correction is built, and it has not been tried on the test site yet. The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
 
 ### Changes from the app plan
 
 The administrator decided these from 2026-12-11 to 2026-12-15. They are
 decisions 126 to 172 ([2026-12-11](app-plan.md#decisions-confirmed-on-2026-12-11)),
 173 to 184 ([2026-12-14](app-plan.md#decisions-confirmed-on-2026-12-14)),
-and 185 to 191 ([2026-12-15](app-plan.md#decisions-confirmed-on-2026-12-15))
+and 185 to 192 ([2026-12-15](app-plan.md#decisions-confirmed-on-2026-12-15))
 in the app plan.
 
 | Decision | The change | What it replaces |
@@ -113,6 +113,7 @@ in the app plan.
 | 189 | The app fills the browser window when it opens. Everyone can exit full screen, and a site owner can choose "Edit this page". | The app stayed in its place on the page |
 | 190 | The SharePoint development skill has three kinds of patterns, for an internal site, an internal app, and an external site, and a page on full-screen apps. | Two kinds of patterns |
 | 191 | Decisions 185 to 190 have their own branch and pull request, between checkpoints 1.4 and 1.5. | The four branches of decision 172. Phase 1 now has five. |
+| 192 | In full screen, SharePoint's Copilot button stays visible above the app, and it works. | Nothing. The button showed, and could not be selected. |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -618,8 +619,9 @@ checkpoints 1.4 and 1.5 (decision 191). Try them on the test site:
    each theme and a few palettes. Reload the page. Your last choice is
    still there.
 3. Choose Navy. Change your computer between light and dark mode. The app
-   changes with it, and shows Night in dark mode. Clear "Use dark colors when this computer does" and change
-   the mode again. The app stays as it is.
+   changes with it, and shows Night in dark mode. Clear "Use dark colors
+   when this computer does" and change the mode again. The app stays as
+   it is.
 4. Select "Exit full screen" at the bottom of the sidebar. SharePoint's
    bars are back, and nothing of the app covers them. Make the window
    narrow and select Menu. The top of the menu and its Close button
@@ -630,6 +632,9 @@ checkpoints 1.4 and 1.5 (decision 191). Try them on the test site:
 6. Open a new tab with the page and press the Tab key many times. The
    focus stays inside the app, and you can always see where it is.
 7. Add `?csp=enforce` to the address and repeat steps 1 and 2.
+8. In full screen, select SharePoint's Copilot button in the lower right
+   corner. Copilot opens, and you can see it and type in it. Select other
+   parts of the app near the button. They work too.
 
 The developer made these choices where the decisions said nothing:
 
@@ -670,11 +675,14 @@ The developer made these choices where the decisions said nothing:
 11. **The app says when a choice is not kept.** A browser can refuse to
     store data. The app then uses the choice until the page closes, and
     a message right under the choice says so.
-12. **A long screen stays at the same place.** When a person turns full
+12. **The end of a side panel has room under it.** A person can scroll its
+    last control out from under SharePoint's Copilot button.
+13. **A long screen stays at the same place.** When a person turns full
     screen on or off, the app scrolls to the part they were reading.
-13. **The local test page has pretend SharePoint bars.** The file
+14. **The local test page has pretend SharePoint bars.** The file
     `tests/sharepoint-bars.js` adds them, with an Edit button that opens
-    the page for editing as SharePoint does. It is never in `dist/`.
+    the page for editing as SharePoint does, and a Copilot button above
+    the app. It is never in `dist/`.
 
 The names of SharePoint's own bars and of its Edit button are not
 documented, and the local test page only imitates them. The test site
@@ -1188,9 +1196,9 @@ app able to set up a site and fill it with the center's data, and then
 adds the screens in the order of the app plan. The choices that came
 with decisions 141 to 145 are confirmed. Phase 1 is in progress.
 Checkpoints 1.1 to 1.4 are merged. The look and full screen are built on
-their own branch (decision 191). The next step is for the administrator
-to try them on the test site and merge them, and then checkpoint 1.5
-starts. Read the [app plan](app-plan.md) for what each screen does,
+their own branch (decision 191), and the administrator tried them on the
+test site. The next step is for the administrator to try the Copilot
+button there and merge the pull request, and then checkpoint 1.5 starts. Read the [app plan](app-plan.md) for what each screen does,
 and the [data migration plan](migration-plan.md) for the rule of every
 column.
 
