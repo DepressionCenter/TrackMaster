@@ -49,7 +49,7 @@ var TM_VERSION = '2.0-beta1';
 // The build code: a short checksum of every file the build read. The build replaces the next line,
 // so keep it exactly as written. The app adds the code to the address of each file it loads, as ?v=,
 // so a browser never pairs this file with an older copy of a style sheet or a library that it kept.
-var TM_BUILD = 'f1f0b764b8be';
+var TM_BUILD = '8cacf7698ad3';
 
 // Id of the <div> in dist/SitePages/trackmaster.html.txt that holds the app.
 var TM_MOUNT_ID = 'trackmaster-app';
@@ -2270,6 +2270,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var SCROLL_BAR = 24;
     // A bar at the top of the window is lower than this, in pixels. Anything higher is not a bar.
     var BAR_LIMIT = 120;
+    // SharePoint opens some panes next to the page, such as Copilot's chat, and makes the page
+    // narrower. Such a pane is at least this wide, in pixels. The app needs at least the second
+    // width next to it, which is what a person has at 400% zoom.
+    var LEAST_PANE = 180;
+    var LEAST_APP = 320;
     // The attributes with which SharePoint shows, hides, or moves a part that is already on the page.
     var SHOWING_ATTRIBUTES = ['style', 'class', 'hidden'];
     // SharePoint's own elements. The first is the part of a page that scrolls, under the bars.
@@ -2341,12 +2346,32 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     }
 
     /**
+     * Gives the width that a pane of SharePoint takes at the right of the page, such as Copilot's
+     * chat. The app leaves that part of the window free, also when it does not cover the window.
+     * @returns {number} The width in pixels, which is 0 when no pane is open.
+     */
+    function paneWidth() {
+        var region = document.querySelector(SCROLLING_PART);
+        var box = region ? region.getBoundingClientRect() : null;
+        var free = box && box.width > 0 ? Math.round(window.innerWidth - box.right) : 0;
+        return free >= LEAST_PANE ? free : 0;
+    }
+
+    // False when a pane of SharePoint leaves too little room for the app. SharePoint's own page then
+    // shows, so the person can use the pane.
+    function hasRoomForApp() {
+        var pane = paneWidth();
+        return pane === 0 || window.innerWidth - pane >= LEAST_APP;
+    }
+
+    /**
      * Says whether the app can cover the window on this page now. It may not while the page is
-     * open for editing, and it cannot when something around the web part keeps it in its place.
+     * open for editing, and it cannot when something around the web part keeps it in its place or
+     * when a pane of SharePoint needs most of the window.
      * @returns {boolean} True when the person can turn full screen on.
      */
     function canCover() {
-        return !pageIsBeingEdited() && windowIsFree();
+        return !pageIsBeingEdited() && hasRoomForApp() && windowIsFree();
     }
 
     /**
@@ -2374,9 +2399,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     /**
      * Calls a function whenever full screen is turned on or off, when the app can no longer cover
-     * the window or can again, such as after the page was edited, and when SharePoint's bars
-     * change where the app or the content of the page starts. The function gets no value; it calls
-     * isOn, canCover, or topOfPage.
+     * the window or can again, such as after the page was edited, when SharePoint's bars change
+     * where the app or the content of the page starts, and when a pane next to the page opens or
+     * closes. The function gets no value; it calls isOn, canCover, topOfPage, or paneWidth.
      * @param {Function} listener The function to call.
      * @returns {Function} A function that stops the calls.
      */
@@ -2419,15 +2444,28 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // answering its own changes without end.
     function onPageChange(action) {
         function onMoved(event) { if (!isInApp(event.target)) { action(); } }
+        // The page also gets narrower without any of these events, when a script moves a pane.
+        var sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(action) : null;
+        var watchedPart = null;
+        function watchSize() {
+            var region = document.querySelector(SCROLLING_PART);
+            if (!sizes || region === watchedPart) { return; }
+            sizes.disconnect();
+            if (region) { sizes.observe(region); }
+            watchedPart = region;
+        }
         var watcher = new MutationObserver(function (records) {
+            watchSize();
             if (records.some(function (record) { return record.target.isConnected && !isInApp(record.target); })) { action(); }
         });
         watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: SHOWING_ATTRIBUTES });
         window.addEventListener('resize', action);
         document.addEventListener('transitionend', onMoved);
         document.addEventListener('animationend', onMoved);
+        watchSize();
         return function () {
             watcher.disconnect();
+            if (sizes) { sizes.disconnect(); }
             window.removeEventListener('resize', action);
             document.removeEventListener('transitionend', onMoved);
             document.removeEventListener('animationend', onMoved);
@@ -2440,14 +2478,19 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     function watchPage() {
         var couldCover = canCover();
         var lastTop = topOfPage();
+        var lastPane = paneWidth();
         var isStopped = false;
         var stop = onPageChange(oncePerFrame(function () {
             if (isStopped) { return; }
             var canCoverNow = canCover();
             var top = topOfPage();
-            if (canCoverNow === couldCover && top === lastTop) { return; }
+            var pane = paneWidth();
+            if (canCoverNow === couldCover && top === lastTop && pane === lastPane) { return; }
+            // A pane can push the app back into the page, and the person was reading something in it.
+            if (canCoverNow !== couldCover && !pageIsBeingEdited()) { notePlace(); }
             couldCover = canCoverNow;
             lastTop = top;
+            lastPane = pane;
             // SharePoint needs its page back at once when a person edits it.
             if (!canCoverNow && uncoverPage) { uncoverPage(); }
             tellListeners();
@@ -2464,11 +2507,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // highest one down to the app. A bar is as wide as the window. A notice is not, and the first
     // row of a panel is not a bar either, because the panel around it is high. A bar can draw
     // something below its own box, such as a shadow or a second line of text, and that does not count.
-    function barsAbove(layer, drawn, y) {
+    // A bar can get narrower with the page. right is the width of a pane next to the page.
+    function barsAbove(layer, drawn, y, right) {
         var bars = [];
         for (var i = 0; i < drawn.length && !layer.contains(drawn[i]); i++) {
             var box = drawn[i].getBoundingClientRect();
-            var isBar = box.top <= y && box.bottom > y && box.width >= window.innerWidth - SCROLL_BAR;
+            var isBar = box.top <= y && box.bottom > y && box.width >= window.innerWidth - right - SCROLL_BAR;
             for (var node = drawn[i]; isBar && node && !node.contains(layer); node = node.parentElement) {
                 isBar = node.getBoundingClientRect().height < BAR_LIMIT;
             }
@@ -2480,7 +2524,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // Finds how much of the top of the window something else still covers while the app is in full
     // screen, such as a bar of the organization's own. The app then starts below it. Returns null
     // when the browser cannot say, because a dialog is open that keeps everything else out of reach.
-    function coveredTop(layer) {
+    // right is the width of a pane next to the app.
+    function coveredTop(layer, right) {
         var below = 0;
         var bars = [];
         var isKnown = true;
@@ -2490,9 +2535,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         if (ownTop) { layer.style.top = '0px'; }
         while (isKnown && below < BAR_LIMIT) {
             var y = below + EDGE_TOLERANCE;
-            var drawn = document.elementsFromPoint(Math.round(window.innerWidth / 2), y);
+            var drawn = document.elementsFromPoint(Math.round((window.innerWidth - right) / 2), y);
             isKnown = drawn.indexOf(layer) !== -1;
-            var found = isKnown ? barsAbove(layer, drawn, y) : [];
+            var found = isKnown ? barsAbove(layer, drawn, y, right) : [];
             if (found.length === 0) { break; }
             // A second bar can be right under the first one, so the next search is below them. Each bar
             // reaches below the point of this search, so the search always moves down and ends.
@@ -2571,13 +2616,23 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return false;
     }
 
-    // Returns the elements of the page that are drawn above the app, at any depth: SharePoint's own
-    // panels and notices, the see-through layer with its Copilot button, and an open dialog or
-    // popover, which the browser itself draws above the whole page.
-    function drawnAbove(layer) {
+    // Returns the elements of the page that people can see while the app covers it, at any depth. They
+    // are drawn above the app: SharePoint's own panels and notices, the see-through layer with its
+    // Copilot button, and an open dialog or popover, which the browser itself draws above the whole
+    // page. Or they are next to the app, where right is the width of a pane at the right.
+    function inView(layer, right) {
         var found = [];
+        // A pane that still slides in from outside the window counts too.
+        function isNextToApp(element) {
+            var box = element.getBoundingClientRect();
+            return box.width > 0 && box.height > 0 && box.left >= window.innerWidth - right - EDGE_TOLERANCE;
+        }
         function search(element) {
             if (element === layer) { return; }
+            if (right > 0 && isNextToApp(element)) {
+                found.push(element);
+                return;
+            }
             if (parseInt(window.getComputedStyle(element).zIndex, 10) > LAYER_HEIGHT && !isHeldDown(element, layer)) {
                 found.push(element);
                 return;
@@ -2619,9 +2674,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      */
     function cover(layer, onTop) {
         var changed = [];
-        // What people see above the app: the bars at its top, and SharePoint's panels and buttons.
-        var above = [];
+        // What people see above the app and next to it: the bars at its top, and SharePoint's
+        // panels, panes, and buttons.
+        var seen = [];
         var top = null;
+        // A control that had the keyboard focus when its part got covered. A pane can take the focus
+        // a moment before the page makes room for it.
+        var lostFocus = null;
         var isDone = false;
 
         // Gives inert to every element next to the app and next to each element around it.
@@ -2640,18 +2699,21 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             if (index === -1) { return; }
             element.inert = false;
             changed.splice(index, 1);
+            if (!lostFocus || !element.contains(lostFocus)) { return; }
+            if (document.activeElement === document.body) { lostFocus.focus({ preventScroll: true }); }
+            lostFocus = null;
         }
 
         // Gives inert to one element, or takes it away again when a panel opened in the element.
         function coverOne(element) {
             if (SHOWS_NOTHING.indexOf(element.tagName) !== -1) { return; }
-            if (above.indexOf(element) !== -1) {
+            if (seen.indexOf(element) !== -1) {
                 release(element);
                 return;
             }
-            // What people see above the app can be a small part of something that is covered, such as
-            // the site header. Only that part stays in reach then.
-            if (above.some(function (part) { return element.contains(part); })) {
+            // What people see can be a small part of something that is covered, such as the site
+            // header. Only that part stays in reach then.
+            if (seen.some(function (part) { return element.contains(part); })) {
                 release(element);
                 Array.prototype.forEach.call(element.children, coverOne);
                 return;
@@ -2659,21 +2721,24 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             // SharePoint puts its panels and its announcements into elements right inside the body.
             var isHolder = element.parentElement === document.body && ((element.childElementCount === 0 && element.tabIndex < 0) || !takesRoom(element, PANEL_DEPTH));
             if (isHolder || element.inert === true) { return; }
+            // At the start, the shell moves the focus into the app.
+            if (top !== null && element.contains(document.activeElement)) { lostFocus = document.activeElement; }
             element.inert = true;
             changed.push(element);
         }
 
-        // What is drawn above the app is found first, because it stays in reach. A bar can arrive
-        // inside a part that is covered, and the browser does not find what is inert, so such a part
-        // is not inert while the app looks for the bars.
+        // What people can see is found first, because it stays in reach. A bar can arrive inside a
+        // part that is covered, and the browser does not find what is inert, so such a part is not
+        // inert while the app looks for the bars.
         function update() {
             if (isDone) { return; }
-            var high = drawnAbove(layer);
+            var right = hasRoomForApp() ? paneWidth() : 0;
+            var parts = inView(layer, right);
             changed.filter(function (element) {
-                return high.some(function (part) { return element.contains(part); });
+                return parts.some(function (part) { return element.contains(part); });
             }).forEach(release);
-            var newTop = coveredTop(layer);
-            above = barsOnTop.concat(high);
+            var newTop = coveredTop(layer, right);
+            seen = barsOnTop.concat(parts);
             coverAll();
             if (newTop === null) { newTop = top === null ? 0 : top; }
             if (newTop === top) { return; }
@@ -2756,6 +2821,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         onChange: onChange,
         keepPlace: keepPlace,
         topOfPage: topOfPage,
+        paneWidth: paneWidth,
         cover: cover,
         editPage: editPage
     };
@@ -3282,6 +3348,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * @param {string} props.siteTitle The site's title, or '' before it is read.
      * @param {string} props.address The address that is open.
      * @param {boolean} props.narrow True when the sidebar shows icons only.
+     * @param {boolean} props.canWiden False when there is room for the icons only. The button for the
+     *     width of the sidebar is then left out.
      * @param {Function} props.onWidth Called with true to make the sidebar narrow and false to make it wide.
      * @param {Function} props.onFullScreen Called with true to cover the window and false to stop.
      * @param {boolean} props.covers True while the app covers the window.
@@ -3320,10 +3388,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                             type: 'button', class: 'tm-side-btn', onClick: function () { props.onFullScreen(!props.covers); }
                         }, props.covers ? icon('fullscreen-exit') : icon('fullscreen'),
                         h('span', { class: 'tm-nav-label' }, props.covers ? 'Exit full screen' : 'Full screen'))) : null,
-                    h('li', null,
+                    props.canWiden ? h('li', null,
                         h('button', {
                             type: 'button', class: 'tm-side-btn tm-side-width', onClick: function () { props.onWidth(!props.narrow); }
-                        }, props.narrow ? icon('arrow-bar-right') : icon('arrow-bar-left'), h('span', { class: 'tm-nav-label' }, widthLabel))))));
+                        }, props.narrow ? icon('arrow-bar-right') : icon('arrow-bar-left'), h('span', { class: 'tm-nav-label' }, widthLabel))) : null)));
     }
 
     /**
@@ -3406,9 +3474,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * focus to the screen when the address changes, so a screen reader reads the new screen.
      * @param {Object} props
      * @param {Object} props.person The signed-in person, as TrackMaster.core.me gives them.
-     * @param {{covers: boolean, canCover: boolean, top: number}} props.full Whether the app covers
-     *     the window now, whether it can on this page, and how far from the top of the window it
-     *     then starts.
+     * @param {{covers: boolean, canCover: boolean, top: number, pane: number}} props.full Whether
+     *     the app covers the window now, whether it can on this page, how far from the top of the
+     *     window it then starts, and the width of a pane of SharePoint at the right.
      * @param {Object} props.layerRef The ref of the app's own element, which scrolls in full screen.
      * @returns {Object} The description that Preact draws.
      */
@@ -3434,6 +3502,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var hiddenNamesState = useState(false);
         var hidesNames = hiddenNamesState[0];
         var setHidesNames = hiddenNamesState[1];
+        // A pane next to the app can leave so little width that the sidebar shows its icons only, as if
+        // the person had chosen that.
+        var isTight = props.full.pane > 0 && window.matchMedia('(max-width: calc(47.99rem + ' + props.full.pane + 'px))').matches;
+        var showsIconsOnly = narrow || isTight;
         var pageTop = useTopOfPage(true, props.full.covers);
         // Where the sidebar starts. It is as tall as the rest of the window.
         var top = props.full.covers ? props.full.top : pageTop;
@@ -3519,12 +3591,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             var focused = document.activeElement;
             if (top !== fullScreen.topOfPage()) { return; }
             if (sidebarRef.current && sidebarRef.current.contains(focused)) { focused.scrollIntoView({ block: 'nearest' }); }
-        }, [props.full.covers, top, narrow]);
+        }, [props.full.covers, top, showsIconsOnly]);
 
         // The name next to an icon can cover a part of the screen, so the Escape key hides it, also
         // when only the pointer is on the icon. It does that before anything else that Escape does.
         useEffect(function () {
-            if (!narrow || hidesNames) { return undefined; }
+            if (!showsIconsOnly || hidesNames) { return undefined; }
             function onKeyDown(event) {
                 if (event.key !== 'Escape' || window.matchMedia(NARROW_WINDOW).matches) { return; }
                 if (!sidebarRef.current.querySelector('a:hover, button:hover, a:focus-visible, button:focus-visible')) { return; }
@@ -3533,7 +3605,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             }
             document.addEventListener('keydown', onKeyDown, true);
             return function () { document.removeEventListener('keydown', onKeyDown, true); };
-        }, [narrow, hidesNames]);
+        }, [showsIconsOnly, hidesNames]);
 
         // Closes the drawer. The focus goes back to the Menu button first, because the drawer and
         // the shaded part are about to go away, and the browser would otherwise drop the focus.
@@ -3581,7 +3653,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         }
 
         return h('div', {
-            class: classes('tm-shell', narrow && 'tm-shell-narrow', hidesNames && 'tm-names-hidden', menuOpen && 'tm-menu-open'),
+            class: classes('tm-shell', showsIconsOnly && 'tm-shell-narrow', hidesNames && 'tm-names-hidden', menuOpen && 'tm-menu-open'),
             style: { '--tm-top': top + 'px' }
         },
             h('button', { type: 'button', class: 'tm-skip', onClick: function () { focusElement(mainRef.current); } }, 'Skip to the screen'),
@@ -3592,7 +3664,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 onFocusIn: onSidebarEnter, onPointerOver: onSidebarEnter
             },
                 h(Sidebar, {
-                    person: person, siteTitle: siteTitle, address: current.address, narrow: narrow,
+                    person: person, siteTitle: siteTitle, address: current.address, narrow: narrow, canWiden: !isTight,
                     covers: props.full.covers, canCover: props.full.canCover, onFullScreen: onFullScreen,
                     onWidth: onWidth, onClose: closeDrawer, onFollow: menuOpen ? closeDrawer : null, closeRef: closeRef
                 })),
@@ -3613,8 +3685,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // Covers the window with the app while full screen is on. layerRef is the ref of the app's own
     // element, and isReady is true once the shell shows, so a person always has a way out of full
-    // screen. Returns whether the app covers the window, whether it can on this page, and how far
-    // from the top of the window it starts.
+    // screen. Returns whether the app covers the window, whether it can on this page, how far from
+    // the top of the window it starts, and the width of a pane of SharePoint at the right.
     function useFullScreen(layerRef, isReady) {
         var onState = useState(fullScreen.isOn);
         var isOn = onState[0];
@@ -3623,12 +3695,15 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var setCanCover = canCoverState[1];
         var topState = useState(0);
         var setTop = topState[1];
+        var paneState = useState(fullScreen.paneWidth);
+        var setPane = paneState[1];
         var covers = isReady && isOn;
 
         useLayoutEffect(function () {
             return fullScreen.onChange(function () {
                 setIsOn(fullScreen.isOn());
                 setCanCover(fullScreen.canCover());
+                setPane(fullScreen.paneWidth());
             });
         }, []);
 
@@ -3649,7 +3724,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             };
         }, [covers]);
 
-        return { covers: covers, canCover: canCoverState[0], top: covers ? topState[0] : 0 };
+        return { covers: covers, canCover: canCoverState[0], top: covers ? topState[0] : 0, pane: paneState[0] };
     }
 
     /**
@@ -3690,9 +3765,15 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return function () { isShown = false; };
         }, []);
 
+        // The parts of the app that stay in one place of the window leave the pane free in either case.
+        var style = { '--tm-right': full.pane + 'px' };
+        if (full.covers) {
+            style.top = full.top + 'px';
+            style.right = full.pane + 'px';
+        }
         return h('section', {
             class: classes('tm-app', full.covers && 'tm-full'), 'aria-label': 'TrackMaster', ref: layerRef,
-            'data-theme': shownLook.theme, 'data-palette': shownLook.palette, style: full.top > 0 ? { top: full.top + 'px' } : null
+            'data-theme': shownLook.theme, 'data-palette': shownLook.palette, style: style
         }, view.status === 'known' ? h(Shell, { person: view.person, full: full, layerRef: layerRef }) :
             h('div', { class: 'tm-start' },
                 h('h1', null, 'TrackMaster'),
@@ -3797,9 +3878,18 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 var panel = panelRef.current;
                 return !!panel && !panel.contains(element) && !element.contains(panel) && !element.closest('dialog');
             }
+            // True for a part of the SharePoint page that the panel does not cover, such as its bars or
+            // a pane next to the app. In full screen, every part that can get the focus is in view.
+            function isNextToPanel(element) {
+                if (element.closest('#trackmaster-app')) { return false; }
+                if (document.querySelector('#trackmaster-app .tm-full')) { return true; }
+                var box = element.getBoundingClientRect();
+                var panel = panelRef.current.getBoundingClientRect();
+                return box.right <= panel.left || box.left >= panel.right || box.bottom <= panel.top || box.top >= panel.bottom;
+            }
             // In a narrow window the panel covers the screen, so it closes when the focus is behind it.
             function onFocusIn(event) {
-                if (query.matches && isElsewhere(event.target)) { onCloseRef.current(); }
+                if (query.matches && isElsewhere(event.target) && !isNextToPanel(event.target)) { onCloseRef.current(); }
             }
             // The window can become narrow while the focus is in the part that the panel then covers.
             function onWindowChange() {

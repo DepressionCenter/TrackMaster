@@ -83,6 +83,9 @@ const BARS_STYLE = [
     '#spSiteHeader p { padding: 0; font-weight: bold; }',
     '#spCommandBar { min-height: 44px; border-bottom: 1px solid #d0d0d0; }',
     '.pretend-scroll { flex: 1 1 auto; overflow: auto; }',
+    // A pane next to the page, under the bar at the top, which makes the rest of the page narrower.
+    '.pretend-pane { position: fixed; top: 48px; right: 0; bottom: 0; box-sizing: border-box; width: 340px; padding: 1rem; background: #ffffff; border-left: 1px solid #555555; }',
+    '.pretend-narrower #spSiteHeader, .pretend-narrower #spCommandBar, .pretend-narrower .pretend-scroll { margin-right: 340px; }',
     '.pretend-panel { position: fixed; top: 0; right: 0; bottom: 0; width: 20rem; padding: 1rem; background: #ffffff; border-left: 1px solid #555555; z-index: 1000000; }',
     ''
 ].join('\n');
@@ -167,6 +170,7 @@ function pageMarkup(options) {
         '</main>',
         opts.bars ? '<section aria-label="Comments"><label for="pretend-comment">Comment</label> <input id="pretend-comment"></section></div>' : '',
         // SharePoint puts its panels into an element like this one, which is empty until a panel opens.
+        opts.bars ? '<div id="pretend-layout"><p hidden>Another part of the page</p></div>' : '',
         opts.bars ? '<div id="pretend-panels"></div><script src="' + BARS_SCRIPT_PATH + '"></script>' : '',
         '</body>',
         '</html>'

@@ -113,7 +113,7 @@ in the app plan.
 | 189 | The app fills the browser window when it opens. Everyone can exit full screen, and a site owner can choose "Edit this page". | The app stayed in its place on the page |
 | 190 | The SharePoint development skill has three kinds of patterns, for an internal site, an internal app, and an external site, and a page on full-screen apps. | Two kinds of patterns |
 | 191 | Decisions 185 to 190 have their own branch and pull request, between checkpoints 1.4 and 1.5. | The four branches of decision 172. Phase 1 now has five. |
-| 192 | In full screen, SharePoint's Copilot button stays visible above the app, and it works. | Nothing. The button showed, and could not be selected. |
+| 192 | In full screen, SharePoint's Copilot button stays visible above the app, and it works. The app makes room for the pane that Copilot's chat opens in. | Nothing. The button showed, and could not be selected. |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -633,8 +633,9 @@ checkpoints 1.4 and 1.5 (decision 191). Try them on the test site:
    focus stays inside the app, and you can always see where it is.
 7. Add `?csp=enforce` to the address and repeat steps 1 and 2.
 8. In full screen, select SharePoint's Copilot button in the lower right
-   corner. Copilot opens, and you can see it and type in it. Select other
-   parts of the app near the button. They work too.
+   corner. Copilot opens, and you can see it and type in it. When its chat
+   opens at the right side, the app gets narrower. Close the chat. The app
+   fills the window again. The parts of the app near the button work too.
 
 The developer made these choices where the decisions said nothing:
 
@@ -677,12 +678,19 @@ The developer made these choices where the decisions said nothing:
     a message right under the choice says so.
 12. **The end of a side panel has room under it.** A person can scroll its
     last control out from under SharePoint's Copilot button.
-13. **A long screen stays at the same place.** When a person turns full
+13. **The app leaves room for a pane of SharePoint.** The page gets
+    narrower when SharePoint opens a pane at its right side, such as
+    Copilot's chat. The app then gets narrower by the same width. When
+    little width is left, the sidebar shows its icons only. When less than
+    320 pixels are left, SharePoint's page shows until the pane
+    closes. Microsoft does not document the pane's size, so the app
+    measures it.
+14. **A long screen stays at the same place.** When a person turns full
     screen on or off, the app scrolls to the part they were reading.
-14. **The local test page has pretend SharePoint bars.** The file
+15. **The local test page has pretend SharePoint bars.** The file
     `tests/sharepoint-bars.js` adds them, with an Edit button that opens
     the page for editing as SharePoint does, and a Copilot button above
-    the app. It is never in `dist/`.
+    the app that opens a pane next to it. It is never in `dist/`.
 
 The names of SharePoint's own bars and of its Edit button are not
 documented, and the local test page only imitates them. The test site

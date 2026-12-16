@@ -129,6 +129,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     --tm-side-narrow: 3.75rem;   /* The sidebar with icons only */
     --tm-side-tall: 40.5rem;     /* The height of the narrow sidebar with every button, in the taller theme */
     --tm-top: 0px;               /* Where the app starts in the window. The shell sets it. */
+    --tm-right: 0px;             /* What a pane of SharePoint takes at the right. The app sets it. */
     font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Tahoma, Arial, sans-serif;
     font-size: 1rem;
     line-height: 1.5;
@@ -381,7 +382,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 /* --- The side panel --- */
 /* The app sets top, so the panel starts under SharePoint's bars when the app is not in full screen. */
 #trackmaster-app .tm-side-panel {
-    position: fixed; top: 0; right: 0; bottom: 0; z-index: 45; width: 30rem; max-width: 100vw; overflow-y: auto;
+    position: fixed; top: 0; right: var(--tm-right); bottom: 0; z-index: 45; width: 30rem; max-width: calc(100vw - var(--tm-right)); overflow-y: auto;
     background: var(--tm-paper); color: var(--tm-text); border-left: 1px solid var(--tm-field); box-shadow: -8px 0 24px var(--tm-shadow);
 }
 #trackmaster-app .tm-side-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--tm-rule); }
@@ -536,11 +537,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     #trackmaster-app .tm-main { padding: 0 1rem 3rem; }
     #trackmaster-app .tm-head { margin-left: -1rem; margin-right: -1rem; padding: 1rem; }
     /* The drawer starts under SharePoint's bars when the app is not in full screen. */
-    #trackmaster-app .tm-side-holder { display: none; position: fixed; top: var(--tm-top); bottom: 0; left: 0; z-index: 55; width: 18rem; max-width: 88vw; }
+    #trackmaster-app .tm-side-holder { display: none; position: fixed; top: var(--tm-top); bottom: 0; left: 0; z-index: 55; width: 18rem; max-width: min(88vw, calc(100vw - var(--tm-right))); }
     #trackmaster-app .tm-side { height: 100%; overflow-y: auto; box-shadow: 0 0 32px var(--tm-shadow); }
     #trackmaster-app .tm-side-inner { position: static; max-height: none; min-height: 100%; }
     #trackmaster-app .tm-menu-open .tm-side-holder { display: block; }
-    #trackmaster-app .tm-menu-open .tm-backdrop { display: block; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; width: 100%; padding: 0; background: var(--tm-shade); border: 0; }
+    #trackmaster-app .tm-menu-open .tm-backdrop { display: block; position: fixed; top: 0; bottom: 0; left: 0; z-index: 50; width: calc(100vw - var(--tm-right)); padding: 0; background: var(--tm-shade); border: 0; }
     #trackmaster-app .tm-side .tm-side-close { display: inline-flex; }
     #trackmaster-app .tm-side .tm-side-width { display: none; }
     /* The drawer is always wide, so the names show as they do in the wide sidebar. */

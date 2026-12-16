@@ -92,6 +92,28 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // ### The Copilot Button ###
 
+    // Opens the pane with Copilot's chat next to the page. SharePoint makes the page narrower for it.
+    function openPane() {
+        if (document.querySelector('.pretend-pane')) { return; }
+        var pane = document.createElement('div');
+        pane.className = 'pretend-pane';
+        pane.setAttribute('role', 'region');
+        pane.setAttribute('aria-label', 'Copilot chat');
+        var label = pane.appendChild(document.createElement('label'));
+        label.textContent = 'Message ';
+        label.appendChild(document.createElement('input'));
+        var close = pane.appendChild(document.createElement('button'));
+        close.type = 'button';
+        close.textContent = 'Close the chat';
+        close.addEventListener('click', function () {
+            pane.remove();
+            document.body.classList.remove('pretend-narrower');
+        });
+        // It is inside a part of the page that the app covers.
+        document.getElementById('pretend-layout').appendChild(pane);
+        document.body.classList.add('pretend-narrower');
+    }
+
     // SharePoint puts its Copilot button into a see-through layer over the whole window, at the
     // z-index 999999. A click anywhere else goes through the layer.
     function addCopilotButton() {
@@ -107,7 +129,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         button.setAttribute('data-automation-id', 'copilot-dab-button');
         button.textContent = 'Copilot';
         button.style.cssText = 'height: 48px;';
-        button.addEventListener('click', function () { window.pretendCopilotClicks++; });
+        button.addEventListener('click', function () {
+            window.pretendCopilotClicks++;
+            openPane();
+        });
         // The real button is several elements deep in the layer.
         var inside = layer;
         for (var depth = 0; depth < 3; depth++) { inside = inside.appendChild(document.createElement('div')); }

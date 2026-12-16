@@ -698,7 +698,8 @@ first thing a person sees on a screen that they open for a list or a record.
      between checkpoints 1.4 and 1.5. Phase 1 then has five of each.
      This changes decision 172.
 192. In full screen, SharePoint's Copilot button stays visible above the
-     app, and it works.
+     app, and it works. The app makes room for the pane that Copilot's
+     chat opens in.
 
 ### Findings that change the request
 
@@ -1005,7 +1006,10 @@ The app covers the window from the start, with SharePoint's bars behind it
 - **The page behind the app.** The keyboard and screen readers cannot
   reach what the app covers, so the focus never goes to a place that
   nobody can see. SharePoint's own panels and notices and its Copilot
-  button show above the app and still work (decision 192).
+  button show above the app and still work. When SharePoint opens a pane
+  next to the page, such as Copilot's chat, the app gets narrower. In a
+  window with no room for both, SharePoint's page shows until the pane
+  closes (decision 192).
 - **A page that stays uncovered.** The app never covers a page that is
   open for editing. It also covers nothing until it has started, so a
   person who sees an error message can still use the SharePoint page.

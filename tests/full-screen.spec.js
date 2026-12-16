@@ -31,7 +31,7 @@ const { test, expect } = require('@playwright/test');
 const { AxeBuilder } = require('@axe-core/playwright');
 const { openLocalSite, TENANT_ORIGIN, PAGE_URL } = require('./local-site');
 const { createStandIn } = require('../src/spdev/tests/sharepoint-stand-in.js');
-const { WCAG_TAGS, watchConsole, appHasStarted, screenTitle, sidebar, personButton } = require('./page-tools');
+const { WCAG_TAGS, watchConsole, appHasStarted, screenTitle, sidebar, pageWidths, personButton } = require('./page-tools');
 
 // Opens the app with the pretend SharePoint bars around it. The signed-in person is a site owner
 // when owner is true.
@@ -470,8 +470,9 @@ test.describe('What the app does not cover', function () {
             await twoFrames(page);
             await copilot.click({ timeout: 5000 });
             expect(await page.evaluate(function () { return window.pretendCopilotClicks; })).toBe(1);
-            // Its layer covers the window and lets every other click through to the app.
-            expect(await state(page)).toEqual(COVERING);
+            await page.getByRole('button', { name: 'Close the chat' }).click();
+            // The layer of the button covers the window and lets every other click through to the app.
+            await expect.poll(function () { return state(page); }).toEqual(COVERING);
             await sidebar(page).getByRole('link', { name: 'People' }).click();
             await expect(screenTitle(page)).toHaveText('People');
             if (place !== 'right inside the body') {
@@ -479,6 +480,124 @@ test.describe('What the app does not cover', function () {
             }
         });
     }
+
+    test('the app makes room for the pane that SharePoint opens next to the page', async function ({ page }) {
+        await openWithBars(page, { parts: true, moduleLoader: true });
+        await expect.poll(function () { return state(page); }).toEqual(COVERING);
+        const rightEdge = function (selector) {
+            return page.locator(selector).evaluate(function (element) { return Math.round(window.innerWidth - element.getBoundingClientRect().right); });
+        };
+        const app = '#trackmaster-app .tm-app';
+        await page.getByRole('button', { name: 'Copilot' }).click();
+        await expect.poll(function () { return rightEdge(app); }).toBe(340);
+        // The pane is in view, and a person can type in it.
+        const chat = page.getByRole('region', { name: 'Copilot chat' });
+        await chat.getByRole('textbox', { name: 'Message' }).click({ timeout: 5000 });
+        await page.keyboard.type('A made-up question');
+        await expect(chat.getByRole('textbox', { name: 'Message' })).toHaveValue('A made-up question');
+        // What the app covers is still out of reach, and a side panel of the app is next to the pane.
+        expect(await page.locator('#spSiteHeader').evaluate(function (header) { return header.querySelector('button').closest('[inert]') !== null; })).toBe(true);
+        expect((await pageWidths(page)).content).toBeLessThanOrEqual((await pageWidths(page)).window);
+        await page.getByRole('button', { name: 'Open the side panel' }).click();
+        expect(await rightEdge('#trackmaster-app .tm-side-panel')).toBe(340);
+        await page.keyboard.press('Escape');
+        // A bar above the app that gets narrower with the page is still a bar.
+        await addAbove(page, 'pretend-bar', 'top: 0; left: 0; right: 340px; height: 40px');
+        await expect.poll(function () { return appTop(page); }).toBe(40);
+        await page.getByRole('button', { name: 'Close pretend-bar' }).click();
+        await expect.poll(function () { return appTop(page); }).toBe(0);
+
+        // A narrow window has no room for both, so SharePoint's own page shows until the pane closes.
+        await page.setViewportSize({ width: 600, height: 700 });
+        await expect.poll(async function () { return (await state(page)).inertCount; }).toBe(0);
+        await chat.getByRole('textbox', { name: 'Message' }).click({ timeout: 5000 });
+        await page.getByRole('button', { name: 'Close the chat' }).click();
+        await expect.poll(async function () { return (await state(page)).covers; }).toBe(true);
+        expect(await rightEdge(app)).toBe(0);
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await expect.poll(function () { return state(page); }).toEqual(COVERING);
+    });
+
+    for (const way of ['slides in by a script', 'arrives before the page gets narrower', 'makes the page narrower by a script']) {
+        test('the chat can be used, and keeps the keyboard focus, when its pane ' + way, async function ({ page }) {
+            await openWithBars(page);
+            await expect.poll(function () { return state(page); }).toEqual(COVERING);
+            await page.evaluate(function (how) {
+                const region = document.querySelector('.pretend-scroll');
+                const pane = document.createElement('div');
+                pane.style.cssText = 'position: fixed; top: 48px; right: 0; bottom: 0; width: 380px; background: #ffffff;';
+                const box = pane.appendChild(document.createElement('textarea'));
+                box.setAttribute('aria-label', 'Ask');
+                document.getElementById('pretend-layout').appendChild(pane);
+                box.focus();
+                if (how === 'arrives before the page gets narrower') {
+                    setTimeout(function () { region.style.marginRight = '380px'; }, 200);
+                } else {
+                    region.style.marginRight = '380px';
+                }
+                // This way of moving sends no event when it ends.
+                if (how === 'slides in by a script') { pane.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], { duration: 300 }); }
+                if (how === 'makes the page narrower by a script') { region.animate([{ marginRight: '0px' }, { marginRight: '380px' }], { duration: 300 }); }
+            }, way);
+            await expect.poll(function () {
+                return page.locator('#trackmaster-app .tm-app').evaluate(function (app) { return Math.round(window.innerWidth - app.getBoundingClientRect().right); });
+            }).toBe(380);
+            const box = page.getByRole('textbox', { name: 'Ask' });
+            await expect(box).toBeFocused();
+            await page.keyboard.type('A made-up question');
+            await expect(box).toHaveValue('A made-up question');
+        });
+    }
+
+    test('the app stays usable next to a pane when little width is left', async function ({ page }) {
+        await page.setViewportSize({ width: 800, height: 700 });
+        await openWithBars(page, { parts: true, moduleLoader: true });
+        await page.getByRole('button', { name: 'Copilot' }).click();
+        const shell = page.locator('#trackmaster-app .tm-shell');
+        await expect(shell).toHaveClass(/tm-shell-narrow/);
+        // The sidebar cannot get wider now, so it has no button for that.
+        await expect(page.getByRole('button', { name: /sidebar$/ })).toHaveCount(0);
+        expect(await page.locator('#tm-main').evaluate(function (main) { return main.getBoundingClientRect().width; })).toBeGreaterThan(380);
+        await page.getByRole('button', { name: 'Close the chat' }).click();
+        await expect(shell).not.toHaveClass(/tm-shell-narrow/);
+        await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible();
+    });
+
+    test('a side panel stays next to the chat, also outside full screen and in a narrow window', async function ({ page }) {
+        await page.setViewportSize({ width: 700, height: 700 });
+        await openWithBars(page, { parts: true, moduleLoader: true });
+        await page.getByRole('button', { name: 'Copilot' }).click();
+        const chat = page.getByRole('region', { name: 'Copilot chat' });
+        await expect(chat).toBeVisible();
+        const panel = page.getByRole('dialog', { name: 'Meeting with Alex Example' });
+        const panelEdge = function () { return panel.evaluate(function (element) { return Math.round(element.getBoundingClientRect().right); }); };
+        for (const place of ['full screen', 'the page']) {
+            await page.getByRole('button', { name: 'Open the side panel' }).click();
+            expect(await panelEdge(), place).toBe(360);
+            // The chat is next to the panel and not behind it, so the panel stays open.
+            await chat.getByRole('textbox', { name: 'Message' }).click();
+            await expect(panel).toBeVisible();
+            await panel.getByRole('button', { name: 'Close' }).click();
+            await expect(panel).toHaveCount(0);
+            if (place === 'full screen') {
+                await page.getByRole('button', { name: 'Menu', exact: true }).click();
+                await page.getByRole('button', { name: 'Exit full screen' }).click();
+                await expect.poll(async function () { return (await state(page)).inertCount; }).toBe(0);
+            }
+        }
+    });
+
+    test('a long screen stays at the same place when a pane pushes the app back into the page', async function ({ page }) {
+        await page.setViewportSize({ width: 640, height: 700 });
+        await openWithBars(page, { parts: true, moduleLoader: true });
+        await expect(page.locator('.tabulator-row')).toHaveCount(6);
+        const heading = page.getByRole('heading', { name: 'Boxes of a form', exact: true });
+        await heading.evaluate(function (element) { document.querySelector('#trackmaster-app .tm-app').scrollTop += element.getBoundingClientRect().top - 100; });
+        await page.getByRole('button', { name: 'Copilot' }).click();
+        await expect.poll(async function () { return (await state(page)).inertCount; }).toBe(0);
+        // The page is much narrower than the app was, so the lines wrap in other places.
+        expect(await page.evaluate(function () { return document.querySelector('.pretend-scroll').scrollTop; })).toBeGreaterThan(1000);
+    });
 
     test('a part that only says it is high, inside a lower one, stays behind the app', async function ({ page }) {
         await openWithBars(page);

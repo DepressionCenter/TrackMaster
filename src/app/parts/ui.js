@@ -519,6 +519,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * @param {string} props.siteTitle The site's title, or '' before it is read.
      * @param {string} props.address The address that is open.
      * @param {boolean} props.narrow True when the sidebar shows icons only.
+     * @param {boolean} props.canWiden False when there is room for the icons only. The button for the
+     *     width of the sidebar is then left out.
      * @param {Function} props.onWidth Called with true to make the sidebar narrow and false to make it wide.
      * @param {Function} props.onFullScreen Called with true to cover the window and false to stop.
      * @param {boolean} props.covers True while the app covers the window.
@@ -557,10 +559,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                             type: 'button', class: 'tm-side-btn', onClick: function () { props.onFullScreen(!props.covers); }
                         }, props.covers ? icon('fullscreen-exit') : icon('fullscreen'),
                         h('span', { class: 'tm-nav-label' }, props.covers ? 'Exit full screen' : 'Full screen'))) : null,
-                    h('li', null,
+                    props.canWiden ? h('li', null,
                         h('button', {
                             type: 'button', class: 'tm-side-btn tm-side-width', onClick: function () { props.onWidth(!props.narrow); }
-                        }, props.narrow ? icon('arrow-bar-right') : icon('arrow-bar-left'), h('span', { class: 'tm-nav-label' }, widthLabel))))));
+                        }, props.narrow ? icon('arrow-bar-right') : icon('arrow-bar-left'), h('span', { class: 'tm-nav-label' }, widthLabel))) : null)));
     }
 
     /**
@@ -643,9 +645,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * focus to the screen when the address changes, so a screen reader reads the new screen.
      * @param {Object} props
      * @param {Object} props.person The signed-in person, as TrackMaster.core.me gives them.
-     * @param {{covers: boolean, canCover: boolean, top: number}} props.full Whether the app covers
-     *     the window now, whether it can on this page, and how far from the top of the window it
-     *     then starts.
+     * @param {{covers: boolean, canCover: boolean, top: number, pane: number}} props.full Whether
+     *     the app covers the window now, whether it can on this page, how far from the top of the
+     *     window it then starts, and the width of a pane of SharePoint at the right.
      * @param {Object} props.layerRef The ref of the app's own element, which scrolls in full screen.
      * @returns {Object} The description that Preact draws.
      */
@@ -671,6 +673,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var hiddenNamesState = useState(false);
         var hidesNames = hiddenNamesState[0];
         var setHidesNames = hiddenNamesState[1];
+        // A pane next to the app can leave so little width that the sidebar shows its icons only, as if
+        // the person had chosen that.
+        var isTight = props.full.pane > 0 && window.matchMedia('(max-width: calc(47.99rem + ' + props.full.pane + 'px))').matches;
+        var showsIconsOnly = narrow || isTight;
         var pageTop = useTopOfPage(true, props.full.covers);
         // Where the sidebar starts. It is as tall as the rest of the window.
         var top = props.full.covers ? props.full.top : pageTop;
@@ -756,12 +762,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             var focused = document.activeElement;
             if (top !== fullScreen.topOfPage()) { return; }
             if (sidebarRef.current && sidebarRef.current.contains(focused)) { focused.scrollIntoView({ block: 'nearest' }); }
-        }, [props.full.covers, top, narrow]);
+        }, [props.full.covers, top, showsIconsOnly]);
 
         // The name next to an icon can cover a part of the screen, so the Escape key hides it, also
         // when only the pointer is on the icon. It does that before anything else that Escape does.
         useEffect(function () {
-            if (!narrow || hidesNames) { return undefined; }
+            if (!showsIconsOnly || hidesNames) { return undefined; }
             function onKeyDown(event) {
                 if (event.key !== 'Escape' || window.matchMedia(NARROW_WINDOW).matches) { return; }
                 if (!sidebarRef.current.querySelector('a:hover, button:hover, a:focus-visible, button:focus-visible')) { return; }
@@ -770,7 +776,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             }
             document.addEventListener('keydown', onKeyDown, true);
             return function () { document.removeEventListener('keydown', onKeyDown, true); };
-        }, [narrow, hidesNames]);
+        }, [showsIconsOnly, hidesNames]);
 
         // Closes the drawer. The focus goes back to the Menu button first, because the drawer and
         // the shaded part are about to go away, and the browser would otherwise drop the focus.
@@ -818,7 +824,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         }
 
         return h('div', {
-            class: classes('tm-shell', narrow && 'tm-shell-narrow', hidesNames && 'tm-names-hidden', menuOpen && 'tm-menu-open'),
+            class: classes('tm-shell', showsIconsOnly && 'tm-shell-narrow', hidesNames && 'tm-names-hidden', menuOpen && 'tm-menu-open'),
             style: { '--tm-top': top + 'px' }
         },
             h('button', { type: 'button', class: 'tm-skip', onClick: function () { focusElement(mainRef.current); } }, 'Skip to the screen'),
@@ -829,7 +835,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 onFocusIn: onSidebarEnter, onPointerOver: onSidebarEnter
             },
                 h(Sidebar, {
-                    person: person, siteTitle: siteTitle, address: current.address, narrow: narrow,
+                    person: person, siteTitle: siteTitle, address: current.address, narrow: narrow, canWiden: !isTight,
                     covers: props.full.covers, canCover: props.full.canCover, onFullScreen: onFullScreen,
                     onWidth: onWidth, onClose: closeDrawer, onFollow: menuOpen ? closeDrawer : null, closeRef: closeRef
                 })),
@@ -850,8 +856,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // Covers the window with the app while full screen is on. layerRef is the ref of the app's own
     // element, and isReady is true once the shell shows, so a person always has a way out of full
-    // screen. Returns whether the app covers the window, whether it can on this page, and how far
-    // from the top of the window it starts.
+    // screen. Returns whether the app covers the window, whether it can on this page, how far from
+    // the top of the window it starts, and the width of a pane of SharePoint at the right.
     function useFullScreen(layerRef, isReady) {
         var onState = useState(fullScreen.isOn);
         var isOn = onState[0];
@@ -860,12 +866,15 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var setCanCover = canCoverState[1];
         var topState = useState(0);
         var setTop = topState[1];
+        var paneState = useState(fullScreen.paneWidth);
+        var setPane = paneState[1];
         var covers = isReady && isOn;
 
         useLayoutEffect(function () {
             return fullScreen.onChange(function () {
                 setIsOn(fullScreen.isOn());
                 setCanCover(fullScreen.canCover());
+                setPane(fullScreen.paneWidth());
             });
         }, []);
 
@@ -886,7 +895,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             };
         }, [covers]);
 
-        return { covers: covers, canCover: canCoverState[0], top: covers ? topState[0] : 0 };
+        return { covers: covers, canCover: canCoverState[0], top: covers ? topState[0] : 0, pane: paneState[0] };
     }
 
     /**
@@ -927,9 +936,15 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             return function () { isShown = false; };
         }, []);
 
+        // The parts of the app that stay in one place of the window leave the pane free in either case.
+        var style = { '--tm-right': full.pane + 'px' };
+        if (full.covers) {
+            style.top = full.top + 'px';
+            style.right = full.pane + 'px';
+        }
         return h('section', {
             class: classes('tm-app', full.covers && 'tm-full'), 'aria-label': 'TrackMaster', ref: layerRef,
-            'data-theme': shownLook.theme, 'data-palette': shownLook.palette, style: full.top > 0 ? { top: full.top + 'px' } : null
+            'data-theme': shownLook.theme, 'data-palette': shownLook.palette, style: style
         }, view.status === 'known' ? h(Shell, { person: view.person, full: full, layerRef: layerRef }) :
             h('div', { class: 'tm-start' },
                 h('h1', null, 'TrackMaster'),
@@ -1034,9 +1049,18 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 var panel = panelRef.current;
                 return !!panel && !panel.contains(element) && !element.contains(panel) && !element.closest('dialog');
             }
+            // True for a part of the SharePoint page that the panel does not cover, such as its bars or
+            // a pane next to the app. In full screen, every part that can get the focus is in view.
+            function isNextToPanel(element) {
+                if (element.closest('#trackmaster-app')) { return false; }
+                if (document.querySelector('#trackmaster-app .tm-full')) { return true; }
+                var box = element.getBoundingClientRect();
+                var panel = panelRef.current.getBoundingClientRect();
+                return box.right <= panel.left || box.left >= panel.right || box.bottom <= panel.top || box.top >= panel.bottom;
+            }
             // In a narrow window the panel covers the screen, so it closes when the focus is behind it.
             function onFocusIn(event) {
-                if (query.matches && isElsewhere(event.target)) { onCloseRef.current(); }
+                if (query.matches && isElsewhere(event.target) && !isNextToPanel(event.target)) { onCloseRef.current(); }
             }
             // The window can become narrow while the focus is in the part that the panel then covers.
             function onWindowChange() {

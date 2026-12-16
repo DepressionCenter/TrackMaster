@@ -139,6 +139,7 @@ function startView(root, view, place, isSiteOwner) {
     var help = el('p', { role: 'status' });
 
     function update() {
+        var wasShown = isShown;
         var isEdited = pageIsBeingEdited();
         var isWanted = !isOff && !isEdited && root.isConnected;
         if (isWanted && !isShown) { isShown = view.on(); }
@@ -148,7 +149,7 @@ function startView(root, view, place, isSiteOwner) {
         viewButton.textContent = isShown ? view.textOn : view.textOff;
         // The keyboard focus may be on something that the view just covered or hid.
         var focused = document.activeElement;
-        if (isShown && focused && focused !== document.body && !root.contains(focused) &&
+        if (isShown && !wasShown && focused && focused !== document.body && !root.contains(focused) &&
             (focused.closest('[inert]') || focused.getClientRects().length === 0)) { viewButton.focus(); }
     }
     function turnOff(off) {
@@ -172,10 +173,13 @@ function startView(root, view, place, isSiteOwner) {
     }
     // The app's own changes mean nothing for the page, and to answer them would never end.
     function onMoved(event) { if (!root.contains(event.target)) { updateSoon(); } }
+    // A script can move a pane without an event. The page's scrolling part then changes its size.
+    var sizes = new ResizeObserver(updateSoon);
     var watcher = new MutationObserver(function (records) {
         if (!root.isConnected) {
             // The web part took the app away. Put SharePoint's page back, and stop.
             watcher.disconnect();
+            sizes.disconnect();
             window.removeEventListener('resize', updateSoon);
             MOVES.forEach(function (name) { document.removeEventListener(name, onMoved); });
             update();
@@ -189,6 +193,7 @@ function startView(root, view, place, isSiteOwner) {
     update();
     watcher.observe(document.body, { childList: true, subtree: true, attributes: true,
         attributeFilter: ['style', 'class', 'hidden'] });
+    sizes.observe(findScroller(root));
     window.addEventListener('resize', updateSoon);
     MOVES.forEach(function (name) { document.addEventListener(name, onMoved); });
 }
@@ -218,6 +223,13 @@ startView(root, coverWindow(root), root.querySelector('.app-view-buttons'), isSi
   clicks through. With the layer at 999998, the button shows over the app. Leave room
   at the end of a screen and of a side panel, so a person can scroll the last control
   out from under it.
+- **Default. Observation (Microsoft Support).** Copilot's chat opens in a pane on the
+  right, next to the page, and the page gets narrower. Make the app narrower too, or
+  it covers the pane. The page is narrower when its scrolling part ends well before
+  the right edge of the window. When the pane leaves less than 320 pixels, show
+  SharePoint's page until the pane closes. A media query does not know about the pane,
+  so switch to the app's narrow layout by the width that is left.
+- **Not tested.** The measure of that pane on a SharePoint page.
 - **Default.** Give the layer a background, or the page shows through it. Let the
   layer scroll, and not the page behind it. When the app shows another screen, set
   the layer's `scrollTop` to 0, so the screen starts at its top.
@@ -241,15 +253,28 @@ var LAYER = 999998;
 var BAR_LIMIT = 120;    // Something at the top of the window is a bar when it is lower than this, in pixels
 var PANEL_DEPTH = 3;    // How deep to look for something that takes room in an element of the body
 var SCROLL_BAR = 24;    // How much of the window a scroll bar of the page can take, in pixels
+var LEAST_PANE = 180;   // A pane next to the page is at least this wide, in pixels
+var LEAST_APP = 320;    // The app needs at least this width next to a pane, in pixels
 
 // The view that covers the whole window with the app.
 function coverWindow(root) {
     var covered = [];     // The elements that this code made inert
     var barsOnTop = [];   // The bars that are still drawn over the top of the app
-    var above = [];       // Those bars, and everything else that is drawn above the app
+    var lostFocus = null; // A control that had the keyboard focus when its part got covered
+    var seen = [];        // Those bars, and everything else that people see above the app or next to it
 
-    // True when an element here can cover the window. An empty element shows whether it works.
+    // Returns the width of a pane at the right of the page, such as Copilot's chat, or 0.
+    function paneWidth() {
+        var region = document.querySelector(SHAREPOINT.scrollingPart);
+        var box = region ? region.getBoundingClientRect() : { width: 0 };
+        var free = box.width > 0 ? Math.round(window.innerWidth - box.right) : 0;
+        return free >= LEAST_PANE ? free : 0;
+    }
+
+    // True when an element here can cover the window, and a pane leaves room for it. An empty element shows
+    // whether it works.
     function windowIsFree() {
+        if (paneWidth() > 0 && window.innerWidth - paneWidth() < LEAST_APP) { return false; }
         var sample = document.createElement('div');
         sample.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;';
         root.appendChild(sample);
@@ -267,14 +292,15 @@ function coverWindow(root) {
         var below = 0;
         function isBar(element) {
             var box = element.getBoundingClientRect();
-            if (box.top > below + 2 || box.bottom <= below + 2 || box.width < window.innerWidth - SCROLL_BAR) { return false; }
+            if (box.top > below + 2 || box.bottom <= below + 2 ||
+                box.width < window.innerWidth - paneWidth() - SCROLL_BAR) { return false; }
             for (var node = element; node && !node.contains(root); node = node.parentElement) {
                 if (node.getBoundingClientRect().height >= BAR_LIMIT) { return false; }
             }
             return true;
         }
         while (below < BAR_LIMIT) {
-            var drawn = document.elementsFromPoint(Math.round(window.innerWidth / 2), below + 2);   // The highest one first
+            var drawn = document.elementsFromPoint(Math.round((window.innerWidth - paneWidth()) / 2), below + 2);   // The highest one first
             if (drawn.indexOf(root) === -1) { return null; }
             var found = drawn.slice(0, drawn.findIndex(function (element) { return root.contains(element); })).filter(isBar);
             if (found.length === 0) { break; }
@@ -295,6 +321,7 @@ function coverWindow(root) {
         root.style.top = '0px';
         var below = coveredTop();
         root.style.top = below === null ? top : below + 'px';
+        root.style.right = paneWidth() + 'px';
         // The browser can scroll the app when its height changes.
         if (root.scrollTop !== scrolled) { root.scrollTop = scrolled; }
     }
@@ -308,12 +335,19 @@ function coverWindow(root) {
         }
         return false;
     }
-    // Returns what is drawn above the app, at any depth: panels, the Copilot button, and open dialogs and popovers.
-    function findAbove() {
+    // Returns what people see, at any depth: panels, the Copilot button, and open dialogs and popovers above the
+    // app, and a pane next to it.
+    function findSeen() {
         var found = [];
+        var pane = paneWidth();
+        function isNextToApp(element) {
+            var box = element.getBoundingClientRect();
+            return box.width > 0 && box.height > 0 && box.left >= window.innerWidth - pane - 2;
+        }
         function search(element) {
             if (element === root) { return; }
-            if (parseInt(window.getComputedStyle(element).zIndex, 10) > LAYER && !isHeldDown(element)) {
+            if ((pane > 0 && isNextToApp(element)) ||
+                (parseInt(window.getComputedStyle(element).zIndex, 10) > LAYER && !isHeldDown(element))) {
                 found.push(element);
             } else {
                 Array.from(element.children).forEach(search);
@@ -339,17 +373,22 @@ function coverWindow(root) {
         if (covered.indexOf(element) === -1) { return; }
         element.inert = false;
         covered.splice(covered.indexOf(element), 1);
+        if (!lostFocus || !element.contains(lostFocus)) { return; }
+        if (document.activeElement === document.body) { lostFocus.focus({ preventScroll: true }); }
+        lostFocus = null;
     }
     // Makes one element next to the app inert, or usable again when a panel opened in it.
     function coverOne(element) {
         if (element.contains(root)) { return; }
         var isEmpty = element.parentElement === document.body &&
             ((element.childElementCount === 0 && element.tabIndex < 0) || !takesRoom(element, PANEL_DEPTH));
-        if (holdsOneOf(element, above)) {
+        if (holdsOneOf(element, seen)) {
             release(element);
             // A bar or a button can be a small part of something that is covered. Only that part stays in reach.
-            if (above.indexOf(element) === -1) { Array.from(element.children).forEach(coverOne); }
+            if (seen.indexOf(element) === -1) { Array.from(element.children).forEach(coverOne); }
         } else if (!isEmpty && !element.inert) {
+            // A pane can take the focus a moment before the page makes room for it. It gets the focus back then.
+            if (element.contains(document.activeElement)) { lostFocus = document.activeElement; }
             element.inert = true;
             covered.push(element);
         }
@@ -376,10 +415,10 @@ function coverWindow(root) {
         refresh: function () {
             if (!windowIsFree()) { this.off(); return false; }
             // The browser does not find what is inert, and a bar can come inside a covered part.
-            var high = findAbove();
-            covered.filter(function (element) { return holdsOneOf(element, high); }).forEach(release);
+            var parts = findSeen();
+            covered.filter(function (element) { return holdsOneOf(element, parts); }).forEach(release);
             placeApp();
-            above = barsOnTop.concat(high);
+            seen = barsOnTop.concat(parts);
             for (var inside = root; inside !== document.body; inside = inside.parentElement) {
                 Array.from(inside.parentElement.children).forEach(coverOne);
             }
@@ -391,6 +430,7 @@ function coverWindow(root) {
             var place = root.scrollTop;
             root.classList.remove('app-full');
             root.style.top = '';
+            root.style.right = '';
             setViewRules('');
             var above = topOfPage() - root.getBoundingClientRect().top;
             if (root.isConnected && (place > 0 || above > 0)) { findScroller(root).scrollTop += place - above; }
@@ -552,7 +592,7 @@ Check each line as a site owner and as another person.
 1. The app covers the window, or the toolbar is hidden, also when the bars come late.
 2. The Tab key never reaches a control that is out of sight.
 3. SharePoint's own panels, messages, and Copilot button show over the app, and they
-   work.
+   work. Copilot's chat opens where a person can see it and type in it.
 4. Each menu and dialog shows its Close button, with and without full screen.
 5. The way out works for everyone, and the choice is kept when the page loads again.
 6. "Edit this page" shows for site owners only, and it opens the page for editing.
@@ -573,6 +613,7 @@ Check each line as a site owner and as another person.
 - [Community list of address settings, such as `?env=WebView` and `?Mode=Edit`](https://learn.microsoft.com/microsoft-365/community/query-string-url-tricks-sharepoint-m365)
 - [Community discussion about `?Mode=Edit` in an address](https://techcommunity.microsoft.com/discussions/sharepointdev/having-trouble-with-a-url-with-modeedit-on-it/3791523)
 - [Community article on `Mode=Edit` and `pushState`](https://www.eliostruyf.com/check-page-mode-from-within-spfx-extensions/)
+- [Microsoft Support: the chat pane opens on the right side of the screen](https://support.microsoft.com/en-us/sharepoint/copilot-in-sharepoint/ask-a-question-about-content)
 - [The code of the Modern Script Editor web part](https://github.com/pnp/sp-dev-fx-webparts/tree/main/samples/react-script-editor)
 - [The z-index numbers of Fluent UI](https://github.com/microsoft/fluentui/blob/master/packages/style-utilities/src/styles/zIndexes.ts)
 - [Focus Not Obscured (Minimum), WCAG 2.2](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html)
