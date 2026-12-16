@@ -724,7 +724,8 @@ reading the choices of checkpoint 1.5.
      retired. It keeps the one job that [primary team](#primary-team) gives it.
 196. Flow 273, which other flows call to add a comment to a row, adds a system
      note instead. A system note is a new type of interaction that only flows
-     add, such as a record of what a flow changed. No one can pin it, and the
+     add, such as a record of what a flow changed. It can be about any record,
+     such as a person, a consultation, or an event. No one can pin it, and the
      cleanup removes it after 2 years. See [system notes](#system-notes).
 
 ### Findings that change the request
@@ -2419,8 +2420,10 @@ details, the people, the Tags box, a follow-up date, and a Files section.
   `tmInteractions` and `FollowUpDate`, on the date, sent to the person in
   `LoggedBy`.
 - Each person's history shows their interactions, newest first, together
-  with their consultations, events, applications, and tracked emails. The
-  screen of the record an interaction is about shows it too.
+  with their consultations, events, applications, and tracked emails.
+- The screen of every other record, such as an organization, a
+  consultation, or an event, has a history too. It shows the interactions
+  about that record, newest first, with its [system notes](#system-notes).
 
 ##### The two lists
 
@@ -2469,7 +2472,9 @@ Both lists are in `create-lists.js` and in the
   deletes its rows in `tmInteractionPeople` first, and its folder in the
   Record Files library with it. When someone deletes the
   record an interaction is about, the app keeps the interaction and clears
-  its List and Item ID, so it stays in the history of the people on it.
+  its List and Item ID, so it stays in the history of the people on it. It
+  deletes the system notes about that record, because nobody could find
+  them without it.
 - **Lookups.** `tmInteractions` has two lookup columns, four with Created
   By and Modified By.
 
@@ -2633,11 +2638,16 @@ a note.
 
 A system note is an interaction that a flow adds to record something about
 a row, such as what the flow changed (decision 196). It takes the place of
-the comments that flow 273 adds today. The [flow impact page](flow-impact.md#flows-that-need-logic-changes)
+the comments that flow 273 adds today. The [flow impact page](flow-impact.md#system-notes-from-flows)
 says which columns the flow fills.
 
-- **Where it shows.** In the history of the person or the record it is
-  about, with the label "System note".
+- **What it can be about.** Any record that has a screen in the app, such
+  as a person, an organization, a consultation, an event, or an
+  application. No list needs a column for it, because the system note
+  holds the list and the item ID of the record.
+- **Where it shows.** In the history on that record's screen, with the
+  label "System note". A system note about a consultation or an event
+  shows there only, and not in the history of each attendee.
 - **What the app leaves out.** "Add interaction" does not offer the type,
   and a system note has no Pin button. It does not count as a
   [last contact](#last-contact), and the report on interactions does not
@@ -2846,8 +2856,8 @@ phase 8 describes that on the [flow impact page](flow-impact.md).
   column that marks rows as deleted.
 - **Child rows.** When the app removes a row, it also removes the rows
   that belong only to it, such as the people on an interaction and the
-  row's tags and research terms, and the record's folder in the Record
-  Files library. Restore them together.
+  row's tags, research terms, and system notes, and the record's folder in
+  the Record Files library. Restore them together.
 - **Removal requests.** When a person asks to be removed, TrackMaster keeps
   their data (decision 93). Do not contact keeps them out of mailing
   lists.

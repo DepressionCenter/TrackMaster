@@ -1391,8 +1391,10 @@ describes how the app fills it. Everyone with access to the site can read
 every row.
 
 A flow adds a [system note](app-plan.md#system-notes) to record something
-about a row, such as what the flow changed. No one can pin a system note, so
-the [cleanup rule](#tmcleanuprules-cleanup-rules) for interactions removes it
+about a row, such as what the flow changed. The row can be in any list, such
+as `tmConsultations` or `tmEvents`, and List and Item ID say which row it is.
+No one can pin a system note, so the
+[cleanup rule](#tmcleanuprules-cleanup-rules) for interactions removes it
 after 2 years.
 
 | Display name | Internal name | Type | Required | Notes |

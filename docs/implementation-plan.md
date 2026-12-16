@@ -118,7 +118,7 @@ in the app plan.
 | 193 | The fifteen choices under [look and full screen](#look-and-full-screen) stay as they were built. | Nothing. It confirms what the developer chose where the decisions said nothing. |
 | 194 | The documentation of the app, which is the new interface, has its own folder, `docs/app/`. When TrackMaster 2.0 is released, its pages move up to `docs/` and replace the pages that are out of date by then. | `docs/architecture.md` and `docs/how-to/`, next to the planning pages |
 | 195 | The [choices of checkpoint 1.5](#choices-of-checkpoint-15) stay as they are. | The part of decision 33 that retired flow 285 |
-| 196 | Flow 273 adds a [system note](app-plan.md#system-notes), a type of interaction that only flows add. No one can pin it, and the cleanup removes it after 2 years. | Flow 273 added a comment to a row, and the new lists have no comments |
+| 196 | Flow 273 adds a [system note](app-plan.md#system-notes), a type of interaction that only flows add. It can be about any record, such as a consultation or an event. No one can pin it, and the cleanup removes it after 2 years. | Flow 273 added a comment to a row, and the new lists have no comments |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -1070,11 +1070,15 @@ row.
 | Checkpoint | What it adds | Try it |
 |---|---|---|
 | 4.1 Consultations | The Consultations list, screen, and form. The files of a record, in the record's folder in Record Files. | Enter a consultation from a person and add a file to it. |
-| 4.2 Interactions | "Add interaction" with its eight types, the people on an interaction, pinned notes, [system notes](app-plan.md#system-notes), referrals that close themselves and add a to-do, and last contact on the person screen | Record a meeting with three people. It shows in the history of each of them. Add a system note about a person in the list. It shows in their history, with no Pin button. |
+| 4.2 Interactions | "Add interaction" with its eight types, the people on an interaction, pinned notes, the history of a record with its [system notes](app-plan.md#system-notes), referrals that close themselves and add a to-do, and last contact on the person screen | Record a meeting with three people. It shows in the history of each of them. In the list, add a system note about a person and one about a consultation. Each one shows in the history on that record's screen, with no Pin button. |
 | 4.3 Your calendar | The Calendar button on a meeting and a consultation, the My meetings screen, and meeting briefs | Fill in a meeting from your Outlook calendar. Try to log the same meeting again. The app says it is already logged. |
-| 4.4 Events | The Event Summary list, screen, and form, the preview of a recording, event participants, "Add a person" in every person picker, and starting a project from a consultation | Enter an event, paste ten uniqnames as participants, and mark who attended. |
+| 4.4 Events | The Event Summary list, screen, and form, the preview of a recording, event participants, the history of an event, "Add a person" in every person picker, and starting a project from a consultation | Enter an event, paste ten uniqnames as participants, and mark who attended. In the list, add a system note about the event. It shows on the event's screen. |
 
-Checkpoint 4.2 adds the function that saves a to-do, because a referral
+Checkpoint 4.2 builds the history of a record as a shared part and adds it
+to the person, organization, and consultation screens. Every record screen
+that a later checkpoint builds has it too.
+
+Checkpoint 4.2 also adds the function that saves a to-do, because a referral
 needs it. The to-dos screen comes in phase 8. Until then a person sees
 and checks off their to-dos on Home.
 

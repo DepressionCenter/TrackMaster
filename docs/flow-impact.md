@@ -126,7 +126,7 @@ gets notifications.
 | 270 | TrackMaster Flow - Cleanup Tasks When Adding New People | Adds the person's rows in `tmPersonEmails`: the U-M address when the UniqName is a U-M one, and `PreferredEmail` when it is filled. Sets `PreferredEmail` to the U-M address when it is empty. Skips an address that already has a row. |
 | 309 | TrackMaster Sub Flow - Get Membership Manager Info | Finds the membership manager's row in `tmPeople` by the email in the environment variable. It looks for the address in `tmPersonEmails`, where every person with a Michigan Medicine account has that account's address. It returns the row's ID instead of the account, because `Assignee` is a lookup. Gets the manager's team from 260's new output. Flow 305, which assigns a membership request to this manager today, is retired. Retire this flow too if no other flow calls it. |
 | 292 | TrackMaster Sub Flow - Batch-Update Tags in List Items | Adds a row in `tmTagLinks` for each item and tag, and adds a tag to `tmTags` when it is new, instead of writing the Tags column. With Replace Existing, it first deletes the item's other tag rows. Its inputs stay the same. Going by the step names, only flow 288 calls it today, and 288 is retired. Retire this flow too if no other flow calls it. |
-| 273 | TrackMaster Sub Flow - Add Comment to List Item | Adds a [system note](app-plan.md#system-notes) about the row instead of a comment, because comments are turned off on the new lists (decision 196). It adds one row in `tmInteractions`: `InteractionType` = System note, `Source` = Flow, `InteractionDate` = now, the row's list and item ID in `ListName` and `ItemId`, the text in `Details`, and the start of the text in `Title`. `LoggedBy` stays empty. When the row is a person, it also adds a row in `tmInteractionPeople` with that person and an empty `ContactDate`, so the system note shows in the person's history. It still takes the list name as a parameter. |
+| 273 | TrackMaster Sub Flow - Add Comment to List Item | Adds a [system note](app-plan.md#system-notes) about the row instead of a comment, because comments are turned off on the new lists (decision 196). It still takes the list name as a parameter, so it works for every list. See [system notes from flows](#system-notes-from-flows). |
 
 ### Flows that only need re-pointing
 
@@ -185,6 +185,34 @@ To-dos then work before these flows are built.
 
 Flow 280 also changes from running on request to running daily, so communities
 stay current without anyone starting it.
+
+#### System notes from flows
+
+Any flow can record something about a record, such as what it changed on a
+consultation or an event (decision 196). A new flow calls flow 273 for this,
+as the flows of today do, and gives it the list name, the item ID, and the
+text. Flow 273 then adds one row in `tmInteractions`:
+
+| Column | Value |
+|---|---|
+| `InteractionType` | System note |
+| `Source` | Flow |
+| `InteractionDate` | Now |
+| `ListName` | The internal name of the list, such as `tmPeople`, `tmConsultations`, or `tmEvents` |
+| `ItemId` | The item ID of the record in that list |
+| `Details` | The text |
+| `Title` | The start of the text |
+| `LoggedBy` | Empty, because no person logged it |
+
+- **People.** When the list is `tmPeople`, the flow also adds a row in
+  `tmInteractionPeople` with that person and an empty `ContactDate`. A
+  person's history is read from that list.
+- **Rows without a screen.** Some rows have no screen of their own, such as a
+  participant of an event. The calling flow gives the record the row belongs
+  to, such as the event.
+- **No repeated runs.** A system note is a row of its own. Adding one does not
+  change the record, so it does not start the flows that run when the record
+  changes.
 
 #### Changes described later
 

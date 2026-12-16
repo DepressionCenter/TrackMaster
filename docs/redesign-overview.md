@@ -991,8 +991,9 @@ The TrackMaster administrator confirmed these on 2026-12-16:
 195. The choices made while checkpoint 1.5 was written stay as they are. Flow 285
      stays with one job, which changes decision 33.
 196. Flow 273 adds a system note instead of a comment. A system note is a type of
-     interaction that only flows add. No one can pin it, and the cleanup removes
-     it after 2 years.
+     interaction that only flows add. It can be about any record, such as a
+     person, a consultation, or an event. No one can pin it, and the cleanup
+     removes it after 2 years.
 
 ### Open decisions
 
