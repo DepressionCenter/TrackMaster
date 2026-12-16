@@ -563,6 +563,27 @@ test.describe('What the app does not cover', function () {
         await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible();
     });
 
+    test('the sidebar follows a change of the window while a pane is open', async function ({ page }) {
+        await page.setViewportSize({ width: 1200, height: 700 });
+        await openWithBars(page);
+        await page.getByRole('button', { name: 'Copilot' }).click();
+        const shell = page.locator('#trackmaster-app .tm-shell');
+        const collapse = page.getByRole('button', { name: 'Collapse sidebar' });
+        await expect.poll(function () {
+            return page.locator('#trackmaster-app .tm-app').evaluate(function (app) { return Math.round(window.innerWidth - app.getBoundingClientRect().right); });
+        }).toBe(340);
+        await expect(shell).not.toHaveClass(/tm-shell-narrow/);
+        // The pane keeps its width, so only the window changes. The button that has the focus goes away.
+        await collapse.focus();
+        await page.setViewportSize({ width: 800, height: 700 });
+        await expect(shell).toHaveClass(/tm-shell-narrow/);
+        await expect(collapse).toHaveCount(0);
+        await expect(page.locator('#trackmaster-app .tm-side-holder a[aria-current="page"]')).toBeFocused();
+        await page.setViewportSize({ width: 1200, height: 700 });
+        await expect(shell).not.toHaveClass(/tm-shell-narrow/);
+        await expect(collapse).toBeVisible();
+    });
+
     test('a side panel stays next to the chat, also outside full screen and in a narrow window', async function ({ page }) {
         await page.setViewportSize({ width: 700, height: 700 });
         await openWithBars(page, { parts: true, moduleLoader: true });
@@ -594,6 +615,8 @@ test.describe('What the app does not cover', function () {
         const opener = page.getByRole('button', { name: 'Open the side panel' });
         const panel = page.getByRole('dialog', { name: 'Meeting with Alex Example' });
         await opener.click();
+        // SharePoint adds its button a little later than the app starts.
+        await expect(page.getByRole('button', { name: 'Copilot' })).toBeVisible();
         // The focus is on the screen next to the panel, and the pane opens by itself.
         await page.getByRole('button', { name: 'Open the dialog' }).focus();
         await page.evaluate(function () { document.querySelector('[data-automation-id="copilot-dab-button"]').click(); });

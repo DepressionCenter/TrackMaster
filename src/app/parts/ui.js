@@ -114,6 +114,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         if (element && typeof element.focus === 'function' && document.contains(element)) { element.focus(); }
     }
 
+    // The window width under which a pane of the given width, in pixels, leaves the app as little room
+    // as a narrow window has.
+    function narrowNextTo(pane) {
+        return '(max-width: calc(47.99rem + ' + pane + 'px))';
+    }
+
     // Joins class names, leaving out the empty ones.
     function classes() {
         return Array.prototype.filter.call(arguments, function (name) { return !!name; }).join(' ');
@@ -678,7 +684,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var setHidesNames = hiddenNamesState[1];
         // A pane next to the app can leave so little width that the sidebar shows its icons only, as if
         // the person had chosen that.
-        var isTight = props.full.pane > 0 && window.matchMedia('(max-width: calc(47.99rem + ' + props.full.pane + 'px))').matches;
+        var isTight = props.full.pane > 0 && window.matchMedia(narrowNextTo(props.full.pane)).matches;
+        // Draws the shell again when the window changes and the pane keeps its width.
+        var redraw = useState(0)[1];
         var showsIconsOnly = narrow || isTight;
         var pageTop = useTopOfPage(true, props.full.covers);
         // Where the sidebar starts. It is as tall as the rest of the window.
@@ -757,6 +765,23 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 query.removeEventListener('change', onWindowChange);
             };
         }, []);
+
+        // Next to a pane, the width that is left can change while the pane keeps its own width. The
+        // button for the width of the sidebar then goes away, so the focus moves from it to the link
+        // of the open screen.
+        useLayoutEffect(function () {
+            if (props.full.pane === 0) { return undefined; }
+            var query = window.matchMedia(narrowNextTo(props.full.pane));
+            function onRoomChange() {
+                var sidebar = sidebarRef.current;
+                if (query.matches && document.activeElement === sidebar.querySelector('.tm-side-width')) {
+                    focusElement(sidebar.querySelector('a[aria-current="page"]') || sidebar.querySelector('a'));
+                }
+                redraw(function (count) { return count + 1; });
+            }
+            query.addEventListener('change', onRoomChange);
+            return function () { query.removeEventListener('change', onRoomChange); };
+        }, [props.full.pane]);
 
         // The buttons at the bottom of the sidebar keep the focus when the person selects them. The
         // sidebar then has another height, so the button can be out of view until something scrolls
