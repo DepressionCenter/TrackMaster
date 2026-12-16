@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/app-plan.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-08
-Last Modified: 2026-12-15
+Last Modified: 2026-12-16
 Summary: Plan for the TrackMaster app and the migration of the current data, with the decisions, the design, the phases, the risks, and the open questions.
 Notes: See README file for documentation and full license information.
 
@@ -23,8 +23,9 @@ This page is the plan for building the TrackMaster app, the single-page app
 that people will use to work with the new lists, and the migration that
 moves the current data into those lists. It is written for the TrackMaster
 administrator, who approves it, and for the developer who builds each
-phase. Phase 1 is in progress. The [status](#status) table says what is
-built, and the rest of this page is planned work. The
+phase. The [status](#status) table says what is built, and the rest of
+this page is planned work. The [documentation of the app](app/README.md)
+describes the parts that are built. The
 [implementation plan](implementation-plan.md) splits the work into
 phases and checkpoints.
 
@@ -33,9 +34,9 @@ phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 192 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. No question is open. See [open questions](#open-questions). |
-| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 192 too. See the [implementation plan](implementation-plan.md). |
-| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, were merged with pull request 16 on 2026-12-15, with their choices confirmed (decision 183). The same day the administrator opened the page on the test site and saw the sidebar with the site's title, the picture and the name, the Home screen, and the version line. The other tries are to come. The themes, the color palettes, Profile settings, and full screen (decisions 185 to 189) are built on the branch `feature/app-themes-and-full-screen`. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
+| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 192 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. Decisions 193 and 194 came on 2026-12-16. They confirm the choices of the look and full screen, and say where the documentation of the app is. No question about the app is open. See [open questions](#open-questions). |
+| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 194 too. See the [implementation plan](implementation-plan.md). |
+| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, were merged with pull request 16 on 2026-12-15, with their choices confirmed (decision 183). The same day the administrator opened the page on the test site and saw the sidebar with the site's title, the picture and the name, the Home screen, and the version line. The other tries are to come. The themes, the color palettes, Profile settings, and full screen (decisions 185 to 189) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5, the documentation, is on the branch `feature/app-checkpoint-1-5-documentation` and changes no code. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
 The [implementation plan](implementation-plan.md) says how the work is
 split into branches, commits, and pull requests.
@@ -44,8 +45,8 @@ split into branches, commits, and pull requests.
 
 The TrackMaster administrator confirmed these while this plan was written.
 They continue the numbered list in the
-[redesign overview](redesign-overview.md#confirmed-decisions). Phase 1
-copies them into that page and updates the data model page.
+[redesign overview](redesign-overview.md#confirmed-decisions), which has each
+of them in a short form.
 
 60. The migration is tested on a separate site and then run on the current
     site. Two scripts do it: one reads the current lists and saves a file,
@@ -496,7 +497,8 @@ merged, and it says which branches phase 1 uses.
      `dist/`.
 155. The comment at the top of `src/app/trackmaster.html.txt` has short
      installing steps, and each checkpoint report lists the files to
-     upload. The full how-to page comes at checkpoint 1.5.
+     upload. The full how-to page comes at checkpoint 1.5. It is
+     [Build and install the app](app/how-to/build-and-install-the-app.md).
 156. `TrackMaster.data.recycle` takes the row version:
      `recycle(list, id, version)`. It sends a delete, and SharePoint
      puts the row in the site's recycle bin. `row(list, id)` gives the
@@ -701,6 +703,21 @@ first thing a person sees on a screen that they open for a list or a record.
      app, and it works. The app makes room for the pane that Copilot's
      chat opens in.
 
+### Decisions confirmed on 2026-12-16
+
+The administrator decided these after trying the look and full screen on the
+test site and merging pull request 17.
+
+193. The fifteen choices that the developer made while building the look and
+     full screen, listed in the
+     [implementation plan](implementation-plan.md#look-and-full-screen), stay
+     as they were built.
+194. The documentation of the app, which is the new interface, has its own
+     folder, [docs/app](app/README.md). The earlier documentation is for the
+     interface that the center uses today. When TrackMaster 2.0 is released,
+     the pages of the folder move up to `docs/` and replace the pages that are
+     out of date by then.
+
 ### Findings that change the request
 
 These came up while reading the current code and flows. Each one changes
@@ -743,8 +760,7 @@ how part of the request is built.
   row, because that edition does not write bold text or colors. See
   [Excel files](#excel-files).
 - **Excel files.** Reading an `.xlsx` file needs a library, and the
-  project rule was no outside libraries. Decision 66 changes that rule.
-  Phase 1 updates the rule in
+  project rule was no outside libraries. Decision 66 changed that rule in
   [the project preferences](../skills/project-preferences/SKILL.md).
 - **Libraries in other center projects.** Sitenalyzer and DataLaVista keep
   each library as its own file, with a checksum that the build checks,
@@ -1261,17 +1277,8 @@ The file is built by a small tool, so that an update is quick
   a published security problem in Preact or esbuild. The administrator
   turns that on in the repository's settings.
 
-Steps for updating Preact:
-
-1. Read the security notice and the release notes of the new version.
-2. Change the version of `preact` in `tools/preact/package.json`, and
-   run `npm install` in that folder. That updates the lock file.
-3. Run `npm audit` in that folder.
-4. Run the tool. It writes the new file, the license text, and the
-   checksum.
-5. Run the automated checks and both build scripts.
-6. Change the version in `THIRD-PARTY-NOTICES.md` and in `README.md`.
-7. Try the app on the test site, then open a pull request.
+The steps for updating Preact are on the page
+[Build and install the app](app/how-to/build-and-install-the-app.md#update-preact).
 
 Tested on 2026-12-11, on the developer's computer:
 
@@ -1815,7 +1822,8 @@ contact type.
 **What the list and the flows need.** The list changes are in
 `create-lists.js` and in the
 [data model](data-model.md#tmautomationrequests-automation-requests).
-Phase 1 puts the flow changes on the [flow impact page](flow-impact.md).
+The [flow impact page](flow-impact.md#flows-that-need-logic-changes) has the
+flow changes.
 
 | Where | Change |
 |---|---|
@@ -2235,12 +2243,10 @@ team of a person who is on a team.
   their Primary Team, but changing one never changes the other.
 
 The column is in `create-lists.js` and in the
-[data model](data-model.md). Checkpoint 1.5 corrects the line of the
-[migration plan](migration-plan.md) that still leaves the column out,
-the rows for flows 260 and 285 on the
-[flow impact page](flow-impact.md), and the decision about dropped
-People columns in the [redesign overview](redesign-overview.md).
-Checkpoint 2.9 updates the rest of the migration plan.
+[data model](data-model.md). The
+[migration plan](migration-plan.md#phase-3-migrate-people) says how it is
+filled, and the [flow impact page](flow-impact.md) says what flows 260 and
+285 do with it.
 
 #### Mailing lists
 
@@ -2683,9 +2689,8 @@ When the person saves, the app does two things:
 
 - **Notices.** The daily summary sends the to-do like any other. Flow 253,
   which sends referral notifications today, retires.
-- **No reminder rule.** The Referral follow-up rule in the data model is
-  not created, because the to-do already has the follow-up date as its
-  due date.
+- **No reminder rule.** A referral needs none, because the to-do already
+  has the follow-up date as its due date.
 - **Reports.** A report counts referrals by sending and receiving team and
   by year. The referral screen and the report also show what happened
   next where the app can see it, such as the person becoming a center
@@ -2702,8 +2707,8 @@ Requested. Phase 8 checks that the membership form's program belongs to
 the team that handles membership, so a request reaches the same people as
 before.
 
-Phase 1 updates the data model and the [flow impact page](flow-impact.md)
-for both decisions.
+The [data model](data-model.md#tmpublications-tmcitations-tmreferrals) and the
+[flow impact page](flow-impact.md#flows-to-retire) have both decisions.
 
 ##### Emails from a shared mailbox
 
@@ -2845,7 +2850,6 @@ The migration adds two rules:
 | Interactions older than 2 years | `tmInteractions`, `InteractionDate` | 24 months | `IsPinned` does not equal Yes |
 | Finished to-dos older than 2 years | `tmTodos`, `DueDate` | 24 months | `Status` is one of Done; Dismissed |
 
-The second rule replaces the yearly to-do cleanup in the data model.
 Pinned notes are kept until someone unpins them. People, consultations,
 events, applications, and referrals get no rule, because the reports count
 them across years. A site owner can add a rule for another list.
@@ -3047,7 +3051,7 @@ added.
 | Phase | Name | What it adds | Done when |
 |---|---|---|---|
 | 0 | Plan and mockups | This page and the three mockups | A direction is chosen and the plan is approved |
-| 1 | App shell and build | The build scripts, the file with TrackMaster's version (decision 149), the tool that builds the Preact file, and Preact, SheetJS, and Tabulator with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, their credit lines in `README.md`, and the build and test steps in the project preferences. The entry point, the style sheet in direction A, the first parts of the shared SharePoint library, with the site address, requests to SharePoint, and the signed-in person, the sidebar and top bar with their icons from Bootstrap Icons, the table of screens by the rules under [adding another process later](#adding-another-process-later), and the first shared parts, including the side panel. The two themes, the eight color palettes, the menu under the person's name with Profile settings, and full screen (decisions 185 to 189). A local test page, the automated checks, and the GitHub Actions workflows that run them (decision 151). Decisions 60 to 170 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. The daily summary's rule and the monthly cleanup flow are the exception, and phase 8 describes them. A short architecture page and a how-to page for building and installing the app. | The app opens on the test site, every sidebar button opens its screen, and both builds write the same files |
+| 1 | App shell and build | The build scripts, the file with TrackMaster's version (decision 149), the tool that builds the Preact file, and Preact, SheetJS, and Tabulator with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, their credit lines in `README.md`, and the build and test steps in the project preferences. The entry point, the style sheet in direction A, the first parts of the shared SharePoint library, with the site address, requests to SharePoint, and the signed-in person, the sidebar and top bar with their icons from Bootstrap Icons, the table of screens by the rules under [adding another process later](#adding-another-process-later), and the first shared parts, including the side panel. The two themes, the eight color palettes, the menu under the person's name with Profile settings, and full screen (decisions 185 to 189). A local test page, the automated checks, and the GitHub Actions workflows that run them (decision 151). The decisions from 60 on in the redesign overview, in a short form, with the rules they change in the data model, the diagrams, and the flow impact page. The daily summary's rule and the monthly cleanup flow are the exception, and phase 8 describes them. The [documentation of the app](app/README.md) in its own folder, with a short architecture page, a page for the people who use it, and a how-to page for building and installing it (decision 194). | The app opens on the test site, every sidebar button opens its screen, and both builds write the same files |
 | 2 | Home and Settings | Settings, with List setup, which does what `create-lists.js` does, and the table of lists. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, reading the person's own calendar, and reading a flow run from Power Automate work. The migration from TrackMaster 1.0, with the updated migration plan, attached files copied into the Record Files library, Primary Team for each person on a team, the counts that prove nothing was lost, and an optional copy of the events of the Events calendar. The Home screen, the search box, the saved data in the browser, the current team in the menu under the person's picture, and "Clear saved data" in Profile settings. | The test site has the migrated data, the counts match, and Home finds a migrated person by typing |
 | 3 | People and organizations | The parts of a list screen, with the split view and remembered filters. The People list with its nine starting columns, filters, and saved views. The person menu, with "Update now". The person screen with history, the person form in its starting sections, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role. | A person can be found, read, added, and edited, and "Update now" adds its request row |
 | 4 | Consultations, interactions, and events | Their lists, and their forms in the starting sections, with the preview of an event recording. The "Add interaction" button with its eight types, referrals that close themselves and add a to-do, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and the files of every record in the Record Files library | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
@@ -3057,7 +3061,7 @@ added.
 | 8 | To-dos, reminders, and cleanup | The to-do count and screen, to-dos built from rules, the reminder rules screen, the Interaction follow-up rule, mentions that make to-dos, "Message in Teams", form review, the Cleanup screen, the monthly cleanup flow's description, and the daily summary's rule for team to-dos (decision 113) | A follow-up date produces a to-do for the right person, and the cleanup puts old rows in the recycle bin |
 | 9 | Reports | Apache ECharts, the reports listed above, and the Reports menu | Each report matches a hand count on the test site |
 | 10 | Calendar and files | The calendar with events from the Events list and, where the site has one, the group calendar, and the "Connect to Outlook" button. The Files screen, with the Share dialog and the Sync button. | The month, week, and year views match the Events list and the group calendar in Outlook, and a site with no group calendar shows its Events list only. A file is uploaded, renamed, shared, deleted, and restored, and the library syncs to a computer. |
-| 11 | Remaining screens and review | The email tracker, teams with Primary Team set for new members, the Field settings screen, "Refresh publications" for a contact type, the Automation requests screen, the usage pages, the rest of the architecture page that phase 1 starts, a full accessibility review, and removing the old People search pages | Every screen in the redesign overview exists and the review is clean |
+| 11 | Remaining screens and review | The email tracker, teams with Primary Team set for new members, the Field settings screen, "Refresh publications" for a contact type, the Automation requests screen, the rest of the usage page and of the architecture page that phase 1 starts, a full accessibility review, and removing the old People search pages | Every screen in the redesign overview exists and the review is clean |
 | 12 | Go-live | The live migration on the current site and the cutover steps in the migration plan | The team works in the app on the current site |
 
 The migration comes early on purpose (decisions 64 and 128). Every later
@@ -3285,8 +3289,8 @@ and the migration is the part with the most risk.
 
 ### Open questions
 
-No question is open. Every earlier open question is now a decision,
-from 64 to 140. Decision 136 answers the question about Tabulator on
+No question about the app is open. Every earlier open question is now a
+decision, from 64 to 140. Decision 136 answers the question about Tabulator on
 list screens, decision 137 the one about bold text and colors in Excel
 files, and decision 139 the one about comments on the current lists.
 
@@ -3316,8 +3320,13 @@ came up when phase 1 started, and decision 172 says which branches
 phase 1 uses. Decisions 173 to 182 answer the choices, tries, and
 reviews of checkpoint 1.2, and say how later phases are split. Decisions
 183 and 184 confirm the choices of checkpoints 1.3 and 1.4. Decisions 185
-to 192 say how the app looks, how it fills the window, and which patterns
-the SharePoint skill has.
+to 193 say how the app looks, how it fills the window, and which patterns
+the SharePoint skill has. Decision 194 says where the documentation of the
+app is.
+
+One question about the flows came up while these decisions were put on the
+flow impact page. The redesign overview has it under
+[open decisions](redesign-overview.md#open-decisions).
 
 ### Conclusion
 
@@ -3327,14 +3336,15 @@ formatting are checked against the new lists, and no field is missing.
 The screens are built with Preact, and the app calls SharePoint through
 a shared library that this project builds. The administrator confirmed
 the choices that came with Preact and the library (decisions 146 and
-147), and no question is open. Phase 1 is in progress, and the
-[status](#status) table says what is merged and what waits to be tried on
-the test site. The administrator can also run the updated
+147), and no question about the app is open. The [status](#status) table
+says what is merged and what waits for review. The administrator can also
+run the updated
 `create-lists.js` on the test site. Read the implementation plan next.
 
 ### Additional resources
 
 - [TrackMaster app implementation plan](implementation-plan.md)
+- [TrackMaster app documentation](app/README.md)
 - [Shared SharePoint library](sharepoint-library.md)
 - [SharePoint development skill](../skills/sharepoint-development/SKILL.md)
 - [Mockups of the three design directions](app-mockups/README.md)

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/README.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-11
+Last Modified: 2026-12-16
 Summary: Index of the TrackMaster documentation folder.
 Notes: See README file for documentation and full license information.
 
@@ -19,10 +19,25 @@ See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license inf
 
 [Back to project README](../README.md)
 
-This folder holds the design and planning pages for TrackMaster that do not
-belong in the short project README. Start with the overview if you are new to
-the redesign work, then read the page that matches your task. End-user help
-lives in the Depression Center knowledge base, linked at the end of this page.
+This folder has two kinds of pages. The `app` folder has the documentation of
+the TrackMaster app, the new interface. The other pages are the design and the
+plans for the app and for the new lists. Help for the TrackMaster that the
+center uses today is in the
+[TrackMaster knowledge base](https://teamdynamix.umich.edu/TDClient/210/DepressionCenter/KB/?CategoryID=846).
+
+### TrackMaster app documentation
+
+These pages describe what works in the app today. They have their own folder
+until TrackMaster 2.0 is released, and then they replace the pages that are out
+of date.
+
+- [App documentation index](app/README.md): a list of the pages about the app.
+- [Use the app](app/usage.md): moving between screens, choosing a theme and
+  colors, full screen, and the keyboard.
+- [Build and install the app](app/how-to/build-and-install-the-app.md): putting
+  the app on a site, updating it, building it, and updating Preact.
+- [Architecture](app/architecture.md): the files of the app, how it starts, and
+  how it works with SharePoint.
 
 ### Data model redesign (2026-2027)
 
@@ -37,14 +52,14 @@ lives in the Depression Center knowledge base, linked at the end of this page.
   Peer-to-Peer program is tracked by school and year.
 - [Power Automate flow impact](flow-impact.md): which of the 66 automations
   to retire, which need logic changes, which only need to point at the new
-  lists, and the two new flows for reminders and to-dos.
+  lists, and the new flows for reminders, to-dos, and cleanup.
 - [Data migration plan](migration-plan.md): step-by-step plan, field
   mappings, and SharePoint REST details for moving the existing data into the
   new lists without losing anything.
 - [Migration scripts](../migration/README.md): the script that creates the
   new lists and columns on a SharePoint site, and how to run it.
 
-### TrackMaster app
+### Plans for the TrackMaster app
 
 The app is being built one phase at a time. The implementation plan says
 which checkpoint is built.
@@ -54,12 +69,12 @@ which checkpoint is built.
 - [TrackMaster app implementation plan](implementation-plan.md): the order
   of the build, in 12 phases. Each phase has checkpoints where the work
   can stop and the app can be tried.
-- [Shared SharePoint library](sharepoint-library.md): the plan for
+- [Shared SharePoint library](sharepoint-library.md): the description of
   `spdev.js`, one JavaScript file with the functions that an app
   on a SharePoint page needs to call SharePoint. The app's phases build it,
-  and other projects can use it. Its first parts come at checkpoint 1.2.
-- [App design mockups](app-mockups/README.md): three design directions to
-  choose from, with made-up people and schools.
+  and other projects can use it. Its first four parts are built.
+- [App design mockups](app-mockups/README.md): the three design directions that
+  the app's design was chosen from, with made-up people and schools.
 
 ### Writing pages and skills
 
@@ -71,8 +86,10 @@ which checkpoint is built.
 
 ### Conclusion
 
-Read the overview first, then the data model, then the migration plan. The
-flow impact page is a checklist to work through once the new lists exist.
+To try or install the app, start with its documentation. To understand the new
+lists, read the redesign overview first, then the data model, then the migration
+plan. The flow impact page is a checklist to work through once the new lists
+exist.
 
 ### Additional resources
 
@@ -84,7 +101,6 @@ flow impact page is a checklist to work through once the new lists exist.
 - [SharePoint development skill](../skills/sharepoint-development/SKILL.md):
   the rules for scripts that call SharePoint from a page, which the shared
   library follows.
-
 - [TrackMaster knowledge base](https://teamdynamix.umich.edu/TDClient/210/DepressionCenter/KB/?CategoryID=846):
   end-user documentation for the current site.
 - [EFDC repository template](https://github.com/DepressionCenter/EFDC-Repo-Template):

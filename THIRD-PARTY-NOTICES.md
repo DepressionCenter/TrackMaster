@@ -3,7 +3,7 @@ This file is part of TrackMaster
 THIRD-PARTY-NOTICES.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-16
 Summary: Licenses for the third-party libraries and the icons included in this repository.
 Notes: See README file for documentation and full license information.
 
@@ -344,8 +344,9 @@ licenses. To change the version of SheetJS or Tabulator, replace its files in
 `src/lib/sha256sums.txt`, the library's row in the table above, its license text
 on this page, and its credit line in the [project README](README.md). Then run
 the build. For Preact, do not replace the file. Follow the steps for updating
-Preact in the [app plan](docs/app-plan.md#preact), which use the tool in
-`tools/preact`. To copy the icons from a newer release of Bootstrap Icons, replace
+Preact on the
+[build and install page](docs/app/how-to/build-and-install-the-app.md#update-preact),
+which use the tool in `tools/preact`. To copy the icons from a newer release of Bootstrap Icons, replace
 the SVG code of each icon in `src/app/parts/icons.js`, replace
 `src/lib/bootstrap-icons.license.txt` and its line in `src/lib/sha256sums.txt`,
 and update its row above, its license text on this page, and its credit line in
