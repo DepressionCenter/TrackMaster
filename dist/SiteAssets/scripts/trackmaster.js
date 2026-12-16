@@ -49,7 +49,7 @@ var TM_VERSION = '2.0-beta1';
 // The build code: a short checksum of every file the build read. The build replaces the next line,
 // so keep it exactly as written. The app adds the code to the address of each file it loads, as ?v=,
 // so a browser never pairs this file with an older copy of a style sheet or a library that it kept.
-var TM_BUILD = '8cacf7698ad3';
+var TM_BUILD = '3d2b2c64a7d5';
 
 // Id of the <div> in dist/SitePages/trackmaster.html.txt that holds the app.
 var TM_MOUNT_ID = 'trackmaster-app';
@@ -2895,6 +2895,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var NARROW_WINDOW = '(max-width: 47.99rem)';
     // The id of the element that holds the screen. The skip button moves the focus to it.
     var MAIN_ID = 'tm-main';
+    // How much of the app may show next to a side panel, in pixels, while the panel still counts as
+    // covering the app. A scroll bar can take that much.
+    var PANEL_TOLERANCE = 24;
     // A side panel that is open.
     var OPEN_PANEL = '#trackmaster-app .tm-side-panel';
     // The id of the sidebar, which the Menu button names in aria-controls.
@@ -3845,9 +3848,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * A panel on the right that shows something related to the record on the screen, which
      * stays behind it. It takes the keyboard focus when it opens, closes with the Escape key
      * wherever the focus is in the app, and puts the focus back on the button or link that opened
-     * it, unless the person moved on to something else. In a narrow window it covers the whole
-     * screen, so it also closes when the focus leaves it. A screen that puts the panel in the address opens and closes
-     * it from the address, so the Back button closes it too.
+     * it, unless the person moved on to something else. In a narrow window, and next to a pane of
+     * SharePoint that leaves little room, it covers the whole app, so it also closes when the focus
+     * leaves it. A screen that puts the panel in the address opens and closes it from the address,
+     * so the Back button closes it too.
      * @param {Object} props
      * @param {boolean} props.open True to show the panel.
      * @param {string} props.title The panel's title.
@@ -3871,8 +3875,17 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             if (!props.open) { return undefined; }
             openerRef.current = document.activeElement;
             focusElement(titleRef.current);
-            var query = window.matchMedia(NARROW_WINDOW);
 
+            // True while nothing of the app shows next to the panel. The width of the window does not
+            // say that, because a pane of SharePoint can take a part of it.
+            function coversApp() {
+                var panel = panelRef.current;
+                var app = panel ? panel.closest('.tm-app') : null;
+                if (!app) { return false; }
+                var box = app.getBoundingClientRect();
+                var own = panel.getBoundingClientRect();
+                return own.left <= box.left + PANEL_TOLERANCE && own.right >= box.right - PANEL_TOLERANCE;
+            }
             // True for an element outside the panel and outside a dialog that is open over it.
             function isElsewhere(element) {
                 var panel = panelRef.current;
@@ -3887,15 +3900,19 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 var panel = panelRef.current.getBoundingClientRect();
                 return box.right <= panel.left || box.left >= panel.right || box.bottom <= panel.top || box.top >= panel.bottom;
             }
-            // In a narrow window the panel covers the screen, so it closes when the focus is behind it.
+            // The panel closes when the focus is behind it, where nobody can see it.
             function onFocusIn(event) {
-                if (query.matches && isElsewhere(event.target) && !isNextToPanel(event.target)) { onCloseRef.current(); }
+                if (isElsewhere(event.target) && !isNextToPanel(event.target) && coversApp()) { onCloseRef.current(); }
             }
-            // The window can become narrow while the focus is in the part that the panel then covers.
-            function onWindowChange() {
-                var focused = document.activeElement;
-                if (!query.matches || (focused && (panelRef.current.contains(focused) || focused.closest('dialog')))) { return; }
-                focusElement(titleRef.current);
+            // The app can get narrower while the focus is in the part that the panel then covers. The
+            // app has its new width by the next frame.
+            function onRoomChange() {
+                window.requestAnimationFrame(function () {
+                    var focused = document.activeElement || document.body;
+                    if (!coversApp() || panelRef.current.contains(focused) || focused.closest('dialog')) { return; }
+                    if (focused !== document.body && isElsewhere(focused) && isNextToPanel(focused)) { return; }
+                    focusElement(titleRef.current);
+                });
             }
             // Escape belongs first to a menu or a dialog that is open, and to the SharePoint page when
             // the focus is there.
@@ -3908,11 +3925,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             }
             document.addEventListener('focusin', onFocusIn);
             document.addEventListener('keydown', onKeyDown);
-            query.addEventListener('change', onWindowChange);
+            window.addEventListener('resize', onRoomChange);
+            var stopListening = fullScreen.onChange(onRoomChange);
             return function () {
                 document.removeEventListener('focusin', onFocusIn);
                 document.removeEventListener('keydown', onKeyDown);
-                query.removeEventListener('change', onWindowChange);
+                window.removeEventListener('resize', onRoomChange);
+                stopListening();
                 var opener = openerRef.current;
                 var focused = document.activeElement;
                 openerRef.current = null;

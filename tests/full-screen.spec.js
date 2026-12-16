@@ -587,6 +587,34 @@ test.describe('What the app does not cover', function () {
         }
     });
 
+    test('a side panel that covers the app next to a pane closes when the focus goes behind it', async function ({ page }) {
+        // The window is wide, and the pane leaves less than the width of the side panel.
+        await page.setViewportSize({ width: 800, height: 700 });
+        await openWithBars(page, { parts: true, moduleLoader: true });
+        const opener = page.getByRole('button', { name: 'Open the side panel' });
+        const panel = page.getByRole('dialog', { name: 'Meeting with Alex Example' });
+        await opener.click();
+        // The focus is on the screen next to the panel, and the pane opens by itself.
+        await page.getByRole('button', { name: 'Open the dialog' }).focus();
+        await page.evaluate(function () { document.querySelector('[data-automation-id="copilot-dab-button"]').click(); });
+        await expect(page.getByRole('heading', { name: 'Meeting with Alex Example' })).toBeFocused();
+        await panel.getByRole('button', { name: 'Close' }).focus();
+        for (let count = 0; count < 10 && await panel.count() > 0; count++) { await page.keyboard.press('Tab'); }
+        await expect(panel).toHaveCount(0);
+
+        // The chat keeps the focus when the side panel gets its place next to it.
+        await page.getByRole('button', { name: 'Close the chat' }).click();
+        await opener.click();
+        await page.getByRole('button', { name: 'Copilot' }).click();
+        const box = page.getByRole('region', { name: 'Copilot chat' }).getByRole('textbox', { name: 'Message' });
+        await box.click();
+        await page.setViewportSize({ width: 820, height: 700 });
+        await twoFrames(page);
+        await twoFrames(page);
+        await expect(box).toBeFocused();
+        await expect(panel).toBeVisible();
+    });
+
     test('a long screen stays at the same place when a pane pushes the app back into the page', async function ({ page }) {
         await page.setViewportSize({ width: 640, height: 700 });
         await openWithBars(page, { parts: true, moduleLoader: true });
