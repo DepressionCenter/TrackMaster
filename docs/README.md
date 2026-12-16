@@ -36,6 +36,8 @@ of date.
   colors, full screen, and the keyboard.
 - [Build and install the app](app/how-to/build-and-install-the-app.md): putting
   the app on a site, updating it, building it, and updating Preact.
+- [Set up the lists](app/how-to/set-up-the-lists.md): creating TrackMaster's lists on
+  a site, bringing them up to date, and reading the report.
 - [Architecture](app/architecture.md): the files of the app, how it starts, and
   how it works with SharePoint.
 
@@ -72,7 +74,7 @@ which checkpoint is built.
 - [Shared SharePoint library](sharepoint-library.md): the description of
   `spdev.js`, one JavaScript file with the functions that an app
   on a SharePoint page needs to call SharePoint. The app's phases build it,
-  and other projects can use it. Its first four parts are built.
+  and other projects can use it. Its first five parts are built.
 - [App design mockups](app-mockups/README.md): the three design directions that
   the app's design was chosen from, with made-up people and schools.
 

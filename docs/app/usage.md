@@ -23,7 +23,7 @@ This page is for anyone who opens the TrackMaster app, the new interface of
 TrackMaster. It says how to move between screens, how to choose the theme and
 the colors, and how to leave full screen. The app is not finished. Most screens
 open and say that they are not built yet, so you cannot look up or change a
-record in it today.
+record in it today. Site owners can already use one tool in it, List setup.
 
 ### Open TrackMaster
 
@@ -62,6 +62,19 @@ To make more room, select **Collapse sidebar** at the bottom of the sidebar. The
 sidebar then shows its icons only. The name of a screen shows when you point at
 its icon or move to it with the keyboard. Select **Expand sidebar** to show the
 names again. TrackMaster keeps your choice for your next visit.
+
+### Set up the lists
+
+Only site owners have this screen. Select **Settings**, then **List setup**. It
+creates TrackMaster's lists on the site, or adds what is missing.
+
+1. Select **Check**. It shows what List setup would do, and changes nothing.
+2. Select **Create or update lists**, and confirm.
+3. Keep the page open until it finishes. You can open other screens of
+   TrackMaster in the meantime.
+
+[Set up the lists](how-to/set-up-the-lists.md) has every step, and says what to do
+about each problem in the report.
 
 ### Choose a theme and colors
 
@@ -148,6 +161,8 @@ are at the bottom of that list.
 |---|---|
 | "TrackMaster has no screen at this address." | The address has a mistake, or the screen has moved. Select **Go to Home**. |
 | "Only site owners can open this screen." | Ask a site owner to do this task for you. Select **Go to Home**. |
+| "TrackMaster is not set up on this site yet." | Ask a site owner to finish the setup. |
+| "TrackMaster's lists are not on this site yet." or "This site is missing 3 lists." | Only site owners see this. Select **Open List setup**, then follow [Set up the lists](how-to/set-up-the-lists.md). |
 | "Your browser did not keep this choice, so TrackMaster uses it only until you close this page." | Allow this site to store data in your browser, reload the page, then choose again. |
 | A message that names a file, such as "TrackMaster could not load spdev.js" | Tell a site owner. The [install page](how-to/build-and-install-the-app.md#problems-when-the-app-starts) says what to check. |
 
@@ -164,6 +179,7 @@ people, consultations, events, and programs come in later phases, which the
 
 - [TrackMaster app documentation](README.md)
 - [Build and install the app](how-to/build-and-install-the-app.md)
+- [Set up the lists](how-to/set-up-the-lists.md)
 - [Implementation plan](../implementation-plan.md)
 - [TrackMaster knowledge base](https://teamdynamix.umich.edu/TDClient/210/DepressionCenter/KB/?CategoryID=846):
   help for the TrackMaster that the center uses now.

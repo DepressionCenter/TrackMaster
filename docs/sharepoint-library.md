@@ -25,17 +25,18 @@ page needs to call SharePoint as the person who is signed in: finding the site,
 sending requests, reading people and permissions, creating lists and columns,
 and working with files. The TrackMaster app is the first app that uses it, and
 the app's phases build it. The page is written for the developer who builds the
-library and for developers of other apps who may use it. Its first four parts
-are built: the site address, requests, the signed-in person, and permissions.
-They came at checkpoint 1.2 of the [implementation plan](implementation-plan.md).
-The administrator first ran them on the test site on 2026-12-12. See
+library and for developers of other apps who may use it. Its first five parts
+are built. The site address, requests, the signed-in person, and permissions came
+at checkpoint 1.2 of the [implementation plan](implementation-plan.md), and the
+administrator first ran them on the test site on 2026-12-12. Lists and columns came
+at checkpoint 2.1, and nobody has run that part on a real site yet. See
 [things to try on the test site](#things-to-try-on-the-test-site).
 
 ### Status
 
 | Item | State |
 |---|---|
-| The library | Its first four parts are built, at checkpoint 1.2: the site address, requests, the signed-in person, and permissions (decision 150 of the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11)). Their checks pass against the stand-in for SharePoint. On 2026-12-12 the administrator opened the app on the test site, and the library found the site, the signed-in person, and their picture, with and without `?csp=enforce`. The administrator ran the console script on 2026-12-12 and again on 2026-12-14, and most rules held. Four did not: a delete removes a row for good, `recycle()` ignores the row version, a row version is not a plain number, and on a site that does not allow custom scripts Full Control lacks one permission. The library and the app changed to match (decisions 174 and 175 of the app plan). See [things to try on the test site](#things-to-try-on-the-test-site). The other parts are planned. |
+| The library | Its first four parts are built, at checkpoint 1.2: the site address, requests, the signed-in person, and permissions (decision 150 of the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11)). Their checks pass against the stand-in for SharePoint. On 2026-12-12 the administrator opened the app on the test site, and the library found the site, the signed-in person, and their picture, with and without `?csp=enforce`. The administrator ran the console script on 2026-12-12 and again on 2026-12-14, and most rules held. Four did not: a delete removes a row for good, `recycle()` ignores the row version, a row version is not a plain number, and on a site that does not allow custom scripts Full Control lacks one permission. The library and the app changed to match (decisions 174 and 175 of the app plan). The fifth part, lists and columns, is built at checkpoint 2.1. Its checks pass against the stand-in, and it waits for its first try on the test site. See [things to try on the test site](#things-to-try-on-the-test-site). The other parts are planned. |
 | Where its code is | In this repository, in `src/spdev/`. It can move once the administrator creates a project for it (decision 147). |
 | Its version | Set by hand in one place, `src/spdev/version.txt`. It starts at 0.1.0, and only the administrator changes it (decision 149). |
 | Its rules | The [SharePoint development skill](../skills/sharepoint-development/SKILL.md), which was added with this page |
@@ -102,8 +103,8 @@ those rules as code.
 ### Parts of the library
 
 Each part is built at the checkpoint of the first screen that needs it.
-Checkpoint 1.2 built the first four parts, and the table has the names they
-have now. A later change to one of those names means changing every app that
+Checkpoint 1.2 built the first four parts and checkpoint 2.1 the fifth, and the
+table has the names they have now. A later change to one of those names means changing every app that
 uses it. The names of the other parts are planned names.
 
 | Part | What it does | Names | First checkpoint |
@@ -112,7 +113,7 @@ uses it. The names of the other parts are planned names.
 | Requests | Sends one request and gives back the answer. It checks the address, asks for the small answer shape, gets a request digest for each site, and waits and tries again when SharePoint is busy. It stops after a time limit of 90 seconds, which a caller can change (decision 160). It turns an error into a message that has the status only, and keeps SharePoint's own text, with accounts removed, as a separate detail (decision 159). It sends the row version the caller read, and replaces a row only when the caller says so. Three small functions put a value into an address safely. | `request(options)`, `send(options)`, `readAll(options)`, `quoted(value)`, `idOf(value)`, `listPath(options)` | 1.2 |
 | People | Says who is signed in, and gives the address of a person's picture. Finds the same person on another site collection by sign-in name. Adds a person to a site and gives their ID there. Keeps the people it has read, and reads one more when an ID is not among them. Searches for people by the start of a name. | Built at 1.2: `people.me()`, `people.signInName()`, `people.pictureAddress()`. Planned: `people.ensure()`, `people.byId()`, `people.search()` | 1.2, 2.4, and 3.3 |
 | Permissions | Reads what the signed-in person may do on a site or a list, and tests one permission by its documented number. Says whether the person is a site owner. | `permissions.read()`, `permissions.has()`, `permissions.isSiteOwner()`, `permissions.kinds` | 1.2 |
-| Lists and columns | Reads the lists and columns of a site. Creates a list or a column under its internal name, then gives it its display name, and reports a problem when SharePoint gave it any other name. | `lists.read()`, `lists.columns()`, `lists.create()`, `lists.createColumn()` | 2.1 |
+| Lists and columns | Reads the lists and columns of a site. Creates a list or a column under its internal name, then gives it its display name, and reports a problem when SharePoint gave it any other name. Changes the settings of a list or a column. Reads who can change a list, and gives the members of the site one level on it. Moves a list to the recycle bin, or only when it has no rows. | `lists.read()`, `lists.columns()`, `lists.create()`, `lists.change()`, `lists.createColumn()`, `lists.changeColumn()`, `lists.access()`, `lists.setMemberLevel()`, `lists.recycle()`, `lists.recycleEmpty()` | 2.1 |
 | Microsoft Graph | Tries to get a token for Microsoft Graph and sends a read request with it. It answers "not available" when no token comes back, so the app can keep working without it. | `graph.read()` | 2.2 |
 | Files | Downloads and uploads a file, makes a folder, and moves a file or folder to the recycle bin. It never replaces a file unless the caller says so. | `files.download()`, `files.upload()`, `files.addFolder()`, `files.recycle()` | 2.7 |
 | Term store | Reads term sets and their terms, and reads the term values on a row in each shape SharePoint uses | `termStore.sets()`, `termStore.terms()`, `termStore.valuesOf()` | 2.8 |
@@ -183,6 +184,7 @@ SharePoint's own text, so it names no account (decision 159).
 | `not-found` | HTTP 404 |
 | `changed` | HTTP 412. Someone else saved the row first, and nothing was saved. |
 | `not-data` | The answer was not in the form the library reads, such as a sign-in page in place of data, or an answer with no list of rows |
+| `wrong-name` | SharePoint created a list at another address, or a column with another internal name, than the one asked for. The message says what to delete. |
 | `failed` | Any other status |
 
 The library sends a request again in two cases only. After a busy answer it
@@ -209,6 +211,28 @@ a display name later without breaking any of them. The skill's page on
 [lists and columns](../skills/sharepoint-development/references/lists-and-columns.md)
 has the functions this part starts from.
 
+This example creates a made-up list with one column:
+
+```js
+// These lines belong inside an async function, after SPDev.start().
+var list = await SPDev.lists.create({ name: 'MemberEvents', display: 'Member Events' });
+await SPDev.lists.createColumn({
+    id: list.id,
+    column: { type: 'Text', name: 'FollowUpNote', display: 'Follow Up Note', maxLength: 100 }
+});
+// The app's own settings: no attached files, and no comments.
+await SPDev.lists.change({ id: list.id, changes: { attachments: false, commentsOff: true } });
+```
+
+SharePoint can create a column and then refuse its display name or its rule. The error
+then has `createdColumn`, the new column with the names it has, so that the caller
+knows that the column is there.
+
+A formula names another column by its internal name in braces, such as
+`{StartDate}`, and the library writes it the way SharePoint needs it. Microsoft
+Learn does not document the setting that turns comments off. When SharePoint does
+not know it, `lists.read` gives `commentsOff` as null, and never as false.
+
 ### Files
 
 | File or folder | Purpose |
@@ -218,7 +242,7 @@ has the functions this part starts from.
 | `src/spdev/build-files.txt` | The parts in the order the build joins them. It has one line for each part: the built file, a space, and the source file (decision 154). |
 | `src/spdev/version.txt` | The library's version. It is the one place where the version is set. It starts at 0.1.0, and only the administrator changes it (decision 149). |
 | `src/spdev/README.md` | A short page: what the library is, its authors, its license, and links to this page and to the skill |
-| `src/spdev/tests/` | The library's automated checks, in the files named `*.test.js`, and the one stand-in for SharePoint, `sharepoint-stand-in.js`. The app's checks in `tests/` use the same stand-in (decision 153). `load-library.js` joins the parts the way the build does and runs the library on a made-up page. `try-on-a-site.js` is the script for the tries on a test site (decision 161). |
+| `src/spdev/tests/` | The library's automated checks, in the files named `*.test.js`, and the one stand-in for SharePoint, `sharepoint-stand-in.js`. The app's checks in `tests/` use the same stand-in (decision 153). `load-library.js` joins the parts the way the build does and runs the library on a made-up page. `try-on-a-site.js` is the script for the tries on a test site (decision 161), and `try-lists-on-a-site.js` is the one for lists and columns. |
 | `dist/SiteAssets/scripts/spdev.js` | The one file the build writes, from checkpoint 1.2 (decision 150). A site owner uploads it with the app's other files. |
 
 `build.ps1` and `build.sh` join the parts into the one file, the same way they
@@ -258,13 +282,16 @@ use it too (decision 153).
   an error page in place of data, fails with an error. None of them gives an
   empty result.
 - A value such as `O'Brien & Sons` is found by a filter, saved, and read back.
-- A list or column that SharePoint named differently is reported. This check
-  comes with the lists and columns part, at checkpoint 2.1.
+- A list or column that SharePoint named differently is reported, and keeps its
+  internal name as its display name.
+- A list that has rows is never moved by `lists.recycleEmpty`, also when the first
+  row arrived after the caller read the list.
 - No message holds an account name.
 
 From the top folder of the repository, run the checks with
 `node --test "src/spdev/tests/*.test.js"`. On 2026-12-14 the four parts of
-checkpoint 1.2 passed 946 checks against the stand-in. GitHub runs the same
+checkpoint 1.2 passed 946 checks against the stand-in. On 2026-12-16, with lists and
+columns, the library passed 1,038. GitHub runs the same
 checks for each pull request that changes `src/spdev/`. The stand-in was written
 from the same rules as the library, so the checks cannot show that a rule is
 wrong. Where the test site showed how SharePoint answers, the stand-in answers
@@ -304,6 +331,8 @@ says what the test site showed, or "To try" when nobody has seen it yet.
 | What SharePoint answers after the sign-in ended: HTTP 401, a sign-in page, or something else (decision 158) | None (decision 178) | Not tried. Signing out of Microsoft 365 also ends access to the page (decision 178). |
 | Creating each kind of column in two steps, and the internal name of each | 2.1 | To try |
 | Turning comments off on one list with the list's `DisableCommenting` setting, and reading the setting back | 2.1 | To try |
+| Adding a row with several options of a choice column in the small body form | 2.1 | To try |
+| Giving the members of a site one level on a list, and letting each person change only their own rows | 2.1 | To try |
 | A token for Microsoft Graph, and what it may read | 2.2 | To try |
 | Adding a person to a site with the small body form | 2.4 | To try |
 | Finding a person on another site collection without adding them there | 2.4 | To try |
@@ -411,8 +440,8 @@ follows them.
 
 `spdev.js` puts what four sets of code learned about SharePoint into
 one file with three authors. The administrator confirmed its first choices on
-2026-12-11. TrackMaster builds it part by part. Checkpoint 1.2 built the first
-four parts, and each part is tried on the test site before a screen depends on it. Read the [SharePoint development skill](../skills/sharepoint-development/SKILL.md)
+2026-12-11. TrackMaster builds it part by part. Its first five parts are built, and
+each part is tried on the test site before people depend on it. Read the [SharePoint development skill](../skills/sharepoint-development/SKILL.md)
 for the rules, and the [implementation plan](implementation-plan.md) for the order
 of the work.
 

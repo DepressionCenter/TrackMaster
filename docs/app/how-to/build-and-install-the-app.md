@@ -42,7 +42,8 @@ You need:
   [repository on GitHub](https://github.com/DepressionCenter/TrackMaster), select
   **Code**, then **Download ZIP**, and extract the file.
 
-The app adds no list to your site and changes none.
+Installing the app adds no list to your site and changes none. The app creates its
+lists only when a site owner asks it to. See [Set up the lists](set-up-the-lists.md).
 
 #### Upload the files
 
@@ -79,7 +80,8 @@ The members and visitors of a site have it unless someone changed the
 permissions of Site Assets. The app works with each person's own permissions, so
 it shows nobody more than SharePoint does.
 
-[Use the app](../usage.md) says what a person can do next.
+On a new site, TrackMaster has no lists yet. [Set up the lists](set-up-the-lists.md)
+is the next step. [Use the app](../usage.md) says what a person can do afterward.
 
 ### Update the app
 
@@ -96,6 +98,9 @@ If the page still shows the earlier build code, your browser kept the earlier
 file. Clear the browser's saved files for the site, then reload the page. Each
 person keeps the theme and the colors they chose.
 
+An update can need a new list or a new column. After each update,
+[run Check in List setup](set-up-the-lists.md#bring-the-lists-up-to-date).
+
 ### Edit the page later
 
 TrackMaster covers SharePoint's Edit button. Select your name at the top right,
@@ -108,7 +113,8 @@ the steps.
 2. In Site Assets, delete the files that you uploaded to the `scripts` and
    `styles` folders. Keep any file there that belongs to something else.
 
-The app keeps nothing else on the site. Each person's theme, colors, and sidebar
+This removes the app and not its data. TrackMaster's lists and the Record Files
+library stay on the site. Each person's theme, colors, and sidebar
 width stay in their own browser until they clear its data.
 
 ### Problems when the app starts
@@ -185,7 +191,8 @@ You need [Node.js](https://nodejs.org/) for this and for the checks below.
 
 3. Open the address that it prints. This is the local test page. It shows the app
    with a made-up person, a made-up site, and pretend SharePoint bars. It does not
-   connect to SharePoint.
+   connect to SharePoint. The made-up person is a site owner, so you can try List
+   setup too. The made-up site keeps its lists until you stop the local server.
 4. Press Ctrl + C in the terminal to stop it.
 
 It also prints the address of the parts page, which shows each shared part of the
@@ -237,11 +244,8 @@ For the other libraries and the icons, follow the steps at the end of the
 
 ### Planned
 
-The app creates no lists yet. A List setup screen comes in phase 2 of the
-[implementation plan](../../implementation-plan.md#list-setup), and this page then
-gets the steps for it. Until then, the
-[migration scripts page](../../../migration/README.md) says how to create the new
-lists on a test site.
+Phase 2 of the [implementation plan](../../implementation-plan.md) also adds Site
+check, a screen that says what works on a site. This page then gets a step for it.
 
 ### Conclusion
 
@@ -251,6 +255,7 @@ You can now install the app, update it, and build it from its source. Read
 ### Additional resources
 
 - [TrackMaster app documentation](../README.md)
+- [Set up the lists](set-up-the-lists.md)
 - [Use the app](../usage.md)
 - [Architecture](../architecture.md)
 - [Project preferences](../../../skills/project-preferences/SKILL.md): the rules for

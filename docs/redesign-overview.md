@@ -464,7 +464,7 @@ the [shared SharePoint library](sharepoint-library.md). The
 | Reports | New | Read a chart and a table with the same numbers, and download them. |
 | Calendar | New | See the Events list and the group calendar together, by month, week, or year. |
 | Files | Attached files on list rows | Browse, add, open, share, and delete files, and open the files of a record. |
-| List setup | The console script `create-lists.js` | Create the lists on a site, and add what is missing. |
+| List setup | The console script `create-lists.js` | Create the lists on a site, add what is missing, and correct a setting that differs. |
 | Site check | New | See what works on this site, such as reading the group calendar. |
 | Field settings | New | Show, hide, or rename a field for a team, with no code change. |
 | Email address endings | New | Change which organization the app suggests for an email address. |

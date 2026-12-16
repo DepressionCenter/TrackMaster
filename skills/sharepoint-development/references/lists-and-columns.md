@@ -3,7 +3,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/references/lists-and-columns.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-16
 Summary: Functions and observations for creating SharePoint lists and columns under their internal names from a browser script.
 Notes: See README file for documentation and full license information.
 
@@ -174,9 +174,63 @@ async function createTextColumn(site, listPath, internalName, displayName, inDef
   [CAML queries](caml-queries.md) does that.
 - **Default.** To add a column that already exists to a view, send a POST to
   `views/getbytitle('All Items')/viewfields/addviewfield('<InternalName>')`.
+- **Observation.** A digit or a symbol at the start of a name becomes a code too, such
+  as `_x0032_026_x0020_Goal` for "2026 Goal". So a name that starts with an
+  underscore is not always one of SharePoint's own.
 - **Default.** A column that someone adds by hand in SharePoint follows the same
   rule: type the internal name first, such as `FavoriteColor`, save, and then
   rename the column to "Favorite Color".
+
+### Changing what is already there
+
+A tool that sets up lists runs more than once, so it compares first and changes only
+what differs.
+
+- **Default.** Use one description of the lists, and one function that compares a
+  site with it. Show its answer before any change, carry it out, then read the site
+  again and compare once more. A change that SharePoint accepted and did not keep
+  shows up only in the second comparison.
+- **Default.** Do not change the type of a column or the list that a lookup points
+  to. Report a difference, and say what to delete.
+- **Default.** Do not compare formulas as text. SharePoint can give a formula back in
+  another form than the one it was sent.
+- **Default.** Change the options of a choice column with the type of the column
+  itself, `SP.FieldChoice` or `SP.FieldMultiChoice`, and a body in the verbose form.
+  The type `SP.Field` has no `Choices`. Rows keep an option that was removed, so
+  count the rows that have it first.
+- **Default.** Set `EnableAttachments` to false only on a list with no rows. Treat it
+  as a change that removes the files that rows already have.
+- **Not tested.** The list property `DisableCommenting` turns off comments on a list.
+  Microsoft Learn does not document it. Read it back after the change, and treat a
+  site that does not know it as "unknown", never as "comments are off".
+- **Default.** When one list has the display name that another one needs, give it its
+  internal name first. Two lists can then also trade their names.
+- **Default.** Right before a list goes to the recycle bin, read `ItemCount` again.
+  Keep a list that has rows, and every list that a kept list points to.
+- **Default.** Move a list before the lists that it points to. Two lists can point to
+  each other, so read the rows of both before you move one.
+- **Default.** When a lookup points to a list that is gone, do not create that list
+  again. Say to restore it from the recycle bin. A new list has another ID, so every
+  lookup to the earlier one stays broken.
+- **Default.** Creating a column and giving it its display name are two requests. When
+  SharePoint refuses the second one, the column is there under its internal name, and
+  formulas can still name it.
+
+### Permissions of one list
+
+- **Constraint (Microsoft Learn).** A list has its site's permissions until
+  `breakroleinheritance`. With `copyRoleAssignments=true` it starts with a copy of
+  them, so owners and visitors keep theirs.
+- **Default.** Change the level of one group in this order: copy the permissions,
+  remove the group, add the group with its new level. A run that stops in between
+  leaves the group with a copy of its old level, or with none. Look for both states
+  the next time, and finish the change.
+- **Default.** Leave out the level Limited Access when you read who has which level.
+  SharePoint gives it by itself to a group that can open one row or one file.
+- **Constraint (Microsoft Learn).** `WriteSecurity` on a list is 1 when everyone who
+  can edit can change every row, 2 when each person can change only the rows they
+  added, and 4 when nobody can change a row.
+- **Not tested.** Setting `WriteSecurity` with a MERGE of the list.
 
 ### Additional resources
 
@@ -186,4 +240,6 @@ async function createTextColumn(site, listPath, internalName, displayName, inDef
 - [CAML queries](caml-queries.md)
 - [Working with lists and list items with REST](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/working-with-lists-and-list-items-with-rest)
 - [AddFieldOptions, the numbers for `Options`](https://learn.microsoft.com/dotnet/api/microsoft.sharepoint.client.addfieldoptions?view=sharepoint-csom)
+- [The values of `WriteSecurity`](https://learn.microsoft.com/sharepoint/dev/schema/security-element)
+- [Set custom permissions on a list with REST](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/set-custom-permissions-on-a-list-by-using-the-rest-interface)
 - [Delete items from the site collection recycle bin](https://support.microsoft.com/en-us/sharepoint/admin/delete-items-from-the-site-collection-recycle-bin)

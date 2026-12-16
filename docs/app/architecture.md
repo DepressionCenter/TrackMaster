@@ -51,7 +51,8 @@ Text description of the diagram: a SharePoint page has the Modern Script Editor
 web part, which runs `trackmaster.js`. That file has the entry point and all the
 parts of the app. It loads a style sheet, Preact, and the shared SharePoint
 library, `spdev.js`. It loads the libraries for Excel files and large tables only
-when a screen needs one, and no screen needs them yet. Every request to SharePoint
+when a screen needs one. List setup needs the one for Excel files, and no screen
+needs the one for tables yet. Every request to SharePoint
 goes through `spdev.js`. The app keeps the person's own choices in the browser.
 
 ### Files on the site
@@ -88,6 +89,10 @@ The build joins the source files into the files above.
 | `src/app/parts/look.js` | `trackmaster.js` | The themes, the color palettes, and the change to dark colors |
 | `src/app/parts/full-screen.js` | `trackmaster.js` | Full screen, and everything the app knows about SharePoint's own bars |
 | `src/app/parts/ui.js` | `trackmaster.js` | The sidebar, the top bar, Profile settings, and the shared parts of a screen, such as a table or a dialog |
+| `src/app/parts/lists.js` | `trackmaster.js` | The table of lists: every list, its columns, and the 12 starting rows |
+| `src/app/parts/setup.js` | `trackmaster.js` | The work of List setup, with no screen: comparing a site with the table of lists, creating and correcting, and moving empty lists to the recycle bin |
+| `src/app/parts/excel.js` | `trackmaster.js` | Writing an Excel file for download, with every value as text |
+| `src/app/parts/setup-screens.js` | `trackmaster.js` | The List setup screen, and the message on Home for a site that is missing lists |
 | `src/app/trackmaster.css` | `trackmaster.css` | All of the app's styles |
 | `src/app/trackmaster.html.txt` | `trackmaster.html.txt` | The markup for the web part |
 | `src/spdev/` | `spdev.js` | The shared SharePoint library. It has no TrackMaster code, so other projects can use it. |
@@ -98,7 +103,7 @@ can use what an earlier part set up.
 
 Everything in the app is inside one object, `TrackMaster`, such as
 `TrackMaster.core.me()`. The libraries add `preact`, `preactHooks`, and `SPDev`, and
-later `XLSX` and `Tabulator`. The app adds no other name to the page.
+`XLSX` and `Tabulator` when a screen needs them. The app adds no other name to the page.
 
 ### How the app starts
 
@@ -172,10 +177,44 @@ else saved the row first, SharePoint refuses the save, and nobody's change is lo
 Removing a row puts it in the site's recycle bin.
 
 Today the app reads the site's address and title, the signed-in person and their
-picture, and their permissions. It reads and saves no list row yet, because the
-screens that need rows come in later phases.
+picture, and their permissions. Home asks which lists are on the site, once for
+each time the page is loaded. List setup reads and changes lists and columns, and
+it can add the 12 starting rows. No other screen reads or saves rows yet.
 
 The [shared SharePoint library](../sharepoint-library.md) page has the details.
+
+### The lists
+
+`lists.js` describes every list once: its name, its columns, their types and
+settings, and the starting rows. List setup, the forms of later phases, and the
+migration all read that table. A change to a list is a change to that file.
+
+Each list and column has two names. The internal name, such as `FollowUpDate`,
+never changes, and reports and flows use it. The display name, such as "Follow Up
+Date", is what people see. List setup creates everything under its internal name,
+asks SharePoint which name it really gave, and then sets the display name.
+
+List setup works in these steps:
+
+1. It tests the table of lists for mistakes. It sends nothing when there is one.
+2. It reads the site: the lists, their columns, how many rows have an option that
+   would go away, and who can change three of the lists.
+3. One function compares the site with the table. **Check** stops here and shows
+   the result.
+4. A run creates the missing lists, then plain columns, then columns that point to
+   another list, then calculated columns, because each kind needs the one before it.
+   It then corrects settings and permissions.
+5. It reads the site again and compares once more. The report shows what is on the
+   site, and not what was asked for.
+
+When a list itself is wrong, such as a list at another address or one that was
+deleted while other lists point to it, a run changes nothing until a person corrects
+it. A problem with one column does not stop the rest. A failure that every later
+request would meet too, such as a sign-in that ended, stops the run. Running it
+again is safe, because it leaves what is already there.
+
+What List setup is doing is kept outside its screen, so the work goes on while
+another screen is open. It stops when the page closes.
 
 ### Data kept in the browser
 
@@ -216,6 +255,14 @@ file.
   which scripts a page may run.
 - **No other sites.** The app loads nothing from another site, and every library is a
   copy with a checksum that the build tests.
+- **Careful files.** A downloaded report has names of lists and columns, counts,
+  and status numbers. It has no value of a row and none of SharePoint's own text.
+  Every cell is text, so a value that starts with `=` never becomes a formula.
+- **Nothing lost without a question.** List setup deletes no list, column, or row.
+  Moving empty lists to the recycle bin needs a second confirmation, and the app
+  asks SharePoint for the number of rows again right before each move. A list moves
+  before the lists that it points to. If SharePoint refuses one in the middle, the
+  result names the lists to restore.
 - **Careful messages.** The app writes the kind of a failure and its status number to
   the browser console. It never writes a name, an account, or SharePoint's own text.
   When a person's picture does not load, the browser itself writes the address of the
@@ -247,7 +294,7 @@ of decisions.
 
 ### Planned
 
-Later phases add the lists, the screens, and the migration from the current lists.
+Later phases add the other screens and the migration from the current lists.
 The [implementation plan](../implementation-plan.md#phases-at-a-glance) says what each
 phase adds, and phase 11 completes this page.
 
@@ -263,7 +310,8 @@ the code.
 - [TrackMaster app documentation](README.md)
 - [Use the app](usage.md)
 - [Shared SharePoint library](../sharepoint-library.md)
-- [Target data model](../data-model.md): the lists that later phases use.
+- [Set up the lists](how-to/set-up-the-lists.md)
+- [Target data model](../data-model.md): every list and column.
 - [SharePoint REST service](https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/get-to-know-the-sharepoint-rest-service)
 - [Content Security Policy in SharePoint Online](https://learn.microsoft.com/en-us/sharepoint/dev/spfx/content-securty-policy-trusted-script-sources)
 - [WCAG 2.2 quick reference](https://www.w3.org/WAI/WCAG22/quickref/)

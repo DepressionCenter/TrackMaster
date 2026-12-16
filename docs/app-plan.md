@@ -1141,7 +1141,8 @@ address, and the web part's own tag gets none (decision 149).
 | `src/app/parts/screens.js` | The table of screens, the address of each screen, and the browser's Back button |
 | `src/app/parts/data.js` | Reading and saving rows, field settings, saved views, and the saved data in the browser |
 | `src/app/parts/lists.js` | The table of lists: every list, its columns, and its starting rows |
-| `src/app/parts/setup.js` | The List setup and Site check screens |
+| `src/app/parts/setup.js` | The work of List setup, with no screen. The migration uses it too. |
+| `src/app/parts/setup-screens.js` | The List setup and Site check screens, and the message on Home for a site that is missing lists |
 | `src/app/parts/look.js` | The themes and the color palettes, the choice each person made, and the change to dark colors with the computer (decisions 185 to 188) |
 | `src/app/parts/full-screen.js` | Full screen, SharePoint's bars, and its Edit button (decision 189) |
 | `src/app/parts/ui.js` | Shared parts, as Preact components: the header of a screen, the sidebar, the side panel, the split view, tables, filters, forms, the person picker, dialogs, messages, and charts |
@@ -3078,8 +3079,9 @@ nothing.
 The [implementation plan](implementation-plan.md#migration-from-trackmaster-10)
 has the parts of both screens and the order of the migration's steps.
 
-Until List setup is built, `create-lists.js` creates the lists. It is
-removed once List setup works (decision 130). It was updated on
+List setup is built at checkpoint 2.1. Until it has created the lists on
+the test site, `create-lists.js` stays in the repository, and then it is
+removed (decision 130). It was updated on
 2026-12-11 for decisions 60 to 125. It now creates 42 lists and the
 Record Files library. Since the version the administrator ran on
 2026-12-08, it adds:

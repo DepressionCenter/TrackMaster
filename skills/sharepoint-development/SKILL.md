@@ -524,9 +524,10 @@ rule that matters most there, and the functions the page has.
 A stand-in for SharePoint that is written from these rules cannot show that a
 rule is wrong. Only a real site can. In this repository, the shared library
 `spdev.js` has the functions for the site address, requests, the signed-in person,
-and permissions, with its own checks and stand-in in `src/spdev/tests/`. Its
-script `try-on-a-site.js` checks statements about requests on a test site, and
-prints statuses, counts, and yes or no answers only.
+permissions, and lists and columns, with its own checks and stand-in in `src/spdev/tests/`. Its
+scripts `try-on-a-site.js`, for requests and rows, and `try-lists-on-a-site.js`, for
+lists and columns, check these statements on a test site. They print statuses,
+counts, and yes or no answers only.
 
 ### Microsoft Graph from a page
 

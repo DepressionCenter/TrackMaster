@@ -26,7 +26,7 @@ checkpoint is a place where the work can stop, and the app can be built,
 uploaded, and tried. The page is written for the TrackMaster
 administrator, who approves it, and for the developer who builds each
 phase. Phase 1 is merged. Phase 2 starts with checkpoint 2.1, List setup,
-which is planned and not built yet.
+which is built and waits for its first try on the test site.
 
 ### Status
 
@@ -266,7 +266,8 @@ has the full [list of source files](app-plan.md#files).
 | `src/app/parts/icons.js` | The table of icons: the SVG code of each Bootstrap Icons icon the app uses, under the icon's name | 1 |
 | `src/app/parts/data.js` | Reading and saving rows. From phase 2, the saved data in the browser. | 1 |
 | `src/app/parts/lists.js` | The table of lists: every list, its columns, and its starting rows. Moved from `create-lists.js`. | 2 |
-| `src/app/parts/setup.js` | The List setup and Site check screens | 2 |
+| `src/app/parts/setup.js` | The work of List setup, with no screen: the check, the run, the starting rows, and "Remove empty lists". The migration uses it too. | 2 |
+| `src/app/parts/setup-screens.js` | The List setup and Site check screens, and the message on Home for a site that is missing lists | 2 |
 | `src/app/parts/excel.js` | Writing a downloaded Excel file with every value stored as text, and reading the cell values of a file that a person chooses | 2 |
 | `src/app/parts/home.js` | Home, the search box, the current team, and what phase 2 adds to Profile settings | 2 |
 | `src/app/migration/` | The migration: its rules, the part that reads the source site, the part that saves to the destination, the verification, and the screen | 2 |
@@ -332,9 +333,14 @@ means changing every screen that uses it, so they are fixed here.
 | `TrackMaster.ui` | The shared parts, as Preact components. Phase 1 has `icon`, which gives the element for one icon from the table of icons by its name, with `hasIcon` and `iconNames`, and `Dialog`, `SidePanel`, `Message`, `Table`, `Field`, `Menu`, `Tabs`, and `Progress`. The look adds `Header`, which every screen starts with, `Card`, `Badge`, `FilterButtons`, and `countText`, which gives words such as "6 of 1,240 people". Preact puts every value in as text. | 1.3, 1.4, and the look |
 | `TrackMaster.look.current()`, `choose(choice)`, `load()`, `onChange(listener)`, `themes`, and `palettes` | The look that shows now, a change of it, the read of the kept choice, a call when it changes, and the names of the themes and the palettes (decisions 185 to 188). A screen needs none of these. It uses the style sheet's named colors, such as `var(--tm-text)`, and then works in every palette. | The look |
 | `TrackMaster.fullScreen.isOn()`, `canCover()`, `set(on)`, `onChange(listener)`, `topOfPage()`, and `editPage()` | Whether the app should cover the window, whether it may on this page, a change of that, a call when it changes, how far from the top of the window a part can start, and the way to SharePoint's Edit button (decision 189). It also has `cover` and `keepPlace`, which the shell uses. | Full screen |
-| `TrackMaster.lists` | The table of lists | 2.1 |
-| `TrackMaster.setup.check(site)` and `TrackMaster.setup.run(site)` | Report what a site is missing, and create it | 2.1 |
-| `TrackMaster.excel` | Writes a downloaded Excel file with every value stored as text, and reads the cell values of a chosen file. The List setup report and the migration's files use it. | 2.1 |
+| `TrackMaster.lists.all`, `startingRows`, `find(name)`, `columns(name)`, `address(name)`, and `mistakes()` | The table of lists: every list, the 12 starting rows, one list by its internal name, its columns with Legacy Key, its address after the site address, and what is wrong in the table. Nothing in the table can be changed while the app runs. | 2.1 |
+| `TrackMaster.setup.check(options)` and `TrackMaster.setup.run(options)` | Report what a site is missing, and create it. The options are the site, whether to add the starting rows, and a function that gets the steps. Both give one report with a row for each list. | 2.1 |
+| `TrackMaster.setup.addStartingRows(options)` | Adds the starting rows that a site does not have. The migration uses it too. | 2.1 |
+| `TrackMaster.setup.missing()` | Says how many lists and libraries the site is missing. It asks SharePoint once for each time the page is loaded. | 2.1 |
+| `TrackMaster.core.lists` and `TrackMaster.core.hasPermission(options)` | The lists and columns part of the shared library, and one permission of the signed-in person, so that no other part calls the library itself | 2.1 |
+| `TrackMaster.ui.SiteNotice` | The message for a site that is missing lists. Home shows it. | 2.1 |
+| `TrackMaster.excel.download(options)` | Writes a downloaded Excel file with every value stored as text. The List setup report and the migration's files use it. | 2.1 |
+| The part of `TrackMaster.excel` that reads the cell values of a chosen file | Reads the organization crosswalk that the administrator reviewed | The first checkpoint that needs it |
 | `TrackMaster.saved` | The saved data in the browser: refresh it, search it, and clear it | 2.5 |
 | `TrackMaster.migration` | The migration. Only in `trackmaster-migration.js`. | 2.3 |
 
@@ -917,6 +923,48 @@ further choice in the pull request of the checkpoint.
     replaces the List setup entry with the real screen and adds nothing
     else to Settings.
 
+The developer made these further choices while building the checkpoint:
+
+17. **The work and the screen are two files.** `setup.js` does the work and
+    `setup-screens.js` shows it, so the migration can use the first one
+    alone. `check` and `run` take their options by name.
+18. **Reading Excel files waits.** Nothing in this checkpoint reads one, so
+    `excel.js` only writes them for now.
+19. **Earlier versions of rows.** A new list keeps 50, as the console script
+    did. List setup also turns this on for a list where it is off, and never
+    changes the number on a list that has it on.
+20. **A list that is wrong comes first.** When a list is at a wrong address,
+    is a library in place of a list, or was deleted while other lists point
+    to it, Check says that List setup cannot change anything until somebody
+    corrects that list, and "Create or update lists" is not available. A
+    deleted list is restored from the recycle bin, because a new one would
+    lose every link. A run that cannot create a list stops before it adds
+    columns, because columns that point to that list would fail.
+21. **A level that somebody chose stays.** When the site members have
+    another level than the plan says on Taxonomy, Tags, or Cleanup Rules, and
+    it is not one that a stopped run leaves, the report says so and List setup
+    does not change it.
+22. **A removed list never leaves a broken column behind.** "Remove empty
+    lists" also keeps a list that any other list of the site points to, a
+    hidden list too. It moves a list before the lists that it points to.
+    People and Teams point to each other, so it asks for the rows of both
+    before it moves one. If SharePoint then refuses the other one, the
+    result names the list to restore.
+23. **Home asks for the lists.** The app reads the addresses of the lists
+    when Home first shows, once for each time the page is loaded, and again
+    after a run. It sends no such request for a person who opens another
+    screen. While List setup runs, and after it ended, Home says so to a
+    site owner until they open List setup.
+24. **A second script for the test site.** `try-lists-on-a-site.js` creates
+    one made-up list with a column of each kind, turns comments off and reads
+    the setting back, and moves the list to the recycle bin. It comes before
+    the first run of List setup.
+
+25. **A display name that another column has.** When two TrackMaster columns
+    have each other's names, a run gives both their own. When somebody added
+    a column with a name that TrackMaster needs, the report says to rename
+    that column.
+
 One point of checkpoint 2.1 is open: whether "Remove empty lists" stays
 in the app after go-live, when several lists are empty on purpose. See
 [open questions](#open-questions).
@@ -935,7 +983,8 @@ which ones need a look in the list settings.
    18 calculated columns, the permissions of Taxonomy, Tags, and Cleanup
    Rules, and a changed column that a second run corrects.
 3. The internal name and the display name of one column of each kind,
-   created in two steps.
+   created in two steps. The script `try-lists-on-a-site.js` does this and
+   the next one on a made-up list, before the first run.
 4. Comments turned off on one made-up list, and then on the new lists.
 5. "Add the starting rows" checked: the 12 rows are added once, and a
    second run adds none.
