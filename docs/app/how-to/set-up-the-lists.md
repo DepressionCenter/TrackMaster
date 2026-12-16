@@ -104,13 +104,15 @@ so select **Check** in List setup after each update.
 
 List setup makes the lists match TrackMaster's own description of them:
 
-- **It adds** missing lists, columns, indexes, and rules.
+- **It adds** missing lists, columns, indexes, and rules. One of the rules makes
+  SharePoint refuse to delete a tag or a term that is in use.
 - **It changes back** a name, a description, or an option that somebody changed.
   Check names each change first. When it would remove an option, it also says how
   many rows have it. Those rows keep their value.
 - **It never deletes** a list, a column, or a row.
 - **It only reports** a column of the wrong type, a default value or a limit that
-  differs, and permissions that somebody chose.
+  differs, a date or a text of another form, a delete rule that somebody added, and
+  permissions that somebody chose.
 
 ### Starting rows
 

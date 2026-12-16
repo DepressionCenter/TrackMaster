@@ -291,7 +291,7 @@ use it too (decision 153).
 From the top folder of the repository, run the checks with
 `node --test "src/spdev/tests/*.test.js"`. On 2026-12-14 the four parts of
 checkpoint 1.2 passed 946 checks against the stand-in. On 2026-12-16, with lists and
-columns, the library passed 1,039. GitHub runs the same
+columns, the library passed 1,044. GitHub runs the same
 checks for each pull request that changes `src/spdev/`. The stand-in was written
 from the same rules as the library, so the checks cannot show that a rule is
 wrong. Where the test site showed how SharePoint answers, the stand-in answers
@@ -331,6 +331,7 @@ says what the test site showed, or "To try" when nobody has seen it yet.
 | What SharePoint answers after the sign-in ended: HTTP 401, a sign-in page, or something else (decision 158) | None (decision 178) | Not tried. Signing out of Microsoft 365 also ends access to the page (decision 178). |
 | Creating each kind of column in two steps, and the internal name of each | 2.1 | To try |
 | Turning comments off on one list with the list's `DisableCommenting` setting, and reading the setting back | 2.1 | To try |
+| Adding a delete rule to a lookup column that already exists, and reading it back | 2.1 | To try |
 | Adding a row with several options of a choice column in the small body form | 2.1 | To try |
 | Giving the members of a site one level on a list, and letting each person change only their own rows | 2.1 | To try |
 | A token for Microsoft Graph, and what it may read | 2.2 | To try |

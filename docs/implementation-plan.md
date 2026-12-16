@@ -901,6 +901,17 @@ further choice in the pull request of the checkpoint.
     It does not compare one formula with another, because SharePoint can
     store a formula in another form. A Title column gets TrackMaster's
     default value only when it has none.
+
+    SharePoint has to refuse to delete a tag or a term that is in use.
+    List setup puts that rule back when it is missing. It reports a delete
+    rule that somebody added to another lookup column. It also reports these
+    when they differ: how many versions of a row SharePoint keeps, dates
+    with or without a time, plain or formatted text, whether a person can
+    type an option of their own, and what a calculated column gives.
+
+    It does not compare what only SharePoint's own forms and views show:
+    the number of decimals, the height of a text box, a menu or option
+    buttons, and the columns of the All Items view.
 13. **Columns that List setup did not create.** Check reports a column
     with encoded characters in its internal name only when it is not one
     of SharePoint's own columns, such as `Created_x0020_Date`. It lists
@@ -989,7 +1000,8 @@ which ones need a look in the list settings.
 3. The internal name and the display name of one column of each kind,
    created in two steps. The script `try-lists-on-a-site.js` does this and
    the next one on a made-up list, before the first run.
-4. Comments turned off on one made-up list, and then on the new lists.
+4. Comments turned off on one made-up list, and then on the new lists. The
+   same script adds a delete rule to a lookup column and reads it back.
 5. "Add the starting rows" checked: the 12 rows are added once, and a
    second run adds none.
 6. A column added by hand with the name "Favorite Color": Check reports

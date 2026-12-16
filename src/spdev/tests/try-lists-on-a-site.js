@@ -209,7 +209,15 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return yesNo((await SPDev.lists.access({ id: list.id })).onlyOwnRows);
     });
 
-    await step(11, 'Moving the list to the recycle bin', async function () {
+    await step(11, 'Protecting the rows that a lookup points to', async function () {
+        await SPDev.lists.changeColumn({ id: list.id, column: await readColumn('TryLookup'), changes: { onDelete: 'Restrict' } });
+        var isThere = (await readColumn('TryLookup')).onDelete === 'Restrict';
+        // Without the rule, nothing keeps the list from going to the recycle bin in the next step.
+        await SPDev.lists.changeColumn({ id: list.id, column: await readColumn('TryLookup'), changes: { onDelete: 'None' } });
+        return 'the rule is there: ' + yesNo(isThere) + '. It is gone again: ' + yesNo((await readColumn('TryLookup')).onDelete === 'None');
+    });
+
+    await step(12, 'Moving the list to the recycle bin', async function () {
         await SPDev.lists.recycle({ id: list.id });
         return yesNo(!(await readList())) + '. Delete it from the recycle bin of the site and from the second-stage recycle bin before you run the script again';
     });

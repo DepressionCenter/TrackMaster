@@ -160,6 +160,11 @@ function childOf(element, name) {
     return element.children.filter(function (child) { return child.name === name; })[0] || null;
 }
 
+// SharePoint's numbers for what happens to a row when the row that it points to is deleted, as
+// RelationshipDeleteBehaviorType has them on Microsoft Learn.
+const DELETE_RULES = { None: 0, Cascade: 1, Restrict: 2 };
+const DELETE_RULE_REFUSED = 'The column needs an index, and one value only, before it can have a delete rule.';
+
 // Returns the names in square brackets in a formula, such as ['Start Date'].
 function namesIn(formula) {
     return (String(formula).match(/\[[^\]]*\]/g) || []).map(function (name) { return name.slice(1, -1); });
@@ -397,7 +402,7 @@ function createListAnswers(tools) {
         if (!tools.hasPermission(site, list, 'ManageLists')) { return refused(); }
         const isProtected = listsOf(site).some(function (other) {
             return other !== list && other.fields.some(function (field) {
-                return field.LookupList === '{' + list.id + '}' && field.RelationshipDeleteBehavior === 1;
+                return field.LookupList === '{' + list.id + '}' && field.RelationshipDeleteBehavior === DELETE_RULES.Restrict;
             });
         });
         if (isProtected) { return failed('This list cannot be deleted because one or more lookup fields enforce relationship behavior on it.'); }
@@ -412,6 +417,11 @@ function createListAnswers(tools) {
         return list.fields.some(function (field) {
             return field !== except && !field.Hidden && field.TypeAsString !== 'Computed' && field.Title.toLowerCase() === title.toLowerCase();
         });
+    }
+
+    // A lookup with a delete rule needs an index, and can hold one value only.
+    function canHaveDeleteRule(field) {
+        return !field.RelationshipDeleteBehavior || (field.Indexed && field.TypeAsString === 'Lookup');
     }
 
     function hasField(list, name) { return list.fields.some(function (field) { return field.InternalName === name; }); }
@@ -482,10 +492,12 @@ function createListAnswers(tools) {
             if (!isThere) { return failed('The list that the lookup column points to does not exist.'); }
             made.LookupList = String(attributes.List).toLowerCase();
             made.AllowMultipleValues = type === 'LookupMulti';
-            made.RelationshipDeleteBehavior = { Cascade: 0, Restrict: 1 }[attributes.RelationshipDeleteBehavior];
-            if (made.RelationshipDeleteBehavior === undefined) { made.RelationshipDeleteBehavior = 2; }
-            if (made.RelationshipDeleteBehavior !== 2 && !made.Indexed) { return failed('The column needs an index before it can protect rows.'); }
+            made.RelationshipDeleteBehavior = DELETE_RULES[attributes.RelationshipDeleteBehavior || 'None'];
+            if (!canHaveDeleteRule(made)) { return failed(DELETE_RULE_REFUSED); }
         }
+        if (type === 'Choice' || type === 'MultiChoice') { made.FillInChoice = isYes('FillInChoice'); }
+        if (type === 'Note') { made.RichText = isYes('RichText'); }
+        if (type === 'DateTime') { made.DisplayFormat = attributes.Format === 'DateTime' ? 1 : 0; }
         if (type === 'Calculated') {
             const formula = childOf(xml, 'Formula');
             const references = childOf(xml, 'FieldRefs');
@@ -493,6 +505,7 @@ function createListAnswers(tools) {
             if (!formula || !names.every(function (name) { return hasField(list, name); })) { return failed('The formula refers to a column that does not exist.'); }
             made.Formula = formula.text;
             made.ReadOnlyField = true;
+            made.OutputType = FIELD_KINDS[attributes.ResultType];
         }
         const field = keepField(list, newField(list, made));
         if (options & OPTION_ADD_TO_VIEW) { list.view.push(internalName); }
@@ -515,14 +528,14 @@ function createListAnswers(tools) {
         const internalName = encodedName(title);
         if (hasField(list, internalName) || hasTitle(list, title)) { return duplicate(title); }
         const field = keepField(list, newField(list, {
-            InternalName: internalName, Title: title, TypeAsString: 'Calculated', Formula: body.values.Formula, ReadOnlyField: true, given: properties
+            InternalName: internalName, Title: title, TypeAsString: 'Calculated', Formula: body.values.Formula, ReadOnlyField: true, OutputType: properties.OutputType, given: properties
         }));
         return jsonAnswer(201, shownField(field));
     }
 
     // Which columns of SharePoint's type a change may name, besides the ones that every type has.
     const COMMON_CHANGES = ['Title', 'Description', 'Required', 'Indexed', 'EnforceUniqueValues', 'ValidationFormula', 'ValidationMessage', 'DefaultValue', 'DefaultFormula'];
-    const TYPE_CHANGES = { 'SP.FieldChoice': ['Choices'], 'SP.FieldMultiChoice': ['Choices'], 'SP.FieldCalculated': ['CurrencyLocaleId', 'Formula'] };
+    const TYPE_CHANGES = { 'SP.FieldChoice': ['Choices'], 'SP.FieldMultiChoice': ['Choices'], 'SP.FieldCalculated': ['CurrencyLocaleId', 'Formula'], 'SP.FieldLookup': ['RelationshipDeleteBehavior'] };
 
     function changeField(list, field, request) {
         const body = bodyOf(request, true);
@@ -538,6 +551,7 @@ function createListAnswers(tools) {
         if (values.Choices) { after.Choices = values.Choices.results; }
         if (values.Title !== undefined && hasTitle(list, values.Title, field)) { return duplicate(values.Title); }
         if (after.EnforceUniqueValues && !after.Indexed) { return failed('The column needs an index before it can have unique values.'); }
+        if (!canHaveDeleteRule(after)) { return failed(DELETE_RULE_REFUSED); }
         if (after.EnforceUniqueValues && !field.EnforceUniqueValues) {
             const seen = list.rows.map(function (row) { return row.values[field.InternalName]; }).filter(function (value) { return value !== null && value !== undefined && value !== ''; });
             if (new Set(seen).size !== seen.length) { return failed('This column cannot have unique values, because some rows have the same value.'); }

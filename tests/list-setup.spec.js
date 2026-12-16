@@ -178,7 +178,7 @@ test.describe('List setup on a site with none of the lists', function () {
                 if (column.to) { expect(field.LookupList, where).toBe('{' + standIn.listAt('/Lists/' + column.to).id + '}'); }
                 expect(!!field.ValidationFormula, where).toBe(!!column.validation);
                 expect(!!field.Formula, where).toBe(!!column.formula);
-                if (column.to) { expect([field.AllowMultipleValues, field.RelationshipDeleteBehavior, field.given.ShowField], where).toEqual([column.type === 'LookupMulti', column.onDelete === 'Restrict' ? 1 : 2, 'Title']); }
+                if (column.to) { expect([field.AllowMultipleValues, field.RelationshipDeleteBehavior, field.given.ShowField], where).toEqual([column.type === 'LookupMulti', column.onDelete === 'Restrict' ? 2 : 0, 'Title']); }
                 if (column.type === 'DateTime') { expect(field.given.Format, where).toBe(column.dateTime ? 'DateTime' : 'DateOnly'); }
                 if (column.type === 'Note') { expect(field.given.RichText, where).toBe(column.rich ? 'TRUE' : 'FALSE'); }
                 if (column.type === 'Choice') { expect([field.given.FillInChoice, field.given.Format], where).toEqual([column.fillIn ? 'TRUE' : 'FALSE', column.radio ? 'RadioButtons' : 'Dropdown']); }
@@ -192,7 +192,7 @@ test.describe('List setup on a site with none of the lists', function () {
             }
         });
         // A tag or a research term that a record uses cannot be deleted.
-        expect([fieldOf(standIn, '/Lists/tmTagLinks', 'Tag').RelationshipDeleteBehavior, fieldOf(standIn, '/Lists/tmTaxonomyLinks', 'Term').RelationshipDeleteBehavior]).toEqual([1, 1]);
+        expect([fieldOf(standIn, '/Lists/tmTagLinks', 'Tag').RelationshipDeleteBehavior, fieldOf(standIn, '/Lists/tmTaxonomyLinks', 'Term').RelationshipDeleteBehavior]).toEqual([2, 2]);
         expect(fieldOf(standIn, '/Lists/tmReferrals', 'Title').DefaultValue).toBe('Referral for...');
         expect(fieldOf(standIn, '/Lists/tmAutomationRequests', 'Title').DefaultFormula).toMatch(/^=TEXT\(NOW/);
         // Members get Read on two lists and Contribute on one, where they change only their own rows.
@@ -413,6 +413,61 @@ test.describe('List setup on a list or a column that differs', function () {
         expect(linesOf(report, 'tmTodos')).toEqual(['The default value of Status is a formula on this site, and TrackMaster uses "Open". List setup does not change it.']);
         expect(linesOf(report, 'tmPeople')).toEqual(['The default value of Job Title is a formula on this site, and TrackMaster sets none. List setup does not change it.']);
         expect(linesOf(report, 'tmInteractions')).toEqual(['The default value of Interaction Date is "[today]" on this site, and TrackMaster uses a formula. List setup does not change it.']);
+    });
+
+    test('puts back the rule that SharePoint refuses to delete a tag or a term in use, and the index that it needs', async function () {
+        const standIn = await finishedSite();
+        const tag = fieldOf(standIn, '/Lists/tmTagLinks', 'Tag');
+        const term = fieldOf(standIn, '/Lists/tmTaxonomyLinks', 'Term');
+        Object.assign(tag, { RelationshipDeleteBehavior: 0, Indexed: false });
+        term.RelationshipDeleteBehavior = 1;
+        const before = await check(standIn);
+        expect(linesOf(before, 'tmTagLinks')).toEqual(['Add an index to Tag.', 'Make SharePoint refuse to delete a row of Tags while Tag points to it.']);
+        expect(linesOf(before, 'tmTaxonomyLinks')).toEqual(['Make SharePoint refuse to delete a row of Taxonomy while Term points to it.']);
+        const report = await run(standIn);
+        expect(linesOf(report, 'tmTagLinks')).toEqual(['Added an index to Tag.', 'Made SharePoint refuse to delete a row of Tags while Tag points to it.']);
+        expect([tag.RelationshipDeleteBehavior, tag.Indexed, term.RelationshipDeleteBehavior]).toEqual([2, true, 2]);
+        expect((await check(standIn)).lists.every(function (row) { return row.status === 'same'; })).toBe(true);
+    });
+
+    test('reports a delete rule that somebody added to another lookup, and leaves it', async function () {
+        const standIn = await finishedSite();
+        Object.assign(fieldOf(standIn, '/Lists/tmTodos', 'AssignedTo'), { RelationshipDeleteBehavior: 1, Indexed: true });
+        Object.assign(fieldOf(standIn, '/Lists/tmPersonEmails', 'Person'), { RelationshipDeleteBehavior: 2, Indexed: true });
+        standIn.requests.length = 0;
+        const report = await run(standIn);
+        expect(changesSent(standIn)).toEqual([]);
+        expect(linesOf(report, 'tmTodos')).toEqual(['When somebody deletes a row of People, SharePoint also deletes the rows of this list whose Assigned To points to it. TrackMaster does not set that. List setup does not change it.']);
+        expect(linesOf(report, 'tmPersonEmails')).toEqual(['SharePoint refuses to delete a row of People while Person points to it. TrackMaster does not set that. List setup does not change it.']);
+    });
+
+    test('reports another form of a value, another result of a formula, and another number of versions, and leaves them', async function () {
+        const standIn = await finishedSite();
+        fieldOf(standIn, '/Lists/tmTodos', 'Status').FillInChoice = true;
+        fieldOf(standIn, '/Lists/tmTodos', 'DueDate').DisplayFormat = 1;
+        fieldOf(standIn, '/Lists/tmOrganizations', 'StateProvince').FillInChoice = false;
+        fieldOf(standIn, '/Lists/tmInteractions', 'EndDate').DisplayFormat = 0;
+        fieldOf(standIn, '/Lists/tmPeople', 'Biography').RichText = false;
+        fieldOf(standIn, '/Lists/tmUmSchools', 'Aliases').RichText = true;
+        fieldOf(standIn, '/Lists/tmUmSchools', 'DisplayName').OutputType = 9;
+        standIn.listAt('/Lists/tmTags').versionLimit = 10;
+        standIn.listAt('/Lists/tmTaxonomy').versionLimit = 1;
+        standIn.listAt('/Lists/tmTeams').versionLimit = 0;
+        standIn.requests.length = 0;
+        const report = await run(standIn);
+        expect(changesSent(standIn)).toEqual([]);
+        expect(report.lists.every(function (row) { return row.status === 'same'; })).toBe(true);
+        const end = ' List setup does not change it.';
+        expect(linesOf(report, 'tmTodos').sort()).toEqual(['Due Date has a date and a time on this site, and TrackMaster uses a date only.' + end,
+            'People can type an option of their own in Status on this site, and TrackMaster does not allow that.' + end]);
+        expect(linesOf(report, 'tmOrganizations')).toEqual(['People cannot type an option of their own in State/Province on this site, and TrackMaster allows that.' + end]);
+        expect(linesOf(report, 'tmInteractions')).toEqual(['End Date has a date only on this site, and TrackMaster uses a date and a time.' + end]);
+        expect(linesOf(report, 'tmPeople')).toEqual(['Biography has plain text on this site, and TrackMaster uses formatted text.' + end]);
+        expect(linesOf(report, 'tmUmSchools').sort()).toEqual(['Aliases has formatted text on this site, and TrackMaster uses plain text.' + end,
+            'The formula of Display Name gives a number on this site, and TrackMaster uses text.' + end]);
+        expect(linesOf(report, 'tmTags')).toEqual(['SharePoint keeps the last 10 versions of each row on this site, and TrackMaster uses 50.' + end]);
+        expect(linesOf(report, 'tmTaxonomy')).toEqual(['SharePoint keeps the last version of each row on this site, and TrackMaster uses 50.' + end]);
+        expect(linesOf(report, 'tmTeams')).toEqual(['SharePoint keeps every version of each row on this site, and TrackMaster uses 50.' + end]);
     });
 
     test('gives two columns with each other\'s display names their own', async function () {

@@ -45,7 +45,7 @@ const { loadLibrary, libraryVersion } = require('./load-library');
 const SCRIPT_NAME = 'try-lists-on-a-site.js';
 const SCRIPT_TEXT = fs.readFileSync(path.join(__dirname, SCRIPT_NAME), 'utf8');
 const LIST_ADDRESS = '/Lists/SpdevTryLists';
-const STEP_COUNT = 11;
+const STEP_COUNT = 12;
 // How many kinds of column the script creates, with one line for each.
 const COLUMN_KINDS = 13;
 const NEVER_PRINTED = [ORIGIN, 'contoso', 'sharepoint.com', SITE_PATH, 'example-site', 'https:', 'Pat Example', 'pat@example.org', 'example.org', 'membership'];
@@ -110,7 +110,8 @@ describe(SCRIPT_NAME + ' against the stand-in', function () {
         assert.strictEqual(lineOf(run, 8), 'A list that has a row stays when the library is asked to remove it only if it is empty: yes');
         assert.strictEqual(lineOf(run, 9), 'Giving the site\'s members the level Read on the list: members have Read: yes, and only Read: yes');
         assert.strictEqual(lineOf(run, 10), 'Letting each person change only their own rows: yes');
-        assert.match(lineOf(run, 11), /^Moving the list to the recycle bin: yes\. Delete it from the recycle bin/);
+        assert.strictEqual(lineOf(run, 11), 'Protecting the rows that a lookup points to: the rule is there: yes. It is gone again: yes');
+        assert.match(lineOf(run, 12), /^Moving the list to the recycle bin: yes\. Delete it from the recycle bin/);
         assert.strictEqual(run.standIn.listAt(LIST_ADDRESS), null);
     });
 
@@ -150,7 +151,7 @@ describe(SCRIPT_NAME + ' against the stand-in', function () {
         assert.strictEqual(lineOf(run, 8), 'A list that has a row stays when the library is asked to remove it only if it is empty: not tried, because step 7 added no row');
         assert.match(lineOf(run, 9), /members have Read: yes/);
         assert.match(lineOf(run, 10), /: yes$/);
-        assert.match(lineOf(run, 11), /: yes\./);
+        assert.match(lineOf(run, 12), /: yes\./);
         assertNothingPrivate(run);
     });
 

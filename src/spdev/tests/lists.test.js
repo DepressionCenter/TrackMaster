@@ -69,7 +69,7 @@ describe('SPDev.lists.read', function () {
         assert.strictEqual(lists.length, 2);
         assert.deepStrictEqual(lists[0], {
             id: page.standIn.listAt('/Lists/MemberEvents').id, address: '/Lists/MemberEvents', display: 'Member Events', description: 'Made up',
-            rowCount: 2, template: 100, isLibrary: false, isHidden: false, attachments: true, versions: true, commentsOff: null
+            rowCount: 2, template: 100, isLibrary: false, isHidden: false, attachments: true, versions: true, versionLimit: 50, commentsOff: null
         });
         assert.deepStrictEqual([lists[1].address, lists[1].isLibrary, lists[1].isHidden], ['/MemberFiles', true, true]);
         assert.deepStrictEqual(requestsAfter(page.standIn, 0), ['GET web/lists']);
@@ -117,6 +117,13 @@ describe('SPDev.lists.read', function () {
     });
 });
 
+test('SPDev.lists.read gives how many earlier versions of a row a list keeps', async function () {
+    const page = await ownerPage();
+    const list = await makeList(page, 'MemberEvents');
+    await page.SPDev.lists.change({ id: list.id, changes: { versionLimit: 20 } });
+    assert.strictEqual((await page.SPDev.lists.read())[0].versionLimit, 20);
+});
+
 describe('SPDev.lists.columns', function () {
     test('gives each column with the settings that a definition names', async function () {
         const page = await ownerPage();
@@ -134,6 +141,31 @@ describe('SPDev.lists.columns', function () {
         // SharePoint writes "no limit" as the largest number there is, which is not a limit.
         assert.deepStrictEqual([byName.Amount.min, byName.Amount.max], [0, null]);
         assert.strictEqual(byName.Title.maxLength, 255);
+    });
+
+    test('gives the delete rule, the form of a value, and the result of a formula, or null when a column has none', async function () {
+        const page = await ownerPage();
+        const people = await makeList(page, 'People');
+        const list = await makeList(page, 'MemberEvents');
+        const add = async function (column) {
+            await page.SPDev.lists.createColumn({ id: list.id, column: Object.assign({ display: column.name }, column), lookupId: people.id, columns: await page.SPDev.lists.columns({ id: list.id }) });
+        };
+        for (const onDelete of ['Cascade', 'Restrict']) { await add({ type: 'Lookup', name: onDelete, onDelete: onDelete }); }
+        await add({ type: 'Lookup', name: 'Plain' });
+        await add({ type: 'Choice', name: 'Typed', choices: ['A'], fillIn: true });
+        await add({ type: 'Choice', name: 'Fixed', choices: ['A'] });
+        await add({ type: 'Note', name: 'Formatted', rich: true });
+        await add({ type: 'Note', name: 'PlainNote' });
+        await add({ type: 'DateTime', name: 'WithTime', dateTime: true });
+        await add({ type: 'DateTime', name: 'DateOnly' });
+        await add({ type: 'Calculated', name: 'YearText', result: 'Text', formula: '={Title}' });
+        const byName = {};
+        plain(await page.SPDev.lists.columns({ id: list.id })).forEach(function (column) { byName[column.name] = column; });
+        assert.deepStrictEqual(['Cascade', 'Restrict', 'Plain', 'Title'].map(function (name) { return byName[name].onDelete; }), ['Cascade', 'Restrict', 'None', null]);
+        assert.deepStrictEqual(['Typed', 'Fixed', 'Title'].map(function (name) { return byName[name].fillIn; }), [true, false, null]);
+        assert.deepStrictEqual(['Formatted', 'PlainNote', 'Title'].map(function (name) { return byName[name].rich; }), [true, false, null]);
+        assert.deepStrictEqual(['WithTime', 'DateOnly', 'Title'].map(function (name) { return byName[name].dateTime; }), [true, false, null]);
+        assert.deepStrictEqual(['YearText', 'Title'].map(function (name) { return byName[name].result; }), ['Text', null]);
     });
 
     test('tells SharePoint\'s own columns from the ones that a person added', async function () {
@@ -326,7 +358,7 @@ describe('SPDev.lists.createColumn', function () {
             const sent = {};
             Object.keys(field.given).forEach(function (name) { if (COMPARED.indexOf(name) === -1 && !/^\{/.test(field.given[name])) { sent[name] = field.given[name]; } });
             assert.deepStrictEqual(sent, column.sent || {}, column.name);
-            if (column.to) { assert.deepStrictEqual([field.AllowMultipleValues, field.RelationshipDeleteBehavior], [column.type === 'LookupMulti', column.onDelete === 'Restrict' ? 1 : 2]); }
+            if (column.to) { assert.deepStrictEqual([field.AllowMultipleValues, field.RelationshipDeleteBehavior], [column.type === 'LookupMulti', column.onDelete === 'Restrict' ? 2 : 0]); }
         }
         const standIn = page.standIn;
         assert.deepStrictEqual(fieldOf(standIn, '/Lists/MemberEvents', 'VisitState').Choices, ['New', 'Q & A', 'O\'Brien']);
@@ -462,6 +494,36 @@ describe('SPDev.lists.changeColumn', function () {
         const made = await withColumn({ type: 'Text', name: 'Code', display: 'Code' });
         await made.page.SPDev.lists.changeColumn({ id: made.id, column: made.column, changes: { unique: true } });
         assert.deepStrictEqual([made.field().Indexed, made.field().EnforceUniqueValues], [true, true]);
+    });
+
+    test('changes the delete rule of a lookup after the index that it needs, and leaves the index when the rule goes', async function () {
+        const page = await ownerPage();
+        const people = await makeList(page, 'People');
+        const list = await makeList(page, 'MemberEvents');
+        await page.SPDev.lists.createColumn({ id: list.id, column: { type: 'Lookup', name: 'Person', display: 'Person' }, lookupId: people.id });
+        const field = function () { return fieldOf(page.standIn, '/Lists/MemberEvents', 'Person'); };
+        for (const step of [['Restrict', 2], ['Cascade', 1], ['None', 0]]) {
+            const before = page.standIn.requests.length;
+            const column = (await page.SPDev.lists.columns({ id: list.id })).filter(function (one) { return one.name === 'Person'; })[0];
+            await page.SPDev.lists.changeColumn({ id: list.id, column: column, changes: { onDelete: step[0] } });
+            assert.deepStrictEqual([field().RelationshipDeleteBehavior, field().Indexed], [step[1], true]);
+            assert.strictEqual(requestsAfter(page.standIn, before).filter(function (line) { return /^MERGE/.test(line); }).length, step[0] === 'Restrict' ? 2 : 1);
+        }
+    });
+
+    test('refuses a delete rule that it does not know, and one for a column that is not a lookup with one value', async function () {
+        const page = await ownerPage();
+        const people = await makeList(page, 'People');
+        const list = await makeList(page, 'MemberEvents');
+        await page.SPDev.lists.createColumn({ id: list.id, column: { type: 'Lookup', name: 'Person', display: 'Person' }, lookupId: people.id });
+        await page.SPDev.lists.createColumn({ id: list.id, column: { type: 'LookupMulti', name: 'Others', display: 'Others' }, lookupId: people.id });
+        const columns = await page.SPDev.lists.columns({ id: list.id });
+        const before = page.standIn.requests.length;
+        for (const wrong of [['Person', 'Keep'], ['Others', 'Restrict'], ['Title', 'Restrict']]) {
+            const column = columns.filter(function (one) { return one.name === wrong[0]; })[0];
+            assert.strictEqual((await failureOf(page.SPDev.lists.changeColumn({ id: list.id, column: column, changes: { onDelete: wrong[1] } }))).kind, 'not-sent');
+        }
+        assert.strictEqual(page.standIn.requests.length, before);
     });
 
     test('adds a validation rule with the new display name, after the change of the name', async function () {

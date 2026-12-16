@@ -198,6 +198,11 @@ what differs.
   itself, `SP.FieldChoice` or `SP.FieldMultiChoice`, and a body in the verbose form.
   The type `SP.Field` has no `Choices`. Rows keep an option that was removed, so
   count the rows that have it first.
+- **Not tested.** Change the delete rule of a lookup column that exists with
+  `RelationshipDeleteBehavior` and the type `SP.FieldLookup`: 0 for no rule, 1 to
+  delete the rows that point to a deleted row, and 2 to refuse the delete. Give the
+  column an index in an earlier request. A lookup with several values cannot have a
+  delete rule.
 - **Default.** Set `EnableAttachments` to false only on a list with no rows. Treat it
   as a change that removes the files that rows already have.
 - **Not tested.** The list property `DisableCommenting` turns off comments on a list.

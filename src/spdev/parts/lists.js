@@ -42,7 +42,7 @@ var COLUMN_INTERNAL_NAME = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
 var GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // What the library reads about each list.
 var LIST_QUERY = '$select=Id,Title,Description,ItemCount,BaseTemplate,Hidden,EnableAttachments,EnableVersioning,' +
-    'RootFolder/ServerRelativeUrl&$expand=RootFolder';
+    'MajorVersionLimit,RootFolder/ServerRelativeUrl&$expand=RootFolder';
 var LISTS_PAGE_SIZE = 5000;
 // Options for a new column: use the name in the XML as the internal name, and add the column to
 // the default view. SharePoint takes their sum.
@@ -54,6 +54,9 @@ var COLUMN_TYPES = ['Text', 'Note', 'Choice', 'MultiChoice', 'Number', 'Currency
 // SharePoint's numbers for what a calculated column gives, and for a calculated column itself.
 var CALCULATED_RESULTS = { Text: 2, DateTime: 4, Boolean: 8, Number: 9, Currency: 10 };
 var CALCULATED_KIND = 17;
+// What happens to a row when the row that it points to is deleted: nothing, it is deleted too, or
+// SharePoint refuses. The place of each word is SharePoint's number for it.
+var DELETE_RULES = ['None', 'Cascade', 'Restrict'];
 // The language that a currency column is written in: United States English, for the dollar sign.
 var CURRENCY_LANGUAGE = 1033;
 // SharePoint writes "no limit" of a number column as the largest number there is.
@@ -153,6 +156,7 @@ function listFrom(siteAddress, data) {
         isHidden: data.Hidden === true,
         attachments: data.EnableAttachments === true,
         versions: data.EnableVersioning === true,
+        versionLimit: typeof data.MajorVersionLimit === 'number' ? data.MajorVersionLimit : null,
         commentsOff: null
     };
 }
@@ -164,12 +168,13 @@ function listFrom(siteAddress, data) {
  *     each list, with one more request. Microsoft Learn does not document that setting.
  * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
  * @param {number} [options.timeoutSeconds] The time limit of each request. The default is 90 seconds.
- * @returns {Promise<Array<{id: string, address: string, display: string, description: string, rowCount: number, template: number, isLibrary: boolean, isHidden: boolean, attachments: boolean, versions: boolean, commentsOff: (boolean|null)}>>}
+ * @returns {Promise<Array<{id: string, address: string, display: string, description: string, rowCount: number, template: number, isLibrary: boolean, isHidden: boolean, attachments: boolean, versions: boolean, versionLimit: (number|null), commentsOff: (boolean|null)}>>}
  *     Each list: its ID; its address after the site address, such as /Lists/Members; its display
  *     name and description; how many rows it has, and for a library how many files and folders;
  *     SharePoint's number for its kind; whether it is a document library; whether SharePoint hides
  *     it; whether its rows can have attached files; whether SharePoint keeps earlier versions of
- *     its rows; and whether comments are off. commentsOff is null when it was not asked for, and
+ *     its rows; how many it keeps, or null when SharePoint does not say; and whether comments are
+ *     off. commentsOff is null when it was not asked for, and
  *     when SharePoint does not know the setting.
  * @throws {Error} As send does. Also of the kind not-data, when a list has no ID or no address
  *     in the answer, so that an answer in an unknown form never looks like a site with fewer lists.
@@ -209,6 +214,8 @@ function columnFrom(data) {
             'If this message shows again, contact your administrator.');
     }
     var textOf = function (value) { return typeof value === 'string' ? value : ''; };
+    var yesNoOf = function (value) { return typeof value === 'boolean' ? value : null; };
+    var result = Object.keys(CALCULATED_RESULTS).filter(function (name) { return CALCULATED_RESULTS[name] === data.OutputType; })[0];
     return {
         id: id,
         name: data.InternalName,
@@ -226,6 +233,12 @@ function columnFrom(data) {
         def: textOf(data.DefaultValue),
         defFormula: textOf(data.DefaultFormula),
         validation: textOf(data.ValidationFormula),
+        onDelete: DELETE_RULES[data.RelationshipDeleteBehavior] || null,
+        fillIn: yesNoOf(data.FillInChoice),
+        rich: yesNoOf(data.RichText),
+        // Other kinds of column have a number of this name too, with another meaning.
+        dateTime: data.TypeAsString === 'DateTime' && typeof data.DisplayFormat === 'number' ? data.DisplayFormat === 1 : null,
+        result: result || null,
         isHidden: data.Hidden === true,
         isSharePointOwn: data.FromBaseType === true || OWN_COLUMN_SOURCE.test(textOf(data.SchemaXml)) || SERVICE_COLUMN.test(data.InternalName)
     };
@@ -237,13 +250,17 @@ function columnFrom(data) {
  * @param {string} options.id The ID of the list, as read gives it.
  * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
  * @param {number} [options.timeoutSeconds] The time limit. The default is 90 seconds.
- * @returns {Promise<Array<{id: string, name: string, display: string, type: string, description: string, required: boolean, indexed: boolean, unique: boolean, choices: (Array<string>|null), lookupId: (string|null), maxLength: (number|null), min: (number|null), max: (number|null), def: string, defFormula: string, validation: string, isHidden: boolean, isSharePointOwn: boolean}>>}
+ * @returns {Promise<Array<{id: string, name: string, display: string, type: string, description: string, required: boolean, indexed: boolean, unique: boolean, choices: (Array<string>|null), lookupId: (string|null), maxLength: (number|null), min: (number|null), max: (number|null), def: string, defFormula: string, validation: string, onDelete: (string|null), fillIn: (boolean|null), rich: (boolean|null), dateTime: (boolean|null), result: (string|null), isHidden: boolean, isSharePointOwn: boolean}>>}
  *     Each column: its ID; its internal name and its display name; SharePoint's name for its
  *     type, such as Text or LookupMulti; its description; whether it is required, has an index,
  *     and has unique values; the options of a choice column; the ID of the list that a lookup
  *     points to; the most characters of a line of text; the limits of a number; its default value
- *     or the formula that gives it; its validation formula; whether SharePoint hides it; and
- *     whether it is one of SharePoint's own columns and not one that somebody added.
+ *     or the formula that gives it; its validation formula; the delete rule of a lookup, which is
+ *     None, Cascade, or Restrict as createColumn explains; whether a person can type an option that
+ *     a choice column does not have; whether a Note column has formatted text; whether a date has a
+ *     time; what a calculated column gives; whether SharePoint hides it; and whether it is one of
+ *     SharePoint's own columns and not one that somebody added. A setting that the type of the
+ *     column does not have is null.
  * @throws {Error} As send does. Also of the kind not-data, when the answer has no list of
  *     columns, or a column with no internal name.
  */
@@ -621,23 +638,31 @@ async function addValidation(options, columnPath, column, validation) {
  * @param {string} options.id The ID of the list, as read gives it.
  * @param {Object} options.column The column, as columns gives it.
  * @param {Object} options.changes The new values: display, description, required, indexed, unique
- *     (which also gives the column an index), choices, def, defFormula, and validation, each in
- *     the form that createColumn takes.
+ *     (which also gives the column an index), choices, def, defFormula, validation, and onDelete
+ *     (which also gives the column an index), each in the form that createColumn takes. None
+ *     takes the delete rule away.
  * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
  * @param {number} [options.timeoutSeconds] The time limit of each request. The default is 90 seconds.
  * @returns {Promise<undefined>} Resolves when SharePoint accepted the change. Read the columns
  *     again to see that the change is there.
- * @throws {Error} As send does. Of the kind not-sent for a setting that is not in that list, or
- *     for options of a column that is not a choice column.
+ * @throws {Error} As send does. Of the kind not-sent for a setting that is not in that list, for
+ *     options of a column that is not a choice column, or for a delete rule of a column that is
+ *     not a Lookup column.
  */
 async function changeColumn(options) {
     var opts = options || {};
     var column = opts.column || {};
     var changes = opts.changes;
-    var values = settingsFor(changes, COLUMN_SETTINGS, ['choices', 'validation']);
+    var values = settingsFor(changes, COLUMN_SETTINGS, ['choices', 'validation', 'onDelete']);
     var path = pathOfColumn(opts.id, column.id);
     var type = 'SP.Field';
     if (changes.unique === true) { values.Indexed = true; }
+    if (changes.onDelete !== undefined) {
+        if (column.type !== 'Lookup' || DELETE_RULES.indexOf(changes.onDelete) === -1) {
+            throw notSent('only a lookup column with one value has a delete rule, and it must be None, Cascade, or Restrict.');
+        }
+        if (changes.onDelete !== 'None' && column.indexed !== true) { values.Indexed = true; }
+    }
     if (changes.choices !== undefined) {
         if ((column.type !== 'Choice' && column.type !== 'MultiChoice') || !Array.isArray(changes.choices) || changes.choices.length === 0) {
             throw notSent('only a choice column has options, and it needs at least one.');
@@ -647,6 +672,8 @@ async function changeColumn(options) {
         values.Choices = { __metadata: { type: 'Collection(Edm.String)' }, results: changes.choices.map(String) };
     }
     if (Object.keys(values).length > 0) { await merge(opts, path, type, values); }
+    // The delete rule comes after the index that it needs, and only the type of a lookup knows it.
+    if (changes.onDelete !== undefined) { await merge(opts, path, 'SP.FieldLookup', { RelationshipDeleteBehavior: DELETE_RULES.indexOf(changes.onDelete) }); }
     if (changes.validation) {
         await addValidation(opts, path, { name: column.name, display: changes.display === undefined ? column.display : changes.display }, changes.validation);
     }

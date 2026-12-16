@@ -334,6 +334,25 @@ describe('The stand-in: columns', function () {
         assert.deepStrictEqual(standIn.listAt('/Lists/MemberEvents').view, ['LinkTitle', 'A']);
     });
 
+    test('a delete rule needs an index and a lookup with one value, and has SharePoint\'s own numbers', function () {
+        const standIn = ownerStandIn();
+        const target = createList(standIn, 'Tags');
+        const id = createList(standIn, 'TagLinks');
+        const lookupXml = function (type, name, more) { return '<Field Type="' + type + '" Name="' + name + '" DisplayName="' + name + '" List="{' + target + '}" ' + more + ' />'; };
+        assert.strictEqual(createColumn(standIn, id, lookupXml('Lookup', 'A', 'RelationshipDeleteBehavior="Restrict"')).status, 500);
+        assert.strictEqual(createColumn(standIn, id, lookupXml('LookupMulti', 'B', 'Mult="TRUE" RelationshipDeleteBehavior="Restrict"')).status, 500);
+        const made = ['None', 'Cascade', 'Restrict'].map(function (rule) {
+            return dataOf(createColumn(standIn, id, lookupXml('Lookup', rule, 'Indexed="TRUE" RelationshipDeleteBehavior="' + rule + '"')));
+        });
+        assert.deepStrictEqual(made.map(function (field) { return field.RelationshipDeleteBehavior; }), [0, 1, 2]);
+        const changeRule = function (field, type, values) {
+            return change(standIn, 'MERGE', listPath(id) + '/fields(guid\'' + field.Id + '\')', Object.assign({ __metadata: { type: type } }, values)).status;
+        };
+        assert.strictEqual(changeRule(made[0], 'SP.Field', { RelationshipDeleteBehavior: 2 }), 400);
+        assert.strictEqual(changeRule(made[0], 'SP.FieldLookup', { RelationshipDeleteBehavior: 2 }), 204);
+        assert.strictEqual(changeRule(made[0], 'SP.FieldLookup', { Indexed: false }), 500);
+    });
+
     test('a list that another list\'s lookup protects cannot go to the recycle bin', function () {
         const standIn = ownerStandIn();
         const target = createList(standIn, 'Tags');

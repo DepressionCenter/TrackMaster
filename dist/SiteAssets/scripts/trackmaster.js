@@ -49,7 +49,7 @@ var TM_VERSION = '2.0-beta1';
 // The build code: a short checksum of every file the build read. The build replaces the next line,
 // so keep it exactly as written. The app adds the code to the address of each file it loads, as ?v=,
 // so a browser never pairs this file with an older copy of a style sheet or a library that it kept.
-var TM_BUILD = '441bb79996ef';
+var TM_BUILD = '49aa6bffd963';
 
 // Id of the <div> in dist/SitePages/trackmaster.html.txt that holds the app.
 var TM_MOUNT_ID = 'trackmaster-app';
@@ -5911,6 +5911,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var COLUMNS_IN_VIEW = 12;
     // How many earlier versions of a row SharePoint keeps on a new list.
     var VERSION_LIMIT = 50;
+    // The end of a line about a setting that differs and that a run leaves.
+    var STAYS = ' List setup does not change it.';
+    // What a calculated column gives, in a person's words.
+    var RESULT_WORDS = { Text: 'text', Number: 'a number', Currency: 'an amount of money', DateTime: 'a date', Boolean: 'yes or no' };
     // A line names the new columns of a list only when there are at most this many.
     var NAMES_IN_LINE = 5;
     // SharePoint's number for a document library.
@@ -6203,8 +6207,19 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         }
 
         // List setup says that these differ, and leaves them.
-        function left(what, onSite, wanted) {
-            notes.push(what + ' is ' + onSite + ' on this site, and TrackMaster ' + (wanted === undefined ? 'sets none' : 'uses ' + wanted) + '. List setup does not change it.');
+        function stays(sentence) { notes.push(sentence + STAYS); }
+        function left(what, onSite, wanted) { stays(what + ' is ' + onSite + ' on this site, and TrackMaster ' + (wanted === undefined ? 'sets none' : 'uses ' + wanted) + '.'); }
+        if (isLookup(definition)) {
+            var target = table.find(definition.to).display;
+            if (definition.onDelete && column.onDelete !== definition.onDelete) {
+                differs('onDelete', definition.onDelete, wordsOf('Make', 'Made', 'SharePoint refuse to delete a row of ' + target + ' while ' + definition.display + ' points to it.'));
+            }
+            if (!definition.onDelete && column.onDelete === 'Restrict') {
+                stays('SharePoint refuses to delete a row of ' + target + ' while ' + definition.display + ' points to it. TrackMaster does not set that.');
+            }
+            if (!definition.onDelete && column.onDelete === 'Cascade') {
+                stays('When somebody deletes a row of ' + target + ', SharePoint also deletes the rows of this list whose ' + definition.display + ' points to it. TrackMaster does not set that.');
+            }
         }
         // SharePoint makes the Title column, so TrackMaster's default value is added when that column
         // has none of either kind. Any other default value that differs stays.
@@ -6222,7 +6237,31 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         if (definition.type === 'Text' && column.maxLength !== null && column.maxLength !== textLimit) { left('The text limit of ' + definition.display, column.maxLength, textLimit); }
         if (column.min !== (definition.min === undefined ? null : definition.min)) { left('The smallest number in ' + definition.display, column.min === null ? 'not set' : column.min, definition.min); }
         if (column.max !== (definition.max === undefined ? null : definition.max)) { left('The largest number in ' + definition.display, column.max === null ? 'not set' : column.max, definition.max); }
+        formNotes(definition, column).forEach(stays);
         return { definition: definition, column: column, changes: changes, words: words, notes: notes };
+    }
+
+    // Says how the form of a column's values differs from the table. A setting that SharePoint does
+    // not give for the column is null, and says nothing.
+    function formNotes(definition, column) {
+        var notes = [];
+        function differ(onSite, wanted) { return onSite !== null && onSite !== wanted; }
+        function has(onSite, wanted) { notes.push(definition.display + ' has ' + onSite + ' on this site, and TrackMaster uses ' + wanted + '.'); }
+        var canType = definition.type === 'Choice' && definition.fillIn === true;
+        if (hasOptions(definition) && differ(column.fillIn, canType)) {
+            notes.push(canType ? 'People cannot type an option of their own in ' + definition.display + ' on this site, and TrackMaster allows that.' :
+                'People can type an option of their own in ' + definition.display + ' on this site, and TrackMaster does not allow that.');
+        }
+        if (definition.type === 'DateTime' && differ(column.dateTime, definition.dateTime === true)) {
+            if (column.dateTime) { has('a date and a time', 'a date only'); } else { has('a date only', 'a date and a time'); }
+        }
+        if (definition.type === 'Note' && differ(column.rich, definition.rich === true)) {
+            if (column.rich) { has('formatted text', 'plain text'); } else { has('plain text', 'formatted text'); }
+        }
+        if (definition.type === 'Calculated' && differ(column.result, definition.result)) {
+            notes.push('The formula of ' + definition.display + ' gives ' + RESULT_WORDS[column.result] + ' on this site, and TrackMaster uses ' + RESULT_WORDS[definition.result] + '.');
+        }
+        return notes;
     }
 
     // True when a column on the site has the default value of the table. It compares no formula with
@@ -6261,6 +6300,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             if (!list.versions) {
                 differs('versions', true, wordsOf('Turn', 'Turned', 'on earlier versions of rows.'));
                 changes.versionLimit = VERSION_LIMIT;
+            } else if (list.versionLimit !== null && list.versionLimit !== VERSION_LIMIT) {
+                var kept = list.versionLimit === 0 ? 'every version' : list.versionLimit === 1 ? 'the last version' : 'the last ' + list.versionLimit + ' versions';
+                row.lines.push(lineOf('note', 'versions', '', 'SharePoint keeps ' + kept + ' of each row on this site, and TrackMaster uses ' + VERSION_LIMIT + '.' + STAYS));
             }
             // Turning attached files off removes the files that rows have, so List setup does that
             // only on a list with no rows.
