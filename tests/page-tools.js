@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/page-tools.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Summary: Small functions that the checks in a browser share: the version and the build code that the
          page should show, what the page writes to the browser console, waiting until the app has
          started, finding the sidebar and the screen's heading, and calling a function of the app
@@ -135,14 +135,28 @@ function sidebar(page) {
 }
 
 /**
- * Says whether the page needs sideways scrolling.
+ * Says whether the page, or the app when it covers the window and scrolls by itself, needs
+ * sideways scrolling.
  * @param {import('@playwright/test').Page} page The Playwright page.
  * @returns {Promise<{content: number, window: number}>} The width of the content and of the window.
  */
 function pageWidths(page) {
     return page.evaluate(function () {
-        return { content: document.documentElement.scrollWidth, window: document.documentElement.clientWidth };
+        const app = document.querySelector('#trackmaster-app .tm-app');
+        return {
+            content: Math.max(document.documentElement.scrollWidth, app ? app.scrollWidth : 0),
+            window: document.documentElement.clientWidth
+        };
     });
+}
+
+/**
+ * The button with the signed-in person's picture and name, which opens their menu.
+ * @param {import('@playwright/test').Page} page The Playwright page.
+ * @returns {import('@playwright/test').Locator} The button.
+ */
+function personButton(page) {
+    return page.getByRole('button', { name: /^Signed in as / });
 }
 
 /**
@@ -192,5 +206,6 @@ module.exports = {
     screenTitle: screenTitle,
     sidebar: sidebar,
     pageWidths: pageWidths,
+    personButton: personButton,
     callApp: callApp
 };

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/references/external-site-patterns.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-14
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Summary: Optional University of Michigan look for public websites, from the Depression Center's public website, with tested color contrast and accessible parts.
 Notes: See README file for documentation and full license information.
 
@@ -22,7 +22,9 @@ before you build a public website in the University of Michigan (U-M) look that 
 Depression Center uses. UI means user interface: the part of a website that a person
 sees and uses. The main page explains the labels (Constraint, Default, Observation,
 Not tested). For a site that only people at the university use, read
-[U-M Automators Anonymous UI patterns](internal-site-patterns.md).
+[U-M Automators Anonymous UI patterns](internal-site-patterns.md), or
+[Internal app patterns](internal-app-patterns.md) for a tool that they work in every
+day.
 
 These patterns are optional. The person who uses this skill decides whether to
 follow them, change them, or ignore them. The project's accessibility rules, in
@@ -50,8 +52,8 @@ problem, this page gives the safer pattern.
 - **Constraint (Microsoft Learn).** SharePoint Online has no public websites. Build
   a public website outside SharePoint, such as a static site. Use these patterns on
   a SharePoint page only when the page must match a public site.
-- **Constraint.** A modern page shows SharePoint's own bars, and the app draws only
-  inside its web part. Leave out this page's header, skip link, and footer there.
+- **Constraint.** A modern page shows SharePoint's own bars around the app. Leave out
+  this page's header, skip link, and footer there.
 - **Default.** Start every CSS rule with the app's element, such as `.ext-site`, and
   never style `html`, `body`, `a`, or `*`, which would change SharePoint's own
   links. Start the app's headings one level below the page's title.

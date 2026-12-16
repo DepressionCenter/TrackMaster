@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/app/trackmaster.html.txt
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Summary: Code to paste into the Modern Script Editor web part on the trackmaster page.
 Notes: See README file for documentation and full license information.
 Website: https://github.com/DepressionCenter/TrackMaster
@@ -32,7 +32,10 @@ Installing steps:
 4. In the Modern Script Editor web part, select the "{ }" button under Edit HTML Code.
 5. Paste the entire contents of this file into the code editor. Select Save in the code
    editor, then select Save on the page.
-6. Reload the page.
+6. Reload the page. TrackMaster fills the whole window.
+
+To edit the page later, select your name at the top right, then Edit this page. To see
+SharePoint's own bars, select Exit full screen at the bottom of the sidebar.
 -->
 <div id="trackmaster-app"></div>
 <script src="../SiteAssets/scripts/trackmaster.js"></script>

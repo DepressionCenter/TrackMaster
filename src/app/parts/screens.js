@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/app/parts/screens.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-14
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Summary: The table of screens, the address of each screen, and the browser's Back button. A source
          file adds its screens with TrackMaster.screens.add, and the shell builds the sidebar, the
          More and Settings screens, and the addresses from the table. The browser's address shows
@@ -81,6 +81,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         if (screen.icon !== undefined && (typeof screen.icon !== 'string' || !TrackMaster.ui.hasIcon(screen.icon))) {
             throw wrongEntry('the icon must be the name of an icon in the table of icons, such as person-plus.');
         }
+        ['about', 'group'].forEach(function (name) {
+            if (screen[name] !== undefined && (typeof screen[name] !== 'string' || !screen[name].trim())) {
+                throw wrongEntry('its ' + name + ' must be text.');
+            }
+        });
         var order = screen.order === undefined ? 0 : screen.order;
         if (typeof order !== 'number' || !isFinite(order)) { throw wrongEntry('the order must be a number.'); }
         if (screen.file !== undefined && (typeof screen.file !== 'string' || !FILE_NAME.test(screen.file))) {
@@ -96,6 +101,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return Object.freeze({
             address: screen.address,
             title: screen.title.trim(),
+            about: screen.about,
+            group: screen.group,
             icon: screen.icon,
             place: place,
             order: order,
@@ -126,6 +133,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      *     the screen by adding its number, such as person/214. The screen's view then gets the
      *     parts after its address, such as ['214'].
      * @param {string} screen.title The title that the sidebar, a link, and the screen itself show.
+     * @param {string} [screen.about] A few words on what the screen is for, which More and
+     *     Settings show under its title, such as "Schools, departments, and partners".
+     * @param {string} [screen.group] The heading that More or Settings shows the screen under,
+     *     such as Records.
      * @param {string} [screen.icon] The name of the icon in the table of icons, such as people.
      * @param {string} [screen.place] Where the screen's button or link goes: sidebar, more,
      *     settings, or none. The default is none, for a screen opened from another screen.
@@ -306,25 +317,25 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         { address: 'calendar', title: 'Calendar', icon: 'calendar3', place: 'sidebar', order: 70, phase: 10 },
         { address: 'files', title: 'Files', icon: 'folder2-open', place: 'sidebar', order: 80, phase: 10 },
         { address: 'reports', title: 'Reports', icon: 'bar-chart', place: 'sidebar', order: 90, phase: 9 },
-        { address: 'organizations', title: 'Organizations', icon: 'building', place: 'more', order: 10, phase: 3 },
-        { address: 'referrals', title: 'Referrals', icon: 'signpost-2', place: 'more', order: 20, phase: 4 },
-        { address: 'publications', title: 'Publications', icon: 'book', place: 'more', order: 30, phase: 7 },
-        { address: 'email-tracker', title: 'Email tracker', icon: 'envelope', place: 'more', order: 40, phase: 11 },
-        { address: 'form-review', title: 'Form review', icon: 'clipboard-check', place: 'more', order: 50, phase: 8 },
-        { address: 'groups', title: 'Groups and communities', icon: 'diagram-3', place: 'more', order: 60, phase: 7 },
-        { address: 'add-people', title: 'Add people in bulk', icon: 'person-plus', place: 'more', order: 70, phase: 6 },
-        { address: 'import', title: 'Import', icon: 'box-arrow-in-down', place: 'more', order: 80, phase: 6 },
-        { address: 'grid-entry', title: 'Grid entry', icon: 'grid-3x3', place: 'more', order: 90, phase: 6 },
-        { address: 'settings/list-setup', title: 'List setup', icon: 'list-check', place: 'settings', order: 10, siteOwnersOnly: true, phase: 2 },
-        { address: 'settings/site-check', title: 'Site check', icon: 'check2-square', place: 'settings', order: 20, siteOwnersOnly: true, phase: 2 },
-        { address: 'settings/migration', title: 'Migration from TrackMaster 1.0', icon: 'box-arrow-in-right', place: 'settings', order: 30, siteOwnersOnly: true, phase: 2 },
-        { address: 'settings/teams', title: 'Teams', icon: 'person-badge', place: 'settings', order: 40, siteOwnersOnly: true, phase: 11 },
-        { address: 'settings/field-settings', title: 'Field settings', icon: 'ui-radios', place: 'settings', order: 50, siteOwnersOnly: true, phase: 11 },
-        { address: 'settings/reminder-rules', title: 'Reminder rules', icon: 'bell', place: 'settings', order: 60, siteOwnersOnly: true, phase: 8 },
-        { address: 'settings/cleanup', title: 'Cleanup', icon: 'trash', place: 'settings', order: 70, siteOwnersOnly: true, phase: 8 },
-        { address: 'settings/research-terms-and-tags', title: 'Research terms and tags', icon: 'tags', place: 'settings', order: 80, siteOwnersOnly: true, phase: 7 },
-        { address: 'settings/email-address-endings', title: 'Email address endings', icon: 'at', place: 'settings', order: 90, siteOwnersOnly: true, phase: 6 },
-        { address: 'settings/automation-requests', title: 'Automation requests', icon: 'lightning', place: 'settings', order: 100, siteOwnersOnly: true, phase: 11 }
+        { address: 'organizations', title: 'Organizations', about: 'Schools, departments, and partners', group: 'Records', icon: 'building', place: 'more', order: 10, phase: 3 },
+        { address: 'referrals', title: 'Referrals', about: 'People sent from one team to another', group: 'Records', icon: 'signpost-2', place: 'more', order: 20, phase: 4 },
+        { address: 'publications', title: 'Publications', about: 'Papers and talks, with their authors', group: 'Records', icon: 'book', place: 'more', order: 30, phase: 7 },
+        { address: 'email-tracker', title: 'Email tracker', about: 'Emails you record for people and groups', group: 'Records', icon: 'envelope', place: 'more', order: 40, phase: 11 },
+        { address: 'form-review', title: 'Form review', about: 'New form answers to check', group: 'Records', icon: 'clipboard-check', place: 'more', order: 50, phase: 8 },
+        { address: 'groups', title: 'Groups and communities', about: 'Groups, and who belongs to each one', group: 'Records', icon: 'diagram-3', place: 'more', order: 60, phase: 7 },
+        { address: 'add-people', title: 'Add people in bulk', about: 'Paste a list of names or email addresses', group: 'Bulk entry', icon: 'person-plus', place: 'more', order: 70, phase: 6 },
+        { address: 'import', title: 'Import', about: 'Add rows from a spreadsheet', group: 'Bulk entry', icon: 'box-arrow-in-down', place: 'more', order: 80, phase: 6 },
+        { address: 'grid-entry', title: 'Grid entry', about: 'Type several rows at once', group: 'Bulk entry', icon: 'grid-3x3', place: 'more', order: 90, phase: 6 },
+        { address: 'settings/list-setup', title: 'List setup', about: 'Create the lists on this site, or add what is missing', icon: 'list-check', place: 'settings', order: 10, siteOwnersOnly: true, phase: 2 },
+        { address: 'settings/site-check', title: 'Site check', about: 'See what works on this site', icon: 'check2-square', place: 'settings', order: 20, siteOwnersOnly: true, phase: 2 },
+        { address: 'settings/migration', title: 'Migration from TrackMaster 1.0', about: 'Copy the rows of the old lists to the new lists', icon: 'box-arrow-in-right', place: 'settings', order: 30, siteOwnersOnly: true, phase: 2 },
+        { address: 'settings/teams', title: 'Teams', about: 'Change the leader and the members of a team', icon: 'person-badge', place: 'settings', order: 40, siteOwnersOnly: true, phase: 11 },
+        { address: 'settings/field-settings', title: 'Field settings', about: 'Choose what each team sees on a form', icon: 'ui-radios', place: 'settings', order: 50, siteOwnersOnly: true, phase: 11 },
+        { address: 'settings/reminder-rules', title: 'Reminder rules', about: 'Choose when TrackMaster adds a to-do', icon: 'bell', place: 'settings', order: 60, siteOwnersOnly: true, phase: 8 },
+        { address: 'settings/cleanup', title: 'Cleanup', about: 'Remove old rows', icon: 'trash', place: 'settings', order: 70, siteOwnersOnly: true, phase: 8 },
+        { address: 'settings/research-terms-and-tags', title: 'Research terms and tags', about: 'Change the terms and tags people choose from', icon: 'tags', place: 'settings', order: 80, siteOwnersOnly: true, phase: 7 },
+        { address: 'settings/email-address-endings', title: 'Email address endings', about: 'Match email addresses to organizations', icon: 'at', place: 'settings', order: 90, siteOwnersOnly: true, phase: 6 },
+        { address: 'settings/automation-requests', title: 'Automation requests', about: 'See what TrackMaster asked Power Automate to do', icon: 'lightning', place: 'settings', order: 100, siteOwnersOnly: true, phase: 11 }
     ];
 
     TrackMaster.screens = {

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/sharepoint.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Summary: Checks, in a browser, of what the TrackMaster app does with SharePoint: finding the site and
          the signed-in person, what it shows when the sign-in has ended or SharePoint refuses, reading
          and saving rows with TrackMaster.data, and keeping a person's choices in the browser. The
@@ -801,8 +801,9 @@ test.describe('TrackMaster.core.profile', function () {
 
         expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: undefined });
         const choice = { team: 3, shownColumns: ['Title', 'Status'], narrow: true };
-        expect(await callApp(page, 'core.profile.set', ['current-team', choice])).toEqual({ ok: true, value: undefined });
-        expect(await callApp(page, 'core.profile.set', ['list.sort-order', 'Title desc'])).toEqual({ ok: true, value: undefined });
+        // set answers true when the browser has the choice for the next visit, and false when it does not.
+        expect(await callApp(page, 'core.profile.set', ['current-team', choice])).toEqual({ ok: true, value: true });
+        expect(await callApp(page, 'core.profile.set', ['list.sort-order', 'Title desc'])).toEqual({ ok: true, value: true });
         expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: choice });
 
         await page.reload();
@@ -839,7 +840,7 @@ test.describe('TrackMaster.core.profile', function () {
         await page.reload();
         await appHasStarted(page, 'Sam Example');
         expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: undefined });
-        expect(await callApp(page, 'core.profile.set', ['current-team', { team: 5 }])).toEqual({ ok: true, value: undefined });
+        expect(await callApp(page, 'core.profile.set', ['current-team', { team: 5 }])).toEqual({ ok: true, value: true });
 
         // The first person still has their own choice, and can remove it.
         standIn.person.Id = 7;
@@ -916,18 +917,18 @@ test.describe('TrackMaster.core.profile', function () {
             await expect.poll(function () { return lines.slice(); }).toEqual(item.saysAtOnce === false ? [] : [memoryLine]);
 
             expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: undefined });
-            expect(await callApp(page, 'core.profile.set', ['current-team', { team: 3 }])).toEqual({ ok: true, value: undefined });
+            expect(await callApp(page, 'core.profile.set', ['current-team', { team: 3 }])).toEqual({ ok: true, value: false });
             expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: { team: 3 } });
             expect(await callApp(page, 'core.profile.remove', ['current-team'])).toEqual({ ok: true, value: undefined });
             expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: undefined });
-            expect(await callApp(page, 'core.profile.set', ['current-team', 'kept for now'])).toEqual({ ok: true, value: undefined });
+            expect(await callApp(page, 'core.profile.set', ['current-team', 'kept for now'])).toEqual({ ok: true, value: false });
             expect(lines).toEqual([memoryLine]);
 
             // The choice is gone when the page is opened again, and the new page says so once more.
             await page.reload();
             await appHasStarted(page);
             expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: undefined });
-            expect(await callApp(page, 'core.profile.set', ['current-team', 'kept again'])).toEqual({ ok: true, value: undefined });
+            expect(await callApp(page, 'core.profile.set', ['current-team', 'kept again'])).toEqual({ ok: true, value: false });
             expect(lines).toEqual([memoryLine, memoryLine]);
             expectNothingPersonal(lines);
         });
@@ -938,13 +939,13 @@ test.describe('TrackMaster.core.profile', function () {
         await openLocalSite(page);
         await appHasStarted(page);
         // The database works, and keeps the current team.
-        expect(await callApp(page, 'core.profile.set', ['current-team', { team: 3 }])).toEqual({ ok: true, value: undefined });
+        expect(await callApp(page, 'core.profile.set', ['current-team', { team: 3 }])).toEqual({ ok: true, value: true });
 
         // From now on the database refuses every write. The current team is still read from it.
         await page.evaluate(function () {
             window.IDBObjectStore.prototype.put = function () { throw new DOMException('The disk is full.', 'QuotaExceededError'); };
         });
-        expect(await callApp(page, 'core.profile.set', ['sort', 'name'])).toEqual({ ok: true, value: undefined });
+        expect(await callApp(page, 'core.profile.set', ['sort', 'name'])).toEqual({ ok: true, value: false });
         expect(await callApp(page, 'core.profile.get', ['sort'])).toEqual({ ok: true, value: 'name' });
         expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: { team: 3 } });
         expect(lines).toHaveLength(1);
@@ -958,7 +959,7 @@ test.describe('TrackMaster.core.profile', function () {
         expect(await callApp(page, 'core.profile.remove', ['sort'])).toEqual({ ok: true, value: undefined });
         expect(await callApp(page, 'core.profile.get', ['sort'])).toEqual({ ok: true, value: undefined });
         // A set after the refused remove is read again, from memory.
-        expect(await callApp(page, 'core.profile.set', ['current-team', { team: 4 }])).toEqual({ ok: true, value: undefined });
+        expect(await callApp(page, 'core.profile.set', ['current-team', { team: 4 }])).toEqual({ ok: true, value: false });
         expect(await callApp(page, 'core.profile.get', ['current-team'])).toEqual({ ok: true, value: { team: 4 } });
         expect(lines).toHaveLength(1);
 

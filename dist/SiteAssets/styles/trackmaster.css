@@ -3,14 +3,19 @@ This file is part of TrackMaster
 src/app/trackmaster.css
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-14
-Summary: All of the TrackMaster app's own styles, in design direction A (Workspace): the colors,
-         the type, the spacing, the shell with its sidebar and top bar, and the shared parts.
-         The entry point adds this file to the page.
+Last Modified: 2026-12-15
+Summary: All of the TrackMaster app's own styles: the colors of each palette, the shapes of each
+         theme, the type, the spacing, the shell with its sidebar and top bar, full screen, and
+         the shared parts. The entry point adds this file to the page.
 Notes: See README file for documentation and full license information.
        Every rule starts with #trackmaster-app, so the app cannot restyle the SharePoint page around it.
        Sizes are in rem, so the app follows the text size a person set in the browser.
-       Each pair of text and background colors below has a contrast of 4.5 to 1 or more.
+       The colors are in the palettes. Every other rule uses a color's name, such as var(--tm-text),
+       so each rule works in every palette. There are two exceptions: what is over the page behind a
+       dialog has its own color, and the rules for paper repeat one palette.
+       In each palette, text has a contrast of 4.5 to 1 or more on every background it can be on, and
+       the edge of a control has 3 to 1 or more. The two high contrast palettes have 7 to 1 or more
+       for text. The automated checks measure them.
 
 Copyright © 2026 The Regents of the University of Michigan
 
@@ -27,50 +32,129 @@ You should have received a copy of the GNU General Public License along
 with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
-/* --- Colors, type, and resets --- */
-#trackmaster-app {
-    --tm-blue: #00274c;       /* Headings, buttons, and the sidebar's text */
-    --tm-text: #173149;       /* Body text */
-    --tm-muted: #526476;      /* Secondary text, 6.1 to 1 on white */
-    --tm-link: #174992;       /* Links and the focus outline */
-    --tm-maize: #ffcb05;      /* Marks only, never text on white */
-    --tm-rule: #c9d3dc;       /* Lines between parts */
-    --tm-field: #6b7c8c;      /* Borders of boxes a person types in, 4.3 to 1 on white */
-    --tm-side: #f3f6fa;       /* Sidebar background */
-    --tm-tint: #f7f9fb;       /* Table headings and quiet backgrounds */
-    --tm-hover: #e9eff6;      /* Background under the pointer */
-    --tm-red: #a4262c;        /* Errors */
-    --tm-green: #1b6e3c;      /* Done and saved */
-    --tm-warn: #7a4b00;       /* Warnings */
-    --tm-warn-bg: #fff8e0;
-    --tm-red-bg: #fdf3f3;
-    --tm-green-bg: #f1f8f3;
+/* --- Palettes --- */
+/* An element with data-palette gets the colors of that palette, and so does everything in it. The app's
+   own element has the palette that shows, and each sample in Profile settings has its own.
+     ink          headings, icons, and buttons          text         body text
+     muted        secondary text                        link         links and the focus outline
+     solid        a filled button or a chosen filter    on-solid     text on solid
+     solid-hover  solid under the pointer               mark         the one bright color, never text
+     on-mark      text on mark                          paper        boxes a person reads or types in
+     tint         the background behind paper           side         the sidebar
+     soft         Layered's header, badges, and hover   rule         lines between parts
+     field        the edge of a control                 shade        over the screen behind the drawer
+   The colors of errors, of things done, and of warnings each come with their own background. */
+#trackmaster-app, #trackmaster-app [data-palette="navy"] {
+    color-scheme: light;
+    --tm-ink: #00274c; --tm-text: #173149; --tm-muted: #526476; --tm-link: #174992;
+    --tm-solid: #00274c; --tm-on-solid: #ffffff; --tm-solid-hover: #0d3d6e; --tm-mark: #ffcb05; --tm-on-mark: #00274c;
+    --tm-paper: #ffffff; --tm-tint: #f7f9fb; --tm-side: #f3f6fa; --tm-soft: #e9eff6; --tm-rule: #c9d3dc; --tm-field: #6b7c8c;
+    --tm-red: #a4262c; --tm-red-bg: #fdf3f3; --tm-green: #1b6e3c; --tm-green-bg: #f1f8f3; --tm-warn: #7a4b00; --tm-warn-bg: #fff8e0;
+    --tm-shade: rgba(0, 24, 48, 0.5); --tm-shadow: rgba(0, 24, 48, 0.22);
+}
+#trackmaster-app [data-palette="sky"] {
+    color-scheme: light;
+    --tm-ink: #00274c; --tm-text: #1b3348; --tm-muted: #4b6075; --tm-link: #0b57a4;
+    --tm-solid: #0b4f8f; --tm-on-solid: #ffffff; --tm-solid-hover: #083b6b; --tm-mark: #ffcb05; --tm-on-mark: #00274c;
+    --tm-paper: #ffffff; --tm-tint: #f6f8fa; --tm-side: #ffffff; --tm-soft: #e3ecf6; --tm-rule: #c8d5e2; --tm-field: #64788c;
+    --tm-red: #a4262c; --tm-red-bg: #fdf3f3; --tm-green: #1b6e3c; --tm-green-bg: #f1f8f3; --tm-warn: #7a4b00; --tm-warn-bg: #fff8e0;
+    --tm-shade: rgba(0, 24, 48, 0.5); --tm-shadow: rgba(0, 24, 48, 0.22);
+}
+#trackmaster-app [data-palette="forest"] {
+    color-scheme: light;
+    --tm-ink: #12382b; --tm-text: #1f3a30; --tm-muted: #4c6358; --tm-link: #14614a;
+    --tm-solid: #1d5a43; --tm-on-solid: #ffffff; --tm-solid-hover: #143f2f; --tm-mark: #f2c14e; --tm-on-mark: #12382b;
+    --tm-paper: #ffffff; --tm-tint: #f6f9f7; --tm-side: #f1f6f3; --tm-soft: #e2eee7; --tm-rule: #c6d5cc; --tm-field: #647a6e;
+    --tm-red: #a4262c; --tm-red-bg: #fdf3f3; --tm-green: #1b6e3c; --tm-green-bg: #f1f8f3; --tm-warn: #7a4b00; --tm-warn-bg: #fff8e0;
+    --tm-shade: rgba(9, 28, 21, 0.5); --tm-shadow: rgba(9, 28, 21, 0.22);
+}
+#trackmaster-app [data-palette="plum"] {
+    color-scheme: light;
+    --tm-ink: #3d1a47; --tm-text: #3a2942; --tm-muted: #675570; --tm-link: #6b2c83;
+    --tm-solid: #5b2a6e; --tm-on-solid: #ffffff; --tm-solid-hover: #431d52; --tm-mark: #f0c24b; --tm-on-mark: #3d1a47;
+    --tm-paper: #ffffff; --tm-tint: #faf7fb; --tm-side: #f7f2f8; --tm-soft: #efe5f2; --tm-rule: #d7c9dc; --tm-field: #7a6883;
+    --tm-red: #a4262c; --tm-red-bg: #fdf3f3; --tm-green: #1b6e3c; --tm-green-bg: #f1f8f3; --tm-warn: #7a4b00; --tm-warn-bg: #fff8e0;
+    --tm-shade: rgba(30, 13, 35, 0.5); --tm-shadow: rgba(30, 13, 35, 0.22);
+}
+#trackmaster-app [data-palette="slate"] {
+    color-scheme: light;
+    --tm-ink: #1f2933; --tm-text: #2b3640; --tm-muted: #54606b; --tm-link: #2c5278;
+    --tm-solid: #36454f; --tm-on-solid: #ffffff; --tm-solid-hover: #232e36; --tm-mark: #ffcf5c; --tm-on-mark: #1f2933;
+    --tm-paper: #ffffff; --tm-tint: #f7f8f9; --tm-side: #f1f3f5; --tm-soft: #e6e9ed; --tm-rule: #cbd1d7; --tm-field: #6a7580;
+    --tm-red: #a4262c; --tm-red-bg: #fdf3f3; --tm-green: #1b6e3c; --tm-green-bg: #f1f8f3; --tm-warn: #7a4b00; --tm-warn-bg: #fff8e0;
+    --tm-shade: rgba(15, 20, 25, 0.5); --tm-shadow: rgba(15, 20, 25, 0.22);
+}
+#trackmaster-app [data-palette="night"] {
+    color-scheme: dark;
+    --tm-ink: #f3f7fb; --tm-text: #dde6ee; --tm-muted: #a9b9c9; --tm-link: #9cc7ff;
+    --tm-solid: #9cc7ff; --tm-on-solid: #0a1522; --tm-solid-hover: #c4deff; --tm-mark: #ffcb05; --tm-on-mark: #0a1522;
+    --tm-paper: #112033; --tm-tint: #0a1522; --tm-side: #0d1a2a; --tm-soft: #1d3450; --tm-rule: #34495f; --tm-field: #8296aa;
+    --tm-red: #ffa3a3; --tm-red-bg: #3a1a1e; --tm-green: #92dcaa; --tm-green-bg: #14301f; --tm-warn: #ffd27a; --tm-warn-bg: #3a2c0c;
+    --tm-shade: rgba(0, 0, 0, 0.65); --tm-shadow: rgba(0, 0, 0, 0.5);
+}
+#trackmaster-app [data-palette="high-contrast-light"] {
+    color-scheme: light;
+    --tm-ink: #000000; --tm-text: #000000; --tm-muted: #262626; --tm-link: #0000b8;
+    --tm-solid: #000000; --tm-on-solid: #ffffff; --tm-solid-hover: #3b3b3b; --tm-mark: #ffdd00; --tm-on-mark: #000000;
+    --tm-paper: #ffffff; --tm-tint: #ffffff; --tm-side: #ffffff; --tm-soft: #ededed; --tm-rule: #000000; --tm-field: #000000;
+    --tm-red: #8a0000; --tm-red-bg: #ffffff; --tm-green: #004d1a; --tm-green-bg: #ffffff; --tm-warn: #5c3a00; --tm-warn-bg: #ffffff;
+    --tm-shade: rgba(0, 0, 0, 0.65); --tm-shadow: rgba(0, 0, 0, 0.5);
+}
+#trackmaster-app [data-palette="high-contrast-dark"] {
+    color-scheme: dark;
+    --tm-ink: #ffffff; --tm-text: #ffffff; --tm-muted: #e6e6e6; --tm-link: #8fd3ff;
+    --tm-solid: #ffff00; --tm-on-solid: #000000; --tm-solid-hover: #ffffff; --tm-mark: #ffff00; --tm-on-mark: #000000;
+    --tm-paper: #000000; --tm-tint: #000000; --tm-side: #000000; --tm-soft: #262626; --tm-rule: #ffffff; --tm-field: #ffffff;
+    --tm-red: #ffb0b0; --tm-red-bg: #000000; --tm-green: #8dff9f; --tm-green-bg: #000000; --tm-warn: #ffe066; --tm-warn-bg: #000000;
+    --tm-shade: rgba(0, 0, 0, 0.75); --tm-shadow: rgba(255, 255, 255, 0.35);
+}
+
+/* --- Themes --- */
+/* An element with data-theme gets the shapes of that theme. Calm is a plain page with thin lines.
+   Layered is a tinted header with an icon, and cards on a tinted page. */
+#trackmaster-app, #trackmaster-app [data-theme="calm"] {
+    --tm-radius: 4px;            /* Buttons and boxes */
+    --tm-card-radius: 4px;       /* Cards, tiles, and tables */
+    --tm-filter-radius: 4px;     /* Filter buttons */
+}
+#trackmaster-app [data-theme="layered"] {
     --tm-radius: 4px;
-    --tm-side-width: 15rem;   /* The wide sidebar */
-    --tm-side-narrow: 3.75rem; /* The sidebar with icons only */
-    position: relative;
-    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    --tm-card-radius: 8px;
+    --tm-filter-radius: 999px;
+}
+
+/* --- Type and resets --- */
+#trackmaster-app {
+    --tm-side-width: 15rem;      /* The wide sidebar */
+    --tm-side-narrow: 3.75rem;   /* The sidebar with icons only */
+    --tm-side-tall: 40.5rem;     /* The height of the narrow sidebar with every button, in the taller theme */
+    --tm-top: 0px;               /* Where the app starts in the window. The shell sets it. */
+    --tm-right: 0px;             /* What a pane of SharePoint takes at the right. The app sets it. */
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Tahoma, Arial, sans-serif;
     font-size: 1rem;
     line-height: 1.5;
-    color: var(--tm-text);
-    background: #ffffff;
     text-align: left;
 }
+#trackmaster-app, #trackmaster-app .tm-app { color: var(--tm-text); background: var(--tm-paper); }
+#trackmaster-app .tm-app { position: relative; }
+#trackmaster-app .tm-app[data-theme="layered"] { background: var(--tm-tint); }
 #trackmaster-app, #trackmaster-app *, #trackmaster-app *::before, #trackmaster-app *::after { box-sizing: border-box; }
 #trackmaster-app [hidden] { display: none !important; }
 #trackmaster-app h1, #trackmaster-app h2, #trackmaster-app h3, #trackmaster-app p,
 #trackmaster-app ul, #trackmaster-app ol, #trackmaster-app dl, #trackmaster-app dd { margin: 0; padding: 0; }
 #trackmaster-app ul, #trackmaster-app ol { list-style: none; }
-#trackmaster-app h1 { font-size: 1.5rem; line-height: 1.25; font-weight: 600; color: var(--tm-blue); }
-#trackmaster-app h2 { font-size: 1.0625rem; line-height: 1.35; font-weight: 600; color: var(--tm-blue); }
-#trackmaster-app h3 { font-size: 1rem; line-height: 1.35; font-weight: 600; color: var(--tm-blue); }
+#trackmaster-app h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 600; color: var(--tm-ink); overflow-wrap: anywhere; }
+#trackmaster-app h2 { font-size: 1.0625rem; line-height: 1.35; font-weight: 600; color: var(--tm-ink); }
+#trackmaster-app h3 { font-size: 1rem; line-height: 1.35; font-weight: 600; color: var(--tm-ink); }
 #trackmaster-app a { color: var(--tm-link); text-decoration: underline; text-underline-offset: 2px; }
-#trackmaster-app a:hover { color: var(--tm-blue); }
+#trackmaster-app a:hover { color: var(--tm-ink); }
 #trackmaster-app button, #trackmaster-app input, #trackmaster-app select, #trackmaster-app textarea { font: inherit; color: inherit; }
 #trackmaster-app :focus-visible { outline: 3px solid var(--tm-link); outline-offset: 2px; }
-/* A heading or a box that the app moves the keyboard focus to is not a control, so it gets no outline. */
+/* A heading or a box that gets the keyboard focus from the app or from a click is not a control, so it
+   gets no outline. */
 #trackmaster-app h1[tabindex="-1"]:focus-visible, #trackmaster-app h2[tabindex="-1"]:focus-visible,
-#trackmaster-app .tm-main:focus-visible { outline: none; }
+#trackmaster-app .tm-main:focus-visible, #trackmaster-app .tm-side-holder:focus-visible,
+#trackmaster-app .tm-side-panel:focus-visible, #trackmaster-app .tm-menu-list:focus-visible { outline: none; }
 #trackmaster-app .tm-icon { flex: none; width: 1em; height: 1em; }
 
 /* Text that only screen readers read. */
@@ -80,26 +164,39 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 }
 #trackmaster-app .tm-none { color: var(--tm-muted); }
 
+/* --- Full screen --- */
+/* The app covers the window and scrolls by itself. SharePoint draws its Copilot button at 999999 and its own
+   panels and notices at 1000000, so they still show above the app. full-screen.js has the same number. */
+#trackmaster-app .tm-full { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 999998; overflow: auto; overscroll-behavior: contain; }
+#trackmaster-app .tm-full .tm-shell { min-height: 100%; }
+/* The buttons at the bottom of the sidebar are then at the bottom of the window. In a narrow window
+   the sidebar is a drawer, which has its own rules. */
+@media (min-width: 48rem) {
+    #trackmaster-app .tm-full .tm-side-inner { min-height: calc(100vh - var(--tm-top)); }
+}
+
 /* --- The shell: the sidebar on the left, the top bar and the screen on the right --- */
 #trackmaster-app .tm-shell {
     display: grid; grid-template-columns: var(--tm-side-width) minmax(0, 1fr); grid-template-rows: auto 1fr;
     grid-template-areas: "side top" "side main"; min-height: 36rem;
 }
 #trackmaster-app .tm-shell-narrow { grid-template-columns: var(--tm-side-narrow) minmax(0, 1fr); }
+/* The skip button is in its place all the time, cut down to nothing until the keyboard reaches it. It
+   is never moved outside the app, because it would then cover what SharePoint shows there. */
 #trackmaster-app .tm-skip {
-    position: absolute; left: 0.5rem; top: -5rem; z-index: 60; padding: 0.5rem 0.875rem;
-    background: var(--tm-blue); color: #ffffff; border: 0; border-radius: var(--tm-radius); font-weight: 600; cursor: pointer;
+    position: absolute; left: 0.5rem; top: 0.5rem; z-index: 60; padding: 0.5rem 0.875rem;
+    background: var(--tm-solid); color: var(--tm-on-solid); border: 0; border-radius: var(--tm-radius); font-weight: 600; cursor: pointer;
 }
-#trackmaster-app .tm-skip:focus { top: 0.5rem; }
+#trackmaster-app .tm-skip:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #trackmaster-app .tm-side-holder { grid-area: side; min-width: 0; }
-#trackmaster-app .tm-side { height: 100%; background: var(--tm-side); border-right: 1px solid var(--tm-rule); color: var(--tm-blue); }
+#trackmaster-app .tm-side { height: 100%; background: var(--tm-side); border-right: 1px solid var(--tm-rule); color: var(--tm-ink); }
 #trackmaster-app .tm-side-inner {
-    position: sticky; top: 0; display: flex; flex-direction: column; max-height: 100vh; overflow-y: auto; overflow-x: hidden; padding-bottom: 1rem;
+    position: sticky; top: 0; display: flex; flex-direction: column; max-height: calc(100vh - var(--tm-top)); overflow-y: auto; overflow-x: hidden; padding-bottom: 1rem;
 }
 #trackmaster-app .tm-brand { display: flex; align-items: center; gap: 0.625rem; min-height: 3.75rem; padding: 0.75rem 0.75rem; border-bottom: 1px solid var(--tm-rule); }
 #trackmaster-app .tm-brand-mark {
     display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.125rem; height: 2.125rem;
-    background: var(--tm-maize); color: var(--tm-blue); border-radius: var(--tm-radius); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.02em;
+    background: var(--tm-mark); color: var(--tm-on-mark); border-radius: var(--tm-radius); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.02em;
 }
 #trackmaster-app .tm-brand-text { min-width: 0; }
 #trackmaster-app .tm-brand-name { display: block; font-weight: 700; line-height: 1.2; }
@@ -109,77 +206,142 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-side .tm-side-close { display: none; margin-left: auto; }
 #trackmaster-app .tm-nav { padding-top: 0.5rem; }
 #trackmaster-app .tm-nav-bottom { margin-top: auto; padding-top: 0.75rem; border-top: 1px solid var(--tm-rule); }
-#trackmaster-app .tm-nav a, #trackmaster-app .tm-side-width {
+#trackmaster-app .tm-nav a, #trackmaster-app .tm-side-btn {
     position: relative; display: flex; align-items: center; gap: 0.625rem; width: 100%; min-height: 2.5rem; padding: 0.375rem 1rem 0.375rem 0.75rem;
-    background: none; border: 0; border-left: 4px solid transparent; border-radius: 0; color: var(--tm-blue); font-size: 0.9375rem; text-align: left; text-decoration: none; cursor: pointer;
+    background: none; border: 0; border-left: 4px solid transparent; border-radius: 0; color: var(--tm-ink); font-size: 0.9375rem; text-align: left; text-decoration: none; cursor: pointer;
 }
-#trackmaster-app .tm-nav a:hover, #trackmaster-app .tm-side-width:hover { background: var(--tm-hover); text-decoration: underline; }
-#trackmaster-app .tm-nav a:focus-visible, #trackmaster-app .tm-side-width:focus-visible { outline-offset: -3px; }
+#trackmaster-app .tm-nav a:hover, #trackmaster-app .tm-side-btn:hover { background: var(--tm-soft); text-decoration: underline; }
+#trackmaster-app .tm-nav a:focus-visible, #trackmaster-app .tm-side-btn:focus-visible { outline-offset: -3px; }
 #trackmaster-app .tm-nav a[aria-current="page"] {
-    background: #ffffff; border-left-color: var(--tm-maize); font-weight: 700;
+    background: var(--tm-paper); border-left-color: var(--tm-mark); font-weight: 700;
     box-shadow: inset 0 1px 0 var(--tm-rule), inset 0 -1px 0 var(--tm-rule);
 }
+#trackmaster-app .tm-app[data-theme="layered"] .tm-brand { border-bottom-color: transparent; }
+#trackmaster-app .tm-app[data-theme="layered"] .tm-nav { padding-left: 0.5rem; padding-right: 0.5rem; }
+#trackmaster-app .tm-app[data-theme="layered"] .tm-nav a, #trackmaster-app .tm-app[data-theme="layered"] .tm-side-btn { margin-bottom: 2px; border-radius: var(--tm-radius); }
+#trackmaster-app .tm-app[data-theme="layered"] .tm-nav a[aria-current="page"] { background: var(--tm-soft); border-left-color: var(--tm-solid); box-shadow: none; }
 #trackmaster-app .tm-nav-label { min-width: 0; overflow-wrap: anywhere; }
 /* The narrow sidebar shows the icons only. Each name stays for screen readers, and shows next to
-   its icon when the pointer or the keyboard focus is on it. */
+   its icon when the pointer or the keyboard focus is on it, until the person presses Escape. */
 #trackmaster-app .tm-shell-narrow .tm-brand-text, #trackmaster-app .tm-shell-narrow .tm-nav-label {
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
     clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
 }
-#trackmaster-app .tm-shell-narrow .tm-nav a:hover .tm-nav-label, #trackmaster-app .tm-shell-narrow .tm-nav a:focus-visible .tm-nav-label,
-#trackmaster-app .tm-shell-narrow .tm-side-width:hover .tm-nav-label, #trackmaster-app .tm-shell-narrow .tm-side-width:focus-visible .tm-nav-label {
+#trackmaster-app .tm-shell-narrow:not(.tm-names-hidden) .tm-nav a:focus-visible .tm-nav-label, #trackmaster-app .tm-shell-narrow:not(.tm-names-hidden) .tm-side-btn:focus-visible .tm-nav-label {
     left: 100%; top: 50%; width: auto; height: auto; margin: 0; padding: 0.25rem 0.625rem; overflow: visible; clip: auto; clip-path: none;
-    transform: translateY(-50%); z-index: 50; background: var(--tm-blue); color: #ffffff; border-radius: var(--tm-radius); font-weight: 600;
+    transform: translateY(-50%); z-index: 50; background: var(--tm-solid); color: var(--tm-on-solid); border-radius: var(--tm-radius); font-weight: 600;
+}
+/* On a touch screen the name would stay over the next screen after a tap, so it shows for a pointer only. */
+@media (hover: hover) {
+    #trackmaster-app .tm-shell-narrow:not(.tm-names-hidden) .tm-nav a:hover .tm-nav-label, #trackmaster-app .tm-shell-narrow:not(.tm-names-hidden) .tm-side-btn:hover .tm-nav-label {
+        left: 100%; top: 50%; width: auto; height: auto; margin: 0; padding: 0.25rem 0.625rem; overflow: visible; clip: auto; clip-path: none;
+        transform: translateY(-50%); z-index: 50; background: var(--tm-solid); color: var(--tm-on-solid); border-radius: var(--tm-radius); font-weight: 600;
+    }
 }
 #trackmaster-app .tm-shell-narrow .tm-brand { justify-content: center; padding-left: 0.5rem; padding-right: 0.5rem; }
-#trackmaster-app .tm-shell-narrow .tm-nav a, #trackmaster-app .tm-shell-narrow .tm-side-width { justify-content: center; padding-left: 0.5rem; padding-right: 0.75rem; }
-/* The narrow sidebar does not scroll inside itself, because a box that scrolls clips the names
-   that show next to its icons. The narrow sidebar is short, so the page scrolls instead. */
-#trackmaster-app .tm-shell-narrow .tm-side-inner { max-height: none; overflow: visible; }
+#trackmaster-app .tm-shell-narrow .tm-nav a, #trackmaster-app .tm-shell-narrow .tm-side-btn { justify-content: center; padding-left: 0.5rem; padding-right: 0.75rem; }
+/* The bold name does not show here, so the edge alone marks the current screen. It needs 3 to 1, which
+   the bright color does not have on a light background. */
+#trackmaster-app .tm-shell-narrow .tm-nav a[aria-current="page"] { border-left-color: var(--tm-solid); }
+/* The narrow sidebar does not scroll inside itself, because a box that scrolls clips the names that
+   show next to its icons. In a low window it moves up with the screen until its last button shows. */
+#trackmaster-app .tm-shell-narrow .tm-side-inner { top: min(0px, calc(100vh - var(--tm-top) - var(--tm-side-tall))); max-height: none; overflow: visible; }
 
-#trackmaster-app .tm-top { grid-area: top; background: #ffffff; border-bottom: 1px solid var(--tm-rule); }
-#trackmaster-app .tm-top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem 0.75rem; min-height: 3.75rem; padding: 0.5rem 1.5rem; }
+#trackmaster-app .tm-top { grid-area: top; background: var(--tm-paper); border-bottom: 1px solid var(--tm-rule); }
+#trackmaster-app .tm-top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-height: 3.75rem; padding: 0.5rem 1.5rem; }
 #trackmaster-app .tm-top .tm-menu-btn, #trackmaster-app .tm-top .tm-top-brand { display: none; }
-#trackmaster-app .tm-top-brand { font-weight: 700; color: var(--tm-blue); }
-#trackmaster-app .tm-top-right { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem 1rem; min-width: 0; margin-left: auto; }
+#trackmaster-app .tm-top-brand { font-weight: 700; color: var(--tm-ink); }
+#trackmaster-app .tm-top-right { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; min-width: 0; margin-left: auto; }
 #trackmaster-app .tm-backdrop { display: none; }
 
-#trackmaster-app .tm-main { grid-area: main; min-width: 0; max-width: 92rem; padding: 1rem 1.5rem 3rem; }
-#trackmaster-app .tm-main > * + * { margin-top: 1rem; }
-#trackmaster-app .tm-start { max-width: 92rem; padding: 1rem 1.5rem 3rem; }
+#trackmaster-app .tm-main { grid-area: main; min-width: 0; padding: 0 1.5rem 3rem; }
+#trackmaster-app .tm-main > * + * { margin-top: 1.25rem; }
+/* A line of a screen is at most this wide in a very wide window. The header takes the whole width. */
+#trackmaster-app .tm-main > * { max-width: 92rem; }
+#trackmaster-app .tm-main > .tm-head { max-width: none; }
+#trackmaster-app .tm-start { padding: 1.25rem 1.5rem 3rem; }
 #trackmaster-app .tm-start > * + * { margin-top: 1rem; }
-#trackmaster-app .tm-lead { margin-top: 0.125rem; color: var(--tm-muted); max-width: 44rem; }
+#trackmaster-app .tm-lead { margin-top: 0.25rem; color: var(--tm-muted); max-width: 44rem; }
 #trackmaster-app .tm-hint { margin-top: 0.25rem; font-size: 0.875rem; color: var(--tm-muted); }
-#trackmaster-app .tm-foot { margin-top: 3rem; padding-top: 0.75rem; border-top: 1px solid var(--tm-rule); font-size: 0.8125rem; color: var(--tm-muted); }
+#trackmaster-app .tm-main > .tm-foot { margin-top: 3rem; padding-top: 0.75rem; border-top: 1px solid var(--tm-rule); font-size: 0.8125rem; color: var(--tm-muted); }
+
+/* --- The header of a screen --- */
+#trackmaster-app .tm-head { margin: 0 -1.5rem; padding: 1.25rem 1.5rem; background: var(--tm-paper); border-bottom: 1px solid var(--tm-rule); }
+#trackmaster-app .tm-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
+#trackmaster-app .tm-head-icon { display: none; flex: none; width: 3rem; height: 3rem; background: var(--tm-solid); color: var(--tm-on-solid); border-radius: var(--tm-card-radius); font-size: 1.5rem; }
+#trackmaster-app .tm-head-text { flex: 1 1 12rem; min-width: 0; }
+#trackmaster-app .tm-head > * + * { margin-top: 1rem; }
+#trackmaster-app .tm-app[data-theme="layered"] .tm-head { background: var(--tm-soft); }
+#trackmaster-app .tm-app[data-theme="layered"] .tm-head-icon { display: inline-flex; align-items: center; justify-content: center; }
+/* Each number is above its words for the eye. A screen reader reads the words first. */
+#trackmaster-app .tm-numbers { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; }
+#trackmaster-app .tm-numbers > div { display: flex; flex-direction: column-reverse; }
+#trackmaster-app .tm-numbers dt { font-size: 0.875rem; color: var(--tm-muted); }
+#trackmaster-app .tm-numbers dd { font-size: 1.5rem; line-height: 1.2; font-weight: 600; color: var(--tm-ink); }
 
 /* --- The signed-in person --- */
 /* The picture keeps its size, and a long name wraps inside the space that is left. */
-#trackmaster-app .tm-person { display: flex; align-items: center; gap: 0.5rem; min-width: 0; font-size: 0.9375rem; font-weight: 600; color: var(--tm-blue); }
+#trackmaster-app .tm-person { display: flex; align-items: center; gap: 0.5rem; min-width: 0; font-size: 0.9375rem; font-weight: 600; color: var(--tm-ink); text-align: left; }
 #trackmaster-app .tm-person-picture {
-    flex: 0 0 auto; width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover; background: var(--tm-tint);
+    flex: 0 0 auto; width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover; background: var(--tm-soft);
 }
 #trackmaster-app .tm-person-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 
 /* --- Lists of links, such as More and Settings --- */
-#trackmaster-app .tm-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.5rem; max-width: 60rem; }
+#trackmaster-app .tm-link-group > h2 { margin-bottom: 0.625rem; }
+#trackmaster-app .tm-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 0.75rem; }
 #trackmaster-app .tm-links a {
-    display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0.5rem 0.875rem;
-    border: 1px solid var(--tm-rule); border-radius: var(--tm-radius); color: var(--tm-blue); font-weight: 600; text-decoration: none;
+    display: flex; align-items: center; gap: 0.875rem; height: 100%; min-height: 4.25rem; padding: 0.75rem 1rem; background: var(--tm-paper);
+    border: 1px solid var(--tm-rule); border-radius: var(--tm-card-radius); color: var(--tm-text); text-decoration: none;
 }
-#trackmaster-app .tm-links a:hover { background: var(--tm-hover); text-decoration: underline; }
+#trackmaster-app .tm-links a:hover { background: var(--tm-soft); border-color: var(--tm-field); }
+#trackmaster-app .tm-links a:hover .tm-link-title { text-decoration: underline; }
+#trackmaster-app .tm-link-icon {
+    display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem;
+    background: var(--tm-soft); color: var(--tm-ink); border-radius: var(--tm-radius); font-size: 1.125rem;
+}
+#trackmaster-app .tm-link-text { min-width: 0; overflow-wrap: anywhere; }
+#trackmaster-app .tm-link-title { display: block; font-weight: 600; line-height: 1.35; color: var(--tm-ink); }
+#trackmaster-app .tm-link-about { display: block; font-size: 0.875rem; line-height: 1.35; color: var(--tm-muted); }
+#trackmaster-app .tm-links a:hover .tm-link-about { color: var(--tm-text); }
+
+/* --- Cards and badges --- */
+#trackmaster-app .tm-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 1.25rem; align-items: start; }
+#trackmaster-app .tm-card { min-width: 0; padding: 1rem 1.25rem; background: var(--tm-paper); border: 1px solid var(--tm-rule); border-radius: var(--tm-card-radius); }
+#trackmaster-app .tm-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; margin-bottom: 0.625rem; }
+#trackmaster-app .tm-card-list > li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.75rem; padding: 0.5rem 0; border-top: 1px solid var(--tm-rule); }
+#trackmaster-app .tm-card-list > li > * { min-width: 0; overflow-wrap: anywhere; }
+#trackmaster-app .tm-badge {
+    display: inline-block; flex: none; padding: 0.0625rem 0.5rem; background: var(--tm-soft); color: var(--tm-ink);
+    border-radius: var(--tm-radius); font-size: 0.8125rem; font-weight: 600; white-space: nowrap;
+}
+#trackmaster-app .tm-badge-strong { background: var(--tm-mark); color: var(--tm-on-mark); }
 
 /* --- Buttons --- */
 #trackmaster-app .tm-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.5rem; padding: 0.375rem 0.875rem;
-    background: #ffffff; color: var(--tm-blue); border: 1px solid var(--tm-blue); border-radius: var(--tm-radius);
+    background: var(--tm-paper); color: var(--tm-ink); border: 1px solid var(--tm-ink); border-radius: var(--tm-radius);
     font-size: 0.9375rem; font-weight: 600; line-height: 1.25; text-decoration: none; cursor: pointer;
 }
-#trackmaster-app .tm-btn:hover { background: var(--tm-hover); color: var(--tm-blue); }
-#trackmaster-app .tm-btn-primary { background: var(--tm-blue); color: #ffffff; }
-#trackmaster-app .tm-btn-primary:hover { background: #0d3d6e; color: #ffffff; }
+#trackmaster-app .tm-btn:hover { background: var(--tm-soft); color: var(--tm-ink); }
+#trackmaster-app .tm-btn-primary { background: var(--tm-solid); border-color: var(--tm-solid); color: var(--tm-on-solid); }
+#trackmaster-app .tm-btn-primary:hover { background: var(--tm-solid-hover); border-color: var(--tm-solid-hover); color: var(--tm-on-solid); }
 #trackmaster-app .tm-btn-small { min-height: 2rem; padding: 0.1875rem 0.625rem; font-size: 0.875rem; }
 #trackmaster-app .tm-btn:disabled { color: var(--tm-muted); border-color: var(--tm-field); background: var(--tm-tint); cursor: default; }
+/* The button with the person's picture and name has no edge until the pointer is on it. */
+#trackmaster-app .tm-btn-face { min-width: 0; max-width: 100%; padding: 0.1875rem 0.625rem 0.1875rem 0.375rem; border-color: transparent; }
+#trackmaster-app .tm-btn-face:hover, #trackmaster-app .tm-btn-face[aria-expanded="true"] { border-color: var(--tm-field); }
 #trackmaster-app .tm-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* --- Filter buttons --- */
+#trackmaster-app .tm-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#trackmaster-app .tm-filter {
+    min-height: 2.5rem; padding: 0.375rem 0.875rem; background: var(--tm-paper); color: var(--tm-ink); border: 1px solid var(--tm-field);
+    border-radius: var(--tm-filter-radius); font-size: 0.9375rem; font-weight: 600; line-height: 1.25; cursor: pointer;
+}
+#trackmaster-app .tm-filter:hover { background: var(--tm-soft); }
+#trackmaster-app .tm-filter[aria-pressed="true"] { background: var(--tm-solid); border-color: var(--tm-solid); color: var(--tm-on-solid); }
+#trackmaster-app .tm-filter[aria-pressed="true"]:hover { background: var(--tm-solid-hover); border-color: var(--tm-solid-hover); }
 
 /* --- Messages inside a screen --- */
 /* Each kind of message has its own border, background, and icon, and its text says what
@@ -201,12 +363,16 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
 /* --- The dialog --- */
 #trackmaster-app .tm-dialog {
-    width: 34rem; max-width: calc(100vw - 2rem); max-height: calc(100vh - 2rem); margin: auto; padding: 0; background: #ffffff; color: var(--tm-text);
-    border: 1px solid var(--tm-blue); border-radius: 6px; box-shadow: 0 16px 48px rgba(0, 39, 76, 0.3);
-    font-family: "Segoe UI", Tahoma, Arial, sans-serif; font-size: 1rem; line-height: 1.5;
+    width: 34rem; max-width: calc(100vw - 2rem); max-height: calc(100vh - 2rem); padding: 0; background: var(--tm-paper); color: var(--tm-text);
+    border: 1px solid var(--tm-field); border-radius: var(--tm-card-radius); box-shadow: 0 16px 48px var(--tm-shadow);
+    font-size: 1rem; line-height: 1.5;
 }
+/* A screen puts space above each of its parts. A dialog and a side panel have their own place. */
+#trackmaster-app .tm-app .tm-dialog { margin: auto; }
+#trackmaster-app .tm-app .tm-side-panel { margin: 0; }
 #trackmaster-app .tm-dialog-wide { width: 70rem; }
-#trackmaster-app .tm-dialog::backdrop { background: rgba(0, 39, 76, 0.45); }
+/* The part behind a dialog does not get the app's named colors in every browser, so it has its own. */
+#trackmaster-app .tm-dialog::backdrop { background: rgba(0, 16, 32, 0.55); }
 #trackmaster-app .tm-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--tm-rule); }
 #trackmaster-app .tm-dialog-head h2 { font-size: 1.1875rem; }
 #trackmaster-app .tm-dialog-body { padding: 1rem; }
@@ -214,43 +380,59 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-dialog-foot { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem 1rem; background: var(--tm-tint); border-top: 1px solid var(--tm-rule); }
 
 /* --- The side panel --- */
+/* The app sets top, so the panel starts under SharePoint's bars when the app is not in full screen. */
 #trackmaster-app .tm-side-panel {
-    position: fixed; top: 0; right: 0; bottom: 0; z-index: 45; width: 30rem; max-width: 100vw; overflow-y: auto;
-    background: #ffffff; color: var(--tm-text); border-left: 1px solid var(--tm-blue); box-shadow: -8px 0 24px rgba(0, 39, 76, 0.2);
+    position: fixed; top: 0; right: var(--tm-right); bottom: 0; z-index: 45; width: 30rem; max-width: calc(100vw - var(--tm-right)); overflow-y: auto;
+    background: var(--tm-paper); color: var(--tm-text); border-left: 1px solid var(--tm-field); box-shadow: -8px 0 24px var(--tm-shadow);
 }
 #trackmaster-app .tm-side-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--tm-rule); }
 #trackmaster-app .tm-side-panel-head h2 { font-size: 1.1875rem; }
 #trackmaster-app .tm-side-panel-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-#trackmaster-app .tm-side-panel-body { padding: 1rem; }
+/* SharePoint's Copilot button is over the lower right corner of the window. The room at the end lets a person
+   scroll the last control out from under it. */
+#trackmaster-app .tm-side-panel-body { padding: 1rem 1rem 6rem; }
 #trackmaster-app .tm-side-panel-body > * + * { margin-top: 0.875rem; }
 
 /* --- The table --- */
 /* position: relative keeps text that only screen readers read inside the scrolling box, so it cannot widen the page. */
 #trackmaster-app .tm-tablewrap { position: relative; overflow-x: auto; }
+#trackmaster-app .tm-app[data-theme="layered"] .tm-tablewrap { padding: 0 0.5rem; background: var(--tm-paper); border: 1px solid var(--tm-rule); border-radius: var(--tm-card-radius); }
 #trackmaster-app .tm-table { width: 100%; min-width: 36rem; border-collapse: collapse; font-size: 0.9375rem; }
 #trackmaster-app .tm-table-wide { min-width: 58rem; }
 #trackmaster-app .tm-table-fit { min-width: 0; }
-#trackmaster-app .tm-table caption { padding: 0.5rem 0; text-align: left; font-weight: 600; color: var(--tm-blue); }
+#trackmaster-app .tm-table caption { padding: 0.5rem 0; text-align: left; font-weight: 600; color: var(--tm-ink); }
+#trackmaster-app .tm-app[data-theme="layered"] .tm-table caption { padding: 0.75rem; }
 #trackmaster-app .tm-table th, #trackmaster-app .tm-table td { padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--tm-rule); }
-#trackmaster-app .tm-table thead th { background: var(--tm-tint); color: var(--tm-blue); font-weight: 600; white-space: nowrap; border-bottom-color: #9fb0c0; }
+#trackmaster-app .tm-table thead th { background: var(--tm-tint); color: var(--tm-ink); font-weight: 600; white-space: nowrap; border-bottom-color: var(--tm-field); }
+#trackmaster-app .tm-app[data-theme="layered"] .tm-table thead th { background: var(--tm-paper); }
+#trackmaster-app .tm-app[data-theme="layered"] .tm-table tbody tr:last-child > * { border-bottom: 0; }
 #trackmaster-app .tm-table tbody th { font-weight: 600; }
 #trackmaster-app .tm-table tbody tr:hover { background: var(--tm-tint); }
 #trackmaster-app .tm-table .tm-num { text-align: right; white-space: nowrap; }
+#trackmaster-app .tm-app[data-theme="layered"] .tm-tablewrap > .tm-empty { padding: 0.75rem; }
 #trackmaster-app .tm-sort {
     display: inline-flex; align-items: center; gap: 0.25rem; min-height: 1.75rem; margin: -0.125rem -0.375rem; padding: 0.125rem 0.375rem;
-    background: none; border: 0; border-radius: var(--tm-radius); color: var(--tm-blue); font-weight: 600; cursor: pointer;
+    background: none; border: 0; border-radius: var(--tm-radius); color: var(--tm-ink); font-weight: 600; cursor: pointer;
 }
-#trackmaster-app .tm-sort:hover { background: var(--tm-hover); }
+#trackmaster-app .tm-sort:hover { background: var(--tm-soft); }
 #trackmaster-app .tm-sort .tm-icon { width: 0.875rem; height: 0.875rem; }
 #trackmaster-app th:not([aria-sort]) .tm-sort .tm-icon { color: var(--tm-muted); }
+
+/* --- The Tabulator grid --- */
+/* Tabulator's own style sheet is for a white page. These rules give its grid the palette's colors. */
+#trackmaster-app .tabulator, #trackmaster-app .tabulator .tabulator-header, #trackmaster-app .tabulator .tabulator-header .tabulator-col,
+#trackmaster-app .tabulator .tabulator-tableholder .tabulator-table, #trackmaster-app .tabulator .tabulator-row { background-color: var(--tm-paper); color: var(--tm-text); border-color: var(--tm-rule); }
+#trackmaster-app .tabulator .tabulator-header { color: var(--tm-ink); border-bottom-color: var(--tm-field); }
+#trackmaster-app .tabulator .tabulator-row .tabulator-cell { border-color: var(--tm-rule); }
+#trackmaster-app .tabulator .tabulator-row.tabulator-selectable:hover, #trackmaster-app .tabulator .tabulator-row:hover { background-color: var(--tm-tint); color: var(--tm-text); }
 
 /* --- The boxes of a form --- */
 #trackmaster-app .tm-field { min-width: 0; }
 #trackmaster-app .tm-field + .tm-field { margin-top: 0.875rem; }
-#trackmaster-app .tm-label { display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--tm-blue); }
+#trackmaster-app .tm-label { display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--tm-ink); }
 #trackmaster-app .tm-optional { font-weight: 400; color: var(--tm-muted); }
 #trackmaster-app .tm-input {
-    display: block; width: 100%; min-height: 2.5rem; padding: 0.375rem 0.625rem; background: #ffffff; color: var(--tm-text);
+    display: block; width: 100%; min-height: 2.5rem; padding: 0.375rem 0.625rem; background: var(--tm-paper); color: var(--tm-text);
     border: 1px solid var(--tm-field); border-radius: var(--tm-radius);
 }
 #trackmaster-app textarea.tm-input { line-height: 1.5; resize: vertical; }
@@ -258,24 +440,62 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-input:disabled { background: var(--tm-tint); color: var(--tm-muted); }
 #trackmaster-app .tm-input::placeholder { color: var(--tm-muted); opacity: 1; }
 #trackmaster-app .tm-checkfield { display: flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; }
-#trackmaster-app .tm-checkfield input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--tm-blue); }
-#trackmaster-app .tm-checkfield label { font-size: 0.9375rem; font-weight: 600; color: var(--tm-blue); cursor: pointer; }
+#trackmaster-app .tm-checkfield input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--tm-solid); }
+#trackmaster-app .tm-checkfield label { font-size: 0.9375rem; font-weight: 600; color: var(--tm-ink); cursor: pointer; }
 #trackmaster-app .tm-error { margin-top: 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--tm-red); }
 #trackmaster-app .tm-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
 #trackmaster-app .tm-field-row .tm-field + .tm-field { margin-top: 0; }
 
+/* --- The choices of Profile settings --- */
+#trackmaster-app .tm-choices { min-width: 0; margin: 0; padding: 0; border: 0; }
+#trackmaster-app .tm-main > .tm-choices { margin-top: 1.5rem; }
+#trackmaster-app .tm-choices legend { padding: 0; margin-bottom: 0.625rem; }
+/* The message about a choice takes a row of its own under it, and the next choices fill the row of the choice. */
+#trackmaster-app .tm-choices-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); grid-auto-flow: row dense; gap: 0.75rem; }
+#trackmaster-app .tm-choices-list .tm-choices-problem { grid-column: 1 / -1; }
+#trackmaster-app .tm-field + .tm-choices-problem { margin-top: 0.75rem; }
+#trackmaster-app .tm-choices-list + .tm-field { margin-top: 1rem; }
+#trackmaster-app .tm-choice {
+    display: flex; align-items: center; gap: 0.75rem; min-height: 4.25rem; padding: 0.75rem 1rem; background: var(--tm-paper);
+    border: 1px solid var(--tm-rule); border-radius: var(--tm-card-radius); cursor: pointer;
+}
+#trackmaster-app .tm-choice:hover { background: var(--tm-soft); }
+#trackmaster-app .tm-choice:has(input:checked) { border-color: var(--tm-solid); box-shadow: inset 0 0 0 1px var(--tm-solid); }
+#trackmaster-app .tm-choice input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--tm-solid); }
+#trackmaster-app .tm-choice-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+#trackmaster-app .tm-choice-name { display: block; font-weight: 600; color: var(--tm-ink); }
+#trackmaster-app .tm-choice-about { display: block; font-size: 0.875rem; line-height: 1.35; color: var(--tm-muted); }
+#trackmaster-app .tm-choice:hover .tm-choice-about { color: var(--tm-text); }
+#trackmaster-app .tm-choices-now:not(:empty) { margin-top: 0.5rem; }
+#trackmaster-app .tm-swatch, #trackmaster-app .tm-sample { flex: none; overflow: hidden; border: 1px solid var(--tm-field); border-radius: var(--tm-radius); forced-color-adjust: none; }
+#trackmaster-app .tm-swatch { display: flex; width: 4.5rem; height: 2rem; background: var(--tm-paper); }
+#trackmaster-app .tm-swatch > span { flex: 1 1 0; }
+#trackmaster-app .tm-swatch-solid { background: var(--tm-solid); }
+#trackmaster-app .tm-swatch-soft { background: var(--tm-soft); }
+#trackmaster-app .tm-swatch-mark { background: var(--tm-mark); }
+#trackmaster-app .tm-sample {
+    display: grid; grid-template-columns: 1.25rem 1fr 1fr; grid-template-rows: 1rem 1fr; gap: 0.25rem; width: 6rem; height: 3.5rem; padding: 0 0.25rem 0.25rem 0;
+    background: var(--tm-paper);
+}
+#trackmaster-app .tm-sample-side { grid-row: 1 / 3; margin-bottom: -0.25rem; background: var(--tm-side); border-right: 1px solid var(--tm-rule); }
+#trackmaster-app .tm-sample-head { grid-column: 2 / 4; margin: 0 -0.25rem; border-bottom: 1px solid var(--tm-rule); }
+#trackmaster-app .tm-sample-card { background: var(--tm-paper); border: 1px solid var(--tm-rule); border-radius: 2px; }
+#trackmaster-app .tm-sample[data-theme="layered"] { background: var(--tm-tint); }
+#trackmaster-app .tm-sample[data-theme="layered"] .tm-sample-head { background: linear-gradient(to right, var(--tm-solid) 0.875rem, var(--tm-soft) 0.875rem); }
+#trackmaster-app .tm-sample[data-theme="layered"] .tm-sample-card { border-radius: 4px; }
+
 /* --- The menu button --- */
-#trackmaster-app .tm-menu { position: relative; display: inline-block; }
+#trackmaster-app .tm-menu { position: relative; display: inline-block; min-width: 0; max-width: 100%; }
 #trackmaster-app .tm-menu-list {
     position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 12rem; padding: 0.375rem 0;
-    background: #ffffff; border: 1px solid var(--tm-blue); border-radius: var(--tm-radius); box-shadow: 0 8px 24px rgba(0, 39, 76, 0.18);
+    background: var(--tm-paper); border: 1px solid var(--tm-field); border-radius: var(--tm-radius); box-shadow: 0 8px 24px var(--tm-shadow);
 }
 #trackmaster-app .tm-menu-end .tm-menu-list { left: auto; right: 0; }
 #trackmaster-app .tm-menu-item {
     display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2.5rem; padding: 0.375rem 0.875rem;
     background: none; border: 0; border-radius: 0; color: var(--tm-text); font-size: 0.9375rem; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
 }
-#trackmaster-app .tm-menu-item:hover { background: var(--tm-hover); }
+#trackmaster-app .tm-menu-item:hover { background: var(--tm-soft); }
 #trackmaster-app .tm-menu-item:focus-visible { outline-offset: -3px; }
 #trackmaster-app .tm-menu-item:disabled { color: var(--tm-muted); cursor: default; }
 
@@ -285,16 +505,16 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.75rem; margin-bottom: -1px; padding: 0.5rem 0.875rem;
     background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--tm-text); font-size: 0.9375rem; font-weight: 600; cursor: pointer;
 }
-#trackmaster-app .tm-tab:hover { background: var(--tm-tint); }
-#trackmaster-app .tm-tab[aria-selected="true"] { color: var(--tm-blue); border-bottom-color: var(--tm-blue); }
+#trackmaster-app .tm-tab:hover { background: var(--tm-soft); }
+#trackmaster-app .tm-tab[aria-selected="true"] { color: var(--tm-ink); border-bottom-color: var(--tm-solid); }
 #trackmaster-app .tm-tab:focus-visible { outline-offset: -3px; }
 #trackmaster-app .tm-count { min-width: 1.5rem; padding: 0 0.4375rem; border: 1px solid var(--tm-field); border-radius: 999px; font-size: 0.8125rem; text-align: center; white-space: nowrap; }
 #trackmaster-app .tm-tabpanel { padding-top: 1rem; }
 #trackmaster-app .tm-tabpanel > * + * { margin-top: 1rem; }
 
 /* --- The progress list --- */
-#trackmaster-app .tm-progress-line { font-weight: 600; color: var(--tm-blue); }
-#trackmaster-app .tm-progress-steps { margin-top: 0.5rem; border: 1px solid var(--tm-rule); border-radius: var(--tm-radius); }
+#trackmaster-app .tm-progress-line { font-weight: 600; color: var(--tm-ink); }
+#trackmaster-app .tm-progress-steps { margin-top: 0.5rem; background: var(--tm-paper); border: 1px solid var(--tm-rule); border-radius: var(--tm-card-radius); }
 #trackmaster-app .tm-progress-step { display: flex; align-items: flex-start; gap: 0.625rem; padding: 0.5rem 0.875rem; border-bottom: 1px solid var(--tm-rule); }
 #trackmaster-app .tm-progress-step:last-child { border-bottom: 0; }
 #trackmaster-app .tm-progress-step .tm-icon { margin-top: 0.25rem; }
@@ -314,27 +534,33 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     #trackmaster-app .tm-top-row { padding-left: 1rem; padding-right: 1rem; }
     #trackmaster-app .tm-top .tm-menu-btn, #trackmaster-app .tm-top .tm-top-brand { display: inline-flex; }
     #trackmaster-app .tm-top-right { margin-left: auto; }
-    #trackmaster-app .tm-main { padding: 1rem 1rem 3rem; }
-    #trackmaster-app .tm-side-holder { display: none; position: fixed; top: 0; bottom: 0; left: 0; z-index: 55; width: 18rem; max-width: 88vw; }
-    #trackmaster-app .tm-side { height: 100%; overflow-y: auto; box-shadow: 0 0 32px rgba(0, 39, 76, 0.35); }
+    #trackmaster-app .tm-main { padding: 0 1rem 3rem; }
+    #trackmaster-app .tm-head { margin-left: -1rem; margin-right: -1rem; padding: 1rem; }
+    /* The drawer starts under SharePoint's bars when the app is not in full screen. */
+    #trackmaster-app .tm-side-holder { display: none; position: fixed; top: var(--tm-top); bottom: 0; left: 0; z-index: 55; width: 18rem; max-width: min(88vw, calc(100vw - var(--tm-right))); }
+    #trackmaster-app .tm-side { height: 100%; overflow-y: auto; box-shadow: 0 0 32px var(--tm-shadow); }
     #trackmaster-app .tm-side-inner { position: static; max-height: none; min-height: 100%; }
     #trackmaster-app .tm-menu-open .tm-side-holder { display: block; }
-    #trackmaster-app .tm-menu-open .tm-backdrop { display: block; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; width: 100%; padding: 0; background: rgba(0, 39, 76, 0.45); border: 0; }
+    #trackmaster-app .tm-menu-open .tm-backdrop { display: block; position: fixed; top: 0; bottom: 0; left: 0; z-index: 50; width: calc(100vw - var(--tm-right)); padding: 0; background: var(--tm-shade); border: 0; }
     #trackmaster-app .tm-side .tm-side-close { display: inline-flex; }
     #trackmaster-app .tm-side .tm-side-width { display: none; }
     /* The drawer is always wide, so the names show as they do in the wide sidebar. */
-    #trackmaster-app .tm-shell-narrow .tm-brand-text, #trackmaster-app .tm-shell-narrow .tm-nav-label {
+    #trackmaster-app .tm-shell-narrow .tm-brand-text, #trackmaster-app .tm-shell-narrow .tm-nav-label,
+    #trackmaster-app .tm-shell-narrow:not(.tm-names-hidden) .tm-nav a:hover .tm-nav-label, #trackmaster-app .tm-shell-narrow:not(.tm-names-hidden) .tm-nav a:focus-visible .tm-nav-label,
+    #trackmaster-app .tm-shell-narrow:not(.tm-names-hidden) .tm-side-btn:hover .tm-nav-label, #trackmaster-app .tm-shell-narrow:not(.tm-names-hidden) .tm-side-btn:focus-visible .tm-nav-label {
         position: static; width: auto; height: auto; margin: 0; padding: 0; overflow: visible; clip: auto; clip-path: none; white-space: normal;
+        transform: none; background: none; color: inherit; font-weight: inherit;
     }
-    #trackmaster-app .tm-shell-narrow .tm-brand, #trackmaster-app .tm-shell-narrow .tm-nav a { justify-content: flex-start; padding-left: 0.75rem; padding-right: 1rem; }
+    #trackmaster-app .tm-shell-narrow .tm-brand, #trackmaster-app .tm-shell-narrow .tm-nav a, #trackmaster-app .tm-shell-narrow .tm-side-btn { justify-content: flex-start; padding-left: 0.75rem; padding-right: 1rem; }
     #trackmaster-app .tm-side-panel { width: 100%; border-left: 0; }
     #trackmaster-app .tm-field-row { grid-template-columns: minmax(0, 1fr); }
     #trackmaster-app .tm-field-row .tm-field + .tm-field { margin-top: 0.875rem; }
 }
 
-/* --- Motion and forced colors --- */
+/* --- Motion, forced colors, and paper --- */
 @media (prefers-reduced-motion: no-preference) {
-    #trackmaster-app .tm-btn, #trackmaster-app .tm-nav a, #trackmaster-app .tm-tab { transition: background-color 0.12s ease; }
+    #trackmaster-app .tm-btn, #trackmaster-app .tm-filter, #trackmaster-app .tm-nav a, #trackmaster-app .tm-side-btn, #trackmaster-app .tm-tab,
+    #trackmaster-app .tm-links a, #trackmaster-app .tm-choice { transition: background-color 0.12s ease; }
 }
 @media (prefers-reduced-motion: reduce) {
     #trackmaster-app *, #trackmaster-app *::before, #trackmaster-app *::after {
@@ -343,9 +569,28 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 }
 @media (forced-colors: active) {
     #trackmaster-app .tm-callout, #trackmaster-app .tm-dialog, #trackmaster-app .tm-side-panel, #trackmaster-app .tm-menu-list { border: 2px solid CanvasText; }
-    #trackmaster-app .tm-nav a { border-left-color: Canvas; }
-    #trackmaster-app .tm-nav a[aria-current="page"] { border-left-color: Highlight; }
+    #trackmaster-app .tm-nav a, #trackmaster-app .tm-side-btn { border-left-color: Canvas; }
+    #trackmaster-app .tm-app .tm-nav a[aria-current="page"] { border-left-color: Highlight; }
     #trackmaster-app .tm-tab { border-bottom-color: Canvas; }
     #trackmaster-app .tm-tab[aria-selected="true"] { border-bottom-color: Highlight; }
-    #trackmaster-app .tm-brand-mark, #trackmaster-app .tm-skip { border: 1px solid CanvasText; }
+    #trackmaster-app .tm-brand-mark, #trackmaster-app .tm-skip, #trackmaster-app .tm-badge { border: 1px solid CanvasText; }
+    #trackmaster-app .tm-filter[aria-pressed="true"], #trackmaster-app .tm-filter[aria-pressed="true"]:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+    #trackmaster-app .tm-filter[aria-pressed="true"]:focus-visible { outline-color: CanvasText; }
+    #trackmaster-app .tm-choice:has(input:checked) { border-color: Highlight; }
+}
+/* A part that stays in one place of the window prints one page only, so the app goes back into the page.
+   A browser leaves backgrounds out when it prints, so light text would be on white paper. The dark palettes
+   print in the colors of High contrast light, and what depends on its background keeps it. */
+@media print {
+    #trackmaster-app .tm-full { position: static; overflow: visible; }
+    #trackmaster-app [data-palette="night"], #trackmaster-app [data-palette="high-contrast-dark"] {
+        color-scheme: light;
+        --tm-ink: #000000; --tm-text: #000000; --tm-muted: #262626; --tm-link: #0000b8;
+        --tm-solid: #000000; --tm-on-solid: #ffffff; --tm-solid-hover: #3b3b3b; --tm-mark: #ffdd00; --tm-on-mark: #000000;
+        --tm-paper: #ffffff; --tm-tint: #ffffff; --tm-side: #ffffff; --tm-soft: #ededed; --tm-rule: #000000; --tm-field: #000000;
+        --tm-red: #8a0000; --tm-red-bg: #ffffff; --tm-green: #004d1a; --tm-green-bg: #ffffff; --tm-warn: #5c3a00; --tm-warn-bg: #ffffff;
+        --tm-shade: rgba(0, 0, 0, 0.65); --tm-shadow: rgba(0, 0, 0, 0.5);
+    }
+    #trackmaster-app .tm-btn-primary, #trackmaster-app .tm-filter, #trackmaster-app .tm-badge, #trackmaster-app .tm-brand-mark,
+    #trackmaster-app .tm-head-icon, #trackmaster-app .tm-swatch, #trackmaster-app .tm-swatch > span { print-color-adjust: exact; }
 }

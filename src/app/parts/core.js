@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/app/parts/core.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Summary: The parts of the app that every screen uses and that draw nothing. This file has
          TrackMaster.core.text, which turns any value into text before a screen shows it. It finds
          the site the app is open on, its title, and the signed-in person, sends the app's
@@ -494,14 +494,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // mark-removed. It keeps and gives a copy, as the database does, so a screen works the same
     // either way. mark-removed keeps the REMOVED marker, which stands for a choice that was
     // removed in this page while the database still holds it: has says yes, and get gives
-    // undefined.
+    // undefined. set gives false, because the value is gone when the page closes.
     function inMemory(action, key, value) {
         var keyText = JSON.stringify(key);
         if (action === 'set') {
             var copy;
             try { copy = copyOfValue(value); } catch (failure) { throw valueIsNotData(); }
             keptUntilPageCloses[keyText] = copy;
-            return undefined;
+            return false;
         }
         if (action === 'remove') { delete keptUntilPageCloses[keyText]; return undefined; }
         if (action === 'mark-removed') { keptUntilPageCloses[keyText] = REMOVED; return undefined; }
@@ -511,13 +511,15 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     }
 
     // Does one thing with one choice in the database: get, set, or remove. Resolves with the
-    // value for get, and with undefined otherwise.
+    // value for get, with true for set, and with undefined for remove.
     function inDatabase(database, action, key, value) {
         return new Promise(function (resolve, reject) {
             var transaction = database.transaction(PROFILE_STORE, action === 'get' ? 'readonly' : 'readwrite');
             var store = transaction.objectStore(PROFILE_STORE);
             var asked = action === 'get' ? store.get(key) : (action === 'set' ? store.put(value, key) : store.delete(key));
-            transaction.addEventListener('complete', function () { resolve(action === 'get' ? asked.result : undefined); });
+            transaction.addEventListener('complete', function () {
+                if (action === 'get') { resolve(asked.result); } else { resolve(action === 'set' ? true : undefined); }
+            });
             transaction.addEventListener('abort', function () { reject(transaction.error || new Error('The browser stopped the change.')); });
         });
     }
@@ -582,7 +584,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
          * @param {string} name The name of the choice, as for get.
          * @param {*} value The value: text, a number, true or false, a date, or a list or an
          *     object of those.
-         * @returns {Promise<undefined>} Resolves when the choice is kept.
+         * @returns {Promise<boolean>} True when the browser has the choice for the next visit.
+         *     False when it is kept only until the page closes.
          * @throws {Error} As get does. Also when the value is not data, such as a function.
          */
         set: function (name, value) { return withChoice('set', name, value); },

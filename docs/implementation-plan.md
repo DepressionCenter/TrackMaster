@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/implementation-plan.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Summary: The order in which the TrackMaster app is built: 12 phases, each split into checkpoints where the work can stop and the app can be tried.
 Notes: See README file for documentation and full license information.
 
@@ -25,23 +25,24 @@ page splits that work into 12 phases, and each phase into checkpoints. A
 checkpoint is a place where the work can stop, and the app can be built,
 uploaded, and tried. The page is written for the TrackMaster
 administrator, who approves it, and for the developer who builds each
-phase. Phase 1 is in progress. Checkpoints 1.1 and 1.2 are merged.
-Checkpoints 1.3 and 1.4 are built and wait to be tried on the test site.
-Checkpoint 1.5 is planned work.
+phase. Phase 1 is in progress. Checkpoints 1.1 to 1.4 are merged. The
+themes, the color palettes, and full screen are built and wait to be
+tried on the test site. Checkpoint 1.5 is planned work.
 
 ### Status
 
 | Item | State |
 |---|---|
-| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 184 too. |
-| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. |
-| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 are built on the branch `feature/app-checkpoints-1-3-1-4-shell-and-parts`: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) the same day (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
+| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 192 too. |
+| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 192 add the themes, the color palettes, and full screen. |
+| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 were merged with pull request 16 on 2026-12-15: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) on 2026-12-14 (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The [look and full screen](#look-and-full-screen) are built on the branch `feature/app-themes-and-full-screen`. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
 
 ### Changes from the app plan
 
-The administrator decided these on 2026-12-11 and 2026-12-14. They are
-decisions 126 to 172 ([2026-12-11](app-plan.md#decisions-confirmed-on-2026-12-11))
-and 173 to 184 ([2026-12-14](app-plan.md#decisions-confirmed-on-2026-12-14))
+The administrator decided these from 2026-12-11 to 2026-12-15. They are
+decisions 126 to 172 ([2026-12-11](app-plan.md#decisions-confirmed-on-2026-12-11)),
+173 to 184 ([2026-12-14](app-plan.md#decisions-confirmed-on-2026-12-14)),
+and 185 to 192 ([2026-12-15](app-plan.md#decisions-confirmed-on-2026-12-15))
 in the app plan.
 
 | Decision | The change | What it replaces |
@@ -105,6 +106,14 @@ in the app plan.
 | 182 | A message says to contact the administrator only for a problem the person cannot fix themself. For a typed site address that is not on this host, the library says what address to use. | The library's refusal of a typed address, which asked the person to report an app problem |
 | 183 | The twelve [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) stay as they were built. | Nothing. It confirms what this page proposed where the plan said nothing. |
 | 184 | The button that makes the sidebar narrow says "Collapse sidebar", and "Expand sidebar" when the sidebar is narrow, with an arrow icon that points the way the sidebar will move. | "Make the sidebar narrow" and "Make the sidebar wide", as checkpoint 1.3 was first built |
+| 185 | The app has two themes, Calm and Layered. Everyone starts with Calm. | One look, with a plain heading on a white page |
+| 186 | The app has eight color palettes, and each one works with either theme: Navy, Sky, Forest, Plum, Slate, Night, High contrast light, and High contrast dark. | One set of colors |
+| 187 | The app uses dark colors while the person's computer is in dark mode. A person can turn this off. | Nothing |
+| 188 | Each person chooses their theme and colors in Profile settings, in the menu under their name. Both are built now. | Checkpoint 2.5, which was to add the menu and Profile settings. It now adds to them. |
+| 189 | The app fills the browser window when it opens. Everyone can exit full screen, and a site owner can choose "Edit this page". | The app stayed in its place on the page |
+| 190 | The SharePoint development skill has three kinds of patterns, for an internal site, an internal app, and an external site, and a page on full-screen apps. | Two kinds of patterns |
+| 191 | Decisions 185 to 190 have their own branch and pull request, between checkpoints 1.4 and 1.5. | The four branches of decision 172. Phase 1 now has five. |
+| 192 | In full screen, SharePoint's Copilot button stays visible above the app, and it works. The app makes room for the pane that Copilot's chat opens in. | Nothing. The button showed, and could not be selected. |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -135,10 +144,11 @@ See the [risks of this order](#risks-of-this-order).
 1. **One branch and one pull request for each phase.** The branch starts
    from `main`. Nothing is pushed to `main`. The administrator merges the
    pull request after trying the phase. Phase 1 is the exception. It has
-   four branches and four pull requests: one for checkpoint 1.1, one for
-   checkpoint 1.2, one for checkpoints 1.3 and 1.4 together, and one for
-   checkpoint 1.5. Each starts from the newest `main`, after the
-   administrator merged the one before it (decision 172).
+   five branches and five pull requests: one for checkpoint 1.1, one for
+   checkpoint 1.2, one for checkpoints 1.3 and 1.4 together, one for the
+   look and full screen, and one for checkpoint 1.5. Each starts from the
+   newest `main`, after the administrator merged the one before it
+   (decisions 172 and 191).
 2. **As many commits as the work needs.** A phase can have several
    commits (decision 129). The last commit of a checkpoint says which
    checks ran and what a person still has to check by hand.
@@ -228,15 +238,17 @@ has the full [list of source files](app-plan.md#files).
 | `src/app/version.txt` | TrackMaster's version, which starts at 2.0-beta1. It is the one place where the version is set. Only the administrator changes it, and the build never does (decision 149). | 1 |
 | `src/app/trackmaster.html.txt` | One `div` and one `script` tag, pasted into the web part. A comment at its top has short installing steps (decision 155). | 1 |
 | `src/app/trackmaster.js` | The entry point. It adds the style sheet, loads Preact and, from checkpoint 1.2, the shared SharePoint library, and then starts the app. It loads any other file when a screen first needs it. The build puts the files from `parts/` inside one function of it, at a marker line. The entry point calls that function after Preact has loaded, and from checkpoint 1.2 after the library has loaded too (decision 154). | 1 |
-| `src/app/trackmaster.css` | The app's styles, in direction A | 1 |
+| `src/app/trackmaster.css` | The app's styles: the colors of each palette, the shapes of each theme, and every part, in direction A | 1 |
 | `src/app/parts/core.js` | The app's site, its requests, and the signed-in person, each through the shared SharePoint library. A person's choices kept in the browser, dates, and safe text. | 1 |
 | `src/app/parts/screens.js` | The table of screens, the address of each screen, and the browser's Back button | 1 |
-| `src/app/parts/ui.js` | The shared parts, as Preact components | 1 |
+| `src/app/parts/look.js` | The themes and the color palettes, the choice each person made, and the change to dark colors with the computer (decisions 185 to 188). The colors themselves are in `trackmaster.css`. | 1 |
+| `src/app/parts/full-screen.js` | Full screen: the choice, SharePoint's bars and its Edit button, and the page that the app covers (decision 189) | 1 |
+| `src/app/parts/ui.js` | The shell, Profile settings, and the shared parts, as Preact components | 1 |
 | `src/app/parts/icons.js` | The table of icons: the SVG code of each Bootstrap Icons icon the app uses, under the icon's name | 1 |
 | `src/app/parts/data.js` | Reading and saving rows. From phase 2, the saved data in the browser. | 1 |
 | `src/app/parts/lists.js` | The table of lists: every list, its columns, and its starting rows. Moved from `create-lists.js`. | 2 |
 | `src/app/parts/setup.js` | The List setup and Site check screens | 2 |
-| `src/app/parts/home.js` | Home, the search box, the menu under the person's picture, and Profile settings | 2 |
+| `src/app/parts/home.js` | Home, the search box, the current team, and what phase 2 adds to Profile settings | 2 |
 | `src/app/migration/` | The migration: its rules, the part that reads the source site, the part that saves to the destination, the verification, and the screen | 2 |
 | `src/spdev/` | The shared SharePoint library, from checkpoint 1.2: its parts, its own `build-files.txt`, its own README, and its checks. It has no TrackMaster code. See the [shared SharePoint library](sharepoint-library.md). | 1 |
 | `src/spdev/spdev.js` | The frame of the library: its file header, the `SPDev` object, and two marker lines. The build puts the library's version and the files from `src/spdev/parts/` inside it, the same way it puts the app's parts inside the entry point. | 1 |
@@ -291,13 +303,15 @@ means changing every screen that uses it, so they are fixed here.
 | `TrackMaster.core.listPath(options)` | Builds the part of an address that finds a list by its own address, such as `/Lists/tmPeople`, on the app's own site. `data.js` uses it. | 1.2 |
 | `error.userMessage` | Every failure of a request is an `Error` with `userMessage`: text for the person that says what happened and what to do next, and names no account. A screen shows it. The browser console gets the kind of failure and the HTTP status only (decision 159). | 1.2 |
 | `TrackMaster.core.me()` | Gives the signed-in person's ID, name, account, and picture, and whether they are a site owner. The account is the sign-in name. The picture is SharePoint's own photo address for the person. Site owner uses the three checks of the SharePoint development skill, in order (decision 157). The shared library asks SharePoint for them. | 1.2 |
-| `TrackMaster.core.profile` | Keeps a person's own choices, such as the current team, in the browser's own database (IndexedDB). It keeps them for each site and each person, so that the test site and the current site do not share choices (decision 162). | 1.2 |
+| `TrackMaster.core.profile` | Keeps a person's own choices, such as the current team, in the browser's own database (IndexedDB). It keeps them for each site and each person, so that the test site and the current site do not share choices (decision 162). `set` answers false when the browser keeps a choice only until the page closes. | 1.2 |
 | `TrackMaster.core.siteTitle()` | Gives the site's own title, which the top of the sidebar shows under the name TrackMaster (decision 166). It asks SharePoint once for each time the page is loaded. | 1.3 |
 | `TrackMaster.data.rows(list, query)`, `row(list, id)`, `add(list, values)`, `save(list, id, values, version)`, `recycle(list, id, version)` | Read and save rows of a list. A list is named by the last part of its address, such as `tmPeople`. `query` has the columns to read, and can have conditions, an order, and a page size. `rows` reads every page. `row` gives the row and its version, and takes an optional list of columns. `save` sends the version the person started from, so the app can tell when someone else saved first, and gives the new version. When SharePoint's answer has no version, `save` and `add` give none, and the screen reads the row before its next change. `recycle` takes the row version too. It reads the row's version first, moves nothing when it differs, and otherwise moves the row to the site's recycle bin with SharePoint's `recycle()` request, because a delete removes a row for good and `recycle()` ignores the version (decisions 156 and 174). | 1.2 |
-| `TrackMaster.screens.add(screen)` | Adds one screen to the table of screens: its address alone, such as `settings/list-setup`, its title, its icon, where its button goes and in which order, who sees it, the file it needs, and the Preact component that shows it. The entry of a screen that is not built yet also has its phase number. A later phase replaces that entry by adding a screen with the same address (decisions 163 and 164). | 1.3 |
+| `TrackMaster.screens.add(screen)` | Adds one screen to the table of screens: its address alone, such as `settings/list-setup`, its title, a few words on what it is for, the heading it is under in More or Settings, its icon, where its button goes and in which order, who sees it, the file it needs, and the Preact component that shows it. The entry of a screen that is not built yet also has its phase number. A later phase replaces that entry by adding a screen with the same address (decisions 163 and 164). | 1.3 |
 | `TrackMaster.screens.open(address)` | Opens a screen by its address. It takes the address alone, such as `person/214`, or the form the browser shows, such as `#tm/person/214` (decision 163). | 1.3 |
 | `TrackMaster.screens.href(address)`, `current()`, `find(address)`, `entries(place)`, `isOpen(entry, address)`, and `onChange(listener)` | The rest of the table of screens: the address of a screen as a link needs it, such as `#tm/person/214`; the screen the browser's address names, with the parts after the entry's address, such as `['214']`; one entry; the entries of one place in their order; whether an entry's screen or a screen inside it is open; and a function to call when the address or the table changes. The shell uses them, and a screen uses `href` for its links. | 1.3 |
-| `TrackMaster.ui` | The shared parts, as Preact components. Phase 1 has `icon`, which gives the element for one icon from the table of icons by its name, with `hasIcon` and `iconNames`, and `Dialog`, `SidePanel`, `Message`, `Table`, `Field`, `Menu`, `Tabs`, and `Progress`. Preact puts every value in as text. | 1.3 and 1.4 |
+| `TrackMaster.ui` | The shared parts, as Preact components. Phase 1 has `icon`, which gives the element for one icon from the table of icons by its name, with `hasIcon` and `iconNames`, and `Dialog`, `SidePanel`, `Message`, `Table`, `Field`, `Menu`, `Tabs`, and `Progress`. The look adds `Header`, which every screen starts with, `Card`, `Badge`, `FilterButtons`, and `countText`, which gives words such as "6 of 1,240 people". Preact puts every value in as text. | 1.3, 1.4, and the look |
+| `TrackMaster.look.current()`, `choose(choice)`, `load()`, `onChange(listener)`, `themes`, and `palettes` | The look that shows now, a change of it, the read of the kept choice, a call when it changes, and the names of the themes and the palettes (decisions 185 to 188). A screen needs none of these. It uses the style sheet's named colors, such as `var(--tm-text)`, and then works in every palette. | The look |
+| `TrackMaster.fullScreen.isOn()`, `canCover()`, `set(on)`, `onChange(listener)`, `topOfPage()`, and `editPage()` | Whether the app should cover the window, whether it may on this page, a change of that, a call when it changes, how far from the top of the window a part can start, and the way to SharePoint's Edit button (decision 189). It also has `cover` and `keepPlace`, which the shell uses. | Full screen |
 | `TrackMaster.lists` | The table of lists | 2.1 |
 | `TrackMaster.setup.check(site)` and `TrackMaster.setup.run(site)` | Report what a site is missing, and create it | 2.1 |
 | `TrackMaster.saved` | The saved data in the browser: refresh it, search it, and clear it | 2.5 |
@@ -310,7 +324,9 @@ connection between a new screen and the shell:
 // A screen is a Preact component. It gets the parts of its address as properties.
 function ListSetup(props) {
     var h = preact.h;
-    return h('section', null, h('h1', null, 'List setup'));
+    return h(preact.Fragment, null,
+        h(TrackMaster.ui.Header, { title: props.entry.title, icon: props.entry.icon }),
+        h('p', null, 'The rest of the screen.'));
 }
 
 TrackMaster.screens.add({
@@ -322,8 +338,9 @@ TrackMaster.screens.add({
 });
 ```
 
-An entry also has an icon and an order, which this example leaves out
-(decision 164). A later phase replaces the entry of a screen that is
+Every screen starts with the shared header, which has its one heading of
+level 1. An entry also has an icon, an order, and a few words on what the
+screen is for, which this example leaves out (decision 164). A later phase replaces the entry of a screen that is
 not built yet by adding a screen with the same address, so it changes
 no shared file.
 
@@ -357,6 +374,7 @@ it can be tried on any site.
 | 1.2 Requests to SharePoint | The first parts of the shared SharePoint library in `src/spdev/`: the site address, requests, the signed-in person, and permissions. Their checks, with the one stand-in for SharePoint (decision 153). `src/spdev/version.txt` with the library's version, 0.1.0 (decision 149), and the library's own `build-files.txt`. The build step that writes `spdev.js` (decision 150). `core.js` and `data.js`, with the names in the table above. | On the test site, the page shows your name and picture. Open the page again with `?csp=enforce`, now that it loads the library. Then create one made-up list by hand, with the steps the developer gives, and paste a short script into the browser console. The script calls the library that the page loaded, and it prints statuses, counts, and yes or no answers only (decisions 161 and 176). It tries what the [shared SharePoint library](sharepoint-library.md#things-to-try-on-the-test-site) page lists for this checkpoint. Record each result in the skill. |
 | 1.3 Sidebar, top bar, and addresses | `screens.js`, `icons.js`, and the layout in `ui.js`. The sidebar with Home, People, Peer-to-Peer, Consultations, Events, Programs, Calendar, Files, Reports, and More, and Settings for site owners, with no headings between the buttons. The top of the sidebar, with the name TrackMaster and the site's own title (decision 166). The button that makes the sidebar narrow (decision 167). The top bar with the person's picture and name. A More screen and a Settings screen, each with its entries as links (decision 165). A screen for each button and each link that says it is not built yet. The two fixed messages, each followed by a "Go to Home" link (decision 168). | Choose each button. Open More and Settings, and choose a link in each. Make the sidebar narrow and wide again. Use the browser's Back button. Bookmark a screen and open the bookmark. Do all of it with the keyboard only, and again in a window 320 pixels wide. |
 | 1.4 First shared parts | In `ui.js`, as Preact components: the dialog, the side panel, messages, a table, the boxes of a form, the menu button, tabs, and the progress list for a long job. A parts page, on the local test page only, that shows each part with made-up data. The parts page is never in `dist/` (decision 169). | On the developer's computer, start the local server with `node tests/local-site.js` and open the parts page in a browser (decision 169). Open and close the dialog and the side panel with the keyboard. Read the page with a screen reader. |
+| Look and full screen (decision 191) | `look.js` and `full-screen.js`. The two themes and the eight palettes in `trackmaster.css`. The header of a screen, the card, the badge, and the filter buttons in `ui.js`. More and Settings as tiles that say what each screen is for. The menu under the person's name, with Profile settings and, for site owners, "Edit this page". Full screen. The skip button, which no longer covers what is above the app. In the SharePoint development skill, a page for internal apps and a page for full-screen apps. | The steps are under [look and full screen](#look-and-full-screen). |
 | 1.5 Documentation | Decisions 60 to 171 copied into the redesign overview, with the rules they change in the data model, the diagrams, and the flow impact page. The daily summary's rule and the monthly cleanup flow are the exception, and checkpoint 8.4 describes them. The line of the [data migration plan](migration-plan.md) that still leaves out Primary Team, corrected. Checkpoint 2.9 updates the rest of that page. A short architecture page, `docs/architecture.md`, which phase 11 completes. A how-to page, `docs/how-to/build-and-install-the-app.md`, with the steps for updating Preact. A line for each of the two pages in `docs/README.md`. | Read the pages. |
 
 More about this phase:
@@ -464,9 +482,10 @@ More about this phase:
   icons its screens need to the same table. The parts page shows every
   icon with its name.
 - **The other parts of the top bar.** Phase 1 shows the picture and the
-  name. The search box and the menu under the picture come at checkpoint
-  2.5, the "Add" button in phase 3, My meetings in phase 4, and the
-  to-do count in phase 8.
+  name, with the menu that has Profile settings and, for site owners,
+  "Edit this page". Checkpoint 2.5 adds the search box, and the current
+  team to the menu. The "Add" button comes in phase 3, My meetings in
+  phase 4, and the to-do count in phase 8.
 - **The sidebar.** It has no headings between its buttons. Its top
   shows the name TrackMaster and the site's own title, which the app
   reads from SharePoint, in place of the words "Depression Center" in
@@ -588,6 +607,96 @@ the pointer only. The app's own table has neither problem. A screen that
 uses Tabulator corrects both in the app's own code first, as the rule
 above says.
 
+#### Look and full screen
+
+The themes, the palettes, Profile settings, and full screen are between
+checkpoints 1.4 and 1.5 (decision 191). Try them on the test site:
+
+1. Upload the files in `dist/SiteAssets/scripts` and
+   `dist/SiteAssets/styles`, and open the page. TrackMaster fills the
+   whole window.
+2. Select your name at the top right, then Profile settings. Choose
+   each theme and a few palettes. Reload the page. Your last choice is
+   still there.
+3. Choose Navy. Change your computer between light and dark mode. The app
+   changes with it, and shows Night in dark mode. Clear "Use dark colors
+   when this computer does" and change the mode again. The app stays as
+   it is.
+4. Select "Exit full screen" at the bottom of the sidebar. SharePoint's
+   bars are back, and nothing of the app covers them. Make the window
+   narrow and select Menu. The top of the menu and its Close button
+   show. Select "Full screen".
+5. As a site owner, select your name, then "Edit this page". SharePoint
+   opens the page for editing. Publish the page. The app shows in its
+   place, and "Full screen" covers the window again.
+6. Open a new tab with the page and press the Tab key many times. The
+   focus stays inside the app, and you can always see where it is.
+7. Add `?csp=enforce` to the address and repeat steps 1 and 2.
+8. In full screen, select SharePoint's Copilot button in the lower right
+   corner. Copilot opens, and you can see it and type in it. When its chat
+   opens at the right side, the app gets narrower. Close the chat. The app
+   fills the window again. The parts of the app near the button work too.
+
+The developer made these choices where the decisions said nothing:
+
+1. **Everyone has a way out.** "Exit full screen" is at the bottom of
+   the sidebar for everyone, next to "Collapse sidebar". In a narrow
+   window it is in the menu that the Menu button opens. In a low window,
+   scroll the sidebar to reach it. "Edit this page" is in the menu under
+   the name, because only site owners need it.
+2. **The choice lasts as long as the browser tab.** The app keeps it in
+   the browser's storage for the tab, for each page. A new tab starts in
+   full screen again.
+3. **What the app covers is out of reach.** The app gives the parts of
+   the page behind it the browser's `inert` attribute, and takes it away
+   when it no longer covers them. Without it, the Tab key would move
+   through SharePoint's bars where nobody can see them. When the app
+   covers the control that has the keyboard focus, the focus moves into
+   the app.
+4. **The app covers the window only after it has started.** A person
+   who sees a start message, or an error, still has the SharePoint page.
+5. **A page that is open for editing is never covered.** SharePoint puts
+   `Mode=Edit` in the address, with no event that says so. The app looks
+   again each time something on the page changes.
+6. **Sky has brighter buttons than its drawing had.** With the dark blue
+   buttons of the drawing, Sky and Navy looked almost the same in
+   Profile settings.
+7. **The headings of More.** Its tiles are under "Records" and "Bulk
+   entry", the two groups that the app plan names.
+8. **The side panel and the drawer start under SharePoint's bars** when
+   the app is not in full screen, so that the bars do not cover their
+   Close buttons.
+9. **What covers a part of the screen closes when the focus leaves it.**
+   The menu under the name does, and so does the menu of a narrow window.
+   A side panel does when it covers the whole window. The Escape key
+   closes a side panel from any place in the app.
+10. **"Edit this page" selects the page's own button only.** The site's
+    navigation can have a button named "Edit" too. When the app does not
+    find the one of the page, it says where the button is.
+11. **The app says when a choice is not kept.** A browser can refuse to
+    store data. The app then uses the choice until the page closes, and
+    a message right under the choice says so.
+12. **The end of a side panel has room under it.** A person can scroll its
+    last control out from under SharePoint's Copilot button.
+13. **The app leaves room for a pane of SharePoint.** The page gets
+    narrower when SharePoint opens a pane at its right side, such as
+    Copilot's chat. The app then gets narrower by the same width. When
+    little width is left, the sidebar shows its icons only. When less than
+    320 pixels are left, SharePoint's page shows until the pane
+    closes. Microsoft does not document the pane's size, so the app
+    measures it.
+14. **A long screen stays at the same place.** When a person turns full
+    screen on or off, the app scrolls to the part they were reading.
+15. **The local test page has pretend SharePoint bars.** The file
+    `tests/sharepoint-bars.js` adds them, with an Edit button that opens
+    the page for editing as SharePoint does, and a Copilot button above
+    the app that opens a pane next to it. It is never in `dist/`.
+
+The names of SharePoint's own bars and of its Edit button are not
+documented, and the local test page only imitates them. The test site
+has to show that full screen, "Exit full screen", and "Edit this page"
+work there.
+
 ### Phase 2: Home and Settings
 
 This phase makes the app able to prepare a site and fill it. It ends
@@ -600,7 +709,7 @@ tried with it.
 | 2.2 Site check | A screen that reports what works on this site. The Microsoft Graph part of the shared SharePoint library, which also gives the signed-in person's picture (decision 177). | Open Site check on the test site and compare it with the tests of 2026-12-09 and 2026-12-10 in the app plan. |
 | 2.3 Migration: the screen and the check of the two sites | `trackmaster-migration.js` with the screen, the part that reads the source site, and the rules. "Check the two sites". | Type the current site as the source and the test site as the destination. The check lists every source list with its row count and reports no column without a rule. |
 | 2.4 Migration: reference lists, people, and their links | Steps 1 to 3 of the [migration steps](#migration-steps), with the organization crosswalk | Run "Check only", read the report, then Copy. In SharePoint, the new People list on the test site has the people, and the lists next to it have their email addresses, groups, and tags. Run Copy again. No row is added twice. |
-| 2.5 Home, search, and the current team | `home.js`. The saved data in the browser. The search box on Home and at the top of every screen. The menu under the picture, with the current team and Profile settings. | Type part of a name, a uniqname, and a department. The right people show as you type. Change your current team. |
+| 2.5 Home, search, and the current team | `home.js`. The saved data in the browser. The search box on Home and at the top of every screen. The current team in the menu under the picture, and "Clear saved data" in Profile settings. | Type part of a name, a uniqname, and a department. The right people show as you type. Change your current team. |
 | 2.6 Migration: activity lists | Steps 4 and 5 | Check the count of each list against the report. Open a few consultations and applications in the lists on the test site. |
 | 2.7 Migration: files, comments, and dates | Steps 6 to 8 | A row that had two attached files has a folder with both in Record Files. A row that had a comment has a Note interaction with the comment's text, its author, and its date. A migrated row shows who created it and when, as on the current site. |
 | 2.8 Migration: the Events calendar | Step 9, which is optional and off to start with | With the test site as the destination, turn the option on and copy. The calendar on the test site has the same events, and a repeating event repeats the same way. Copy again. No event is added twice. |
@@ -1080,8 +1189,8 @@ the developer made, and the administrator confirmed them on 2026-12-11
 [shared SharePoint library](sharepoint-library.md#confirmed-choices)
 page lists the ones about the library. Decision 148 confirms two
 earlier choices, and decisions 149 to 171 answer the questions that
-came up when phase 1 started. Decision 172 says which branches phase 1
-uses. A question that comes up while a phase is built goes in that
+came up when phase 1 started. Decisions 172 and 191 say which branches
+phase 1 uses. A question that comes up while a phase is built goes in that
 phase's pull request. The [shared SharePoint library](sharepoint-library.md#choices-of-checkpoint-12)
 page lists the choices the developer made while building checkpoint
 1.2. The administrator answered them on 2026-12-14 (decisions 173 to
@@ -1094,11 +1203,10 @@ and the first parts of the shared SharePoint library. It then makes the
 app able to set up a site and fill it with the center's data, and then
 adds the screens in the order of the app plan. The choices that came
 with decisions 141 to 145 are confirmed. Phase 1 is in progress.
-Checkpoints 1.1 and 1.2 are merged. Checkpoints 1.3 and 1.4, the shell
-and the first shared parts, are built on one branch (decision 172), with
-their choices confirmed (decision 183). The next step is for the
-administrator to try them on the test site and merge them, and then
-checkpoint 1.5 starts. Read the [app plan](app-plan.md) for what each screen does,
+Checkpoints 1.1 to 1.4 are merged. The look and full screen are built on
+their own branch (decision 191), and the administrator tried them on the
+test site. The next step is for the administrator to try the Copilot
+button there and merge the pull request, and then checkpoint 1.5 starts. Read the [app plan](app-plan.md) for what each screen does,
 and the [data migration plan](migration-plan.md) for the rule of every
 column.
 
