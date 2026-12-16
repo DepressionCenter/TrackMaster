@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/migration-plan.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-11
+Last Modified: 2026-12-16
 Summary: Step-by-step plan for migrating TrackMaster data from the current lists to the new tm lists through the SharePoint REST API, with field mappings and verification.
 Notes: See README file for documentation and full license information.
 
@@ -200,10 +200,11 @@ ones described under
 1. Create each person with every non-lookup column, `Organization`,
    `UmSchool`, and `AppointingDepartment`. These columns are not copied:
    `PrimaryPI`, `PrimaryLab`, `PrimaryInvestigator`, `StudyTeamMember`,
-   `PrimaryTeamEngagement`, `HomePhone`,
-   `FaxNumber`, `Address`, `_SysProfile`, the calculated `Email`,
+   `HomePhone`, `FaxNumber`, `Address`, `_SysProfile`, the calculated `Email`,
    `AdditionalEmail1`, `AdditionalEmail2`, and the four term store
-   columns, whose values become link rows in phase 5. The new
+   columns, whose values become link rows in phase 5.
+   `PrimaryTeamEngagement` is not copied here either. Step 6 uses it for
+   people who are on a team. The new
    `PreferredEmail` takes the value of the old calculated `Email` when that
    value is an email address, and stays empty otherwise. `TeamsAccount`
    is a Person column in both lists. Write `TeamsAccountId` with the same
@@ -224,7 +225,13 @@ ones described under
    contains the center membership group ID.
 6. After all people exist, patch `Leader`, `FacultyLeads`, and
    `TeamMembers` on tmTeams, `Leader` on tmGroups, and
-   `ProgramManager` on tmPrograms through the People map.
+   `ProgramManager` on tmPrograms through the People map. Then fill
+   `PrimaryTeam` for each person who is a member, leader, or faculty lead of
+   a team. Use the person's old `PrimaryTeamEngagement` value when that is a
+   team they are on. Otherwise use the team they are on, and for a person on
+   two teams the active team that comes first by name. Leave it empty for
+   everyone else. The report lists the row number of each person on two
+   teams, so the administrator can check them.
 7. For each person, migrate attachments and comments as described in the
    REST section.
 8. Save `Migration/map-accounts.json`, which maps each site user ID in the
