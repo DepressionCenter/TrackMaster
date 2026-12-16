@@ -38,7 +38,7 @@ Automations List. It has the decisions about the
   [data model](data-model.md).
 - No change: the flow takes the list name as a parameter and works as is.
 
-Totals: 22 retire, 27 change, 15 re-point, 2 no change. Two new daily flows
+Totals: 22 retire, 28 change, 15 re-point, 1 no change. Two new daily flows
 are added for reminders and to-dos, and one monthly flow for cleanup; see
 [new flows](#new-flows).
 
@@ -126,6 +126,7 @@ gets notifications.
 | 270 | TrackMaster Flow - Cleanup Tasks When Adding New People | Adds the person's rows in `tmPersonEmails`: the U-M address when the UniqName is a U-M one, and `PreferredEmail` when it is filled. Sets `PreferredEmail` to the U-M address when it is empty. Skips an address that already has a row. |
 | 309 | TrackMaster Sub Flow - Get Membership Manager Info | Finds the membership manager's row in `tmPeople` by the email in the environment variable. It looks for the address in `tmPersonEmails`, where every person with a Michigan Medicine account has that account's address. It returns the row's ID instead of the account, because `Assignee` is a lookup. Gets the manager's team from 260's new output. Flow 305, which assigns a membership request to this manager today, is retired. Retire this flow too if no other flow calls it. |
 | 292 | TrackMaster Sub Flow - Batch-Update Tags in List Items | Adds a row in `tmTagLinks` for each item and tag, and adds a tag to `tmTags` when it is new, instead of writing the Tags column. With Replace Existing, it first deletes the item's other tag rows. Its inputs stay the same. Going by the step names, only flow 288 calls it today, and 288 is retired. Retire this flow too if no other flow calls it. |
+| 273 | TrackMaster Sub Flow - Add Comment to List Item | Adds a [system note](app-plan.md#system-notes) about the row instead of a comment, because comments are turned off on the new lists (decision 196). It adds one row in `tmInteractions`: `InteractionType` = System note, `Source` = Flow, `InteractionDate` = now, the row's list and item ID in `ListName` and `ItemId`, the text in `Details`, and the start of the text in `Title`. `LoggedBy` stays empty. When the row is a person, it also adds a row in `tmInteractionPeople` with that person and an empty `ContactDate`, so the system note shows in the person's history. It still takes the list name as a parameter. |
 
 ### Flows that only need re-pointing
 
@@ -151,7 +152,6 @@ gets notifications.
 
 | ID | Flow | Notes |
 |---|---|---|
-| 273 | TrackMaster Sub Flow - Add Comment to List Item | Takes the list name as a parameter. Comments are turned off on the new lists (decision 139), so it can add no comment there. What its callers do instead is an [open decision](redesign-overview.md#open-decisions). |
 | 293 | TrackMaster Sub Flow - Batch-Update List Items | Takes the list name as a parameter. Writes `SysFlow`, so pass the new column name. |
 
 ### Flows that the import screens replace
@@ -238,9 +238,9 @@ later addition (decision 83). It is not part of any phase.
 
 1. Build the new lists and run the migration in dry-run mode on a copy of
    the site.
-2. Update the callers of the two generic sub-flows, 273 and 293, to pass
-   new list names, then update the re-point flows and test each against
-   the test site.
+2. Change 273 so that it adds system notes. Update the callers of the two
+   generic sub-flows, 273 and 293, to pass new list names. Then update the
+   re-point flows and test each against the test site.
 3. Rewrite the change flows, starting with the People sync chain (277, 275,
    248, 270, 249, 250) because everything else depends on People being
    correct. Then change 162, so that "Update now" in the app works.
@@ -254,14 +254,13 @@ later addition (decision 83). It is not part of any phase.
 
 ### Conclusion
 
-Twenty-seven of the 66 automations need real changes, fifteen only need
-their references updated, and twenty-two go away. Two new daily flows handle
-reminders and to-dos, and a monthly one runs the cleanup rules. The flows
-that stay run on a schedule, start from something outside the app, or do
-something the browser cannot. The biggest rework is in the People sync
-chain, in group
-membership and communities, and in the form flows, which stop creating
-people for unknown senders.
+Twenty-eight of the 66 automations need real changes, fifteen only need
+their references updated, one needs no change, and twenty-two go away. Two
+new daily flows handle reminders and to-dos, and a monthly one runs the
+cleanup rules. The flows that stay run on a schedule, start from something
+outside the app, or do something the browser cannot. The biggest rework is
+in the People sync chain, in group membership and communities, and in the
+form flows, which stop creating people for unknown senders.
 
 ### Additional resources
 

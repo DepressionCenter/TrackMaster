@@ -142,7 +142,8 @@ These rules decide every structural choice in the
 - No attached files and no comments on the new lists. The files of a record
   are in the Record Files library, where each one can be shared and has its
   own versions. A comment is a Note interaction, so every note is in one list
-  that can be filtered and exported.
+  that can be filtered and exported. A flow adds a system note there instead
+  of a comment.
 - No column for deleted rows. A row that someone deletes goes to the site's
   recycle bin, where it can be restored.
 - No stored totals. The app calculates counts, sums, balances, and step
@@ -524,11 +525,10 @@ The [flow impact page](flow-impact.md) classifies all 66 automations:
 
 - 22 to retire, because the schema, the app, or reminder rules make them
   unnecessary.
-- 27 that need logic changes beyond pointing at a new list.
+- 28 that need logic changes beyond pointing at a new list.
 - 15 that only need their list and column references updated.
-- 2 generic sub-flows that take the list name as a parameter and need no
-  change. One of them adds comments, and the new lists have none. See
-  [open decisions](#open-decisions).
+- 1 generic sub-flow that takes the list name as a parameter and needs no
+  change.
 
 Two new daily flows are added: one builds to-dos from the reminder rules,
 and one sends each person their daily summary. A third new flow runs the
@@ -759,7 +759,7 @@ The TrackMaster administrator confirmed these on 2026-12-07:
     message is `StaffNotificationPreference`, shown as "Notification
     Preference (Staff Only)". It was `DailySummary` before.
 
-Decisions 60 to 194 came while the TrackMaster app was planned and phase 1 of it
+Decisions 60 to 196 came while the TrackMaster app was planned and phase 1 of it
 was built. Each one is here in a short form. The
 [app plan](app-plan.md#decisions-confirmed-on-2026-12-08) has the full text
 and the reasons. A decision that a later one changed says so.
@@ -988,16 +988,15 @@ The TrackMaster administrator confirmed these on 2026-12-16:
 193. The choices made while the look and full screen were built stay as they are.
 194. The documentation of the app has its own folder, `docs/app/`. At the release of
      TrackMaster 2.0, its pages move up and replace the pages that are out of date.
+195. The choices made while checkpoint 1.5 was written stay as they are. Flow 285
+     stays with one job, which changes decision 33.
+196. Flow 273 adds a system note instead of a comment. A system note is a type of
+     interaction that only flows add. No one can pin it, and the cleanup removes
+     it after 2 years.
 
 ### Open decisions
 
-One decision is open.
-
-- **Flow 273, "Add Comment to List Item".** Other flows call it to add a comment
-  to a row. Comments are turned off on the new lists (decision 139), so it can
-  add none there. For each flow that calls it, someone has to decide whether
-  the text becomes a Note interaction or is no longer needed. Nothing depends
-  on this before the cutover in phase 12.
+No decision is open.
 
 ### Risks
 
@@ -1067,7 +1066,7 @@ One decision is open.
 - `docs/flow-impact.md`: automation checklist.
 - `docs/migration-plan.md`: migration steps and REST details.
 - `docs/app-plan.md`: every screen of the app, with the full text of decisions
-  60 to 194.
+  60 to 196.
 - `docs/implementation-plan.md`: the order in which the app is built.
 - `docs/sharepoint-library.md`: the shared library that sends the app's
   requests to SharePoint.

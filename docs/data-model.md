@@ -151,8 +151,9 @@ turned off on every new list.
 
 Rows on the new lists have no comments either. A comment is a Note
 interaction in [tmInteractions](#tminteractions-interactions), so every note
-is in one list that can be filtered, exported, and imported. The migration
-turns each old comment into one. Checkpoint 2.7 of the
+is in one list that can be filtered, exported, and imported. A flow that
+added comments adds a system note there instead. The migration
+turns each old comment into a Note interaction. Checkpoint 2.7 of the
 [implementation plan](implementation-plan.md#phase-2-home-and-settings) turns
 comments off on the new lists.
 
@@ -1384,25 +1385,30 @@ submissions keep the name, email, and organization as typed, with
 
 #### tmInteractions (Interactions)
 
-One row per meeting, phone call, email, chat, or note that is not a
-consultation. New list. The [app plan](app-plan.md#interactions) describes
-how the app fills it. Everyone with access to the site can read every
-row.
+One row per meeting, phone call, email, chat, note, or system note that is
+not a consultation. New list. The [app plan](app-plan.md#interactions)
+describes how the app fills it. Everyone with access to the site can read
+every row.
+
+A flow adds a [system note](app-plan.md#system-notes) to record something
+about a row, such as what the flow changed. No one can pin a system note, so
+the [cleanup rule](#tmcleanuprules-cleanup-rules) for interactions removes it
+after 2 years.
 
 | Display name | Internal name | Type | Required | Notes |
 |---|---|---|---|---|
 | Subject | `Title` | Text | Yes | Such as "Planning meeting for the spring symposium" |
-| Interaction Type | `InteractionType` | Choice: Chat, Email, Meeting, Note, Phone call, Other; indexed | Yes | |
+| Interaction Type | `InteractionType` | Choice: Chat, Email, Meeting, Note, Phone call, System note, Other; indexed | Yes | Only flows add a system note |
 | Interaction Date | `InteractionDate` | Date and time, indexed; default now | Yes | When it happened, or when the note was written |
 | End Date | `EndDate` | Date and time | | When a meeting or a call ended |
 | Details | `Details` | Note, plain text | | The notes, the current message of an email, or the text of a file. It holds about 64,000 characters. |
-| Logged By | `LoggedBy` | Lookup to tmPeople, indexed | Yes | The staff member who logged it |
+| Logged By | `LoggedBy` | Lookup to tmPeople, indexed | | The staff member who logged it. Empty for a system note. The app requires it for every other type. |
 | Team | `Team` | Lookup to tmTeams | | The [current team](app-plan.md#current-team-and-remembered-filters) of the person who logged it |
 | List | `ListName` | Text | | The list of the record this interaction is about, such as `tmOrganizations`. Empty when it is about people only. |
 | Item ID | `ItemId` | Number, indexed | | The record's item ID in that list |
-| Pinned | `IsPinned` | Yes/No | | Only a note can be pinned |
+| Pinned | `IsPinned` | Yes/No | | Only a note can be pinned, and not a system note |
 | Follow Up Date | `FollowUpDate` | Date | | |
-| Source | `Source` | Choice: TrackMaster app, Shared mailbox, Migration; default TrackMaster app | Yes | How the row was added |
+| Source | `Source` | Choice: TrackMaster app, Shared mailbox, Migration, Flow; default TrackMaster app | Yes | How the row was added. A system note has Flow. |
 | Match Key | `MatchKey` | Text, indexed | | `Email:` and the email's message ID, `Meeting:` and the meeting's `iCalUId`, as on `tmConsultations`, or `Merge:` and the item IDs of the two people in a [merge](app-plan.md#merging-people). The app and the flow use it to find an email, a meeting, or a merge that was already logged. An ID longer than the column allows is saved as its SHA-256 hash. Not shown on forms. |
 | Tags, LegacyKey | | | | |
 
@@ -1420,7 +1426,7 @@ which is why this is a bridge list, like `tmEventParticipants`.
 | Interaction | `Interaction` | Lookup to tmInteractions, indexed | Yes | |
 | Person | `Person` | Lookup to tmPeople, indexed | | Empty when the address matched nobody |
 | Address | `Address` | Text, indexed | | The email address found for this person in an email or a meeting. Empty when someone picked the person by name. |
-| Contact Date | `ContactDate` | Date, indexed | | The date of the interaction, copied here so the app can find recent contacts with one filter. Empty for a note. |
+| Contact Date | `ContactDate` | Date, indexed | | The date of the interaction, copied here so the app can find recent contacts with one filter. Empty for a note or a system note. |
 | LegacyKey | | | | |
 
 ### Administration lists

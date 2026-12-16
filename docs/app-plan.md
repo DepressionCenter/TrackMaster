@@ -34,8 +34,8 @@ phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 192 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. Decisions 193 and 194 came on 2026-12-16. They confirm the choices of the look and full screen, and say where the documentation of the app is. No question about the app is open. See [open questions](#open-questions). |
-| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 194 too. See the [implementation plan](implementation-plan.md). |
+| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 192 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. Decisions 193 to 196 came on 2026-12-16. They confirm the choices of the look, full screen, and checkpoint 1.5, say where the documentation of the app is, and add system notes. No question about the app is open. See [open questions](#open-questions). |
+| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 196 too. See the [implementation plan](implementation-plan.md). |
 | Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, were merged with pull request 16 on 2026-12-15, with their choices confirmed (decision 183). The same day the administrator opened the page on the test site and saw the sidebar with the site's title, the picture and the name, the Home screen, and the version line. The other tries are to come. The themes, the color palettes, Profile settings, and full screen (decisions 185 to 189) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5, the documentation, is on the branch `feature/app-checkpoint-1-5-documentation` and changes no code. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
 The [implementation plan](implementation-plan.md) says how the work is
@@ -705,8 +705,9 @@ first thing a person sees on a screen that they open for a list or a record.
 
 ### Decisions confirmed on 2026-12-16
 
-The administrator decided these after trying the look and full screen on the
-test site and merging pull request 17.
+The administrator decided 193 and 194 after trying the look and full screen on
+the test site and merging pull request 17. They decided 195 and 196 after
+reading the choices of checkpoint 1.5.
 
 193. The fifteen choices that the developer made while building the look and
      full screen, listed in the
@@ -717,6 +718,14 @@ test site and merging pull request 17.
      interface that the center uses today. When TrackMaster 2.0 is released,
      the pages of the folder move up to `docs/` and replace the pages that are
      out of date by then.
+195. The choices that the developer made while writing checkpoint 1.5, listed
+     in the [implementation plan](implementation-plan.md#choices-of-checkpoint-15),
+     stay as they are. One of them changes decision 33: flow 285 is not
+     retired. It keeps the one job that [primary team](#primary-team) gives it.
+196. Flow 273, which other flows call to add a comment to a row, adds a system
+     note instead. A system note is a new type of interaction that only flows
+     add, such as a record of what a flow changed. No one can pin it, and the
+     cleanup removes it after 2 years. See [system notes](#system-notes).
 
 ### Findings that change the request
 
@@ -2423,17 +2432,17 @@ Both lists are in `create-lists.js` and in the
 | Display name | Internal name | Type | Required | Notes |
 |---|---|---|---|---|
 | Subject | `Title` | Text | Yes | Such as "Planning meeting for the spring symposium". Filled from a dropped email or meeting, or typed. |
-| Interaction Type | `InteractionType` | Choice: Chat, Email, Meeting, Note, Phone call, Other; indexed | Yes | |
+| Interaction Type | `InteractionType` | Choice: Chat, Email, Meeting, Note, Phone call, System note, Other; indexed | Yes | Only flows add a [system note](#system-notes). |
 | Interaction Date | `InteractionDate` | Date and time, indexed | Yes | When it happened, or when the note was written. Starts as now. |
 | End Date | `EndDate` | Date and time | | When a meeting or a call ended. Filled from the calendar. |
 | Details | `Details` | Note, plain text, unlimited length | | The notes, the email's current message, or the text of a dropped file. It holds about 64,000 characters. |
-| Logged By | `LoggedBy` | Lookup to tmPeople, indexed | Yes | Starts as the signed-in person |
+| Logged By | `LoggedBy` | Lookup to tmPeople, indexed | | Starts as the signed-in person. The app requires it. It is empty only for a system note. |
 | Team | `Team` | Lookup to tmTeams | | Starts as the current team of the person who logged it |
 | List | `ListName` | Text | | The list of the record this interaction is about, such as `tmOrganizations`. Empty when it is about people only. |
 | Item ID | `ItemId` | Number, indexed | | The record's item ID in that list |
-| Pinned | `IsPinned` | Yes/No | | Only a note can be pinned. See [pinned notes](#pinned-notes). |
+| Pinned | `IsPinned` | Yes/No | | Only a note can be pinned, and not a system note. See [pinned notes](#pinned-notes). |
 | Follow Up Date | `FollowUpDate` | Date | | |
-| Source | `Source` | Choice: TrackMaster app, Shared mailbox, Migration; default TrackMaster app | Yes | How the row was added |
+| Source | `Source` | Choice: TrackMaster app, Shared mailbox, Migration, Flow; default TrackMaster app | Yes | How the row was added. A system note has Flow. |
 | Match Key | `MatchKey` | Text, indexed | | `Email:` and the email's message ID, `Meeting:` and the meeting's [shared meeting ID](#the-calendar-button), or `Merge:` and the item IDs of the [two people merged](#merging-people). The app and the flow use it to find an email, a meeting, or a merge that was already logged. An ID longer than the column allows is saved as its SHA-256 hash. |
 | Tags, LegacyKey | | | | |
 
@@ -2445,7 +2454,7 @@ Both lists are in `create-lists.js` and in the
 | Interaction | `Interaction` | Lookup to tmInteractions, indexed | Yes | |
 | Person | `Person` | Lookup to tmPeople, indexed | | Empty when the address matched nobody |
 | Address | `Address` | Text, indexed | | The email address found for this person in a dropped email or meeting, or by the flow. Empty when someone picked the person by name. |
-| Contact Date | `ContactDate` | Date, indexed | | The interaction's date, copied here so the app can find recent contacts with one filter. Empty for a note. See [last contact](#last-contact). |
+| Contact Date | `ContactDate` | Date, indexed | | The interaction's date, copied here so the app can find recent contacts with one filter. Empty for a note or a system note. See [last contact](#last-contact). |
 | LegacyKey | | | | |
 
 - **One row for each person.** A single column that holds several people
@@ -2620,6 +2629,25 @@ three newest and a "Show all pinned notes" link. Pinned notes are a
 section at the top of the screen, above the tabs. Anyone can pin or unpin
 a note.
 
+##### System notes
+
+A system note is an interaction that a flow adds to record something about
+a row, such as what the flow changed (decision 196). It takes the place of
+the comments that flow 273 adds today. The [flow impact page](flow-impact.md#flows-that-need-logic-changes)
+says which columns the flow fills.
+
+- **Where it shows.** In the history of the person or the record it is
+  about, with the label "System note".
+- **What the app leaves out.** "Add interaction" does not offer the type,
+  and a system note has no Pin button. It does not count as a
+  [last contact](#last-contact), and the report on interactions does not
+  count it.
+- **How long it is kept.** The cleanup rule "Interactions older than 2
+  years" removes it, as it removes every interaction that is not pinned. To
+  keep system notes for a shorter time than other interactions, a site
+  owner adds a rule with the condition that `InteractionType` equals System
+  note. See [cleanup and deleted rows](#cleanup-and-deleted-rows).
+
 ##### Mentions
 
 Typing `@` in the details of an interaction, or in a consultation's Notes,
@@ -2750,7 +2778,7 @@ that stays as it is (decision 85). Possible later features:
 
 A person's last contact is the newest of these (decision 87):
 
-- An interaction of any type except Note.
+- An interaction of any type except Note and System note.
 - A consultation where the person is an attendee or the PI.
 - An event the person attended.
 
@@ -2850,7 +2878,8 @@ The migration adds two rules:
 | Interactions older than 2 years | `tmInteractions`, `InteractionDate` | 24 months | `IsPinned` does not equal Yes |
 | Finished to-dos older than 2 years | `tmTodos`, `DueDate` | 24 months | `Status` is one of Done; Dismissed |
 
-Pinned notes are kept until someone unpins them. People, consultations,
+Pinned notes are kept until someone unpins them. System notes are never
+pinned, so the first rule removes them too. People, consultations,
 events, applications, and referrals get no rule, because the reports count
 them across years. A site owner can add a rule for another list.
 
@@ -2893,7 +2922,7 @@ feature, probably by connecting DataLaVista, another center project
 | Peer-to-Peer by school year: schools, mentors, students, surveys, money given and spent | | `tmProgramApplications`, `tmApplicationSteps`, `tmProgramBudgetEntries` |
 | People reached each year, new and returning, by contact type | | Consultations, events, and applications |
 | Open and overdue to-dos by team | | `tmTodos` |
-| Interactions by type, by team, and by month | | `tmInteractions` |
+| Interactions by type, by team, and by month | | `tmInteractions`, without [system notes](#system-notes) |
 | Referrals by sending and receiving team, by year, with what happened next | Yes | `tmReferrals`, `tmGroupMemberships`, `tmConsultations`, `tmEventParticipants` |
 | Records to fix: people with no email address or no organization, likely duplicates with a link to [merge them](#merging-people), and merges that did not finish | | `tmPeople`, `tmPersonEmails`, `tmInteractions` |
 
@@ -3322,11 +3351,8 @@ reviews of checkpoint 1.2, and say how later phases are split. Decisions
 183 and 184 confirm the choices of checkpoints 1.3 and 1.4. Decisions 185
 to 193 say how the app looks, how it fills the window, and which patterns
 the SharePoint skill has. Decision 194 says where the documentation of the
-app is.
-
-One question about the flows came up while these decisions were put on the
-flow impact page. The redesign overview has it under
-[open decisions](redesign-overview.md#open-decisions).
+app is. Decision 195 confirms the choices of checkpoint 1.5, and decision 196
+says what flow 273 does now that the new lists have no comments.
 
 ### Conclusion
 

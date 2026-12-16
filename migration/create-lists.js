@@ -2,7 +2,7 @@
 // create-lists.js: Creates the new TrackMaster lists and columns on a SharePoint site
 // Author(s): Gabriel Mongefranco.
 // Created: 2026-12-08
-// Last Modified: 2026-12-11
+// Last Modified: 2026-12-16
 // Summary: Paste this file into the browser console on a page of the SharePoint site. It creates the 42 lists and the
 //          one document library of the new TrackMaster data model, with their columns, lookups, indexes, and
 //          settings. It adds no rows and no files.
@@ -894,23 +894,24 @@
         },
         {
             name: 'tmInteractions', display: 'Interactions',
-            desc: 'One row per meeting, phone call, email, chat, or note that is not a consultation.',
+            desc: 'One row per meeting, phone call, email, chat, note, or system note that is not a consultation.',
             title: { display: 'Subject', required: true },
             columns: [
-                choice('InteractionType', 'Interaction Type', ['Chat', 'Email', 'Meeting', 'Note', 'Phone call', 'Other'],
-                    { required: true, indexed: true }),
+                choice('InteractionType', 'Interaction Type', ['Chat', 'Email', 'Meeting', 'Note', 'Phone call', 'System note', 'Other'],
+                    { required: true, indexed: true, desc: 'Only flows add a system note.' }),
                 date('InteractionDate', 'Interaction Date', { required: true, indexed: true, dateTime: true, defFormula: '=NOW()',
                     desc: 'When it happened, or when the note was written.' }),
                 date('EndDate', 'End Date', { dateTime: true, desc: 'When a meeting or a call ended.' }),
                 note('Details', 'Details', { lines: 12,
                     desc: 'The notes, the current message of an email, or the text of a file. Everyone with access to the site can read this.' }),
-                lookup('LoggedBy', 'Logged By', 'tmPeople', { required: true, indexed: true }),
+                // Not required, because no person logs a system note. The app requires it for every other type.
+                lookup('LoggedBy', 'Logged By', 'tmPeople', { indexed: true, desc: 'Empty for a system note.' }),
                 lookup('Team', 'Team', 'tmTeams'),
                 text('ListName', 'List', { desc: 'The list of the record this interaction is about, such as tmOrganizations. Empty when it is about people only.' }),
                 number('ItemId', 'Item ID', { indexed: true, decimals: 0, desc: 'The record\'s item ID in that list.' }),
                 yesNo('IsPinned', 'Pinned', { desc: 'Only a note can be pinned.' }),
                 date('FollowUpDate', 'Follow Up Date'),
-                choice('Source', 'Source', ['TrackMaster app', 'Shared mailbox', 'Migration'],
+                choice('Source', 'Source', ['TrackMaster app', 'Shared mailbox', 'Migration', 'Flow'],
                     { required: true, def: 'TrackMaster app', desc: 'How the row was added.' }),
                 text('MatchKey', 'Match Key', { indexed: true, view: false,
                     desc: 'Email: and the email\'s message ID, Meeting: and the meeting\'s iCalUId, or Merge: and the item IDs of ' +
@@ -925,7 +926,7 @@
                 lookup('Interaction', 'Interaction', 'tmInteractions', { required: true, indexed: true }),
                 lookup('Person', 'Person', 'tmPeople', { indexed: true, desc: 'Empty when the address matches nobody.' }),
                 text('Address', 'Address', { indexed: true, desc: 'The email address found for this person in an email or a meeting.' }),
-                date('ContactDate', 'Contact Date', { indexed: true, desc: 'The date of the interaction. Empty for a note.' })
+                date('ContactDate', 'Contact Date', { indexed: true, desc: 'The date of the interaction. Empty for a note or a system note.' })
             ]
         },
 

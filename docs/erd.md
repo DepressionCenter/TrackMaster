@@ -600,17 +600,17 @@ erDiagram
     tmInteractions {
         Counter ID PK
         Text Title "Subject"
-        Choice InteractionType "Chat, Email, Meeting, Note, Phone call, or Other"
+        Choice InteractionType "Chat, Email, Meeting, Note, Phone call, System note, or Other"
         Date InteractionDate
         Date EndDate
         Note Details
-        Lookup LoggedBy FK "tmPeople"
+        Lookup LoggedBy FK "tmPeople, empty for a system note"
         Lookup Team FK "tmTeams"
         Text ListName "the list of the record it is about, if any"
         Number ItemId "the item ID of that record"
-        YesNo IsPinned "notes only"
+        YesNo IsPinned "notes only, not system notes"
         Date FollowUpDate
-        Choice Source "TrackMaster app, Shared mailbox, or Migration"
+        Choice Source "TrackMaster app, Shared mailbox, Migration, or Flow"
         Text MatchKey
     }
     tmInteractionPeople {
@@ -619,7 +619,7 @@ erDiagram
         Lookup Interaction FK "tmInteractions"
         Lookup Person FK "tmPeople, empty when the address matches nobody"
         Text Address
-        Date ContactDate "empty for a note"
+        Date ContactDate "empty for a note or a system note"
     }
 ```
 
