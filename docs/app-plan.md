@@ -34,9 +34,9 @@ phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 192 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. Decisions 193 to 196 came on 2026-12-16. They confirm the choices of the look, full screen, and checkpoint 1.5, say where the documentation of the app is, and add system notes. No question about the app is open. See [open questions](#open-questions). |
-| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 196 too. See the [implementation plan](implementation-plan.md). |
-| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, were merged with pull request 16 on 2026-12-15, with their choices confirmed (decision 183). The same day the administrator opened the page on the test site and saw the sidebar with the site's title, the picture and the name, the Home screen, and the version line. The other tries are to come. The themes, the color palettes, Profile settings, and full screen (decisions 185 to 189) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5, the documentation, is on the branch `feature/app-checkpoint-1-5-documentation` and changes no code. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
+| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 192 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. Decisions 193 to 196 came on 2026-12-16. They confirm the choices of the look, full screen, and checkpoint 1.5, say where the documentation of the app is, and add system notes. Decisions 197 and 198 came the same day, before phase 2 started. They say how phase 2 is split into pull requests and confirm the choices of checkpoint 2.1. Some points about the later checkpoints of phase 2 are open. See [open questions](#open-questions). |
+| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 198 too. See the [implementation plan](implementation-plan.md). |
+| Code | Phase 1 is merged, and phase 2 is planned. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, were merged with pull request 16 on 2026-12-15, with their choices confirmed (decision 183). The same day the administrator opened the page on the test site and saw the sidebar with the site's title, the picture and the name, the Home screen, and the version line. The other tries are to come. The themes, the color palettes, Profile settings, and full screen (decisions 185 to 189) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5, the documentation, was merged with pull request 18 on 2026-12-16 and changed no code. Checkpoint 2.1, List setup, is on the branch `feature/app-checkpoint-2-1-list-setup` and is not built yet. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
 
 The [implementation plan](implementation-plan.md) says how the work is
 split into branches, commits, and pull requests.
@@ -707,7 +707,9 @@ first thing a person sees on a screen that they open for a list or a record.
 
 The administrator decided 193 and 194 after trying the look and full screen on
 the test site and merging pull request 17. They decided 195 and 196 after
-reading the choices of checkpoint 1.5.
+reading the choices of checkpoint 1.5. They decided 197 and 198 before phase
+2 started, after reading the developer's proposal for its pull requests and
+the open points of checkpoint 2.1.
 
 193. The fifteen choices that the developer made while building the look and
      full screen, listed in the
@@ -727,6 +729,24 @@ reading the choices of checkpoint 1.5.
      add, such as a record of what a flow changed. It can be about any record,
      such as a person, a consultation, or an event. No one can pin it, and the
      cleanup removes it after 2 years. See [system notes](#system-notes).
+197. Phase 2 has six branches and six pull requests: one for checkpoint 2.1,
+     one for checkpoint 2.2, one for checkpoints 2.3 and 2.4, one for
+     checkpoint 2.5, one for checkpoints 2.6 and 2.7, and one for checkpoints
+     2.8 and 2.9. Each branch starts from the newest `main`, after the
+     administrator merged the pull request before it. The developer still
+     builds one checkpoint at a time. When two checkpoints do not work well in
+     one pull request, each gets its own. This changes decision 129 for
+     phase 2, as decision 179 allows.
+198. The sixteen choices of checkpoint 2.1, listed in the
+     [implementation plan](implementation-plan.md#choices-of-checkpoint-21),
+     are confirmed before the checkpoint is built. Three of them change what
+     the plan said. List setup turns comments off on the new lists at
+     checkpoint 2.1, not at checkpoint 2.7. The checks of List setup are
+     written new, because the checks that `create-lists.js` passed were never
+     in the repository. SharePoint allows one list with a name on a site, so a
+     new list keeps its internal name as its display name while an old list
+     has the name. The test site has none of TrackMaster's lists, so the first
+     try of List setup creates all of them.
 
 ### Findings that change the request
 
@@ -3328,7 +3348,10 @@ and the migration is the part with the most risk.
 
 ### Open questions
 
-No question about the app is open. Every earlier open question is now a
+No question about what the app does is open. Some points about the
+migration, Site check, and Home came up before phase 2 started. The
+[implementation plan](implementation-plan.md#open-questions) lists them with
+the checkpoint that needs each answer. Every earlier open question is now a
 decision, from 64 to 140. Decision 136 answers the question about Tabulator on
 list screens, decision 137 the one about bold text and colors in Excel
 files, and decision 139 the one about comments on the current lists.
@@ -3362,7 +3385,9 @@ reviews of checkpoint 1.2, and say how later phases are split. Decisions
 to 193 say how the app looks, how it fills the window, and which patterns
 the SharePoint skill has. Decision 194 says where the documentation of the
 app is. Decision 195 confirms the choices of checkpoint 1.5, and decision 196
-says what flow 273 does now that the new lists have no comments.
+says what flow 273 does now that the new lists have no comments. Decision 197
+says which branches phase 2 uses, and decision 198 confirms the choices of
+checkpoint 2.1.
 
 ### Conclusion
 

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/sharepoint-library.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-16
 Summary: The plan for spdev.js, a shared JavaScript library for apps that call SharePoint Online from a page as the signed-in person.
 Notes: See README file for documentation and full license information.
 
@@ -303,6 +303,7 @@ says what the test site showed, or "To try" when nobody has seen it yet.
 | A filter with a date and time that has milliseconds, a filter on a Yes/No column written as 0, and a filter with `null` | 1.2 | SharePoint accepted all three with HTTP 200 on 2026-12-12. Each filter kept every row of the try, so none of them showed that it leaves a row out. |
 | What SharePoint answers after the sign-in ended: HTTP 401, a sign-in page, or something else (decision 158) | None (decision 178) | Not tried. Signing out of Microsoft 365 also ends access to the page (decision 178). |
 | Creating each kind of column in two steps, and the internal name of each | 2.1 | To try |
+| Turning comments off on one list with the list's `DisableCommenting` setting, and reading the setting back | 2.1 | To try |
 | A token for Microsoft Graph, and what it may read | 2.2 | To try |
 | Adding a person to a site with the small body form | 2.4 | To try |
 | Finding a person on another site collection without adding them there | 2.4 | To try |

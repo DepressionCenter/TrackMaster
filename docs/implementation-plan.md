@@ -25,17 +25,16 @@ page splits that work into 12 phases, and each phase into checkpoints. A
 checkpoint is a place where the work can stop, and the app can be built,
 uploaded, and tried. The page is written for the TrackMaster
 administrator, who approves it, and for the developer who builds each
-phase. Checkpoints 1.1 to 1.4 are merged, and so are the themes, the
-color palettes, and full screen. Checkpoint 1.5, the documentation, is the
-last one of phase 1.
+phase. Phase 1 is merged. Phase 2 starts with checkpoint 2.1, List setup,
+which is planned and not built yet.
 
 ### Status
 
 | Item | State |
 |---|---|
-| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 196 too. |
-| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 192 add the themes, the color palettes, and full screen, and decision 193 confirms their choices. Decision 194 gives the documentation of the app its own folder. Decision 195 confirms the choices of checkpoint 1.5, and decision 196 adds system notes. |
-| Code | Phase 1 is in progress. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 were merged with pull request 16 on 2026-12-15: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) on 2026-12-14 (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The [look and full screen](#look-and-full-screen) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5 is on the branch `feature/app-checkpoint-1-5-documentation`. It changes pages only, so there is nothing to upload. The script that creates the lists, [create-lists.js](../migration/README.md), is still in the repository. |
+| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 198 too. |
+| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 192 add the themes, the color palettes, and full screen, and decision 193 confirms their choices. Decision 194 gives the documentation of the app its own folder. Decision 195 confirms the choices of checkpoint 1.5, and decision 196 adds system notes. Decision 197 says how phase 2 is split into pull requests, and decision 198 confirms the choices of checkpoint 2.1. |
+| Code | Phase 1 is merged, and phase 2 is planned. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 were merged with pull request 16 on 2026-12-15: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) on 2026-12-14 (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The [look and full screen](#look-and-full-screen) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5 was merged with pull request 18 on 2026-12-16. It changed pages only. Checkpoint 2.1 is on the branch `feature/app-checkpoint-2-1-list-setup` and is not built yet. The script that creates the lists, [create-lists.js](../migration/README.md), stays in the repository until List setup works. |
 
 ### Changes from the app plan
 
@@ -43,7 +42,7 @@ The administrator decided these from 2026-12-11 to 2026-12-16. They are
 decisions 126 to 172 ([2026-12-11](app-plan.md#decisions-confirmed-on-2026-12-11)),
 173 to 184 ([2026-12-14](app-plan.md#decisions-confirmed-on-2026-12-14)),
 185 to 192 ([2026-12-15](app-plan.md#decisions-confirmed-on-2026-12-15)),
-and 193 to 196 ([2026-12-16](app-plan.md#decisions-confirmed-on-2026-12-16))
+and 193 to 198 ([2026-12-16](app-plan.md#decisions-confirmed-on-2026-12-16))
 in the app plan.
 
 | Decision | The change | What it replaces |
@@ -119,6 +118,8 @@ in the app plan.
 | 194 | The documentation of the app, which is the new interface, has its own folder, `docs/app/`. When TrackMaster 2.0 is released, its pages move up to `docs/` and replace the pages that are out of date by then. | `docs/architecture.md` and `docs/how-to/`, next to the planning pages |
 | 195 | The [choices of checkpoint 1.5](#choices-of-checkpoint-15) stay as they are. | The part of decision 33 that retired flow 285 |
 | 196 | Flow 273 adds a [system note](app-plan.md#system-notes), a type of interaction that only flows add. It can be about any record, such as a consultation or an event. No one can pin it, and the cleanup removes it after 2 years. | Flow 273 added a comment to a row, and the new lists have no comments |
+| 197 | Phase 2 has six branches and six pull requests: one for checkpoint 2.1, one for checkpoint 2.2, one for checkpoints 2.3 and 2.4, one for checkpoint 2.5, one for checkpoints 2.6 and 2.7, and one for checkpoints 2.8 and 2.9. When two checkpoints do not work well in one pull request, each gets its own. | One branch and one pull request for the phase (decision 129) |
+| 198 | The sixteen [choices of checkpoint 2.1](#choices-of-checkpoint-21) are confirmed before the checkpoint is built. List setup turns comments off at checkpoint 2.1, its checks are written new, and a new list keeps its internal name as its display name while an old list has the name. | Turning comments off at checkpoint 2.7, checks carried over from `create-lists.js`, and an old list and a new list with the same display name |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -146,14 +147,22 @@ See the [risks of this order](#risks-of-this-order).
 
 ### Rules for every phase
 
-1. **One branch and one pull request for each phase.** The branch starts
-   from `main`. Nothing is pushed to `main`. The administrator merges the
-   pull request after trying the phase. Phase 1 is the exception. It has
-   five branches and five pull requests: one for checkpoint 1.1, one for
-   checkpoint 1.2, one for checkpoints 1.3 and 1.4 together, one for the
-   look and full screen, and one for checkpoint 1.5. Each starts from the
-   newest `main`, after the administrator merged the one before it
-   (decisions 172 and 191).
+1. **One branch and one pull request for each phase, unless the
+   administrator chooses another split.** A branch starts from the newest
+   `main`. Nothing is pushed to `main`. The administrator merges a pull
+   request after trying what it adds. Before each phase starts, the
+   developer proposes its branches and pull requests, and the
+   administrator chooses (decision 179). Phase 1 has five branches and
+   five pull requests: one for checkpoint 1.1, one for checkpoint 1.2,
+   one for checkpoints 1.3 and 1.4 together, one for the look and full
+   screen, and one for checkpoint 1.5 (decisions 172 and 191). Phase 2
+   has six: one for checkpoint 2.1, one for checkpoint 2.2, one for
+   checkpoints 2.3 and 2.4, one for checkpoint 2.5, one for checkpoints
+   2.6 and 2.7, and one for checkpoints 2.8 and 2.9. When two
+   checkpoints do not work well in one pull request, each gets its own
+   (decision 197). Each branch starts after the administrator merged
+   the pull request before it. Inside a pull request with two
+   checkpoints, the developer still builds one, stops, and waits.
 2. **As many commits as the work needs.** A phase can have several
    commits (decision 129). The last commit of a checkpoint says which
    checks ran and what a person still has to check by hand.
@@ -180,7 +189,9 @@ See the [risks of this order](#risks-of-this-order).
    everything the app keeps in the browser.
 7. **The app finds a list by its address.** It uses the address, such as
    `/Lists/tmPeople`, and never the display name. On the current site an
-   old list has the same display name as a new one until the cutover.
+   old list has the display name that a new list needs until the
+   cutover, so the new list keeps its internal name as its display name
+   until then (decision 198).
 8. **Internal names have no spaces or symbols.** The
    [naming rules](data-model.md#naming-rules) of the data model apply. A
    column's internal name is in Pascal case, such as `FollowUpDate`. A
@@ -256,6 +267,7 @@ has the full [list of source files](app-plan.md#files).
 | `src/app/parts/data.js` | Reading and saving rows. From phase 2, the saved data in the browser. | 1 |
 | `src/app/parts/lists.js` | The table of lists: every list, its columns, and its starting rows. Moved from `create-lists.js`. | 2 |
 | `src/app/parts/setup.js` | The List setup and Site check screens | 2 |
+| `src/app/parts/excel.js` | Writing a downloaded Excel file with every value stored as text, and reading the cell values of a file that a person chooses | 2 |
 | `src/app/parts/home.js` | Home, the search box, the current team, and what phase 2 adds to Profile settings | 2 |
 | `src/app/migration/` | The migration: its rules, the part that reads the source site, the part that saves to the destination, the verification, and the screen | 2 |
 | `src/spdev/` | The shared SharePoint library, from checkpoint 1.2: its parts, its own `build-files.txt`, its own README, and its checks. It has no TrackMaster code. See the [shared SharePoint library](sharepoint-library.md). | 1 |
@@ -322,6 +334,7 @@ means changing every screen that uses it, so they are fixed here.
 | `TrackMaster.fullScreen.isOn()`, `canCover()`, `set(on)`, `onChange(listener)`, `topOfPage()`, and `editPage()` | Whether the app should cover the window, whether it may on this page, a change of that, a call when it changes, how far from the top of the window a part can start, and the way to SharePoint's Edit button (decision 189). It also has `cover` and `keepPlace`, which the shell uses. | Full screen |
 | `TrackMaster.lists` | The table of lists | 2.1 |
 | `TrackMaster.setup.check(site)` and `TrackMaster.setup.run(site)` | Report what a site is missing, and create it | 2.1 |
+| `TrackMaster.excel` | Writes a downloaded Excel file with every value stored as text, and reads the cell values of a chosen file. The List setup report and the migration's files use it. | 2.1 |
 | `TrackMaster.saved` | The saved data in the browser: refresh it, search it, and clear it | 2.5 |
 | `TrackMaster.migration` | The migration. Only in `trackmaster-migration.js`. | 2.3 |
 
@@ -745,7 +758,7 @@ tried with it.
 
 | Checkpoint | What it adds | Try it |
 |---|---|---|
-| 2.1 Settings and List setup | The Settings screen and its menu. `lists.js` and `setup.js`. The lists and columns part of the shared SharePoint library. The List setup screen. | On a site that has the 37 earlier lists, Check reports 5 lists, 1 document library, and 53 columns to add. On a new site it reports 42 lists, 1 document library, and 504 columns. Create them. A second Check reports nothing to do. |
+| 2.1 List setup | `lists.js`, `setup.js`, and `excel.js`. The lists and columns part of the shared SharePoint library, and a stand-in that can create and change lists and columns. The List setup screen, in place of the entry that phase 1 added. The line for a site that is missing lists. The Settings screen stays as phase 1 built it. | The test site has none of TrackMaster's lists. Check reports 42 lists, 1 document library, and 504 columns to create. Create them. A second Check reports nothing to do. Then do the [tries of checkpoint 2.1](#tries-of-checkpoint-21). The automated checks cover a site that has the 37 earlier lists, where Check reports 5 lists, 1 document library, and 53 columns to add. |
 | 2.2 Site check | A screen that reports what works on this site. The Microsoft Graph part of the shared SharePoint library, which also gives the signed-in person's picture (decision 177). | Open Site check on the test site and compare it with the tests of 2026-12-09 and 2026-12-10 in the app plan. |
 | 2.3 Migration: the screen and the check of the two sites | `trackmaster-migration.js` with the screen, the part that reads the source site, and the rules. "Check the two sites". | Type the current site as the source and the test site as the destination. The check lists every source list with its row count and reports no column without a rule. |
 | 2.4 Migration: reference lists, people, and their links | Steps 1 to 3 of the [migration steps](#migration-steps), with the organization crosswalk | Run "Check only", read the report, then Copy. In SharePoint, the new People list on the test site has the people, and the lists next to it have their email addresses, groups, and tags. Run Copy again. No row is added twice. |
@@ -762,11 +775,11 @@ List setup is the first screen in Settings. It does what
 
 | Part of the screen | What it does |
 |---|---|
-| Check | Reads the site and says what it would create or correct, such as "List setup would create 5 lists and 1 document library and add 53 columns." It changes nothing. |
-| Create or update lists | Available after a check. It asks the person to confirm, and the question names the site's address. It creates what is missing and corrects a column whose display name, required setting, or choices differ. It adds a missing index, unique setting, or validation rule and never removes one. |
+| Check | Reads the site and says what it would create or correct, such as "List setup would create 5 lists and 1 document library and add 53 columns." It changes nothing. It shows each list as To create, To change, Up to date, or Problem, and names each setting it would change. |
+| Create or update lists | Available after a check. It asks the person to confirm, and the question names the site's address. It creates what is missing and corrects a column whose display name, required setting, description, or choices differ. It adds a missing index, unique setting, or validation rule and never removes one. The Title column follows the same rules. It also turns comments off on each list. |
 | Add the starting rows | A check box that is off to start with (decision 133). When it is checked, the run also adds the starting rows: the shared "Inquired" step, the four reminder rules, the five field settings for projects, and the two cleanup rules. It adds only the ones that are missing, and it never changes one that is already there. |
-| Report | One row for each list: Created, Up to date, Changed, or Problem. Each problem says what to do. The report can be downloaded. |
-| Remove empty lists | Moves the TrackMaster lists that have no rows to the recycle bin, for starting over on a test site. It never touches a list that has rows. |
+| Report | One row for each list: Created, Up to date, Changed, or Problem. Each problem says what to do. The report can be downloaded as an Excel file. |
+| Remove empty lists | For starting over on a test site. It first shows the lists it would move and changes nothing. It then asks the person to confirm, and the question names the site's address and the number of lists. It moves the TrackMaster lists that have no rows to the recycle bin. It never touches a list that has rows, or a list that a kept list points to. |
 
 - **One set of list definitions.** The definitions move from
   `create-lists.js` to `lists.js` without a change: 42 lists, 1 document
@@ -804,12 +817,132 @@ List setup is the first screen in Settings. It does what
 - **The console script.** The last commit of checkpoint 2.1 removes
   `migration/create-lists.js` (decision 130), after the administrator
   has tried List setup on the test site. Its instructions move to a
-  how-to page in `docs/app/how-to/`.
-- **Checks carried over.** The checks that `create-lists.js` passes
-  against the stand-in today become automated checks of List setup. The
-  [migration scripts page](../migration/README.md#what-has-been-tested)
-  lists them, and it lists six things nobody has checked on a real site
-  yet. Those six are the list to try at this checkpoint.
+  how-to page in `docs/app/how-to/`. Choice 15 below says where the
+  rest of its page goes.
+- **Checks written new.** The checks that `create-lists.js` passed
+  against a stand-in were never in the repository. Checkpoint 2.1 writes
+  the checks of List setup new, from the list on the
+  [migration scripts page](../migration/README.md#what-has-been-tested).
+  That page also lists six things nobody has checked on a real site yet.
+  The [tries of checkpoint 2.1](#tries-of-checkpoint-21) have those six
+  and five more.
+
+#### Choices of checkpoint 2.1
+
+The developer proposed these answers where this page was unclear, wrong,
+or silent. The administrator confirmed all sixteen on 2026-12-16, before
+the checkpoint was built (decision 198). The developer reports any
+further choice in the pull request of the checkpoint.
+
+1. **A display name that is taken.** SharePoint allows one list with a
+   name on a site. When an old list has the display name that a new list
+   needs, the new list keeps its internal name as its display name, such
+   as "tmPeople". The report shows that list as "Waiting for the
+   cutover", not as a problem. A later run gives the list its display
+   name, once the old list is renamed.
+2. **Checks written new.** The checks of List setup are new work. The
+   one stand-in, in `src/spdev/tests/`, learns to create and change
+   lists and columns, to set the permissions of a list, and to move a
+   list to the recycle bin. Its lists have SharePoint's own columns.
+3. **The Title column is like every other column.** List setup adds a
+   missing index or unique setting to it and never removes one. The
+   console script removed one that the definition did not ask for.
+4. **List permissions are checked.** Check reads the level that site
+   members have on Taxonomy, Tags, and Cleanup Rules, and the Tags
+   setting that lets a person change only their own rows. It reports a
+   difference. A run finishes a change that an earlier run started and
+   did not finish.
+5. **Comments are turned off at this checkpoint.** List setup sets the
+   list's `DisableCommenting` setting on every TrackMaster list. The
+   administrator tries that setting on one made-up list first. If
+   SharePoint refuses it, the how-to page gives the steps in the list
+   settings, and List setup reports each list that still allows
+   comments. Checkpoint 2.7 then changes nothing in List setup.
+6. **Starting rows are written once.** `lists.js` holds the 12 starting
+   rows with every value and Legacy Key. The keys are `Default:Inquired`,
+   `Default:` and the rule's name for the four reminder rules and the
+   two cleanup rules, such as `Default:Interactions older than 2 years`,
+   and `Default:<column>:<Project or All>` for the five field settings.
+   List setup and the migration add them through one function. The two
+   programs that the migration adds, Automation Projects and Code
+   Publishing, are not starting rows.
+7. **The report is an Excel file.** One shared part of the app,
+   `excel.js`, writes it and stores every value as text. The report has
+   the list, the column, the status, and the app's own message with the
+   HTTP status. SharePoint's own text shows on the screen only and is
+   never in the file.
+8. **Names.** The pull request of checkpoint 2.1 proposes the names of
+   the lists and columns part of the shared library, and what
+   `TrackMaster.lists` gives, and adds them to the tables of names. The
+   list definitions are part of `trackmaster.js`, which grows by about
+   79,000 bytes.
+9. **"Remove empty lists" asks first.** It shows what it would move,
+   then asks with the site's address and the number of lists. It keeps a
+   list that has rows and every list that such a list points to, and
+   says which lists stayed and why. Afterward it names the lists to
+   delete from the site's two recycle bins before creating them again.
+10. **Choices come from the definitions.** List setup makes the options
+    of a choice column match `lists.js`, as the console script does.
+    Check names each option it would remove and how many rows use it.
+    A new option is added to `lists.js`, and the how-to page says so.
+11. **Display names come from the definitions.** List setup changes a
+    renamed list or column back. Check shows the display name on the
+    site and the one it would set, so the person sees it before the run.
+12. **Other settings.** List setup corrects the description of a list
+    and of a column. It reports a text limit, a number limit, or a plain
+    default value that differs, and does not change it. It does not
+    compare formulas, because SharePoint can store a formula in another
+    form.
+13. **Columns that List setup did not create.** Check reports a column
+    with encoded characters in its internal name only when it is not one
+    of SharePoint's own columns, such as `Created_x0020_Date`. It lists
+    any other column that no definition has as a note. List setup never
+    changes or removes either kind.
+14. **A site that is missing lists.** The app reads the addresses of
+    the site's lists once when it starts. With none of TrackMaster's
+    lists, Home shows the two messages under "A site with no lists".
+    With some missing, a site owner sees one line with the number, such
+    as "This site is missing 3 lists.", and a button that opens List
+    setup. Everyone else keeps working. Until Home is built, the line
+    shows above the sentence that says Home is not built yet.
+15. **Removing the console script.** The steps of the migration scripts
+    page go to a new how-to page, `docs/app/how-to/set-up-the-lists.md`.
+    Its choices about the definitions go to the
+    [data model](data-model.md). Its record of what was tested goes to
+    the table of tries on the
+    [shared SharePoint library](sharepoint-library.md#things-to-try-on-the-test-site)
+    page. `migration/README.md` is removed with the script, and every
+    page that names either one is corrected in the same commit.
+16. **The Settings screen stays as phase 1 built it.** Checkpoint 2.1
+    replaces the List setup entry with the real screen and adds nothing
+    else to Settings.
+
+One point of checkpoint 2.1 is open: whether "Remove empty lists" stays
+in the app after go-live, when several lists are empty on purpose. See
+[open questions](#open-questions).
+
+#### Tries of checkpoint 2.1
+
+The administrator does these on the test site, which has none of
+TrackMaster's lists before the first run. The checkpoint report says
+which ones need a look in the list settings.
+
+1. Check, then Create, then a second Check that reports nothing to do.
+2. The six things the
+   [migration scripts page](../migration/README.md#what-has-been-tested)
+   lists as unchecked: the address of the Record Files library, attached
+   files turned off, Interaction Date on a new row, the formulas of the
+   18 calculated columns, the permissions of Taxonomy, Tags, and Cleanup
+   Rules, and a changed column that a second run corrects.
+3. The internal name and the display name of one column of each kind,
+   created in two steps.
+4. Comments turned off on one made-up list, and then on the new lists.
+5. "Add the starting rows" checked: the 12 rows are added once, and a
+   second run adds none.
+6. A column added by hand with the name "Favorite Color": Check reports
+   it.
+7. "Remove empty lists", the deletes from both recycle bins, and Create
+   again: the lists have the same addresses as before.
 
 #### Site check
 
@@ -935,8 +1068,9 @@ column added after 2026-10-23 is reported too.
   the authors who are not in the People list. The screen shows who
   those authors are, and the report has only the count. Step 7 saves
   nothing until each of them has a row in People, because only a system
-  note may have no Logged By. The migration posts no comments, and
-  checkpoint 2.7 has List setup turn comments off on the new lists.
+  note may have no Logged By. The migration posts no comments. List
+  setup turns comments off on the new lists at checkpoint 2.1
+  (decision 198).
 - **Running a step again.** Saving a row changes its Modified details.
   So after any of steps 1 to 7 runs again, step 8 runs again too. The
   screen says so.
@@ -1029,8 +1163,20 @@ Automated checks added in this phase:
 - A source column with no rule is reported, and Copy stays unavailable.
 - Two addresses on different hosts, an address that is not a site, and
   a destination with missing lists each give their message.
-- With the source and the destination on one site, an old list and a new
-  list with the same display name are each found by their address.
+- With the source and the destination on one site, an old list named
+  People and a new list at `/Lists/tmPeople`, whose display name is still
+  its internal name, are each found by their address.
+- On a site where an old list has the display name that a new list
+  needs, List setup reports the new list as waiting for the cutover and
+  not as a problem.
+- A run of List setup that stops after it gave a list its own
+  permissions is reported by the next Check and finished by the next run.
+- An option that is on the site and not in the definitions is named by
+  Check before a run removes it.
+- One of SharePoint's own columns with encoded characters in its name is
+  not reported, and a column added by hand is.
+- On a site that is missing some lists, a site owner sees how many, and
+  a person who is not a site owner sees no such line.
 - A value that starts with `=` is stored as text in the downloaded
   report.
 - The events option cannot be turned on when both addresses are the
@@ -1177,8 +1323,9 @@ checkpoint that adds the code.
 | The sign-in ends during a long job | The job stops with a message that says to sign in again and reload the page. A page cannot sign in again. The job is safe to start again (decision 158). | 1.2 and 2.4 |
 | The migration stops partway | Starting it again adds no row twice | 2.4 |
 | The current site has a column the rules do not know | The check names it, and that list is not copied until it has a rule | 2.3 |
-| A value looks like markup or like a spreadsheet formula | It shows as text on the screen and in a downloaded file | 1.2 and 2.3 |
-| An old list and a new list have the same display name | Each is found by its address | 2.3 |
+| A value looks like markup or like a spreadsheet formula | It shows as text on the screen and in a downloaded file | 1.2, 2.1, and 2.3 |
+| An old list has the display name that a new list needs | The new list keeps its internal name as its display name, List setup says so, and each list is found by its address | 2.1 and 2.3 |
+| The site has some of TrackMaster's lists and not all | The app works. A site owner sees how many lists are missing, and a button that opens List setup. | 2.1 |
 | A column on a TrackMaster list has an internal name with encoded characters, such as `Favorite_x0020_Color` | List setup's check reports it | 2.1 |
 | List setup runs with "Add the starting rows" off | No row is added to any list | 2.1 |
 | The events option, with the source and the destination on the same site | The check box is unavailable, and the screen says the events are already there | 2.8 |
@@ -1226,8 +1373,9 @@ come from the order of the work.
 
 ### Open questions
 
-No question is open. Decisions 133 to 139 answer the questions this
-page and the app plan had. Decisions 141 to 145 came with choices that
+The questions of phase 1 are answered. The points that are open for
+phase 2 are in the table at the end of this section. Decisions 133 to
+139 answer the questions this page and the app plan had. Decisions 141 to 145 came with choices that
 the developer made, and the administrator confirmed them on 2026-12-11
 (decisions 146 and 147). The app plan lists them under
 [open questions](app-plan.md#open-questions), and the
@@ -1239,8 +1387,59 @@ phase 1 uses. A question that comes up while a phase is built goes in that
 phase's pull request. The [shared SharePoint library](sharepoint-library.md#choices-of-checkpoint-12)
 page lists the choices the developer made while building checkpoint
 1.2. The administrator answered them on 2026-12-14 (decisions 173 to
-177). Decisions 195 and 196 answer the questions of checkpoint 1.5. No
-question is open.
+177). Decisions 195 and 196 answer the questions of checkpoint 1.5.
+Decision 197 says which branches phase 2 uses, and decision 198 confirms
+the [choices of checkpoint 2.1](#choices-of-checkpoint-21).
+
+#### Open points of phase 2
+
+Before phase 2 started, the developer compared its plan with the app
+plan, the data model, the data migration plan, the console script, the
+shared library, and the code. These points came out of that and have no
+answer yet. Each one has the checkpoint that needs the answer and the
+answer the developer proposes. The developer asks the administrator
+about a checkpoint's points before building it, and records each answer
+as a decision in that checkpoint's pull request.
+
+| Checkpoint | Open point | Proposed answer |
+|---|---|---|
+| 2.1 | Whether "Remove empty lists" stays in the app after go-live, when several lists are empty on purpose | Take it out before List setup runs on the current site at checkpoint 12.2 |
+| 2.2 | Site check is to read a flow's run from Power Automate. That needs a token for a second service and a request to a third host, which the shared library and the security section of the app plan do not allow. No flow runs on the test site. | Leave the row out until phase 11, where the Automation requests screen shows the status of a request and a link to its run |
+| 2.2 | The rows of Site check are not listed, and no page says whether the test site is connected to a Microsoft 365 group | Rows for the lists and the library, the directory lookup, a Microsoft Graph token, the permissions on it, whether the site has a group, the group calendar, and the person's own calendar. A site with no group is not a problem. The administrator says whether the test site has a group. |
+| 2.2 | The directory test does not say whose profile it reads or which request it sends | A box for a colleague's email address. The app asks SharePoint's own profile service and shows yes or no for each detail, never a value. |
+| 2.2 | Decision 177 does not say what the picture from Microsoft Graph is used for | Site check reports whether Microsoft Graph gives the picture. The top bar uses it only when SharePoint's picture does not load. The security section of the app plan names the picture as a third use of Microsoft Graph. |
+| 2.3 | Who reads the data dictionary workbook to write the file of decision 135, and whether that file may also say that a column is hidden or read-only | The developer reads the names and types of the columns only, after the administrator agrees. An automated check proves that the file has nothing else. |
+| 2.3 | "Every column has a rule" does not say which columns count. A current list has many hidden columns and columns of SharePoint's own. | A column needs a rule when it is not hidden and the center added it, or when it is Title, Created, Modified, Created By, Modified By, or Attachments. One general rule leaves out calculated columns and columns that show a column of another list. |
+| 2.3 | "Only requests that read" is not defined, and confirming the source address sends one POST to `contextinfo` | A written list: GET requests to the source, and that one POST. The part that reads the source refuses every other request before it is sent. |
+| 2.3 | No check compares the time zone and the regional settings of the two sites | "Check the two sites" reads both and reports a difference before any copy |
+| 2.3 | The data migration plan still describes saved files of row numbers, a CSV crosswalk, attached files on rows, and posted comments. It is rewritten only at checkpoint 2.9. | At 2.3, a short note at the top of that page names the parts that this page replaces. Each pull request corrects the part it replaces, and 2.9 does the rest. |
+| 2.3 | Both build scripts accept one built file for the app, and the entry point does not know `trackmaster-migration.js` | Checkpoint 2.3 changes both scripts, the entry point, and the build checks. The migration file gets a small frame file, as `spdev.js` has. |
+| 2.3 | Nobody has tried a read of an old list that has 12 or more lookup, person, and term store columns | Try it at 2.3 on the current site, with a request that only reads. Read lookups and people by their ID columns, and name every column. |
+| 2.4 | The privacy office's answer about a second copy of the data, and the comparison of the members of the two sites, are not conditions of the checkpoint | Both are recorded before the first Copy of step 2. Until then the checkpoint is built and checked with made-up rows. |
+| 2.4 | The center membership group is named only in a Power Automate environment variable, which a page cannot read | A field on the migration screen lists the groups of the source site, and step 1 waits until one is chosen |
+| 2.4 | The migration reads the steps of programs and applications from HTML tables, and the source check forbids every way to read markup | Allow the browser's own parser in one named file of the migration. That file gives back the text of the cells only. |
+| 2.4 | A Teams Account, and later Created By and the attendees of an event, need the person added to the destination site by sign-in name. That adds about 1,400 accounts to the test site's list of users. No page says what happens to an account that SharePoint does not know, and "Check only" cannot count those without adding them. | The column stays empty and the report counts the row. "Check only" says how many accounts Copy would add. The administrator agrees to the added accounts first. |
+| 2.4 | The term store part of the shared library is planned for checkpoint 2.8, and steps 1 and 3 need it | Build it at 2.4. Checkpoint 2.8 then only adds saving a term on a calendar event. |
+| 2.4 | No step adds the tags of Programs, Services, Teams, and Groups | Step 5 covers every migrated list except People |
+| 2.4 | Whether a later run needs the reviewed crosswalk file again | Yes. Steps 1 and 2 ask for the file each time the page is opened. |
+| 2.4 | Whether a step needs the earlier steps copied first, what a second run saves, and what happens to a running step when the person opens another screen | The steps run in order. A second run saves only a row that is new or differs, and it replaces changes made on the destination. A step keeps running, and its screen shows it when the person comes back. |
+| 2.4 | Two pages give different rules for Center Member | Keep the rule of the data migration plan, which uses the group. "Check only" lists the row numbers where the earlier value differs. |
+| 2.4 | Nobody has tried saving a lookup with several values, several choices, a link, or a person in the small body form, or a row that leaves a required column empty | Try both at the start of the checkpoint on made-up rows, and record the results in the skill |
+| 2.5 | The saved data is "removed after 14 days without use", but the app can remove it only when it opens again. The privacy office has not said whether the copy in the browser is acceptable. | Say on both pages what the app can do, and get the privacy office's answer before the checkpoint is tried with real people |
+| 2.5 | The exact rule that finds the signed-in person's row in People, and what Home shows when there is none | Match the sign-in name and the account's email address to the person's email addresses. For a U-M address, also match the part before the @ sign to the uniqname. With no row, Home says so and tells the person to ask a site owner. |
+| 2.5 | Which lists the saved copy holds, how it finds changed rows, and what "Clear saved data" removes | People with the columns of the app plan, email addresses, teams, and the small reference lists. A refresh reads every row again. The button removes the copy and the current team, and keeps the theme and the colors. |
+| 2.5 | Organizations in the search results, and the screen that a result opens | Results show people, then organizations. Checkpoint 2.5 adds two entries that are not built yet, for a person and an organization, with phase 3. |
+| 2.5 | Both cards of Home are empty at this checkpoint, and "most recent consultations" is not defined | The consultations that the person is the assignee of, newest first, and five people. The administrator adds one to-do by hand to try that card. |
+| 2.5 | The search box, the current team, and "Clear saved data" change `ui.js`, which is a shared file | Checkpoint 2.5 changes the top bar, the menu under the name, and Profile settings in `ui.js` |
+| 2.7 | The Subject, Source, and Team of the note that an old comment becomes, and how its author is matched | Subject is the start of the text, Source is Migration, and Team is empty. The author is matched by account, then by email address. |
+| 2.7 | What happens for an author with no row in People, before phase 3 can add one, and what the comments that flow 273 added become | The administrator adds the person to the old People list and runs step 2 again. A comment by a flow's account becomes a system note. The administrator decides both. |
+| 2.7 | The starting cleanup rule would remove migrated notes that are older than 2 years | The administrator decides. One way is that the cleanup never removes an interaction whose Source is Migration. |
+| 2.7 | Which rows get created and modified details, how the dates are written, and what happens when SharePoint refuses | A row with one source row gets them, and other rows keep the migration's details. Dates are written in the destination's format and time zone. After a refusal the row stays and the report counts it. Try it first, as a site admin and as an owner who is not one. |
+| 2.7 | Two tries of this checkpoint, a large file in parts and a file on OneDrive, are not needed by the migration | Move them to phase 10. Add one try: a file name with `%` or `#`. |
+| 2.8 | Nobody has tried writing a repeating event with changed and removed occurrences, attaching a file to an event, or saving tags on one | Try each on a made-up calendar on the test site before step 9 is built. The administrator says what is acceptable if changed occurrences cannot be written. |
+| 2.8 | How the test site gets its Events calendar, after checkpoint 2.1 removes the page that says how | The how-to page for setting up the lists keeps the steps with the export and import tools |
+| 2.9 | Verification checks 1, 5, 6, and 11 read files that the screen no longer saves. Check 8 counts attached files and comments on rows that have neither. Checks 12 and 13 need a side-by-side view. | Each check works out its numbers from the source again. Check 8 compares with the files in Record Files and with the notes. Check 13 compares by code. Check 12 shows 20 rows of a list side by side, on the screen only. |
+| 2.9 | "From the start" has two readings, and the current site changes while a test migration runs | Steps 1 to 10 run over the rows that are there. Step 10 lists the rows that no rule gives now, and reports source rows that changed since their copy apart from failures. |
 
 ### Conclusion
 
@@ -1248,10 +1447,11 @@ The build starts with the shell, the build scripts, the Preact file,
 and the first parts of the shared SharePoint library. It then makes the
 app able to set up a site and fill it with the center's data, and then
 adds the screens in the order of the app plan. The choices that came
-with decisions 141 to 145 are confirmed. Checkpoints 1.1 to 1.4 and the
-look and full screen are merged. Checkpoint 1.5 ends phase 1. Before phase
-2 starts, the developer proposes its branches and pull requests, and the
-administrator chooses (decision 179). Read the [app plan](app-plan.md) for
+with decisions 141 to 145 are confirmed. Phase 1 is merged. Phase 2 has
+six pull requests (decision 197), and it starts with checkpoint 2.1, whose
+choices are confirmed (decision 198). The
+[open points of phase 2](#open-points-of-phase-2) list what the later
+checkpoints still need an answer for. Read the [app plan](app-plan.md) for
 what each screen does, and the [data migration plan](migration-plan.md) for the rule of every
 column.
 
