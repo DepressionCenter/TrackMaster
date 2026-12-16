@@ -198,7 +198,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // ### The Report ###
 
-    function ownText(detail) { return detail ? h('span', { class: 'tm-line-detail' }, 'SharePoint\'s own text: ' + text(detail)) : null; }
+    // The space keeps it apart from the sentence before it for a screen reader, and when a person copies it.
+    function ownText(detail) { return detail ? h(Fragment, null, ' ', h('span', { class: 'tm-line-detail' }, 'SharePoint\'s own text: ' + text(detail))) : null; }
 
     function Line(props) {
         var line = props.line;
@@ -208,8 +209,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             h('span', { class: 'tm-line-text' }, kind ? h('span', { class: 'tm-vh' }, kind.word + ': ') : null, text(line.text), ownText(line.detail)));
     }
 
-    function listCell(row) {
-        return h(Fragment, null, text(row.display), row.address ? h('span', { class: 'tm-line-detail' }, text(row.address)) : null);
+    // The address of a list, such as /Lists/tmPersonEmails. A long one can wrap before each word in it.
+    function addressCell(row) {
+        return h('span', { class: 'tm-list-address' }, text(row.address).split(/(?=[A-Z][a-z])/).map(function (word, index) {
+            return h(Fragment, { key: index }, index > 0 ? h('wbr') : null, word);
+        }));
     }
 
     function statusCell(row) {
@@ -254,7 +258,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             downloadState[0] ? h(ui.Message, { kind: 'error' }, downloadState[0]) : null,
             h(ui.Table, {
                 caption: 'Changes to each list', rows: rowsOf(report), rowKey: 'name',
-                columns: [{ key: 'display', label: 'List', render: listCell }, { key: 'status', label: 'Status', render: statusCell }, { key: 'lines', label: 'Details', render: detailsCell }]
+                columns: [{ key: 'display', label: 'List' }, { key: 'address', label: 'Address', render: addressCell }, { key: 'status', label: 'Status', render: statusCell },
+                    { key: 'lines', label: 'Details', render: detailsCell }]
             }));
     }
 

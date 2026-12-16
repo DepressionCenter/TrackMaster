@@ -896,9 +896,11 @@ further choice in the pull request of the checkpoint.
     site and the one it would set, so the person sees it before the run.
 12. **Other settings.** List setup corrects the description of a list
     and of a column. It reports a text limit, a number limit, or a plain
-    default value that differs, and does not change it. It does not
-    compare formulas, because SharePoint can store a formula in another
-    form.
+    default value that differs, and does not change it. It also reports a
+    formula in place of a plain default value, and the other way around.
+    It does not compare one formula with another, because SharePoint can
+    store a formula in another form. A Title column gets TrackMaster's
+    default value only when it has none.
 13. **Columns that List setup did not create.** Check reports a column
     with encoded characters in its internal name only when it is not one
     of SharePoint's own columns, such as `Created_x0020_Date`. It lists

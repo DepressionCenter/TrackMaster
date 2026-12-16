@@ -384,6 +384,37 @@ test.describe('List setup on a list or a column that differs', function () {
         expect(linesOf(report, 'tmTodos')).toEqual(['The largest number in Item ID is 3 on this site, and TrackMaster sets none. List setup does not change it.']);
     });
 
+    test('leaves a default value that somebody chose for a Title column, and adds TrackMaster\'s own only when it has none', async function () {
+        const standIn = await finishedSite();
+        const submission = fieldOf(standIn, '/Lists/tmAutomationRequests', 'Title');
+        const referral = fieldOf(standIn, '/Lists/tmReferrals', 'Title');
+        const formula = submission.DefaultFormula;
+        Object.assign(submission, { DefaultValue: 'Our request', DefaultFormula: null });
+        Object.assign(referral, { DefaultValue: null, DefaultFormula: '=TEXT(TODAY(),"yyyy")' });
+        standIn.requests.length = 0;
+        const report = await run(standIn);
+        expect(changesSent(standIn)).toEqual([]);
+        expect(linesOf(report, 'tmAutomationRequests')).toEqual(['The default value of Submission is "Our request" on this site, and TrackMaster uses a formula. List setup does not change it.']);
+        expect(linesOf(report, 'tmReferrals')).toEqual(['The default value of Referral Purpose is a formula on this site, and TrackMaster uses "Referral for...". List setup does not change it.']);
+        // With no default value of either kind, TrackMaster's own is added.
+        Object.assign(submission, { DefaultValue: null, DefaultFormula: null });
+        Object.assign(referral, { DefaultValue: null, DefaultFormula: null });
+        expect(problemsOf(await run(standIn))).toEqual([]);
+        expect(fieldOf(standIn, '/Lists/tmAutomationRequests', 'Title').DefaultFormula).toBe(formula);
+        expect(fieldOf(standIn, '/Lists/tmReferrals', 'Title').DefaultValue).toBe('Referral for...');
+    });
+
+    test('reports a formula in place of a plain default value, and the other way around', async function () {
+        const standIn = await finishedSite();
+        Object.assign(fieldOf(standIn, '/Lists/tmTodos', 'Status'), { DefaultValue: null, DefaultFormula: '="Open"' });
+        Object.assign(fieldOf(standIn, '/Lists/tmPeople', 'JobTitle'), { DefaultValue: null, DefaultFormula: '="Somebody"' });
+        Object.assign(fieldOf(standIn, '/Lists/tmInteractions', 'InteractionDate'), { DefaultValue: '[today]', DefaultFormula: null });
+        const report = await check(standIn);
+        expect(linesOf(report, 'tmTodos')).toEqual(['The default value of Status is a formula on this site, and TrackMaster uses "Open". List setup does not change it.']);
+        expect(linesOf(report, 'tmPeople')).toEqual(['The default value of Job Title is a formula on this site, and TrackMaster sets none. List setup does not change it.']);
+        expect(linesOf(report, 'tmInteractions')).toEqual(['The default value of Interaction Date is "[today]" on this site, and TrackMaster uses a formula. List setup does not change it.']);
+    });
+
     test('gives two columns with each other\'s display names their own', async function () {
         const standIn = await finishedSite();
         fieldOf(standIn, '/Lists/tmTodos', 'DueDate').Title = 'Completed Date';

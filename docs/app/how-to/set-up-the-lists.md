@@ -71,6 +71,9 @@ why. Start again with **Check**. List setup leaves what is already there.
 ### Read the report
 
 The report has one line for each list. Lists with a problem are at the top.
+**List** is the name that people see. **Address** is where SharePoint keeps the
+list on your site, such as `/Lists/tmPeople`. Its last part starts with `tm`, so
+you can tell TrackMaster's list from another list with the same name.
 
 | Status | Meaning |
 |---|---|

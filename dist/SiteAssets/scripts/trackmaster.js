@@ -49,7 +49,7 @@ var TM_VERSION = '2.0-beta1';
 // The build code: a short checksum of every file the build read. The build replaces the next line,
 // so keep it exactly as written. The app adds the code to the address of each file it loads, as ?v=,
 // so a browser never pairs this file with an older copy of a style sheet or a library that it kept.
-var TM_BUILD = '7b709e1770ef';
+var TM_BUILD = '441bb79996ef';
 
 // Id of the <div> in dist/SitePages/trackmaster.html.txt that holds the app.
 var TM_MOUNT_ID = 'trackmaster-app';
@@ -6202,28 +6202,34 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             words = words.concat(optionWords(definition, column, optionRows));
         }
 
-        // SharePoint makes the Title column, so its default value is added when it has none.
-        if (isTitle && definition.def !== undefined && !column.def && !column.defFormula) {
-            differs('def', definition.def, wordsOf('Add', 'Added', 'the default value of ' + definition.display + '.'));
-        }
-        if (isTitle && definition.defFormula && !column.defFormula) {
-            differs('defFormula', definition.defFormula, wordsOf('Add', 'Added', 'the formula for the default value of ' + definition.display + '.'));
-        }
-
-        // List setup says that these differ, and leaves them. It compares no formula, because
-        // SharePoint can keep a formula in another form than the one it was given.
+        // List setup says that these differ, and leaves them.
         function left(what, onSite, wanted) {
             notes.push(what + ' is ' + onSite + ' on this site, and TrackMaster ' + (wanted === undefined ? 'sets none' : 'uses ' + wanted) + '. List setup does not change it.');
         }
-        if (definition.def !== undefined && !changes.def && !column.defFormula && !sameValue(definition, column.def)) {
-            left('The default value of ' + definition.display, column.def ? inQuotes(column.def) : 'empty', inQuotes(definition.def));
+        // SharePoint makes the Title column, so TrackMaster's default value is added when that column
+        // has none of either kind. Any other default value that differs stays.
+        if (isTitle && !column.def && !column.defFormula && (definition.def !== undefined || definition.defFormula)) {
+            if (definition.defFormula) {
+                differs('defFormula', definition.defFormula, wordsOf('Add', 'Added', 'the formula for the default value of ' + definition.display + '.'));
+            } else {
+                differs('def', definition.def, wordsOf('Add', 'Added', 'the default value of ' + definition.display + '.'));
+            }
+        } else if (!sameDefault(definition, column)) {
+            left('The default value of ' + definition.display, column.defFormula ? 'a formula' : column.def ? inQuotes(column.def) : 'empty',
+                definition.defFormula ? 'a formula' : definition.def === undefined ? undefined : inQuotes(definition.def));
         }
-        if (definition.def === undefined && column.def && !definition.defFormula) { left('The default value of ' + definition.display, inQuotes(column.def)); }
         var textLimit = definition.maxLength || SHAREPOINT_TEXT_LIMIT;
         if (definition.type === 'Text' && column.maxLength !== null && column.maxLength !== textLimit) { left('The text limit of ' + definition.display, column.maxLength, textLimit); }
         if (column.min !== (definition.min === undefined ? null : definition.min)) { left('The smallest number in ' + definition.display, column.min === null ? 'not set' : column.min, definition.min); }
         if (column.max !== (definition.max === undefined ? null : definition.max)) { left('The largest number in ' + definition.display, column.max === null ? 'not set' : column.max, definition.max); }
         return { definition: definition, column: column, changes: changes, words: words, notes: notes };
+    }
+
+    // True when a column on the site has the default value of the table. It compares no formula with
+    // another one, because SharePoint can keep a formula in another form than the one it was given.
+    function sameDefault(definition, column) {
+        if (column.defFormula || definition.defFormula) { return !!column.defFormula && !!definition.defFormula; }
+        return definition.def === undefined ? !column.def : sameValue(definition, column.def);
     }
 
     // True when a default value on the site is the one in the table. A number can be written in
@@ -7703,7 +7709,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // ### The Report ###
 
-    function ownText(detail) { return detail ? h('span', { class: 'tm-line-detail' }, 'SharePoint\'s own text: ' + text(detail)) : null; }
+    // The space keeps it apart from the sentence before it for a screen reader, and when a person copies it.
+    function ownText(detail) { return detail ? h(Fragment, null, ' ', h('span', { class: 'tm-line-detail' }, 'SharePoint\'s own text: ' + text(detail))) : null; }
 
     function Line(props) {
         var line = props.line;
@@ -7713,8 +7720,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             h('span', { class: 'tm-line-text' }, kind ? h('span', { class: 'tm-vh' }, kind.word + ': ') : null, text(line.text), ownText(line.detail)));
     }
 
-    function listCell(row) {
-        return h(Fragment, null, text(row.display), row.address ? h('span', { class: 'tm-line-detail' }, text(row.address)) : null);
+    // The address of a list, such as /Lists/tmPersonEmails. A long one can wrap before each word in it.
+    function addressCell(row) {
+        return h('span', { class: 'tm-list-address' }, text(row.address).split(/(?=[A-Z][a-z])/).map(function (word, index) {
+            return h(Fragment, { key: index }, index > 0 ? h('wbr') : null, word);
+        }));
     }
 
     function statusCell(row) {
@@ -7759,7 +7769,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             downloadState[0] ? h(ui.Message, { kind: 'error' }, downloadState[0]) : null,
             h(ui.Table, {
                 caption: 'Changes to each list', rows: rowsOf(report), rowKey: 'name',
-                columns: [{ key: 'display', label: 'List', render: listCell }, { key: 'status', label: 'Status', render: statusCell }, { key: 'lines', label: 'Details', render: detailsCell }]
+                columns: [{ key: 'display', label: 'List' }, { key: 'address', label: 'Address', render: addressCell }, { key: 'status', label: 'Status', render: statusCell },
+                    { key: 'lines', label: 'Details', render: detailsCell }]
             }));
     }
 

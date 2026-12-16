@@ -114,6 +114,33 @@ test.describe('List setup', function () {
         expect(changesSent(standIn)).toEqual([]);
     });
 
+    test('the name and the address of a list are in columns of their own, with headings', async function ({ page }) {
+        await openSetup(page, await finishedSite());
+        await check(page);
+        const table = page.locator('#trackmaster-app .tm-table');
+        expect(await table.locator('thead th').allTextContents()).toEqual(['List', 'Address', 'Status', 'Details']);
+        expect(await rowFor(page, '/Lists/tmUmSchools').locator('th, td').allTextContents()).toEqual(['U-M Schools and Colleges', '/Lists/tmUmSchools', 'Up to date', 'Nothing to change.']);
+        await expect(rowFor(page, '/Lists/tmUmSchools').getByRole('rowheader')).toHaveText('U-M Schools and Colleges');
+        // In a narrow window the longest address wraps, and only between its words.
+        await page.setViewportSize({ width: 900, height: 800 });
+        const lines = await rowFor(page, '/Lists/tmProgramApplicationContacts').locator('td').first().evaluate(function (cell) {
+            const found = {};
+            const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+                for (let at = 0; at < walker.currentNode.length; at++) {
+                    const range = document.createRange();
+                    range.setStart(walker.currentNode, at);
+                    range.setEnd(walker.currentNode, at + 1);
+                    const top = Math.round(range.getBoundingClientRect().top);
+                    found[top] = (found[top] || '') + range.toString();
+                }
+            }
+            return Object.keys(found).map(Number).sort(function (one, other) { return one - other; }).map(function (top) { return found[top]; });
+        });
+        expect(lines.length).toBeGreaterThan(1);
+        lines.slice(1).forEach(function (line) { expect(line).toMatch(/^(Lists|tm|[A-Z])/); });
+    });
+
     test('Create asks first, and the question names the site. Cancel changes nothing and gives the focus back', async function ({ page }) {
         const standIn = await finishedSite();
         standIn.removeList('/Lists/tmSavedViews');
@@ -189,7 +216,7 @@ test.describe('List setup', function () {
         await page.getByRole('dialog').getByRole('button', { name: 'Create or update lists' }).click();
         await expect(heading(page, 'Result of the run')).toBeVisible({ timeout: 60000 });
         await expect(page.getByText('2 problems need your attention. They are at the top of the table.')).toBeVisible();
-        await expect(rowFor(page, '/Lists/tmPeople')).toContainText('SharePoint\'s own text: A made-up <b>reason</b>.');
+        await expect(rowFor(page, '/Lists/tmPeople')).toContainText('. SharePoint\'s own text: A made-up <b>reason</b>.');
     });
 
     test('a check that fails says what happened, and Check can be selected again', async function ({ page }) {

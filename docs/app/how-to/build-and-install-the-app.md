@@ -98,6 +98,10 @@ If the page still shows the earlier build code, your browser kept the earlier
 file. Clear the browser's saved files for the site, then reload the page. Each
 person keeps the theme and the colors they chose.
 
+If words run together or a part of a screen looks plain, the page uses the
+earlier style sheet. Upload `dist/SiteAssets/styles/trackmaster.css` again. Then
+clear the browser's saved files for the site and reload the page.
+
 An update can need a new list or a new column. After each update,
 [run Check in List setup](set-up-the-lists.md#bring-the-lists-up-to-date).
 

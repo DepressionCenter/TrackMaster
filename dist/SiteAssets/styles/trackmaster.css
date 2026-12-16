@@ -490,6 +490,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-setup-part > * + * { margin-top: 0.75rem; }
 #trackmaster-app .tm-setup-part > * + h2 { margin-top: 1.5rem; }
 #trackmaster-app .tm-setup > p, #trackmaster-app .tm-setup-part > p { max-width: 60rem; overflow-wrap: anywhere; }
+/* The address of a list in the report. */
+#trackmaster-app .tm-list-address { font-size: 0.875rem; color: var(--tm-muted); }
 /* The lines about one list in its cell of the report. */
 #trackmaster-app .tm-lines > li + li { margin-top: 0.375rem; }
 #trackmaster-app .tm-line { display: flex; align-items: flex-start; gap: 0.375rem; max-width: 60rem; }

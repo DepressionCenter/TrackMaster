@@ -336,28 +336,34 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             words = words.concat(optionWords(definition, column, optionRows));
         }
 
-        // SharePoint makes the Title column, so its default value is added when it has none.
-        if (isTitle && definition.def !== undefined && !column.def && !column.defFormula) {
-            differs('def', definition.def, wordsOf('Add', 'Added', 'the default value of ' + definition.display + '.'));
-        }
-        if (isTitle && definition.defFormula && !column.defFormula) {
-            differs('defFormula', definition.defFormula, wordsOf('Add', 'Added', 'the formula for the default value of ' + definition.display + '.'));
-        }
-
-        // List setup says that these differ, and leaves them. It compares no formula, because
-        // SharePoint can keep a formula in another form than the one it was given.
+        // List setup says that these differ, and leaves them.
         function left(what, onSite, wanted) {
             notes.push(what + ' is ' + onSite + ' on this site, and TrackMaster ' + (wanted === undefined ? 'sets none' : 'uses ' + wanted) + '. List setup does not change it.');
         }
-        if (definition.def !== undefined && !changes.def && !column.defFormula && !sameValue(definition, column.def)) {
-            left('The default value of ' + definition.display, column.def ? inQuotes(column.def) : 'empty', inQuotes(definition.def));
+        // SharePoint makes the Title column, so TrackMaster's default value is added when that column
+        // has none of either kind. Any other default value that differs stays.
+        if (isTitle && !column.def && !column.defFormula && (definition.def !== undefined || definition.defFormula)) {
+            if (definition.defFormula) {
+                differs('defFormula', definition.defFormula, wordsOf('Add', 'Added', 'the formula for the default value of ' + definition.display + '.'));
+            } else {
+                differs('def', definition.def, wordsOf('Add', 'Added', 'the default value of ' + definition.display + '.'));
+            }
+        } else if (!sameDefault(definition, column)) {
+            left('The default value of ' + definition.display, column.defFormula ? 'a formula' : column.def ? inQuotes(column.def) : 'empty',
+                definition.defFormula ? 'a formula' : definition.def === undefined ? undefined : inQuotes(definition.def));
         }
-        if (definition.def === undefined && column.def && !definition.defFormula) { left('The default value of ' + definition.display, inQuotes(column.def)); }
         var textLimit = definition.maxLength || SHAREPOINT_TEXT_LIMIT;
         if (definition.type === 'Text' && column.maxLength !== null && column.maxLength !== textLimit) { left('The text limit of ' + definition.display, column.maxLength, textLimit); }
         if (column.min !== (definition.min === undefined ? null : definition.min)) { left('The smallest number in ' + definition.display, column.min === null ? 'not set' : column.min, definition.min); }
         if (column.max !== (definition.max === undefined ? null : definition.max)) { left('The largest number in ' + definition.display, column.max === null ? 'not set' : column.max, definition.max); }
         return { definition: definition, column: column, changes: changes, words: words, notes: notes };
+    }
+
+    // True when a column on the site has the default value of the table. It compares no formula with
+    // another one, because SharePoint can keep a formula in another form than the one it was given.
+    function sameDefault(definition, column) {
+        if (column.defFormula || definition.defFormula) { return !!column.defFormula && !!definition.defFormula; }
+        return definition.def === undefined ? !column.def : sameValue(definition, column.def);
     }
 
     // True when a default value on the site is the one in the table. A number can be written in
