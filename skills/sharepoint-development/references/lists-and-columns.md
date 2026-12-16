@@ -220,7 +220,9 @@ what differs.
 
 - **Constraint (Microsoft Learn).** A list has its site's permissions until
   `breakroleinheritance`. With `copyRoleAssignments=true` it starts with a copy of
-  them, so owners and visitors keep theirs.
+  them, so owners and visitors keep theirs. Send `clearSubscopes=false`. With `true`,
+  SharePoint also takes away the permissions that somebody gave a single row, and the
+  row is then open to everyone who can open the list.
 - **Default.** Change the level of one group in this order: copy the permissions,
   remove the group, add the group with its new level. A run that stops in between
   leaves the group with a copy of its old level, or with none. Look for both states

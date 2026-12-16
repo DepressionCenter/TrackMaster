@@ -582,10 +582,12 @@ function createListAnswers(tools) {
         const isChange = /^\/(breakroleinheritance|roleassignments\/)/.test(rest);
         if (!isChange) { return null; }
         if (!tools.hasPermission(site, list, 'ManagePermissions')) { return refused(); }
-        const own = /^\/breakroleinheritance\(copyroleassignments=(true|false),clearsubscopes=(?:true|false)\)$/.exec(rest);
+        const own = /^\/breakroleinheritance\(copyroleassignments=(true|false),clearsubscopes=(true|false)\)$/.exec(rest);
         if (own) {
             if (method !== 'POST') { return notAllowed(); }
             list.levels = own[1] === 'true' ? JSON.parse(JSON.stringify(list.levels || factsOf(site).levels)) : {};
+            // A row with permissions of its own loses them with clearSubscopes.
+            if (own[2] === 'true') { list.rows.forEach(function (row) { delete row.levels; }); }
             return jsonAnswer(200, null);
         }
         // SharePoint refuses a change of the levels while the list still has the site's.

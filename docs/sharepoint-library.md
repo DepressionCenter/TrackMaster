@@ -291,7 +291,7 @@ use it too (decision 153).
 From the top folder of the repository, run the checks with
 `node --test "src/spdev/tests/*.test.js"`. On 2026-12-14 the four parts of
 checkpoint 1.2 passed 946 checks against the stand-in. On 2026-12-16, with lists and
-columns, the library passed 1,038. GitHub runs the same
+columns, the library passed 1,039. GitHub runs the same
 checks for each pull request that changes `src/spdev/`. The stand-in was written
 from the same rules as the library, so the checks cannot show that a rule is
 wrong. Where the test site showed how SharePoint answers, the stand-in answers

@@ -49,7 +49,7 @@ var TM_VERSION = '2.0-beta1';
 // The build code: a short checksum of every file the build read. The build replaces the next line,
 // so keep it exactly as written. The app adds the code to the address of each file it loads, as ?v=,
 // so a browser never pairs this file with an older copy of a style sheet or a library that it kept.
-var TM_BUILD = '288ab5604ebf';
+var TM_BUILD = '905e152e417a';
 
 // Id of the <div> in dist/SitePages/trackmaster.html.txt that holds the app.
 var TM_MOUNT_ID = 'trackmaster-app';
@@ -7178,24 +7178,38 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         }
     }
 
-    // Returns the moved lists that a list that stayed points to, each with the reason to restore it.
+    // Returns the moved lists that a list that stayed needs, each with the reason to restore it: the
+    // ones that it points to, and the ones that those point to.
     function listsToRestore(plan, moved) {
-        var stayed = plan.everyone.filter(function (one) { return !moved.some(function (other) { return other.name === one.name; }); });
-        return plan.everyone.filter(function (one) { return stayed.indexOf(one) === -1; }).map(function (one) {
-            var from = stayed.filter(function (other) { return pointsTo(plan.columns[other.list.id] || [], one.list.id); })[0];
-            return from ? { name: one.name, display: one.display, address: one.address, reason: from.display + ' has a column that points to it.' } : null;
-        }).filter(function (one) { return one !== null; });
+        var isMoved = function (one) { return moved.some(function (other) { return other.name === one.name; }); };
+        var needed = plan.everyone.filter(function (one) { return !isMoved(one); });
+        var restore = [];
+        for (var at = 0; at < needed.length; at++) {
+            var from = needed[at];
+            plan.everyone.forEach(function (one) {
+                if (needed.indexOf(one) !== -1 || !pointsTo(plan.columns[from.list.id] || [], one.list.id)) { return; }
+                needed.push(one);
+                restore.push({ name: one.name, display: one.display, address: one.address, reason: from.display + ' has a column that points to it.' });
+            });
+        }
+        return restore;
     }
 
     // Keeps every TrackMaster list that one of the staying lists points to, and then the lists
     // that those point to.
     async function keepTargets(plan, staying) {
         var queue = staying.slice();
+        var passed = [];
         while (queue.length > 0) {
             var from = queue.shift();
             var columns = await columnsOf(plan, from);
-            plan.ours.forEach(function (one) {
+            plan.everyone.forEach(function (one) {
                 if (!pointsTo(columns, one.list.id) || one.reason || one.list.id === from.id) { return; }
+                if (plan.ours.indexOf(one) === -1) {
+                    // It moved already, and somebody has to restore it. So the lists that it points to stay too.
+                    if (passed.indexOf(one) === -1) { passed.push(one); queue.push(one.list); }
+                    return;
+                }
                 one.reason = from.display + ' has a column that points to it.';
                 queue.push(one.list);
             });
@@ -7241,7 +7255,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * @returns {Promise<{site: string, moved: Array<Object>, kept: Array<Object>, failed: Array<Object>, restore: Array<Object>, stopped: string}>}
      *     The lists that went to the recycle bin; the confirmed lists that stayed, with the
      *     reason; the ones that SharePoint refused to move, with the reason and SharePoint's own
-     *     text in detail; the ones of moved that a list that stayed points to, with the reason to
+     *     text in detail; the ones of moved that a list that stayed needs, with the reason to
      *     restore them; and why the work ended early, or ''.
      * @throws {Error} As run does, and before anything is moved only.
      */
@@ -7286,7 +7300,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     async function removeOne(plan, one, result) {
         try {
-            if (await core.lists.recycleEmpty({ site: plan.site, id: one.list.id })) { result.moved.push(shortForm(one)); return; }
+            if (await core.lists.recycleEmpty({ site: plan.site, id: one.list.id })) {
+                result.moved.push(shortForm(one));
+                plan.ours = plan.ours.filter(function (other) { return other !== one; });
+                return;
+            }
             one.reason = 'Somebody added a row to it.';
         } catch (error) {
             if (stopsTheRun(error)) { throw error; }
@@ -7297,7 +7315,6 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             result.failed.push(failed);
         }
         // The list stays, so the lists that it points to stay too.
-        plan.ours = plan.ours.filter(function (other) { return !result.moved.some(function (moved) { return moved.name === other.name; }); });
         await keepTargets(plan, [one.list]);
     }
 
@@ -7801,8 +7818,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             removal.failed.length === 0 ? null : h(ui.Message, { kind: 'warning' },
                 h('p', null, 'SharePoint did not move ' + numberOf(removal.failed) + '.'), h(NameList, { lists: removal.failed, withReason: true })),
             restore.length === 0 ? null : h('div', { class: 'tm-restore' }, h(ui.Message, { kind: 'error' },
-                h('p', null, restore.length === 1 ? 'Restore it from the recycle bin of this site, because a list that stayed points to it:' :
-                    'Restore them from the recycle bin of this site, because a list that stayed points to them:'),
+                h('p', null, restore.length === 1 ? 'Restore it from the recycle bin of this site, because a list that stayed needs it:' :
+                    'Restore them from the recycle bin of this site, because a list that stayed needs them:'),
                 h(NameList, { lists: restore, withReason: true }))),
             h(Staying, { lists: removal.kept }),
             toDelete.length === 0 ? null : h(Fragment, null,

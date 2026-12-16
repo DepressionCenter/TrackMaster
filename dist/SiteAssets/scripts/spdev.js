@@ -1897,7 +1897,7 @@ async function readAccess(options) {
 /**
  * Gives the members of the site one level on a list, in place of the levels they have there. A
  * list that still has the site's permissions first gets a copy of them, so the owners and the
- * visitors keep theirs. A call that stopped partway can be sent again. The person needs
+ * visitors keep theirs. A row that has permissions of its own keeps them. A call that stopped partway can be sent again. The person needs
  * permission to manage permissions (the ManagePermissions permission), which a site owner has.
  * @param {Object} options id, the ID of the list; level, which is Read, Contribute, or Edit; and
  *     site and timeoutSeconds as for read.
@@ -1917,7 +1917,8 @@ async function setMemberLevel(options) {
     var levelId = idOf(level && level.Id);
     var state = await ask(opts, path + '?$select=HasUniqueRoleAssignments');
     if (!state || state.HasUniqueRoleAssignments !== true) {
-        await ask(opts, path + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)', { method: 'POST' });
+        // clearSubscopes would also take away the permissions that somebody gave a single row.
+        await ask(opts, path + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)', { method: 'POST' });
     }
     if ((await levelsOf(opts, path, groupId)).length > 0) {
         await ask(opts, path + '/roleassignments/getbyprincipalid(' + groupId + ')', { method: 'DELETE', overwrite: true });

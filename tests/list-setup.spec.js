@@ -856,16 +856,39 @@ test.describe('Remove empty lists', function () {
             standIn.failWhen(function (request) { return request.path.indexOf(id) !== -1 && /recycle\(\)$/.test(request.path) ? { status: 500, text: 'Made up.' } : null; });
             const result = plain(await app.TrackMaster.setup.removeEmptyLists({ names: names }));
             expect(result.failed.map(function (list) { return list.address; })).toEqual([refused]);
-            // The lists to restore are exactly the ones that a column of a list that stayed points to.
+            // Each list that a column of a list that stayed points to is among the lists to restore.
             const missing = new Set(brokenColumns(standIn).map(function (name) {
                 const parts = name.split('.');
                 return addresses[fieldOf(standIn, parts[0], parts[1]).LookupList];
             }));
-            expect(new Set(result.restore.map(function (list) { return list.address; }))).toEqual(missing);
+            expect(result.restore.map(function (list) { return list.address; })).toEqual(expect.arrayContaining(Array.from(missing)));
             result.restore.forEach(function (list) { expect(list.reason).toMatch(/ has a column that points to it\.$/); });
             withRestore += result.restore.length;
         }
         expect(withRestore).toBeGreaterThan(0);
+    });
+
+    test('names every list to restore when three lists point to each other in a ring', async function () {
+        // Saved Views points to Email Address Endings, which points to Cleanup Rules, which points back.
+        const ring = ['/Lists/tmSavedViews', '/Lists/tmEmailDomains', '/Lists/tmCleanupRules'];
+        let most = 0;
+        for (const refused of ring) {
+            const standIn = await finishedSite();
+            ring.forEach(function (address, index) {
+                standIn.addField(address, { InternalName: 'Next', Title: 'Next', TypeAsString: 'Lookup', LookupList: '{' + standIn.listAt(ring[(index + 1) % ring.length]).id + '}' });
+            });
+            const id = standIn.listAt(refused).id;
+            const app = loadApp(standIn);
+            const names = plain(await app.TrackMaster.setup.emptyLists()).remove.map(function (list) { return list.name; });
+            standIn.failWhen(function (request) { return request.path.indexOf(id) !== -1 && /recycle\(\)$/.test(request.path) ? { status: 500, text: 'Made up.' } : null; });
+            const result = plain(await app.TrackMaster.setup.removeEmptyLists({ names: names }));
+            const moved = result.moved.map(function (list) { return list.address; });
+            // Every list of the ring that moved has to come back, also one that only a moved list points to.
+            const toRestore = ring.filter(function (address) { return moved.indexOf(address) !== -1; });
+            expect(result.restore.map(function (list) { return list.address; }).sort()).toEqual(toRestore.sort());
+            most = Math.max(most, toRestore.length);
+        }
+        expect(most).toBe(2);
     });
 
     test('keeps a list that a hidden list points to', async function () {

@@ -427,7 +427,7 @@ test.describe('Remove empty lists', function () {
         await page.getByRole('button', { name: /to the recycle bin$/ }).click();
         await page.getByRole('dialog').getByRole('button', { name: 'Move to the recycle bin' }).click();
         await expect(heading(page, 'Lists moved to the recycle bin')).toBeVisible({ timeout: 60000 });
-        await expect(page.getByText(/^Restore (it|them) from the recycle bin of this site, because a list that stayed points to (it|them):$/)).toBeVisible();
+        await expect(page.getByText(/^Restore (it|them) from the recycle bin of this site, because a list that stayed needs (it|them):$/)).toBeVisible();
         const last = page.locator('#trackmaster-app .tm-name-list').last();
         const restore = await page.locator('#trackmaster-app .tm-restore .tm-name-list li').allTextContents();
         expect(restore.length).toBeGreaterThan(0);

@@ -317,8 +317,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             removal.failed.length === 0 ? null : h(ui.Message, { kind: 'warning' },
                 h('p', null, 'SharePoint did not move ' + numberOf(removal.failed) + '.'), h(NameList, { lists: removal.failed, withReason: true })),
             restore.length === 0 ? null : h('div', { class: 'tm-restore' }, h(ui.Message, { kind: 'error' },
-                h('p', null, restore.length === 1 ? 'Restore it from the recycle bin of this site, because a list that stayed points to it:' :
-                    'Restore them from the recycle bin of this site, because a list that stayed points to them:'),
+                h('p', null, restore.length === 1 ? 'Restore it from the recycle bin of this site, because a list that stayed needs it:' :
+                    'Restore them from the recycle bin of this site, because a list that stayed needs them:'),
                 h(NameList, { lists: restore, withReason: true }))),
             h(Staying, { lists: removal.kept }),
             toDelete.length === 0 ? null : h(Fragment, null,

@@ -501,6 +501,16 @@ describe('SPDev.lists.access and setMemberLevel', function () {
         assert.deepStrictEqual(page.standIn.listAt('/Lists/Rules').levels, { 3: [5], 4: [2], 5: [2] });
     });
 
+    test('keeps the permissions that somebody gave a single row', async function () {
+        const page = await ownerPage();
+        const list = await makeList(page, 'Rules');
+        page.standIn.addRow('/Lists/Rules', { Title: 'Open to everyone' });
+        page.standIn.addRow('/Lists/Rules', { Title: 'For owners only' });
+        page.standIn.listAt('/Lists/Rules').rows[1].levels = { 3: [5] };
+        await page.SPDev.lists.setMemberLevel({ id: list.id, level: 'Read' });
+        assert.deepStrictEqual(page.standIn.listAt('/Lists/Rules').rows[1].levels, { 3: [5] });
+    });
+
     test('finishes a change that stopped after the list got its own permissions, or after the old level was taken away', async function () {
         for (const stopAt of [/roleassignments\/getbyprincipalid/, /addroleassignment/]) {
             const page = await ownerPage();
