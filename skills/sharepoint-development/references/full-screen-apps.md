@@ -1,7 +1,7 @@
 <!--
 This file is part of TrackMaster
 skills/sharepoint-development/references/full-screen-apps.md
-Author(s): Gabriel Mongefranco; Jeremy Gluskin.
+Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-15
 Last Modified: 2026-12-15
 Summary: Rules and code for an app on a SharePoint Online page that covers the whole browser window, or that hides only the page toolbar.
@@ -208,10 +208,16 @@ startView(root, coverWindow(root), root.querySelector('.app-view-buttons'), isSi
 
 ### Cover everything
 
-- **Default. Observation (2026-10, one tenant).** Give the layer the `z-index` 999999.
-  This CSS number decides which element is drawn on top. A layer at 999999 covers the
-  Microsoft 365 bar, and a layer at 900 does not. Panels and messages from Fluent UI,
-  Microsoft's library of interface parts, use 1000000, so they still show over the app.
+- **Default. Observation (2026-10, one tenant).** Give the layer the `z-index` 999998.
+  This CSS number decides which element is drawn on top. A layer at that height covers
+  the Microsoft 365 bar, and a layer at 900 does not. Panels and messages from Fluent
+  UI, Microsoft's library of interface parts, use 1000000, so they still show over
+  the app.
+- **Observation (2026-12, one test site).** SharePoint's Copilot button, in the lower
+  right corner, is in a see-through element at 999999 that fills the window and lets
+  clicks through. With the layer at 999998, the button shows over the app. Leave room
+  at the end of a screen and of a side panel, so a person can scroll the last control
+  out from under it.
 - **Default.** Give the layer a background, or the page shows through it. Let the
   layer scroll, and not the page behind it. When the app shows another screen, set
   the layer's `scrollTop` to 0, so the screen starts at its top.
@@ -230,15 +236,17 @@ startView(root, coverWindow(root), root.querySelector('.app-view-buttons'), isSi
   prints only the part that is on the screen.
 
 ```js
-var LAYER = 999999;     // Above the Microsoft 365 bar, and below the panels of Fluent UI at 1000000
+// Above the Microsoft 365 bar, and below SharePoint's Copilot button at 999999 and Fluent UI's panels at 1000000
+var LAYER = 999998;
 var BAR_LIMIT = 120;    // Something at the top of the window is a bar when it is lower than this, in pixels
-var PANEL_DEPTH = 3;    // How deep a panel can be inside the element that SharePoint adds to the body
+var PANEL_DEPTH = 3;    // How deep to look for something that takes room in an element of the body
 var SCROLL_BAR = 24;    // How much of the window a scroll bar of the page can take, in pixels
 
 // The view that covers the whole window with the app.
 function coverWindow(root) {
     var covered = [];     // The elements that this code made inert
-    var barsOnTop = [];   // What is still drawn over the top of the app
+    var barsOnTop = [];   // The bars that are still drawn over the top of the app
+    var above = [];       // Those bars, and everything else that is drawn above the app
 
     // True when an element here can cover the window. An empty element shows whether it works.
     function windowIsFree() {
@@ -279,50 +287,71 @@ function coverWindow(root) {
         barsOnTop = bars;
         return below;
     }
-    // Starts the app below such a bar. The browser does not find what is inert, and a bar can come inside a
-    // covered part. With the app at the top of the window, only what is above the app comes before it.
+    // Starts the app below such a bar. With the app at the top of the window, only what is above the app comes
+    // before it in the search.
     function placeApp() {
         var top = root.style.top;
         var scrolled = root.scrollTop;
-        covered.forEach(function (element) { element.inert = false; });
         root.style.top = '0px';
         var below = coveredTop();
         root.style.top = below === null ? top : below + 'px';
-        covered.forEach(function (element) { element.inert = true; });
         // The browser can scroll the app when its height changes.
         if (root.scrollTop !== scrolled) { root.scrollTop = scrolled; }
     }
-    // True for an open dialog or popover that the browser itself draws above the whole page.
-    function isAbovePage(element) {
-        return [':modal', ':popover-open'].some(function (state) {
-            // An older browser refuses a name that it does not know.
-            try { return element.matches(state); } catch (unknown) { return false; }
-        });
+    // True when something around an element keeps it behind the app, whatever its own z-index says.
+    function isHeldDown(element) {
+        for (var node = element.parentElement; node && !node.contains(root); node = node.parentElement) {
+            var style = window.getComputedStyle(node);
+            if (/fixed|sticky/.test(style.position) || (style.position !== 'static' && style.zIndex !== 'auto') ||
+                style.transform !== 'none' || style.filter !== 'none' || style.opacity !== '1' ||
+                style.isolation === 'isolate') { return true; }
+        }
+        return false;
     }
-    function isDrawnAbove(element, depth) {
-        return parseInt(window.getComputedStyle(element).zIndex, 10) > LAYER || isAbovePage(element) ||
-            (depth > 0 && Array.from(element.children).some(function (child) { return isDrawnAbove(child, depth - 1); }));
+    // Returns what is drawn above the app, at any depth: panels, the Copilot button, and open dialogs and popovers.
+    function findAbove() {
+        var found = [];
+        function search(element) {
+            if (element === root) { return; }
+            if (parseInt(window.getComputedStyle(element).zIndex, 10) > LAYER && !isHeldDown(element)) {
+                found.push(element);
+            } else {
+                Array.from(element.children).forEach(search);
+            }
+        }
+        Array.from(document.body.children).forEach(search);
+        [':modal', ':popover-open'].forEach(function (state) {
+            // An older browser refuses a name that it does not know.
+            try { found = found.concat(Array.from(document.querySelectorAll(state))); } catch (unknown) { return; }
+        });
+        return found;
     }
     function takesRoom(element, depth) {
         var box = element.getBoundingClientRect();
         return (box.width > 0 && box.height > 0) ||
             (depth > 0 && Array.from(element.children).some(function (child) { return takesRoom(child, depth - 1); }));
     }
+    function holdsOneOf(element, parts) {
+        return parts.some(function (part) { return element.contains(part); });
+    }
+    // Makes an element usable again when this code made it inert.
+    function release(element) {
+        if (covered.indexOf(element) === -1) { return; }
+        element.inert = false;
+        covered.splice(covered.indexOf(element), 1);
+    }
     // Makes one element next to the app inert, or usable again when a panel opened in it.
     function coverOne(element) {
         if (element.contains(root)) { return; }
-        var isInBody = element.parentElement === document.body;
-        var isEmpty = isInBody &&
+        var isEmpty = element.parentElement === document.body &&
             ((element.childElementCount === 0 && element.tabIndex < 0) || !takesRoom(element, PANEL_DEPTH));
-        var index = covered.indexOf(element);
-        var holdsBar = barsOnTop.some(function (bar) { return element.contains(bar); });
-        if (holdsBar || isDrawnAbove(element, isInBody ? PANEL_DEPTH : 0)) {
-            if (index !== -1) { element.inert = false; covered.splice(index, 1); }
-            // A bar can be a small part of something else, such as the site header. Only the bar stays in reach.
-            if (holdsBar && barsOnTop.indexOf(element) === -1) { Array.from(element.children).forEach(coverOne); }
+        if (holdsOneOf(element, above)) {
+            release(element);
+            // A bar or a button can be a small part of something that is covered. Only that part stays in reach.
+            if (above.indexOf(element) === -1) { Array.from(element.children).forEach(coverOne); }
         } else if (!isEmpty && !element.inert) {
             element.inert = true;
-            if (index === -1) { covered.push(element); }
+            covered.push(element);
         }
     }
 
@@ -346,7 +375,11 @@ function coverWindow(root) {
         // no longer cover the window.
         refresh: function () {
             if (!windowIsFree()) { this.off(); return false; }
+            // The browser does not find what is inert, and a bar can come inside a covered part.
+            var high = findAbove();
+            covered.filter(function (element) { return holdsOneOf(element, high); }).forEach(release);
             placeApp();
+            above = barsOnTop.concat(high);
             for (var inside = root; inside !== document.body; inside = inside.parentElement) {
                 Array.from(inside.parentElement.children).forEach(coverOne);
             }
@@ -373,10 +406,14 @@ function coverWindow(root) {
   hidden. Without more code, the Tab key moves through the bars behind the layer.
 - **Default.** Give everything behind the layer the `inert` attribute. The browser
   then skips it for the Tab key, for clicks, and for screen readers.
-- **Default.** Leave alone what is drawn above the layer, such as a panel at 1000000.
-  Leave alone an element right inside the body that is empty, or in which nothing takes
-  room on the page. SharePoint can open a panel in it later, and that panel must be
-  able to take the focus at once. A closed `<dialog>` is such an element too.
+- **Default.** Leave alone what is drawn above the layer, such as a panel at 1000000
+  or the Copilot button at 999999. It can be deep inside a part that is covered, so
+  look on the whole page. A high `z-index` inside a lower element does not count,
+  because the browser draws it at the height of that element.
+- **Default.** Leave alone an element right inside the body that is empty, or in which
+  nothing takes room on the page. SharePoint can open a panel in it later, and that
+  panel must be able to take the focus at once. A closed `<dialog>` is such an
+  element too.
 - **Default.** Watch the page with a `MutationObserver`, which calls a function when
   elements are added or removed, or when their style changes. SharePoint adds some
   bars seconds after the app starts, and they must become inert too.
@@ -514,7 +551,8 @@ Check each line as a site owner and as another person.
 
 1. The app covers the window, or the toolbar is hidden, also when the bars come late.
 2. The Tab key never reaches a control that is out of sight.
-3. SharePoint's own panels and messages show over the app, and they work.
+3. SharePoint's own panels, messages, and Copilot button show over the app, and they
+   work.
 4. Each menu and dialog shows its Close button, with and without full screen.
 5. The way out works for everyone, and the choice is kept when the page loads again.
 6. "Edit this page" shows for site owners only, and it opens the page for editing.

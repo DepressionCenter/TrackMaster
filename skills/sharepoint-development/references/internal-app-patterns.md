@@ -1,7 +1,7 @@
 <!--
 This file is part of TrackMaster
 skills/sharepoint-development/references/internal-app-patterns.md
-Author(s): Gabriel Mongefranco.
+Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-15
 Last Modified: 2026-12-15
 Summary: The look of an internal app that people work in every day: two themes, eight color palettes with measured contrast, dark mode, each person's own choice, and the parts of a screen.
