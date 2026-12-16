@@ -1,6 +1,6 @@
 ---
 name: sharepoint-development
-description: Use when writing, reviewing, or debugging browser JavaScript that calls SharePoint Online as the signed-in person, such as an app in the Modern Script Editor web part or a script that creates lists and columns. Covers the SharePoint REST service, internal and display names, people, permissions, files, the term store, Microsoft Graph from a page, and two optional sets of UI patterns, one for internal sites and one for public websites. Also use when a request answers HTTP 200 with empty or missing data, a script is blocked on a modern page, or a new list or column gets the wrong internal name.
+description: Use when writing, reviewing, or debugging browser JavaScript that calls SharePoint Online as the signed-in person, such as an app in the Modern Script Editor web part or a script that creates lists and columns. Covers the SharePoint REST service, internal and display names, people, permissions, files, the term store, Microsoft Graph from a page, apps that fill the whole browser window, and three optional sets of UI patterns, for an internal site, an internal app, and a public website. Also use when a request answers HTTP 200 with empty or missing data, a script is blocked on a modern page, or a new list or column gets the wrong internal name.
 metadata:
   authors: Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa
 ---
@@ -10,7 +10,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/SKILL.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-15
 Summary: Rules and tested patterns for browser scripts that call SharePoint Online as the signed-in person.
 Notes: See README file for documentation and full license information.
 
@@ -36,9 +36,9 @@ rules.
 
 This skill is reusable. It names no tenant, and no site, list, project, or app of
 any organization. Its examples use made-up names such as `/sites/example-site`.
-Keep it that way when you change it. The two optional sets of UI patterns are
-named after the groups that made them, U-M Automators Anonymous and the Depression
-Center. To use this skill in another project, copy the whole folder and keep the
+Keep it that way when you change it. Two of the three optional sets of UI patterns
+are named after the groups that made them, U-M Automators Anonymous and the
+Depression Center. To use this skill in another project, copy the whole folder and keep the
 authors.
 
 In a project that has the shared library `spdev.js`, call the library
@@ -72,8 +72,8 @@ only when it is documentation or a standard:
 
 A rule that comes from the authors' own apps has no source name. An observation
 may give its month and setting, such as "Observation (2026-12, one test site)".
-The two optional sets of UI patterns name the group that made them as the source,
-such as "Default (Automators Anonymous)" or "Default (Depression Center)".
+Two of the three optional sets of UI patterns name the group that made them as the
+source, such as "Default (Automators Anonymous)" or "Default (Depression Center)".
 
 When you find a statement wrong, change it in place. Do not leave two statements
 that disagree. When a test shows whether a statement marked Not tested is true,
@@ -483,6 +483,26 @@ Every list and every column has two names.
 a list and a column this way, and what SharePoint answered when they ran on real
 sites.
 
+### The look of a page or an app
+
+The skill has three optional sets of UI patterns. UI means user interface: the
+part of an app that a person sees and uses. Pick one by what you build. Ask the
+person you work for when it is not clear.
+
+| What you build | Patterns | The look |
+|---|---|---|
+| A page that people open now and then on an internal site, such as its home page or an overview | [Internal site](references/internal-site-patterns.md) | A dark blue band at the top, then tiles |
+| A tool that the organization's own people work in every day, with lists, records, and forms | [Internal app](references/internal-app-patterns.md) | No dark band. Two themes, Calm and Layered, and eight color palettes. |
+| A public website | [External site](references/external-site-patterns.md) | The look of the center's public website |
+
+- **Default.** For an internal app, ask which theme and which color palette to use.
+  Without an answer, use Calm with the Navy palette.
+- **Default.** Keep one set of patterns in one app. The accessibility rules apply to
+  all three.
+- **Default.** An app that people work in for hours can fill the whole browser
+  window. Read [Full-screen apps](references/full-screen-apps.md) first, because the
+  app then covers SharePoint's own buttons.
+
 ### More topics
 
 Read the reference file before you work in one of these areas. Each row has the
@@ -496,7 +516,9 @@ rule that matters most there, and the functions the page has.
 | Queries that `$filter` cannot do | [CAML queries](references/caml-queries.md) | A CAML query never pages for you. Page by ID. | `camlQuery`, `camlJoin`, `xmlText` |
 | Files, folders, libraries, and OneDrive | [Files and folders](references/files-and-folders.md) | Never replace a file by default, and send no JSON content type with a file. | `downloadFile`, `uploadFile`, `badNameCharacter`, `looksLikeZip`, `shareId` |
 | Term sets and term values on a row | [Term store](references/term-store.md) | Read through `/_api/v2.1/`. A change may need CSOM instead. | None |
-| The look of an app on an internal site (optional) | [U-M Automators Anonymous UI patterns](references/internal-site-patterns.md) | Draw inside one element, and start every CSS rule with its ID. | `addStyles`, `el`, `button`, `httpsAddress`, `newTabLink`, `toggle`, `countText`, `topOfPage`, `tabStops`, `openDialog`, `failedBox` |
+| The look of a page on an internal site (optional) | [U-M Automators Anonymous UI patterns](references/internal-site-patterns.md) | Draw inside one element, and start every CSS rule with its ID. | `addStyles`, `el`, `button`, `httpsAddress`, `newTabLink`, `toggle`, `countText`, `topOfPage`, `tabStops`, `openDialog`, `failedBox` |
+| The look of an internal app (optional) | [Internal app patterns](references/internal-app-patterns.md) | Name every color once, and measure each pair of colors in every palette. | `rowOf`, `paletteCss`, `appCss`, `lookOf`, `startLook`, `readChoice`, `keepChoice`, `lookSettings`, `icon`, `screenHeader`, `menuTiles`, `skipButton` |
+| An app that fills the browser window | [Full-screen apps](references/full-screen-apps.md) | Give everyone a way out, and never cover a page that is open for editing. | `startView`, `coverWindow`, `hideToolbar`, `findEditButton`, `pageIsBeingEdited` |
 | The look of a public website (optional) | [Depression Center external website UI patterns](references/external-site-patterns.md) | Keep the university's colors at a contrast that passes WCAG 2.2 AA. | `linkAddress`, `makeElement`, `buildCard`, `countText`, `connectSearch`, `connectPanel`, `startDirectory` |
 
 A stand-in for SharePoint that is written from these rules cannot show that a

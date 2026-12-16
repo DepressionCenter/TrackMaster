@@ -53,9 +53,9 @@ conflicts, follow the applicable higher-priority instructions and identify the c
   writing, reviewing, or debugging browser JavaScript that calls SharePoint Online
   as the signed-in person, such as an app on a SharePoint page or a script that
   creates lists and columns. It covers requests, internal and display names, people,
-  permissions, files, the term store, and Microsoft Graph from a page. It also has
-  two optional sets of UI patterns: the U-M Automators Anonymous UI patterns for
-  internal sites, and the Depression Center external website UI patterns. It is
+  permissions, files, the term store, Microsoft Graph from a page, and apps that
+  fill the browser window. It also has three optional sets of UI patterns: for the
+  pages of an internal site, for an internal app, and for a public website. It is
   reusable in other projects. By Gabriel Mongefranco, Jeremy Gluskin, and
   Shelley Boa.
 

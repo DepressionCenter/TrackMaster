@@ -3,8 +3,8 @@ This file is part of TrackMaster
 skills/sharepoint-development/references/internal-site-patterns.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-12
-Last Modified: 2026-12-14
-Summary: The U-M Automators Anonymous UI patterns for apps on internal SharePoint Online sites: styles, colors, elements, filters, tiles, dialogs, states, and words.
+Last Modified: 2026-12-15
+Summary: The U-M Automators Anonymous UI patterns for home pages and overview pages of internal SharePoint Online sites: styles, colors, elements, filters, tiles, dialogs, states, and words.
 Notes: See README file for documentation and full license information.
 
 Copyright © 2026 The Regents of the University of Michigan
@@ -19,10 +19,10 @@ See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license inf
 
 This page is part of the [SharePoint development skill](../SKILL.md). It has the
 U-M Automators Anonymous UI patterns for internal sites. U-M is the University of
-Michigan, and UI means user interface: the part of an app that a person sees and
-uses. Read this page before you write the styles, colors, screens, and words of an
-app on an internal SharePoint site. The labels (Constraint, Default, Observation,
-Not tested) are explained on the main page.
+Michigan, and UI means user interface: the part of a page that a person sees and
+uses. Read this page before you write the styles, colors, and words of a home page
+or an overview page of an internal SharePoint site. The labels (Constraint, Default,
+Observation, Not tested) are explained on the main page.
 
 These patterns are optional. The person who uses this skill decides whether to
 follow them, change them, or ignore them. The project's accessibility rules, in
@@ -31,13 +31,18 @@ follow them, change them, or ignore them. The project's accessibility rules, in
 
 ### Purpose and scope
 
-An internal site is one that only the organization's own people use, such as a
-team's list of studies, a page where members open their forms, or an overview of a
-group's work. These patterns are for apps in the Modern Script Editor web part on
-such a site. They come from apps of that kind on internal U-M sites, and
-"Automators Anonymous" in a label means those apps. For a site that the public
-reads, use the [Depression Center external website UI patterns](external-site-patterns.md)
-instead.
+An internal site is one that only the organization's own people use. These patterns
+are for its home page and its overview pages, which people open now and then, such as
+a page where members open their forms, or an overview of a group's work. On this page,
+"the app" is the script in the Modern Script Editor web part that draws such a page.
+The patterns come from apps of that kind on internal U-M sites, and "Automators
+Anonymous" in a label means those apps.
+
+For a tool that people work in every day, with lists, records, and forms, use the
+[internal app patterns](internal-app-patterns.md), which have no dark band. For an app
+that fills the window, also read [Full-screen apps](full-screen-apps.md). For a site
+that the public reads, use the
+[Depression Center external website UI patterns](external-site-patterns.md).
 
 The code samples build on each other, so copy them together. They use the names
 `example-app` and `app-`. Replace both with the app's own name.
@@ -203,8 +208,8 @@ says it fails.
   headings at weight 600, and the accent color as a thin band. It matches a
   SharePoint site that uses the U-M colors.
 - **Default (Automators Anonymous).** Use the light look on internal sites. It
-  suits a page that people work in, and an app that sits on a page among other
-  content, because the app then looks like part of the site.
+  suits a home page, and an app that sits on a page among other content, because
+  the app then looks like part of the site.
 - **Default.** The dark look is an optional variant. Use it only for an overview
   page with no other content on it, and do not mix the two looks on one page. It
   has a deep navy background, tiles that are a little lighter, off-white text, and
@@ -399,8 +404,9 @@ A dialog shows the detail of one thing and keeps the person on the page.
   second one closes the first.
 - **Default.** The Tab key stays inside an open dialog and skips hidden elements.
 - **Observation (Automators Anonymous, one tenant).** An element with
-  `position:fixed` goes under SharePoint's own bars unless it starts below them.
-  Microsoft does not document this. The app measures where the content of the page
+  `position:fixed` and a low `z-index`, such as the 1000 of the dialog here, goes
+  under SharePoint's own bars unless it starts below them. Microsoft does not
+  document this. The app measures where the content of the page
   starts and places the dialog there. It measures again when the window changes
   size. The names in `topOfPage` below are SharePoint's own and can change.
 - **Default (Automators Anonymous).** A side panel that slides in from the
@@ -408,8 +414,11 @@ A dialog shows the detail of one thing and keeps the person on the page.
   `transform`, and it is off for a person who asked for less motion.
 
 ```js
-// Returns the number of pixels that SharePoint's own bars take at the top of the window.
+// Returns the number of pixels that SharePoint's own bars take at the top of the window. An app in full
+// screen covers them. Its element then has the class app-full, and a dialog starts at the top of the app.
 function topOfPage() {
+    var full = document.querySelector(R + '.app-full');
+    if (full) { return Math.max(0, Math.round(full.getBoundingClientRect().top)); }
     var region = document.querySelector('[data-automation-id="contentScrollRegion"]');
     if (region) { return Math.max(0, Math.round(region.getBoundingClientRect().top)); }
     var top = 0;
@@ -570,6 +579,8 @@ function failedBox(whatHappened, tryAgain) {
 ### Additional resources
 
 - [SharePoint development skill](../SKILL.md)
+- [Internal app patterns](internal-app-patterns.md)
+- [Full-screen apps](full-screen-apps.md)
 - [Depression Center external website UI patterns](external-site-patterns.md)
 - [Requests in code](requests.md)
 - [Accessibility skill](../../accessibility/SKILL.md)
