@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/local-site.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-15
+Last Modified: 2026-12-16
 Summary: The local server for the local test page of the TrackMaster app. It answers the way a SharePoint
          site does: a page that holds the markup from dist/SitePages/trackmaster.html.txt, the files
          of dist/SiteAssets, and the app's requests to SharePoint, which the one stand-in for
@@ -40,7 +40,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { createStandIn } = require('../src/spdev/tests/sharepoint-stand-in.js');
+const { createStandIn, MASKS } = require('../src/spdev/tests/sharepoint-stand-in.js');
 
 // ### Load Configuration ###
 // The automated checks open the site at this made-up address. Playwright answers every request
@@ -364,7 +364,8 @@ function readBody(request) {
 function serve(port) {
     // Set once the local server listens, because port 0 becomes a real port only then.
     let localOrigin = '';
-    const standIn = createStandIn();
+    // The person has Full Control, so the tools for site owners, such as List setup, can be tried too.
+    const standIn = createStandIn({ siteMask: MASKS.fullControl });
     const exampleRows = [{ Title: 'First example row', Status: 'New' }, { Title: 'Second example row', Status: 'Done' },
         { Title: 'Third example row', Status: 'New' }];
     standIn.addList('/Lists/' + EXAMPLE_LIST, { columns: ['Title', 'Status'], rows: exampleRows });
@@ -428,7 +429,8 @@ if (require.main === module) {
         console.log('The local test page is ready. Open this address in your browser:');
         console.log('  ' + site.pageAddress);
         console.log('The page shows the TrackMaster sidebar, the top bar with the picture and the name of ' + site.person +
-            ', and the screen that the address names. Each screen of a later phase says it is not built yet.');
+            ', and the screen that the address names. The person is a site owner, so Settings and List setup work too. ' +
+            'Each screen of a later phase says it is not built yet.');
         console.log('The parts page shows each shared part of the app with made-up data. Open this address for it:');
         console.log('  ' + site.partsAddress);
         console.log('A stand-in answers in place of SharePoint, so the person and every row are made up. The made-up site ' +

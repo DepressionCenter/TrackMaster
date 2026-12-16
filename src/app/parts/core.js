@@ -3,11 +3,12 @@ This file is part of TrackMaster
 src/app/parts/core.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-15
+Last Modified: 2026-12-16
 Summary: The parts of the app that every screen uses and that draw nothing. This file has
          TrackMaster.core.text, which turns any value into text before a screen shows it. It finds
          the site the app is open on, its title, and the signed-in person, sends the app's
-         requests to SharePoint, and keeps a person's own choices in the browser.
+         requests to SharePoint, reads and changes the lists of a site, and keeps a person's own
+         choices in the browser.
 Notes: See README file for documentation and full license information.
        The build puts this file inside dist/SiteAssets/scripts/trackmaster.js.
        This is the one part of the app that calls SPDev, the shared SharePoint library in
@@ -39,7 +40,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // The kinds of failure that the shared SharePoint library names. The console line of a failed
     // request has one of these words, and never a word that came from anywhere else.
     var FAILURE_KINDS = ['not-sent', 'no-answer', 'time-limit', 'busy', 'signed-out', 'refused',
-        'not-found', 'changed', 'not-data', 'failed'];
+        'not-found', 'changed', 'not-data', 'wrong-name', 'failed'];
     // What a person reads when a failure has no message of its own.
     var GENERAL_MESSAGE = 'TrackMaster could not finish a request to SharePoint. Reload this page. ' +
         'If this message shows again, contact your administrator.';
@@ -417,6 +418,40 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         try { return SPDev.listPath(optionsWithSite(options)); } catch (failure) { throw explained(failure); }
     }
 
+    // ### Lists, Columns, and Permissions ###
+
+    // Calls one function of a part of the shared SharePoint library. It starts the app first,
+    // so that a call with no site finds the site the app is open on.
+    function callPart(part, name, options) {
+        return start().then(function () { return withExplanation(SPDev[part][name](optionsWithSite(options))); });
+    }
+
+    /**
+     * Says whether the signed-in person has one permission on a site or on a list. It only tells
+     * a screen what to offer. SharePoint decides what is allowed.
+     * @param {Object} options kind, the name of the permission, such as ManageLists; list, the
+     *     list's address after the site address, or none for the site itself; and site. With no
+     *     site, the question is about the site the app is open on.
+     * @returns {Promise<boolean>} True when the person has the permission.
+     * @throws {Error} As request does.
+     */
+    function hasPermission(options) {
+        return callPart('permissions', 'read', options).then(function (mask) {
+            return SPDev.permissions.has(mask, options.kind);
+        });
+    }
+
+    /**
+     * The lists and columns of a site: read, columns, create, change, createColumn, changeColumn,
+     * access, setMemberLevel, recycle, and recycleEmpty. Each one is the function of the same
+     * name in the shared SharePoint library, with its options and its results. With no site, it
+     * works on the site the app is open on. A failure has userMessage, as request gives it.
+     */
+    var lists = {};
+    ['read', 'columns', 'create', 'change', 'createColumn', 'changeColumn', 'access', 'setMemberLevel', 'recycle', 'recycleEmpty'].forEach(function (name) {
+        lists[name] = function (options) { return callPart('lists', name, options); };
+    });
+
     // ### A Person's Own Choices ###
 
     // Tells the console once that choices are kept only until this page closes. The line names
@@ -609,6 +644,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     TrackMaster.core.quoted = quoted;
     TrackMaster.core.idOf = idOf;
     TrackMaster.core.listPath = listPath;
+    TrackMaster.core.hasPermission = hasPermission;
+    TrackMaster.core.lists = lists;
     TrackMaster.core.notSent = notSent;
     TrackMaster.core.problem = problem;
     TrackMaster.core.profile = profile;

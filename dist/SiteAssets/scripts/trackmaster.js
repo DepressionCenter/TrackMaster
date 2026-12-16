@@ -49,7 +49,7 @@ var TM_VERSION = '2.0-beta1';
 // The build code: a short checksum of every file the build read. The build replaces the next line,
 // so keep it exactly as written. The app adds the code to the address of each file it loads, as ?v=,
 // so a browser never pairs this file with an older copy of a style sheet or a library that it kept.
-var TM_BUILD = 'acb994a97ef9';
+var TM_BUILD = '288ab5604ebf';
 
 // Id of the <div> in dist/SitePages/trackmaster.html.txt that holds the app.
 var TM_MOUNT_ID = 'trackmaster-app';
@@ -360,11 +360,12 @@ This file is part of TrackMaster
 src/app/parts/core.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-15
+Last Modified: 2026-12-16
 Summary: The parts of the app that every screen uses and that draw nothing. This file has
          TrackMaster.core.text, which turns any value into text before a screen shows it. It finds
          the site the app is open on, its title, and the signed-in person, sends the app's
-         requests to SharePoint, and keeps a person's own choices in the browser.
+         requests to SharePoint, reads and changes the lists of a site, and keeps a person's own
+         choices in the browser.
 Notes: See README file for documentation and full license information.
        The build puts this file inside dist/SiteAssets/scripts/trackmaster.js.
        This is the one part of the app that calls SPDev, the shared SharePoint library in
@@ -396,7 +397,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // The kinds of failure that the shared SharePoint library names. The console line of a failed
     // request has one of these words, and never a word that came from anywhere else.
     var FAILURE_KINDS = ['not-sent', 'no-answer', 'time-limit', 'busy', 'signed-out', 'refused',
-        'not-found', 'changed', 'not-data', 'failed'];
+        'not-found', 'changed', 'not-data', 'wrong-name', 'failed'];
     // What a person reads when a failure has no message of its own.
     var GENERAL_MESSAGE = 'TrackMaster could not finish a request to SharePoint. Reload this page. ' +
         'If this message shows again, contact your administrator.';
@@ -774,6 +775,40 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         try { return SPDev.listPath(optionsWithSite(options)); } catch (failure) { throw explained(failure); }
     }
 
+    // ### Lists, Columns, and Permissions ###
+
+    // Calls one function of a part of the shared SharePoint library. It starts the app first,
+    // so that a call with no site finds the site the app is open on.
+    function callPart(part, name, options) {
+        return start().then(function () { return withExplanation(SPDev[part][name](optionsWithSite(options))); });
+    }
+
+    /**
+     * Says whether the signed-in person has one permission on a site or on a list. It only tells
+     * a screen what to offer. SharePoint decides what is allowed.
+     * @param {Object} options kind, the name of the permission, such as ManageLists; list, the
+     *     list's address after the site address, or none for the site itself; and site. With no
+     *     site, the question is about the site the app is open on.
+     * @returns {Promise<boolean>} True when the person has the permission.
+     * @throws {Error} As request does.
+     */
+    function hasPermission(options) {
+        return callPart('permissions', 'read', options).then(function (mask) {
+            return SPDev.permissions.has(mask, options.kind);
+        });
+    }
+
+    /**
+     * The lists and columns of a site: read, columns, create, change, createColumn, changeColumn,
+     * access, setMemberLevel, recycle, and recycleEmpty. Each one is the function of the same
+     * name in the shared SharePoint library, with its options and its results. With no site, it
+     * works on the site the app is open on. A failure has userMessage, as request gives it.
+     */
+    var lists = {};
+    ['read', 'columns', 'create', 'change', 'createColumn', 'changeColumn', 'access', 'setMemberLevel', 'recycle', 'recycleEmpty'].forEach(function (name) {
+        lists[name] = function (options) { return callPart('lists', name, options); };
+    });
+
     // ### A Person's Own Choices ###
 
     // Tells the console once that choices are kept only until this page closes. The line names
@@ -966,6 +1001,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     TrackMaster.core.quoted = quoted;
     TrackMaster.core.idOf = idOf;
     TrackMaster.core.listPath = listPath;
+    TrackMaster.core.hasPermission = hasPermission;
+    TrackMaster.core.lists = lists;
     TrackMaster.core.notSent = notSent;
     TrackMaster.core.problem = problem;
     TrackMaster.core.profile = profile;
@@ -1368,7 +1405,7 @@ This file is part of TrackMaster
 src/app/parts/icons.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-14
-Last Modified: 2026-12-15
+Last Modified: 2026-12-16
 Summary: The table of icons: the SVG code of each Bootstrap Icons icon the app uses, under the
          icon's own name, and TrackMaster.ui.icon, the one function that draws an icon by its name.
 Notes: See README file for documentation and full license information.
@@ -1496,6 +1533,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     ],
     'bell': [
         { d: 'M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2M8 1.918l-.797.161A4 4 0 0 0 4 6c0 .628-.134 2.197-.459 3.742-.16.767-.376 1.566-.663 2.258h10.244c-.287-.692-.502-1.49-.663-2.258C12.134 8.197 12 6.628 12 6a4 4 0 0 0-3.203-3.92zM14.22 12c.223.447.481.801.78 1H1c.299-.199.557-.553.78-1C2.68 10.2 3 6.88 3 6c0-2.42 1.72-4.44 4.005-4.901a1 1 0 1 1 1.99 0A5 5 0 0 1 13 6c0 .88.32 4.2 1.22 6' }
+    ],
+    'download': [
+        { d: 'M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5' },
+        { d: 'M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z' }
     ],
     'trash': [
         { d: 'M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z' },
@@ -2832,7 +2873,7 @@ This file is part of TrackMaster
 src/app/parts/ui.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-15
+Last Modified: 2026-12-16
 Summary: The shell of the app and its shared parts, as Preact components. The shell is
          TrackMaster.ui.App, which the entry point shows: the sidebar with a button for each main
          screen, the top bar with the signed-in person and their menu, and the screen that the
@@ -3073,11 +3114,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * the screen is planned for.
      * @param {Object} props
      * @param {Object} props.entry The entry of the table of screens, with its phase.
+     * @param {*} [props.children] What shows above the sentence, such as a message about this site.
      * @returns {Object} The description that Preact draws.
      */
     function NotBuilt(props) {
         return h(Fragment, null,
             h(Header, { title: props.entry.title, icon: props.entry.icon }),
+            props.children,
             h('p', null, 'This screen is not built yet. It is planned for phase ' + text(props.entry.phase) + '.')
         );
     }
@@ -4421,6 +4464,3519 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     TrackMaster.ui.Menu = Menu;
     TrackMaster.ui.Tabs = Tabs;
     TrackMaster.ui.Progress = Progress;
+})();
+
+/*
+This file is part of TrackMaster
+src/app/parts/lists.js
+Author(s): Gabriel Mongefranco.
+Created: 2026-12-16
+Last Modified: 2026-12-16
+Summary: The table of lists. It has the definition of every TrackMaster list and of the Record
+         Files library: the internal name, the display name, the description, and every column
+         with its settings. It also has the 12 starting rows. List setup, the forms, and the
+         migration all read the lists from here.
+Notes: See README file for documentation and full license information.
+       The build puts this file inside dist/SiteAssets/scripts/trackmaster.js.
+       docs/data-model.md describes the same lists for people. Change both together.
+       A new option of a choice column is added here first. List setup then adds it to the site.
+       An internal name never changes after a site has the list or the column.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+(function () {
+    'use strict';
+
+    // ### The Options of Choice Columns ###
+
+    // State and province options, as on the current People list.
+    var STATES = ['Alabama', 'Alaska', 'Alberta', 'American Samoa', 'Arizona', 'Arkansas', 'British Columbia',
+        'California', 'Colorado', 'Connecticut', 'Delaware', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois',
+        'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Manitoba', 'Maryland', 'Massachusetts',
+        'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'Newfoundland and Labrador',
+        'New Brunswick', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota',
+        'Northwest Territories', 'Nova Scotia', 'Nunavut', 'Ohio', 'Oklahoma', 'Ontario', 'Oregon', 'Pennsylvania',
+        'Puerto Rico', 'Prince Edward Island', 'Rhode Island', 'Quebec', 'Saskatchewan', 'South Carolina', 'South Dakota',
+        'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming',
+        'Yukon'];
+
+    // Country and region options, as on the current People list.
+    var COUNTRIES = ['Afghanistan', 'Albania', 'Algeria', 'Andorra', 'Angola', 'Antigua and Barbuda', 'Argentina',
+        'Armenia', 'Austria', 'Azerbaijan', 'Bahrain', 'Bangladesh', 'Barbados', 'Belarus', 'Belgium', 'Belize', 'Benin',
+        'Bhutan', 'Bolivia', 'Bosnia and Herzegovina', 'Botswana', 'Brazil', 'Brunei', 'Bulgaria', 'Burkina Faso',
+        'Burundi', 'Cabo Verde', 'Cambodia', 'Cameroon', 'Canada', 'Central African Republic', 'Chad', 'Channel Islands',
+        'Chile', 'China', 'Colombia', 'Comoros', 'Congo', 'Costa Rica', 'Côte d\'Ivoire', 'Croatia', 'Cuba', 'Cyprus',
+        'Czech Republic', 'Denmark', 'Djibouti', 'Dominica', 'Dominican Republic', 'DR Congo', 'Ecuador', 'Egypt',
+        'El Salvador', 'Equatorial Guinea', 'Eritrea', 'Estonia', 'Eswatini', 'Ethiopia', 'Faeroe Islands', 'Finland',
+        'France', 'French Guiana', 'Gabon', 'Gambia', 'Georgia', 'Germany', 'Ghana', 'Gibraltar', 'Greece', 'Grenada',
+        'Guatemala', 'Guinea', 'Guinea-Bissau', 'Guyana', 'Haiti', 'Holy See', 'Honduras', 'Hong Kong', 'Hungary',
+        'Iceland', 'India', 'Indonesia', 'Iran', 'Iraq', 'Ireland', 'Isle of Man', 'Israel', 'Italy', 'Jamaica', 'Japan',
+        'Jordan', 'Kazakhstan', 'Kenya', 'Kuwait', 'Kyrgyzstan', 'Laos', 'Latvia', 'Lebanon', 'Lesotho', 'Liberia',
+        'Libya', 'Liechtenstein', 'Lithuania', 'Luxembourg', 'Macao', 'Madagascar', 'Malawi', 'Malaysia', 'Maldives',
+        'Mali', 'Malta', 'Mauritania', 'Mauritius', 'Mayotte', 'Mexico', 'Moldova', 'Monaco', 'Mongolia', 'Montenegro',
+        'Morocco', 'Mozambique', 'Myanmar', 'Namibia', 'Nepal', 'Netherlands', 'Nicaragua', 'Niger', 'Nigeria',
+        'North Korea', 'North Macedonia', 'Norway', 'Oman', 'Pakistan', 'Panama', 'Paraguay', 'Peru', 'Philippines',
+        'Poland', 'Portugal', 'Qatar', 'Réunion', 'Romania', 'Russia', 'Rwanda', 'Saint Helena', 'Saint Kitts and Nevis',
+        'Saint Lucia', 'Saint Vincent and the Grenadines', 'San Marino', 'Sao Tome & Principe', 'Saudi Arabia', 'Senegal',
+        'Serbia', 'Seychelles', 'Sierra Leone', 'Singapore', 'Slovakia', 'Slovenia', 'Somalia', 'South Africa',
+        'South Korea', 'South Sudan', 'Spain', 'Sri Lanka', 'State of Palestine', 'Sudan', 'Suriname', 'Sweden',
+        'Switzerland', 'Syria', 'Taiwan', 'Tajikistan', 'Tanzania', 'Thailand', 'The Bahamas', 'Timor-Leste', 'Togo',
+        'Trinidad and Tobago', 'Tunisia', 'Turkey', 'Turkmenistan', 'Uganda', 'Ukraine', 'United Arab Emirates',
+        'United Kingdom', 'United States', 'Uruguay', 'Uzbekistan', 'Venezuela', 'Vietnam', 'Western Sahara', 'Yemen',
+        'Zambia', 'Zimbabwe'];
+
+    // Honorific options, as on the current People list.
+    var HONORIFICS = ['Mr.', 'Ms.', 'Mrs.', 'Mx.', 'Dr.', 'Sir', 'Rev. Dr.', 'Ing.', 'Eur. Ing.', 'Professor', 'Father',
+        'Mother', 'Sis.', 'Fr.', 'Pr.', 'Br.', 'Sr.', 'Elder', 'Rabbi', 'Shaykh', 'Emi.', 'Roshi', 'Sensei', 'Ven.'];
+
+    // Job rank options, as on the current People list.
+    var JOB_RANKS = ['Learner', 'Research Fellow', 'Assistant Professor', 'Assistant Research Investigator',
+        'Assistant Research Scientist', 'Clinical Assistant Professor', 'Collegiate Assistant Professor',
+        'Research Assistant Professor', 'Associate Professor', 'Associate Research Investigator',
+        'Associate Research Scientist', 'Clinical Associate Professor', 'Collegiate Associate Professor',
+        'Research Associate Professor', 'Clinical Professor', 'Collegiate Professor', 'Research Investigator',
+        'Research Professor', 'Research Scientist', 'Emerita', 'Emeritus', 'Professor'];
+
+    // Program cycle options, as on the current Program Cycle Summary list.
+    var CYCLES = ['2020', '2021', '2022', '2023', '2024', '2025', '2026', '2027', '2028', '2029', '2030', '2031', '2032',
+        'FY2019-2020', 'FY2020-2021', 'FY2021-2022', 'FY2022-2023', 'FY2023-2024', 'FY2024-2025', 'FY2025-2026',
+        'FY2026-2027', 'FY2027-2028', 'FY2028-2029', 'FY2029-2030', 'FY2030-2031', 'FY2031-2032', 'FY2032-2033',
+        '2019-2020', '2020-2021', '2021-2022', '2022-2023', '2023-2024', '2024-2025', '2025-2026', '2026-2027',
+        '2027-2028', '2028-2029', '2029-2030', '2030-2031', '2031-2032', '2032-2033', '2019-Fall', '2020-Fall',
+        '2021-Fall', '2022-Fall', '2023-Fall', '2024-Fall', '2025-Fall', '2026-Fall', '2027-Fall', '2028-Fall',
+        '2029-Fall', '2030-Fall', '2031-Fall', '2032-Fall', '2019-Winter', '2020-Winter', '2021-Winter', '2022-Winter',
+        '2023-Winter', '2024-Winter', '2025-Winter', '2026-Winter', '2027-Winter', '2028-Winter', '2029-Winter',
+        '2030-Winter', '2031-Winter', '2032-Winter', '2019-Summer', '2020-Summer', '2021-Summer', '2022-Summer',
+        '2023-Summer', '2024-Summer', '2025-Summer', '2026-Summer', '2027-Summer', '2028-Summer', '2029-Summer',
+        '2030-Summer', '2031-Summer', '2032-Summer'];
+
+    // Publisher options, as on the current Citations list.
+    var PUBLISHERS = ['ABC News', 'American Journal of Psychiatry', 'AP News', 'BBC News',
+        'Canadian Primary Care Sentinel Surveillance Network (CPCSSN)', 'CNN', 'Fox', 'Fox News',
+        'Harvard Health Publishing', 'IntuitionLabs', 'JAMA Psychiatry', 'Johns Hopkins Medicine',
+        'Journal of Medical Internet Research', 'Mayo Clinic', 'Mental Health America',
+        'National Alliance on Mental Illness (NAMI)', 'Nature Medicine', 'Newsbreak', 'NPR', 'Other', 'Oxford Academic',
+        'PBS', 'Psychiatric Times', 'Psychology Today', 'PubMed', 'Queen\'s University', 'Royal College of Nursing',
+        'SLEEP', 'Skywork.ai', 'South Dakota Pharmacists Association (SDPHA)', 'The Lancet Psychiatry',
+        'The New York Times', 'Touched by Type 1', 'U.S. News & World Report', 'University of California',
+        'University of California, Irvine', 'University of Michigan', 'University of Michigan - Dearborn',
+        'University of Michigan - Flint', 'University of Michigan Press', 'University of Oregon', 'WebMD',
+        'World Health Organization (WHO)', 'World Sleep Society'];
+
+    // Journal options, as on the current Publications list.
+    var JOURNALS = ['ABC News', 'Acta Psychiatrica Scandinavica', 'Acta Psychologica', 'Addiction', 'Advanced Materials',
+        'Alzheimer Disease and Associated Disorders', 'Alzheimer’s and Dementia', 'Amazon', 'Amazon Publishing',
+        'American Journal of Epidemiology', 'American Journal of Political Science', 'American Journal of Psychiatry',
+        'American Journal of Public Health', 'American Psychologist', 'Annals of Clinical Psychiatry',
+        'Annual Review of Anthropology', 'Annual Review of Clinical Psychology', 'Annual Review of Public Health',
+        'arXiv', 'Assessment', 'Audible', 'Autism', 'Behaviour Research and Therapy', 'Bioinformatics',
+        'Biological Psychiatry', 'Biological Psychiatry Global Open Science', 'Bipolar Disorders', 'BJPsych Open',
+        'Brain: A Journal of Neurology', 'Ca-A Cancer Journal for Clinicians', 'Cell',
+        'Child and Adolescent Psychiatry and Mental Health', 'Child Development',
+        'Chinese Journal of Clinical Psychology', 'Chinese Journal of Psychology', 'Circulation', 'Circulation Research',
+        'Clinical Diabetes', 'Clinical Psychology Review', 'CNN', 'Comprehensive R Archive Network (CRAN)',
+        'Depression and Anxiety', 'Diabetes', 'Diabetes Care', 'Diabetes Care On Air',
+        'Diabetes Research and Clinical Practice', 'Diabetes Spectrum', 'Diabetes, Obesity, and Cardiometabolic CARE',
+        'Diabetologia', 'Environmental Health Perspectives', 'Environmental Science & Technology', 'Ethics',
+        'European Child & Adolescent Psychiatry', 'European Heart Journal', 'Evidence-Based Mental Health', 'Fox',
+        'Fox News', 'Frontiers in Psychiatry', 'Frontiers in Psychology', 'General Psychiatry', 'GitHub',
+        'Harvard Review of Psychiatry', 'Health Affairs', 'Health Psychology Review',
+        'IEEE Transactions on Biomedical Engineering', 'Indian Journal of Psychiatry', 'Infant and Child Development',
+        'International Journal of Bipolar Disorders', 'JAMA Cardiology', 'JAMA Psychiatry',
+        'JAMA: The Journal of the American Medical Association', 'Journal of Affective Disorders',
+        'Journal of Behavioral Addictions', 'Journal of Biomedical Informatics',
+        'Journal of Child Psychology and Psychiatry', 'Journal of Child Psychology and Psychiatry and Allied Disciplines',
+        'Journal of Clinical Sleep Medicine', 'Journal of Consulting and Clinical Psychology',
+        'Journal of Epidemiology and Community Health', 'Journal of Health Economics', 'Journal of Law Reform',
+        'Journal of Medical Internet Research', 'Journal of Neurology, Neurosurgery and Psychiatry',
+        'Journal of Neuroscience', 'Journal of Psychiatric Research', 'Journal of Psychopathology and Clinical Science',
+        'Journal of Sleep Research', 'Journal of the American Academy of Child & Adolescent Psychiatry',
+        'Journal of the American Academy of Child and Adolescent Psychiatry', 'Journal of the American Chemical Society',
+        'Journal of the American College of Cardiology', 'Journal of the American Medical Informatics Association',
+        'Journal of the American Statistical Association', 'Lancet Diabetes & Endocrinology', 'LGBT Health', 'LIFE',
+        'Michigan Journal of Community Service Learning', 'Michigan Journal of Economics', 'Michigan Journal of Medicine',
+        'Michigan Public', 'Michigan Quarterly Review', 'Michigan Technology Community News',
+        'MMWR Recommendations and Reports', 'Molecular Autism', 'Molecular Cancer', 'Molecular Psychiatry', 'MSNBC',
+        'Nature', 'Nature Biotechnology', 'Nature Climate Change', 'Nature Communications', 'Nature Genetics',
+        'Nature Human Behaviour', 'Nature Medicine', 'Nature Nanotechnology', 'Nature Neuroscience',
+        'Nature Reviews Endocrinology', 'Nature Reviews Microbiology', 'NBC', 'Neuron',
+        'Neuroscience and Biobehavioral Reviews', 'New England Journal of Medicine', 'New York Times', 'NPR', 'NPR News',
+        'Open Journal of Psychiatry', 'Other', 'PBS', 'PLOS Medicine', 'PNAS Nexus', 'Premier Journal of Psychology',
+        'Proceedings of the National Academy of Sciences of the United States of America (PNAS)', 'Psychiatry Research',
+        'Psychological Assessment', 'Psychological Bulletin', 'Psychological Medicine', 'Psychological Science',
+        'Psychotherapy and Psychosomatics', 'PubMed Central', 'Schizophrenia', 'Schizophrenia Bulletin', 'Science',
+        'Science Advances', 'Sketchfab', 'Sleep', 'Sleep Medicine', 'Sleep Medicine Reviews', 'Social Science & Medicine',
+        'Taiwanese Society of Psychiatry', 'Telangana Journal of Psychiatry', 'The American Economic Review',
+        'The American Journal of Geriatric Psychiatry', 'The American Journal of Psychiatry',
+        'The American Journal of Sociology', 'The BMJ (British Medical Journal)', 'The Economist',
+        'The Journal of Clinical Endocrinology & Metabolism', 'The Lancet', 'The Lancet Diabetes & Endocrinology',
+        'The Lancet Psychiatry', 'The Lancet Public Health', 'TIME', 'Translational Psychiatry',
+        'Trends in Cognitive Sciences', 'U-M Health Research Resource Library (KB)', 'University of Michigan Press',
+        'Wall Street Journal', 'WEMU', 'World Psychiatry'];
+
+    var CONTACT_TYPES = ['Member', 'Prospective Member', 'Alumni', 'Community Partner', 'EFDC Leadership', 'EFDC Staff',
+        'Peer-to-Peer Partner', 'U-M Communication Contact', 'U-M External Partner', 'U-M Partner', 'U-M Staff',
+        'Undergraduate Student', 'Vendor', 'Other'];
+    var PROGRAM_TYPES = ['Grant', 'Research incubator', 'Peer to Peer', 'Presentation series', 'Ongoing program',
+        'Project', 'Other program'];
+    var APPLICATION_STATUSES = ['Inquiry', 'Applied', 'Under review', 'Accepted', 'Completed', 'Declined', 'Withdrawn'];
+    var BUDGET_CATEGORIES = ['General', 'Campaign', 'Conference', 'Education Activities', 'Food and Snacks',
+        'Promotion Activities', 'Recognition Activities'];
+    var ORGANIZATION_TYPES = ['School', 'School district', 'Intermediate school district', 'University', 'Health system',
+        'Foundation', 'Community partner', 'Vendor', 'Government agency', 'Other'];
+
+    // How a reminder rule or a cleanup rule compares a column with a value.
+    var CONDITIONS = ['equals', 'does not equal', 'is one of', 'is not one of', 'is empty', 'is not empty'];
+
+    // The internal names of the lists, without the document library. Three columns offer them as choices.
+    var TM_LIST_NAMES = ['tmUmSchools', 'tmUmDepartments', 'tmOrganizations', 'tmTeams', 'tmGroups', 'tmPrograms',
+        'tmConsultationTypes', 'tmPeople', 'tmPersonEmails', 'tmOrganizationContacts', 'tmGroupMemberships',
+        'tmCommunityRules', 'tmProgramCycles', 'tmProgramApplications', 'tmProgramSteps', 'tmApplicationSteps',
+        'tmProgramApplicationContacts', 'tmProgramBudgetEntries', 'tmConsultations', 'tmEvents', 'tmEventParticipants',
+        'tmPublications', 'tmCitations', 'tmReferrals', 'tmEmailTracker', 'tmEmailRecipients', 'tmFormSubmissions',
+        'tmInteractions', 'tmInteractionPeople', 'tmAutomations', 'tmAutomationRequests', 'tmDigitalAssets',
+        'tmTaxonomy', 'tmTags', 'tmTaxonomyLinks', 'tmTagLinks', 'tmFieldSettings', 'tmSavedViews', 'tmEmailDomains',
+        'tmReminderRules', 'tmTodos', 'tmCleanupRules'];
+
+    // ### Functions That Describe a Column ###
+
+    // Each helper returns the definition of one column. The options are:
+    //   required, unique, indexed   true or false. A unique column is always indexed.
+    //   def, defFormula             the default value, or a formula that gives it
+    //   desc                        the description shown in the list settings
+    //   choices, fillIn, radio      for choice columns
+    //   decimals, min, max          for number and currency columns
+    //   rich, lines                 for multi-line text columns
+    //   dateTime                    true for a date with a time. Dates have no time otherwise.
+    //   maxLength                   for single-line text columns
+    //   validation                  { formula, message }
+    //   onDelete                    'Restrict' or 'Cascade', for a lookup column
+    //   formula, result             for calculated columns. result is Text, Number, Currency, DateTime, or Boolean.
+    //   view                        false keeps the column out of the All Items view
+    // A formula names another column by its internal name in braces, such as {EndDate}. {Title} is the title column.
+
+    function column(type, name, display, options) {
+        var definition = { type: type, name: name, display: display };
+        var given = options || {};
+        Object.keys(given).forEach(function (key) { definition[key] = given[key]; });
+        return definition;
+    }
+    function text(name, display, options) { return column('Text', name, display, options); }
+    function note(name, display, options) { return column('Note', name, display, options); }
+    function choice(name, display, choices, options) {
+        var definition = column('Choice', name, display, options);
+        definition.choices = choices;
+        return definition;
+    }
+    function multiChoice(name, display, choices, options) {
+        var definition = column('MultiChoice', name, display, options);
+        definition.choices = choices;
+        return definition;
+    }
+    function number(name, display, options) { return column('Number', name, display, options); }
+    function currency(name, display, options) { return column('Currency', name, display, options); }
+    function date(name, display, options) { return column('DateTime', name, display, options); }
+    function yesNo(name, display, options) {
+        var definition = column('Boolean', name, display, options);
+        if (definition.def === undefined) { definition.def = '0'; }
+        return definition;
+    }
+    function url(name, display, options) { return column('URL', name, display, options); }
+    function person(name, display, options) { return column('User', name, display, options); }
+    function lookup(name, display, targetList, options) {
+        var definition = column('Lookup', name, display, options);
+        definition.to = targetList;
+        return definition;
+    }
+    function multiLookup(name, display, targetList, options) {
+        var definition = column('LookupMulti', name, display, options);
+        definition.to = targetList;
+        return definition;
+    }
+    function calculated(name, display, result, formula, options) {
+        var definition = column('Calculated', name, display, options);
+        definition.result = result;
+        definition.formula = formula;
+        return definition;
+    }
+
+    // Columns that many lists have.
+    function active() {
+        return yesNo('Active', 'Active', { def: '1', desc: 'No hides this row from the pickers in the app.' });
+    }
+    function notes(options) {
+        var given = options || {};
+        return note('Notes', 'Notes', { rich: given.rich === true, lines: given.lines || 6 });
+    }
+    function systemColumns() {
+        return [
+            number('SysVersion', 'System Version', { decimals: 0, min: 1, def: '1', view: false,
+                desc: 'Used by flows to tell their own changes from a person\'s changes. Do not edit.' }),
+            text('SysFlow', 'System Flow', { maxLength: 128, def: 'NA', view: false,
+                desc: 'The last flow that changed this row. Do not edit.' })
+        ];
+    }
+    function legacyKey() {
+        return text('LegacyKey', 'Legacy Key', { indexed: true, view: false,
+            desc: 'The old list and row this row was copied from, such as Engagement History:124. Empty for rows added after the migration.' });
+    }
+
+    // Formulas that more than one list uses. dateColumn is the internal name of a date column.
+    function fiscalYearFormula(dateColumn) {
+        var d = '{' + dateColumn + '}';
+        return '=TEXT(IF(AND(MONTH(' + d + ')>=1,MONTH(' + d + ')<=6),YEAR(' + d + ')-1,YEAR(' + d + ')),"0000")&"-"&' +
+            'TEXT(IF(AND(MONTH(' + d + ')>=7,MONTH(' + d + ')<=12),YEAR(' + d + ')+1,YEAR(' + d + ')),"0000")';
+    }
+    function calendarYearFormula(dateColumn) {
+        return '=TEXT(YEAR({' + dateColumn + '}),"0000")';
+    }
+
+    // The People list uses these columns in two formulas. Naming a column in a calculated column lets column
+    // formatting read that column even when it is not in the view.
+    var PEOPLE_FORMATTING_COLUMNS = 'CONCATENATE({ID},{UniqName},{Title},{ContactType},{PreferredEmail})&' +
+        'CONCATENATE({JobTitle},{JobRank},{Department})&' +
+        'CONCATENATE({HasReceivedServices},{HasAttendedEvents},{LastServiceDate},{LastEventAttendanceDate},{Active},{ProfilePictureURL})';
+
+    // An email address has no spaces, one @ that is not the first character, and a period after the @ that is not
+    // the last character. An empty value passes.
+    function emailAddressFormula(columnName) {
+        var c = '{' + columnName + '}';
+        return '=IF(LEN(' + c + ')<=0,TRUE,AND(ISERROR(FIND(" ",' + c + ',1)),IF(ISERROR(FIND("@",' + c + ',2)),FALSE,' +
+            'AND(ISERROR(FIND("@",' + c + ',FIND("@",' + c + ',2)+1)),IF(ISERROR(FIND(".",' + c + ',FIND("@",' + c + ',2)+2)),FALSE,' +
+            'FIND(".",' + c + ',FIND("@",' + c + ',2)+2)<LEN(' + c + '))))))';
+    }
+
+    // ### The Lists ###
+
+    // Each list has:
+    //   name       the internal name, which becomes the last part of the list's address
+    //   display    the name people see
+    //   desc       the list description
+    //   title      settings for the built-in Title column: display, required, unique, indexed, def, defFormula, desc
+    //   columns    the other columns, in the order of docs/data-model.md
+    //   membersRole, onlyOwnRows   permissions that differ from the site's. See the Taxonomy and Tags lists.
+    //   library    true for a document library. Its address has no /Lists/ part, and it has no title settings.
+    // Every list and the library also have the Legacy Key column, which TrackMaster.lists.columns adds.
+
+    var LISTS = [
+
+        // --- Reference lists ---
+
+        {
+            name: 'tmUmSchools', display: 'U-M Schools and Colleges',
+            desc: 'One row per University of Michigan school, college, or institute that appoints faculty.',
+            title: { display: 'Name', required: true, unique: true },
+            columns: [
+                choice('Campus', 'Campus', ['UM Ann Arbor', 'UM Flint', 'UM Dearborn'], { required: true }),
+                url('Website', 'Website'),
+                note('Aliases', 'Aliases', { desc: 'Other spellings of the name, one per line.' }),
+                calculated('DisplayName', 'Display Name', 'Text', '={Title}&IF({Campus}="",""," - "&{Campus})'),
+                active(),
+                notes()
+            ]
+        },
+        {
+            name: 'tmUmDepartments', display: 'U-M Departments',
+            desc: 'One row per standardized appointing department.',
+            title: { display: 'Department', required: true },
+            columns: [
+                lookup('UmSchool', 'School', 'tmUmSchools', { required: true, indexed: true }),
+                note('McommunityPrefixes', 'MCommunity Prefixes',
+                    { desc: 'Department prefixes from MCommunity, separated by commas.' }),
+                active()
+            ]
+        },
+        {
+            name: 'tmOrganizations', display: 'Organizations',
+            desc: 'One row per organization, such as a school, a district, a university, a foundation, or a vendor.',
+            title: { display: 'Name', required: true, unique: true },
+            columns: [
+                choice('OrganizationType', 'Organization Type', ORGANIZATION_TYPES, { required: true }),
+                lookup('ParentOrganization', 'Parent Organization', 'tmOrganizations', { indexed: true,
+                    desc: 'A school points to its district, and a district to its intermediate school district.' }),
+                choice('SchoolLevel', 'School Level', ['Elementary', 'Middle', 'High', 'K-12', 'Other'], { desc: 'Schools only.' }),
+                note('Aliases', 'Aliases', { desc: 'Other names, one per line.' }),
+                url('Website', 'Website'),
+                text('Email', 'Email', { desc: 'The organization\'s main contact address, not a person\'s.' }),
+                text('Phone', 'Phone'),
+                text('Fax', 'Fax'),
+                note('MailingAddress', 'Mailing Address'),
+                text('City', 'City'),
+                choice('StateProvince', 'State/Province', STATES, { fillIn: true }),
+                choice('CountryRegion', 'Country/Region', COUNTRIES, { fillIn: true }),
+                text('County', 'County'),
+                text('NcesId', 'NCES ID', { desc: 'The national school ID, when known.' }),
+                calculated('DisplayName', 'Display Name', 'Text', '={Title}&IF(ISBLANK({City}),""," ("&{City}&")")'),
+                active(),
+                notes()
+            ]
+        },
+        {
+            name: 'tmTeams', display: 'Teams',
+            desc: 'One row per internal team or core.',
+            title: { display: 'Team Name', required: true, unique: true },
+            columns: [
+                text('Description', 'Description'),
+                url('SharedDrive', 'Shared Drive'),
+                url('WebPage', 'Web Page'),
+                url('Slack', 'Slack'),
+                text('TeamsAccount', 'Teams Account', { desc: 'The email address of the team\'s Microsoft Teams group.' }),
+                url('GitHub', 'GitHub'),
+                url('Calendar', 'Team Calendar'),
+                text('McommunityGroup', 'MCommunity Group', { desc: 'The email address of the team\'s MCommunity group.' }),
+                lookup('Leader', 'Team Leader', 'tmPeople', { required: true }),
+                multiLookup('FacultyLeads', 'Faculty Leads', 'tmPeople'),
+                multiLookup('TeamMembers', 'Team Members', 'tmPeople'),
+                active()
+            ]
+        },
+        {
+            name: 'tmGroups', display: 'Groups',
+            desc: 'One row per group of people: an MCommunity group, a community, or a group edited by hand.',
+            title: { display: 'Group Name', required: true, unique: true },
+            columns: [
+                choice('GroupType', 'Group Type', ['MCommunity', 'Community', 'Manual'], { required: true }),
+                note('Description', 'Description'),
+                lookup('Leader', 'Group Leader', 'tmPeople'),
+                text('McommunityGroup', 'MCommunity Group', { unique: true,
+                    desc: 'The email address of the MCommunity group whose members this group copies.',
+                    validation: { formula: emailAddressFormula('McommunityGroup'),
+                        message: 'Enter the group\'s email address, such as example-group@umich.edu.' } }),
+                text('TeamsAccount', 'Teams Account', { desc: 'The email address of the group\'s Microsoft Teams group.' }),
+                url('SharedDrive', 'Group Drive'),
+                url('WebPage', 'Group Web Page'),
+                url('Slack', 'Slack'),
+                url('GitHub', 'GitHub'),
+                url('Calendar', 'Calendar'),
+                text('MeetingSchedule', 'Meeting Schedule'),
+                lookup('Program', 'Program', 'tmPrograms', { desc: 'The program this group belongs to.' }),
+                yesNo('IsCenterMembershipGroup', 'Is Center Membership Group',
+                    { desc: 'Yes on the one group whose members are the center\'s members.' }),
+                calculated('DisplayName', 'Display Name', 'Text',
+                    '=IF({Active},{Title}&IF({McommunityGroup}<>""," ("&{McommunityGroup}&")",""))'),
+                active(),
+                notes({ rich: true })
+            ]
+        },
+        {
+            name: 'tmPrograms', display: 'Programs',
+            desc: 'One row per program or offering.',
+            title: { display: 'Program', required: true, unique: true },
+            columns: [
+                text('ShortName', 'Short Name', { required: true, desc: 'Used in cycle and application titles, such as P2P.' }),
+                note('Description', 'Description'),
+                lookup('ProgramManager', 'Program Manager', 'tmPeople'),
+                lookup('Team', 'Primary Team', 'tmTeams'),
+                choice('ProgramType', 'Program Type', PROGRAM_TYPES, { required: true }),
+                choice('TrackingMode', 'Tracking Mode', ['People', 'Organizations'], { required: true, def: 'People',
+                    desc: 'Whether each application is for a person or for an organization.' }),
+                url('Documents', 'Documents'),
+                url('Webpage', 'Webpage'),
+                active()
+            ]
+        },
+        {
+            name: 'tmConsultationTypes', display: 'Consultation Types',
+            desc: 'One row per type of consultation a team provides.',
+            title: { display: 'Consultation Type', required: true, unique: true },
+            columns: [
+                lookup('Program', 'Program', 'tmPrograms'),
+                lookup('Team', 'Provided By', 'tmTeams', { required: true }),
+                note('Description', 'Description', { rich: true }),
+                active()
+            ]
+        },
+
+        // --- People and their links ---
+
+        {
+            name: 'tmPeople', display: 'People',
+            desc: 'One row per person.',
+            title: { display: 'Full Name', required: false },
+            columns: [
+                text('UniqName', 'UniqName', { required: true, unique: true,
+                    desc: 'The U-M UniqName, or the email address of a person outside U-M.',
+                    validation: { formula: '=IF(ISNUMBER(SEARCH("umich.edu",{UniqName})),FALSE,TRUE)',
+                        message: 'Enter the UniqName only, without @umich.edu or @med.umich.edu.' } }),
+                choice('ContactType', 'Contact Type', CONTACT_TYPES, { required: true, def: 'Other' }),
+                choice('Honorific', 'Honorific', HONORIFICS),
+                text('FirstName', 'First Name'),
+                text('LastName', 'Last Name'),
+                text('Credentials', 'Credentials', { maxLength: 60, desc: 'Such as M.D., Ph.D., separated by commas.' }),
+                text('PreferredEmail', 'Preferred Email', { indexed: true,
+                    desc: 'The address to use for this person. It is one of the person\'s rows in Person Emails.',
+                    validation: { formula: '=IF(OR({PreferredEmail}="",ISNUMBER(SEARCH("@",{PreferredEmail}))),TRUE,FALSE)',
+                        message: 'Enter an email address, such as name@example.org.' } }),
+                person('TeamsAccount', 'Teams Account', { desc: 'The person\'s Michigan Medicine account, when they have one.' }),
+                yesNo('DoNotContact', 'Do Not Contact', { desc: 'Yes means send this person nothing.' }),
+                lookup('Organization', 'Organization', 'tmOrganizations', { indexed: true, desc: 'The person\'s main employer or school.' }),
+                lookup('UmSchool', 'U-M School', 'tmUmSchools', { indexed: true }),
+                lookup('AppointingDepartment', 'Appointing Department', 'tmUmDepartments',
+                    { desc: 'U-M people only. The department to use in reports.' }),
+                text('Department', 'Department', { desc: 'Filled from MCommunity for U-M people, and by hand for others.' }),
+                text('JobTitle', 'Job Title'),
+                choice('JobRank', 'Job Rank', JOB_RANKS),
+                text('BusinessPhone', 'Business Phone'),
+                text('MobilePhone', 'Mobile Phone'),
+                text('City', 'City'),
+                choice('StateProvince', 'State/Province', STATES, { fillIn: true }),
+                choice('CountryRegion', 'Country/Region', COUNTRIES, { fillIn: true }),
+                lookup('Assistant', 'Assistant', 'tmPeople', { desc: 'The person to contact when scheduling with this person.' }),
+                lookup('Manager', 'Manager', 'tmPeople', { desc: 'Staff only. The person this staff member reports to.' }),
+                lookup('PrimaryTeam', 'Primary Team', 'tmTeams',
+                    { desc: 'Only for a person who is on a team. The team that gets this person\'s notifications and assignments.' }),
+                multiChoice('LockedFields', 'Locked Fields', ['Name', 'Contact Type', 'Job Title', 'Job Rank', 'Department',
+                    'Organization', 'U-M School', 'Phone Numbers', 'Website and Profiles'],
+                    { desc: 'The MCommunity and Office 365 sync flows do not change these.' }),
+                choice('StaffNotificationPreference', 'Notification Preference (Staff Only)', ['Email', 'Microsoft Teams', 'Off'],
+                    { def: 'Email', desc: 'How this staff member gets the daily message that lists their to-dos.' }),
+                yesNo('IsCenterMember', 'Center Member', { desc: 'Set by the group sync from the center membership group.' }),
+                date('CenterMembershipJoinDate', 'Center Membership Join Date', { dateTime: true }),
+                text('ReferralSource', 'Referral Source'),
+                yesNo('HasReceivedServices', 'Has Received Services'),
+                date('LastServiceDate', 'Last Service Date'),
+                yesNo('HasAttendedEvents', 'Has Attended Events'),
+                date('LastEventAttendanceDate', 'Last Event Attendance Date'),
+                yesNo('InternalSpeaker', 'Internal Speaker'),
+                yesNo('ExternalSpeaker', 'External Speaker'),
+                yesNo('EarnedMedia', 'Earned Media'),
+                choice('MCommunityRole', 'MCommunity Role', ['Alumni', 'Faculty and Staff', 'Retiree', 'Sponsored Affiliate',
+                    'Student', 'Graduate Student', 'None'], { def: 'None' }),
+                text('ProfilePictureURL', 'Profile Picture', { desc: 'The address of a saved picture of this person.' }),
+                url('Website', 'Website', { desc: 'The person\'s professional or lab website.' }),
+                url('DepressionCenterProfile', 'Depression Center Profile'),
+                url('ExternalProfile', 'External Profile', { desc: 'Their profile page at their department or organization.' }),
+                text('MichiganExperts', 'Michigan Experts', { desc: 'Profile link on experts.umich.edu.' }),
+                text('OrcidId', 'ORCID iD', { desc: 'The iD only, such as 0000-0002-1825-0097.' }),
+                text('ScopusAuthorId', 'Scopus Author ID', { desc: 'The number only.' }),
+                text('LinkedIn', 'LinkedIn'),
+                text('Bluesky', 'Bluesky'),
+                text('XTwitter', 'X (Twitter)'),
+                text('GitHub', 'GitHub'),
+                text('Facebook', 'Facebook'),
+                note('Biography', 'Biography', { rich: true, lines: 8 }),
+                notes(),
+                calculated('DisplayName', 'Display Name', 'Text',
+                    '={Title}&" ("&{UniqName}&")"&IF(TRUE,"",' + PEOPLE_FORMATTING_COLUMNS + ')'),
+                calculated('ContactName', 'Contact Name', 'Text', '={Title}&IF(TRUE,"",' + PEOPLE_FORMATTING_COLUMNS + ')'),
+                active()
+            ].concat(systemColumns())
+        },
+        {
+            name: 'tmPersonEmails', display: 'Person Emails',
+            desc: 'One row per email address of a person. An address can belong to only one person.',
+            title: { display: 'Email Address', required: true, unique: true, desc: 'Saved in lowercase with no spaces around it.' },
+            columns: [
+                lookup('Person', 'Person', 'tmPeople', { required: true, indexed: true }),
+                choice('EmailType', 'Email Type', ['U-M', 'Michigan Medicine', 'Work', 'Personal', 'Other'], { required: true })
+            ]
+        },
+        {
+            name: 'tmOrganizationContacts', display: 'Organization Contacts',
+            desc: 'One row per person, organization, role, and period.',
+            title: { display: 'Title', required: false },
+            columns: [
+                lookup('Organization', 'Organization', 'tmOrganizations', { required: true, indexed: true }),
+                lookup('Person', 'Person', 'tmPeople', { required: true, indexed: true }),
+                choice('Role', 'Role', ['Primary contact', 'Executive contact', 'Principal', 'Counselor', 'Sales contact',
+                    'Technical contact', 'Billing contact', 'Sponsor contact', 'Staff', 'Other'], { required: true }),
+                date('StartDate', 'Start Date'),
+                date('EndDate', 'End Date', { desc: 'Empty means current.' }),
+                calculated('IsCurrent', 'Is Current', 'Boolean', '=ISBLANK({EndDate})'),
+                notes()
+            ]
+        },
+        {
+            name: 'tmGroupMemberships', display: 'Group Memberships',
+            desc: 'One row per person per group per membership period.',
+            title: { display: 'Title', required: false },
+            columns: [
+                lookup('Group', 'Group', 'tmGroups', { required: true, indexed: true }),
+                lookup('Person', 'Person', 'tmPeople', { required: true, indexed: true }),
+                choice('Source', 'Source', ['MCommunity sync', 'Manual', 'Community rule', 'Migration'], { required: true }),
+                date('JoinedDate', 'Joined Date'),
+                date('LeftDate', 'Left Date', { desc: 'Empty means current.' }),
+                calculated('IsCurrent', 'Is Current', 'Boolean', '=ISBLANK({LeftDate})'),
+                notes()
+            ]
+        },
+        {
+            name: 'tmCommunityRules', display: 'Community Rules',
+            desc: 'One row per rule that adds people to a community group.',
+            title: { display: 'Title', required: false },
+            columns: [
+                lookup('Community', 'Community', 'tmGroups', { required: true, indexed: true, desc: 'A group whose type is Community.' }),
+                choice('RuleType', 'Rule Type', ['Consultations', 'Events', 'Program applications', 'Group members'], { required: true }),
+                lookup('Team', 'Team', 'tmTeams'),
+                lookup('Program', 'Program', 'tmPrograms'),
+                lookup('SourceGroup', 'Source Group', 'tmGroups', { desc: 'Group members rules only: the group whose current members are added.' }),
+                yesNo('AttendedOnly', 'Attended Only', { desc: 'Events rules only. No adds everyone who registered or attended.' }),
+                yesNo('AcceptedOnly', 'Accepted Only', { desc: 'Program applications rules only. No adds everyone who applied.' }),
+                number('MonthsToLookBack', 'Months to Look Back', { decimals: 0, min: 0, desc: 'Empty means any time.' }),
+                active(),
+                notes()
+            ]
+        },
+
+        // --- Program tracking ---
+
+        {
+            name: 'tmProgramCycles', display: 'Program Cycles',
+            desc: 'One row per program per cycle.',
+            title: { display: 'Title', required: false },
+            columns: [
+                lookup('Program', 'Program', 'tmPrograms', { required: true, indexed: true }),
+                choice('Cycle', 'Cycle', CYCLES, { required: true, defFormula: '=TEXT(YEAR(Today),"0000")' }),
+                choice('Status', 'Status', ['Not Started', 'Preparing Cycle', 'Accepting Applications', 'Reviewing Applications',
+                    'In Progress', 'Cycle Ended', 'Closed'], { required: true, def: 'Not Started' }),
+                calculated('StartDate', 'Cycle Start Date', 'DateTime',
+                    '=IF(LEFT({Cycle},2)="FY","7/1/"&MID({Cycle},3,4),IF(ISNUMBER(FIND("Fall",{Cycle})),"9/1/"&LEFT({Cycle},4),' +
+                    'IF(ISNUMBER(FIND("Winter",{Cycle})),"1/1/"&LEFT({Cycle},4),IF(ISNUMBER(FIND("Summer",{Cycle})),"6/1/"&LEFT({Cycle},4),' +
+                    'IF(AND(ISNUMBER(FIND("-",{Cycle})),LEN({Cycle})=9),"9/1/"&LEFT({Cycle},4),IF(LEN({Cycle})=4,"1/1/"&{Cycle},""))))))'),
+                calculated('EndDate', 'Cycle End Date', 'DateTime',
+                    '=IF(LEFT({Cycle},2)="FY","6/30/"&RIGHT({Cycle},4),IF(ISNUMBER(FIND("Fall",{Cycle})),"12/31/"&LEFT({Cycle},4),' +
+                    'IF(ISNUMBER(FIND("Winter",{Cycle})),"5/31/"&LEFT({Cycle},4),IF(ISNUMBER(FIND("Summer",{Cycle})),"8/31/"&LEFT({Cycle},4),' +
+                    'IF(AND(ISNUMBER(FIND("-",{Cycle})),LEN({Cycle})=9),"8/31/"&RIGHT({Cycle},4),IF(LEN({Cycle})=4,"12/31/"&{Cycle},""))))))'),
+                date('PreLaunchDate', 'Pre-Launch Date'),
+                date('ApplicationOpeningDate', 'Application Opening Date'),
+                date('ApplicationClosingDate', 'Application Closing Date'),
+                date('FinalDecisionDate', 'Final Decision Date'),
+                date('PresentationDate', 'Award or Presentation Date'),
+                date('FeedbackSurveyDate', 'Feedback Survey Date'),
+                url('ApplicationLink', 'Application Link'),
+                multiLookup('RelatedEmails', 'Related Email Outreach', 'tmEmailTracker'),
+                notes({ rich: true })
+            ].concat(systemColumns())
+        },
+        {
+            name: 'tmProgramApplications', display: 'Program Applications',
+            desc: 'One row each time a person or an organization takes part in a program: an application, a school year, or a project.',
+            title: { display: 'Title', required: false },
+            columns: [
+                lookup('Program', 'Program', 'tmPrograms', { required: true, indexed: true }),
+                lookup('ProgramCycle', 'Program Cycle', 'tmProgramCycles', { indexed: true, desc: 'Empty for a program that has no cycles.' }),
+                text('ProjectName', 'Project Name', { desc: 'The name of a project. Used by programs of the Project type.' }),
+                lookup('Applicant', 'Applicant', 'tmPeople', { indexed: true, desc: 'Filled in when the program tracks people.' }),
+                lookup('Organization', 'Organization', 'tmOrganizations', { indexed: true, desc: 'Filled in when the program tracks organizations.' }),
+                lookup('SponsorOrganization', 'Sponsor Organization', 'tmOrganizations'),
+                lookup('PrimaryContact', 'Primary Contact', 'tmPeople'),
+                choice('Status', 'Status', APPLICATION_STATUSES, { required: true, def: 'Inquiry' }),
+                text('LegacyStatus', 'Legacy Status', { view: false, desc: 'The status and approval status from before the migration.' }),
+                lookup('Assignee', 'Assignee', 'tmPeople', { desc: 'The staff member handling this application.' }),
+                date('ApplicationDate', 'Application Date'),
+                date('FollowUpDate', 'Next Follow Up Date'),
+                date('ClosedDate', 'Closed Date'),
+                note('Publications', 'Publications', { rich: true }),
+                note('ExternalGrants', 'External Grants', { rich: true }),
+                lookup('ReferredBy', 'Referred By', 'tmPeople'),
+                multiLookup('RelatedEmails', 'Related Email Outreach', 'tmEmailTracker'),
+                notes({ rich: true })
+            ].concat(systemColumns())
+        },
+        {
+            name: 'tmProgramSteps', display: 'Program Steps',
+            desc: 'One row per step on a program\'s checklist.',
+            title: { display: 'Step', required: true },
+            columns: [
+                lookup('Program', 'Program', 'tmPrograms', { indexed: true, desc: 'Empty means every program shares the step.' }),
+                number('StepOrder', 'Step Order', { required: true, decimals: 0, desc: 'The position on the checklist.' }),
+                yesNo('IsOptional', 'Is Optional'),
+                text('NumberLabel', 'Number Label', { desc: 'What number the step asks for, such as Mentors. Empty means no number.' }),
+                yesNo('HasExpense', 'Has Expense', { desc: 'Yes when the team reports an amount spent with this step.' }),
+                choice('ExpenseCategory', 'Expense Category', BUDGET_CATEGORIES),
+                choice('SetsStatus', 'Sets Status', APPLICATION_STATUSES, { desc: 'Completing the step sets the application to this status.' }),
+                active(),
+                notes()
+            ]
+        },
+        {
+            name: 'tmApplicationSteps', display: 'Application Steps',
+            desc: 'One row per step on one application.',
+            title: { display: 'Step', required: true },
+            columns: [
+                lookup('Application', 'Application', 'tmProgramApplications', { required: true, indexed: true }),
+                lookup('ProgramStep', 'Program Step', 'tmProgramSteps', { required: true }),
+                lookup('Program', 'Program', 'tmPrograms', { required: true, indexed: true, desc: 'Copied from the application.' }),
+                lookup('ProgramCycle', 'Program Cycle', 'tmProgramCycles', { indexed: true, desc: 'Copied from the application.' }),
+                number('StepOrder', 'Step Order', { required: true, decimals: 0 }),
+                date('DueDate', 'Due Date', { indexed: true }),
+                date('CompletedDate', 'Completed Date'),
+                number('ReportedNumber', 'Reported Number', { desc: 'The number the step asks for, such as 12 mentors.' }),
+                notes()
+            ]
+        },
+        {
+            name: 'tmProgramApplicationContacts', display: 'Program Application Contacts',
+            desc: 'One row per person attached to an application with a role.',
+            title: { display: 'Title', required: false },
+            columns: [
+                lookup('Application', 'Application', 'tmProgramApplications', { required: true, indexed: true }),
+                lookup('Person', 'Person', 'tmPeople', { required: true, indexed: true }),
+                choice('Role', 'Role', ['Applicant', 'Principal investigator', 'Co-investigator', 'Mentor', 'Student leader',
+                    'Primary contact', 'Sponsor contact', 'Principal', 'Counselor', 'Other'], { required: true }),
+                notes()
+            ]
+        },
+        {
+            name: 'tmProgramBudgetEntries', display: 'Program Budget Entries',
+            desc: 'One row per budget or expense line on an application.',
+            title: { display: 'Item', required: true },
+            columns: [
+                lookup('Application', 'Application', 'tmProgramApplications', { required: true, indexed: true }),
+                choice('EntryType', 'Entry Type', ['Budget', 'Expense'], { required: true,
+                    desc: 'Budget is money awarded or allocated. Expense is money spent.' }),
+                lookup('Step', 'Step', 'tmApplicationSteps', { desc: 'The step this amount was spent on, if any.' }),
+                choice('Category', 'Category', BUDGET_CATEGORIES, { required: true }),
+                date('EntryDate', 'Entry Date'),
+                currency('Amount', 'Amount', { required: true, min: 0, desc: 'Always a positive number.' }),
+                calculated('SignedAmount', 'Signed Amount', 'Currency', '=IF({EntryType}="Expense",-{Amount},{Amount})'),
+                notes()
+            ]
+        },
+
+        // --- Activity lists ---
+
+        {
+            name: 'tmConsultations', display: 'Consultations',
+            desc: 'One row per consultation: one meeting on one date.',
+            title: { display: 'Title (Optional)', required: false },
+            columns: [
+                multiLookup('Attendees', 'Attendees', 'tmPeople', { required: true, desc: 'The people who received the consultation.' }),
+                lookup('PI', 'Project PI or Main Contact', 'tmPeople', { required: true, indexed: true }),
+                date('ConsultationDate', 'Consultation Date', { required: true, indexed: true, def: '[today]' }),
+                lookup('ConsultationType', 'Consultation Type', 'tmConsultationTypes', { required: true, indexed: true }),
+                lookup('Team', 'Team', 'tmTeams', { desc: 'Copied from the consultation type.' }),
+                lookup('Program', 'Program', 'tmPrograms', { desc: 'Copied from the consultation type.' }),
+                lookup('Application', 'Project or Application', 'tmProgramApplications', { indexed: true }),
+                date('FollowUpDate', 'Follow Up Deadline'),
+                note('NotebookLink', 'Notebook Link', { lines: 1 }),
+                calculated('FiscalYear', 'Fiscal Year', 'Text', fiscalYearFormula('ConsultationDate')),
+                calculated('CalendarYear', 'Calendar Year', 'Text', calendarYearFormula('ConsultationDate')),
+                note('Publications', 'Publications', { rich: true }),
+                note('Funding', 'Funding', { rich: true }),
+                choice('Status', 'Status', ['Not Started', 'Not Submitted', 'In Progress', 'Submitted', 'Awarded', 'Accepted',
+                    'Declined', 'Resubmitted', 'Awarded on Resubmission', 'Accepted on Resubmission', 'Declined on Resubmission',
+                    'Withdrawn', 'Completed'], { def: 'Completed' }),
+                calculated('Active', 'Active', 'Boolean',
+                    '=AND({Status}<>"Withdrawn",{Status}<>"Completed",{Status}<>"Canceled",{Status}<>"Closed")'),
+                date('SubmissionDate', 'Submission Date'),
+                date('ResubmissionDate', 'Resubmission Date'),
+                multiChoice('GrantFeatures', 'Grant Features', ['Multi-Site', 'Large', 'LOI', 'Federal Funding', 'Foundation Funding',
+                    'Corporate Funding', 'Internal Funding', 'Internal Funding - Incubator', 'Internal Funding - Impact Grant',
+                    'Internal Funding - Psych Tank']),
+                currency('AmountRequested', 'Amount Requested', { def: '0' }),
+                currency('AmountAwarded', 'Amount Awarded', { def: '0' }),
+                number('FundingTermMonths', 'Term of Funding (Months)', { decimals: 0, max: 120, def: '0' }),
+                date('GrantStartDate', 'Grant Start Date'),
+                lookup('Assignee', 'Assignee', 'tmPeople', { desc: 'The staff member leading the consultation.' }),
+                multiLookup('RelatedEmails', 'Related Email Outreach', 'tmEmailTracker'),
+                text('ReferralSource', 'Referral Source'),
+                text('MatchKey', 'Match Key', { indexed: true, view: false,
+                    desc: 'Meeting: and the meeting\'s iCalUId, which is the same on every attendee\'s calendar. ' +
+                        'Used to find a meeting that was already logged.' }),
+                notes({ rich: true, lines: 10 })
+            ].concat(systemColumns())
+        },
+        {
+            // The Events calendar already has the name "Events", so this list keeps the name it has today.
+            name: 'tmEvents', display: 'Event Summary',
+            desc: 'One row per hosted event, with its registrants, attendees, and reporting numbers.',
+            title: { display: 'Event Title', required: true, unique: true },
+            columns: [
+                date('EventDate', 'Event Date', { required: true, indexed: true, def: '[today]' }),
+                lookup('Program', 'Program', 'tmPrograms', { indexed: true }),
+                number('OverallRating', 'Overall Rating', { min: 0, max: 5 }),
+                yesNo('AutoCalculateCounts', 'Calculate Totals Automatically',
+                    { desc: 'Yes: the app sets the two counts from the event\'s participants. No: a person types them.' }),
+                number('RegistrantsCount', '# Registrants', { decimals: 0, min: 0, max: 1000000 }),
+                number('AttendeesCount', '# Attendees', { decimals: 0, min: 0, max: 1000000 }),
+                note('EventLocation', 'Event Location', { lines: 4 }),
+                url('Webpage', 'Event Webpage'),
+                url('SharedFolder', 'Shared Folder'),
+                url('EventRecording', 'Event Recording'),
+                currency('CenterExpenses', 'Center Expenses', { min: 0, max: 1000000 }),
+                currency('TotalCost', 'Total Cost', { min: 0, max: 1000000 }),
+                note('EventDescription', 'Event Description', { lines: 10 }),
+                calculated('EventYearMonth', 'Event Year-Month', 'Text', '=TEXT({EventDate},"yyyy-mm mmmm")'),
+                calculated('FiscalYear', 'Fiscal Year', 'Text', fiscalYearFormula('EventDate')),
+                calculated('CalendarYear', 'Calendar Year', 'Text', calendarYearFormula('EventDate')),
+                notes({ rich: true })
+            ]
+        },
+        {
+            name: 'tmEventParticipants', display: 'Event Participants',
+            desc: 'One row per person per event.',
+            title: { display: 'Title', required: false },
+            columns: [
+                lookup('Event', 'Event', 'tmEvents', { required: true, indexed: true }),
+                lookup('Person', 'Person', 'tmPeople', { required: true, indexed: true }),
+                choice('Role', 'Role', ['Participant', 'Speaker', 'Vendor'], { required: true }),
+                yesNo('Registered', 'Registered'),
+                yesNo('Attended', 'Attended'),
+                notes()
+            ]
+        },
+        {
+            name: 'tmPublications', display: 'Publications',
+            desc: 'One row per publication, code repository, or other published result.',
+            title: { display: 'Title', required: true },
+            columns: [
+                text('AuthorNames', 'Authors (Free-Text)', { desc: 'The authors\' names as the publication shows them.' }),
+                date('PublicationDate', 'Publication Date', { required: true, def: '[today]' }),
+                text('DOI', 'DOI', { required: true, unique: true, desc: 'The link form, such as https://doi.org/10.1000/example.' }),
+                choice('JournalName', 'Journal Name', JOURNALS, { def: 'Other' }),
+                text('PublicationLink', 'Publication Link'),
+                lookup('PI', 'PI or First Author', 'tmPeople'),
+                multiLookup('Authors', 'Authors', 'tmPeople'),
+                text('DimensionsID', 'Dimensions ID', { unique: true, maxLength: 48 }),
+                text('PubMedID', 'PubMed ID'),
+                text('ArxivID', 'Arxiv ID'),
+                multiLookup('Consultations', 'Consultations', 'tmConsultations'),
+                multiLookup('Programs', 'Programs', 'tmPrograms'),
+                multiLookup('Applications', 'Projects and Applications', 'tmProgramApplications',
+                    { desc: 'The projects or applications this publication came from.' }),
+                multiLookup('RelatedEmails', 'Related Email Outreach', 'tmEmailTracker'),
+                notes({ rich: true, lines: 8 })
+            ]
+        },
+        {
+            name: 'tmCitations', display: 'Citations',
+            desc: 'One row per article or other work that cites the center\'s work.',
+            title: { display: 'Title', required: true },
+            columns: [
+                choice('Publisher', 'Publisher or Journal', PUBLISHERS, { fillIn: true }),
+                text('Link', 'Link', { required: true }),
+                text('DOI', 'DOI'),
+                lookup('Publication', 'Publication Cited', 'tmPublications'),
+                notes({ rich: true, lines: 10 })
+            ]
+        },
+        {
+            name: 'tmReferrals', display: 'Referrals',
+            desc: 'One row per referral of a person from one team to another.',
+            title: { display: 'Referral Purpose', required: true, def: 'Referral for...' },
+            columns: [
+                lookup('Client', 'Client', 'tmPeople', { required: true }),
+                lookup('ReferredByTeam', 'Referred By', 'tmTeams'),
+                lookup('ReferredToTeam', 'Referred To', 'tmTeams', { required: true }),
+                lookup('Assignee', 'Assignee', 'tmPeople', { desc: 'The person on the receiving team who follows up.' }),
+                choice('ReferralStatus', 'Referral Status', ['Open', 'In Progress', 'Completed', 'Cancelled'],
+                    { required: true, def: 'Open', radio: true }),
+                date('FollowUpDate', 'Follow Up Date'),
+                notes({ rich: true, lines: 20 })
+            ].concat(systemColumns())
+        },
+        {
+            name: 'tmEmailTracker', display: 'Email Tracker',
+            desc: 'One row per email that a team wants on record.',
+            title: { display: 'Email Subject', required: true },
+            columns: [
+                choice('EmailStatus', 'Status', ['Draft', 'Sent outside TrackMaster'], { required: true }),
+                date('DateSent', 'Date Sent', { desc: 'Empty on a draft.' }),
+                lookup('Sender', 'From', 'tmPeople'),
+                lookup('Team', 'Team', 'tmTeams'),
+                lookup('Program', 'Program', 'tmPrograms'),
+                note('ToRecipients', 'To', { desc: 'The To line as typed.' }),
+                note('CcRecipients', 'CC', { desc: 'The CC line as typed.' }),
+                note('BccRecipients', 'BCC', { desc: 'The BCC line as typed.' }),
+                note('Message', 'Message', { rich: true, lines: 20 }),
+                note('Outcomes', 'Results and Outcomes', { rich: true }),
+                number('TotalRecipients', '# Recipients', { decimals: 0, min: 0, max: 1000000, def: '0',
+                    desc: 'Typed by the sender. It can be higher than the number of recipient rows.' }),
+                yesNo('CopyTagsToRecipients', 'Copy Tags to Recipients'),
+                calculated('DisplayName', 'Display Name', 'Text',
+                    '={Title}&IF(ISBLANK({DateSent}),""," ("&TEXT({DateSent},"MM/DD/YYYY")&")")')
+            ].concat(systemColumns())
+        },
+        {
+            name: 'tmEmailRecipients', display: 'Email Recipients',
+            desc: 'One row per recipient of a tracked email.',
+            title: { display: 'Title', required: false },
+            columns: [
+                lookup('SentEmail', 'Sent Email', 'tmEmailTracker', { required: true, indexed: true }),
+                lookup('Person', 'Person', 'tmPeople', { indexed: true, desc: 'Empty when the address matches nobody.' }),
+                choice('RecipientLine', 'Line', ['To', 'CC', 'BCC']),
+                text('Address', 'Address', { indexed: true, desc: 'What the sender typed for this recipient.' }),
+                lookup('Group', 'Group', 'tmGroups', { desc: 'The group the person was reached through.' })
+            ]
+        },
+        {
+            name: 'tmFormSubmissions', display: 'Forms and Surveys',
+            desc: 'One row per form or survey submission.',
+            title: { display: 'Title', required: true },
+            columns: [
+                choice('FormType', 'Form Type', ['Contact Form', 'Consultation Request', 'Feedback Survey', 'General Survey',
+                    'Join Group Request', 'Membership Inquiry', 'Program Application', 'Program Interest Form',
+                    'Resource Request Form', 'Event Registration Form', 'Other'], { required: true, def: 'Other', fillIn: true }),
+                lookup('Submitter', 'Submitter', 'tmPeople', { indexed: true }),
+                text('SubmitterName', 'Submitter Name', { desc: 'As typed on the form.' }),
+                text('SubmitterEmail', 'Submitter Email', { indexed: true, desc: 'As typed on the form.' }),
+                text('SubmitterOrganization', 'Submitter Organization', { desc: 'As typed on the form.' }),
+                choice('ReviewStatus', 'Review Status', ['New', 'Linked', 'Added', 'Dismissed'], { def: 'New',
+                    desc: 'Whether the sender is in People.' }),
+                lookup('Organization', 'Organization', 'tmOrganizations', { desc: 'The school or district the form is about.' }),
+                lookup('Program', 'Program', 'tmPrograms', { required: true, indexed: true }),
+                lookup('Team', 'Team', 'tmTeams', { desc: 'Copied from the program.' }),
+                text('Source', 'Source', { def: 'Website' }),
+                note('Details', 'Details', { rich: true }),
+                yesNo('MembershipRequested', 'Membership Requested')
+            ]
+        },
+        {
+            name: 'tmInteractions', display: 'Interactions',
+            desc: 'One row per meeting, phone call, email, chat, note, or system note that is not a consultation.',
+            title: { display: 'Subject', required: true },
+            columns: [
+                choice('InteractionType', 'Interaction Type', ['Chat', 'Email', 'Meeting', 'Note', 'Phone call', 'System note', 'Other'],
+                    { required: true, indexed: true, desc: 'Only flows add a system note.' }),
+                date('InteractionDate', 'Interaction Date', { required: true, indexed: true, dateTime: true, defFormula: '=NOW()',
+                    desc: 'When it happened, or when the note was written.' }),
+                date('EndDate', 'End Date', { dateTime: true, desc: 'When a meeting or a call ended.' }),
+                note('Details', 'Details', { lines: 12,
+                    desc: 'The notes, the current message of an email, or the text of a file. Everyone with access to the site can read this.' }),
+                // Not required, because no person logs a system note. The app requires it for every other type.
+                lookup('LoggedBy', 'Logged By', 'tmPeople', { indexed: true, desc: 'Empty for a system note.' }),
+                lookup('Team', 'Team', 'tmTeams'),
+                text('ListName', 'List', { desc: 'The list of the record this interaction is about, such as tmOrganizations. Empty when it is about people only.' }),
+                number('ItemId', 'Item ID', { indexed: true, decimals: 0, desc: 'The record\'s item ID in that list.' }),
+                yesNo('IsPinned', 'Pinned', { desc: 'Only a note can be pinned.' }),
+                date('FollowUpDate', 'Follow Up Date'),
+                choice('Source', 'Source', ['TrackMaster app', 'Shared mailbox', 'Migration', 'Flow'],
+                    { required: true, def: 'TrackMaster app', desc: 'How the row was added.' }),
+                text('MatchKey', 'Match Key', { indexed: true, view: false,
+                    desc: 'Email: and the email\'s message ID, Meeting: and the meeting\'s iCalUId, or Merge: and the item IDs of ' +
+                        'the two people merged. Used to find an email, a meeting, or a merge that was already logged.' })
+            ]
+        },
+        {
+            name: 'tmInteractionPeople', display: 'Interaction People',
+            desc: 'One row per person on an interaction.',
+            title: { display: 'Title', required: false },
+            columns: [
+                lookup('Interaction', 'Interaction', 'tmInteractions', { required: true, indexed: true }),
+                lookup('Person', 'Person', 'tmPeople', { indexed: true, desc: 'Empty when the address matches nobody.' }),
+                text('Address', 'Address', { indexed: true, desc: 'The email address found for this person in an email or a meeting.' }),
+                date('ContactDate', 'Contact Date', { indexed: true, desc: 'The date of the interaction. Empty for a note or a system note.' })
+            ]
+        },
+
+        // --- Administration lists ---
+
+        {
+            name: 'tmAutomations', display: 'Automations',
+            desc: 'One row per automation flow.',
+            title: { display: 'Title', required: false },
+            columns: [
+                text('FlowID', 'Flow ID', { required: true, unique: true }),
+                choice('AutomationSystem', 'Automation System', ['PowerAutomate', 'TDX iPaaS', 'PHP', 'Other'], { required: true, def: 'Other' }),
+                choice('FlowType', 'Flow Type', ['Event-based', 'Manual', 'Scheduled', 'Subroutine', 'Webhook', 'Other'],
+                    { required: true, def: 'Other' }),
+                text('FlowEnvironment', 'Flow Environment'),
+                note('FlowDescription', 'Flow Description'),
+                url('FlowURL', 'Flow URL'),
+                notes(),
+                text('SharePointLists', 'SharePoint Lists Used'),
+                note('SubFlows', 'Sub Flows Used'),
+                note('Code', 'Code'),
+                active()
+            ]
+        },
+        {
+            name: 'tmAutomationRequests', display: 'Automation Requests',
+            desc: 'One row per request to run an automation.',
+            title: { display: 'Submission', required: true,
+                defFormula: '=TEXT(NOW()+IF(OR(AND(MONTH(NOW())=3,DAY(NOW())-WEEKDAY(NOW(),2)>=7),MONTH(NOW())>3,MONTH(NOW())<11,' +
+                    'AND(MONTH(NOW())=11,DAY(NOW())-WEEKDAY(NOW(),2)<0)),3/24,4/24),"yyyy-MM-dd hh:mm:ss AM/PM")' },
+            columns: [
+                choice('AutomationType', 'Automation Type', ['Add People in bulk by copying and pasting UniqNames',
+                    'Add or update People in bulk using a spreadsheet', 'Assign a Primary Investigator to multiple people',
+                    'Update multiple People using MCommunity and Office 365', 'Add event registrants to existing event',
+                    'Add event attendees to existing event', 'Add event speakers to existing event',
+                    'Add event summaries in bulk using a spreadsheet', 'Sync Group members for a specific group',
+                    'Sync Programs to Events Calendar', 'Update one person', 'Refresh publications for a contact type']),
+                choice('Status', 'Status', ['Submitted', 'Running', 'Finished', 'Failed', 'Canceled'],
+                    { required: true, def: 'Submitted', desc: 'Set by the flow that works on the request.' }),
+                lookup('Person', 'Person', 'tmPeople', { indexed: true,
+                    desc: 'The person to update, for a request about one person.' }),
+                note('Result', 'Result', { lines: 4,
+                    desc: 'What the flow reports when it stops, such as how many people it updated or why it failed.' }),
+                lookup('PI', 'PI', 'tmPeople'),
+                lookup('Event', 'Event', 'tmEvents'),
+                lookup('Group', 'Group', 'tmGroups'),
+                yesNo('OverrideParticipants', 'Override Participants', { def: '1' }),
+                note('UserList', 'List of Users'),
+                choice('ContactType', 'Default Contact Type', CONTACT_TYPES),
+                note('Template', 'Template', { rich: true }),
+                calculated('SubmissionForm', 'Submission Form', 'Text',
+                    '=IF({ConfirmPIAssignment},"PIAssignment",IF({ConfirmPeopleUpload},"PeopleUpload",' +
+                    'IF({ConfirmEventRegistrationUpload},"EventRegistrationUpload",' +
+                    'IF({ConfirmEventAttendanceUpload},"EventAttendanceUpload","Error"))))'),
+                yesNo('ConfirmPeopleUpload', 'ConfirmPeopleUpload', { view: false }),
+                yesNo('ConfirmPIAssignment', 'ConfirmPIAssignment', { view: false }),
+                yesNo('ConfirmEventAttendanceUpload', 'ConfirmEventAttendanceUpload', { view: false }),
+                yesNo('ConfirmEventRegistrationUpload', 'ConfirmEventRegistrationUpload', { view: false }),
+                lookup('Flow', 'Flow Name', 'tmAutomations'),
+                url('FlowInstanceLink', 'Flow Instance Link')
+            ]
+        },
+        {
+            name: 'tmDigitalAssets', display: 'Digital Assets',
+            desc: 'One row per shared digital asset, such as a shared drive, a group, or a subscription.',
+            title: { display: 'Title', required: true },
+            columns: [
+                choice('AssetType', 'Asset Type', ['MCommunity Group', 'Michigan Medicine Group', 'Shared Network Drive',
+                    'Shared Google Drive', 'Shared Dropbox Drive', 'System Account', 'Online Service', 'Software Subscription',
+                    'Other'], { required: true, def: 'Other' }),
+                text('AssetId', 'Asset ID'),
+                url('Location', 'Location'),
+                lookup('Team', 'Owner', 'tmTeams', { required: true }),
+                lookup('Assignee', 'Assignee', 'tmPeople', { desc: 'The person who maintains or renews this asset.' }),
+                date('NextRenewalDate', 'Next Renewal Date', { defFormula: '=Today+364' }),
+                url('RenewalLink', 'Renewal Link'),
+                notes()
+            ]
+        },
+
+        // --- Research terms and tags ---
+
+        {
+            name: 'tmTaxonomy', display: 'Taxonomy',
+            desc: 'One row per research term. Only administrators change this list.',
+            title: { display: 'Term', required: true },
+            membersRole: 'Read',
+            columns: [
+                choice('TermSet', 'Term Set', ['Research Areas', 'Research Methodologies and Applications', 'Population Focus'],
+                    { required: true, indexed: true }),
+                lookup('ParentTerm', 'Parent Term', 'tmTaxonomy', { indexed: true,
+                    desc: 'The term one level up in the same term set. Empty for a term at the top of its set.' }),
+                active(),
+                notes()
+            ]
+        },
+        {
+            name: 'tmTags', display: 'Tags',
+            desc: 'One row per tag. Anyone can add a tag.',
+            title: { display: 'Tag', required: true, unique: true },
+            membersRole: 'Contribute',
+            onlyOwnRows: true,
+            columns: [
+                active(),
+                notes()
+            ]
+        },
+        {
+            name: 'tmTaxonomyLinks', display: 'Taxonomy Links',
+            desc: 'One row per research term on a record.',
+            title: { display: 'Title', required: false },
+            columns: [
+                lookup('Term', 'Term', 'tmTaxonomy', { required: true, indexed: true, onDelete: 'Restrict' }),
+                text('ListName', 'List Name', { required: true, desc: 'The internal name of the record\'s list, such as tmPeople.' }),
+                number('ItemId', 'Item ID', { required: true, indexed: true, decimals: 0, desc: 'The record\'s item ID in that list.' })
+            ]
+        },
+        {
+            name: 'tmTagLinks', display: 'Tag Links',
+            desc: 'One row per tag on a record.',
+            title: { display: 'Title', required: false },
+            columns: [
+                lookup('Tag', 'Tag', 'tmTags', { required: true, indexed: true, onDelete: 'Restrict' }),
+                text('ListName', 'List Name', { required: true, desc: 'The internal name of the record\'s list, such as tmPeople.' }),
+                number('ItemId', 'Item ID', { required: true, indexed: true, decimals: 0, desc: 'The record\'s item ID in that list.' })
+            ]
+        },
+
+        // --- App settings, reminders, and to-dos ---
+
+        {
+            name: 'tmFieldSettings', display: 'Field Settings',
+            desc: 'Controls which columns each team, program type, or program sees on the app\'s forms.',
+            title: { display: 'Label', required: true, desc: 'The text shown on the form.' },
+            columns: [
+                choice('ListName', 'List', TM_LIST_NAMES, { required: true }),
+                text('ColumnName', 'Column', { required: true, desc: 'The column\'s internal name, such as IrbNumber.' }),
+                lookup('Team', 'Team', 'tmTeams', { desc: 'Empty means every team.' }),
+                choice('ProgramType', 'Program Type', PROGRAM_TYPES, { desc: 'Empty means every program type.' }),
+                lookup('Program', 'Program', 'tmPrograms', { desc: 'Empty means every program.' }),
+                text('Section', 'Section', { desc: 'The heading the column appears under on the form.' }),
+                number('SortOrder', 'Sort Order', { decimals: 0 }),
+                choice('Visibility', 'Visibility', ['Show', 'Hide', 'Read only'], { required: true, def: 'Show' }),
+                yesNo('IsRequired', 'Is Required', { desc: 'The app warns when this column is empty, and saves anyway.' }),
+                text('HelpText', 'Help Text', { desc: 'One short sentence shown under the box.' }),
+                active()
+            ]
+        },
+        {
+            name: 'tmSavedViews', display: 'Saved Views',
+            desc: 'One row per saved view: the columns, filters, and sort order a person saved for a list screen in the app.',
+            title: { display: 'View Name', required: true },
+            columns: [
+                text('ListName', 'List', { required: true, desc: 'The internal name of the list the view shows, such as tmPeople.' }),
+                lookup('Owner', 'Owner', 'tmPeople', { required: true, desc: 'The person who saved the view.' }),
+                choice('SharedWith', 'Shared With', ['Only me', 'A team', 'Everyone'], { required: true, def: 'Only me',
+                    desc: 'The app hides an Only me view from other people. It is not a secret in SharePoint.' }),
+                lookup('Team', 'Team', 'tmTeams', { desc: 'For a view that is shared with a team.' }),
+                note('ViewSettings', 'View Settings', { view: false, desc: 'Written by the app. Do not edit.' }),
+                notes()
+            ]
+        },
+        {
+            name: 'tmEmailDomains', display: 'Email Address Endings',
+            desc: 'One row per email address ending and the organization that uses it. The app uses it to suggest an organization.',
+            title: { display: 'Domain', required: true, unique: true,
+                desc: 'Lower case, with no @ and no www., such as larkmoor.example.org.' },
+            columns: [
+                text('OrganizationName', 'Organization Name', { required: true, desc: 'The official name.' }),
+                choice('OrganizationType', 'Organization Type', ORGANIZATION_TYPES),
+                text('ParentOrganizationName', 'Parent Organization Name'),
+                text('City', 'City'),
+                text('StateProvince', 'State/Province', { desc: 'As in the imported file, such as MI.' }),
+                text('CountryRegion', 'Country/Region'),
+                url('Website', 'Website'),
+                text('NcesId', 'NCES ID', { desc: 'The national school or district number, when known.' }),
+                choice('Confidence', 'Confidence', ['High', 'Medium'],
+                    { desc: 'High when the source shows an email address with this ending. Medium when only the website has it.' }),
+                note('Source', 'Source', { lines: 1, desc: 'The page where the ending was found.' }),
+                lookup('Organization', 'Organization', 'tmOrganizations',
+                    { desc: 'Empty until a person accepts a suggestion that adds the organization.' })
+            ]
+        },
+        {
+            name: 'tmReminderRules', display: 'Reminder Rules',
+            desc: 'One row per rule that creates to-dos from a date on a list.',
+            title: { display: 'Rule Name', required: true },
+            columns: [
+                choice('ListName', 'List', TM_LIST_NAMES, { required: true }),
+                text('DateColumn', 'Date Column', { required: true, desc: 'The internal name of a date column, such as FollowUpDate.' }),
+                multiChoice('DaysBefore', 'Days Before', ['30', '14', '7', '3', '1', '0'], { desc: '0 means on the date.' }),
+                number('DaysAfter', 'Days After', { decimals: 0, min: 0, desc: 'Remind this many days after the date instead.' }),
+                yesNo('RemindWhenOverdue', 'Remind When Overdue', { def: '1' }),
+                number('TellManagerAfter', 'Tell Manager After', { decimals: 0, min: 0,
+                    desc: 'Days after the due date. Empty means never.' }),
+                text('ConditionColumn', 'Condition Column', { desc: 'An internal name, such as Status.' }),
+                choice('Condition', 'Condition', CONDITIONS),
+                text('ConditionValue', 'Condition Value', { desc: 'Separate several values with semicolons.' }),
+                lookup('Team', 'Team', 'tmTeams', { desc: 'Only items for this team.' }),
+                lookup('Program', 'Program', 'tmPrograms', { desc: 'Only items for this program.' }),
+                choice('SendTo', 'Send To', ['Person on the item', 'Team on the item', 'Specific people', 'Me'], { required: true }),
+                text('RecipientColumn', 'Recipient Column', { desc: 'A column that points to a person or a team, such as Assignee.' }),
+                yesNo('TeamWhenEmpty', 'Team When Empty', { desc: 'When the person column is empty, remind the item\'s team instead.' }),
+                multiLookup('Recipients', 'Recipients', 'tmPeople'),
+                text('Message', 'Message', { desc: 'One sentence added to each to-do.' }),
+                active(),
+                notes()
+            ]
+        },
+        {
+            name: 'tmTodos', display: 'To-dos',
+            desc: 'One row per follow-up that a person or a team needs to do.',
+            title: { display: 'To-do', required: true },
+            columns: [
+                lookup('AssignedTo', 'Assigned To', 'tmPeople', { indexed: true, desc: 'Empty for a team to-do.' }),
+                lookup('Team', 'Team', 'tmTeams', { indexed: true, desc: 'Empty when Assigned To is filled.' }),
+                text('ListName', 'List', { desc: 'The list of the item, such as tmConsultations.' }),
+                number('ItemId', 'Item ID', { decimals: 0 }),
+                url('ItemLink', 'Item Link'),
+                lookup('ReminderRule', 'Reminder Rule', 'tmReminderRules', { desc: 'Empty for a one-time to-do.' }),
+                date('DueDate', 'Due Date', { required: true }),
+                date('NextReminderDate', 'Next Reminder Date', { indexed: true }),
+                choice('Status', 'Status', ['Open', 'Done', 'Dismissed'], { required: true, def: 'Open', indexed: true }),
+                date('CompletedDate', 'Completed Date'),
+                date('LastSentDate', 'Last Sent Date'),
+                text('MatchKey', 'Match Key', { indexed: true, view: false,
+                    desc: 'Used by the app and the flows to find this to-do again.' }),
+                notes()
+            ]
+        },
+        {
+            name: 'tmCleanupRules', display: 'Cleanup Rules',
+            desc: 'One row per rule that removes old rows from a list. Only site owners change this list.',
+            title: { display: 'Rule Name', required: true },
+            membersRole: 'Read',
+            columns: [
+                choice('ListName', 'List', TM_LIST_NAMES, { required: true }),
+                text('DateColumn', 'Date Column', { required: true, desc: 'The internal name of a date column, such as InteractionDate.' }),
+                number('KeepForMonths', 'Keep For (Months)', { required: true, decimals: 0, min: 1, def: '24',
+                    desc: 'Rows whose date is older than this are removed.' }),
+                text('ConditionColumn', 'Condition Column', { desc: 'An internal name, such as IsPinned.' }),
+                choice('Condition', 'Condition', CONDITIONS, { desc: 'Only rows that meet the condition are removed.' }),
+                text('ConditionValue', 'Condition Value', { desc: 'Separate several values with semicolons.' }),
+                active(),
+                date('LastRunDate', 'Last Run Date', { dateTime: true, desc: 'Set by the app or the flow.' }),
+                number('RowsRemoved', 'Rows Removed', { decimals: 0, min: 0, desc: 'How many rows the last run removed.' }),
+                notes()
+            ]
+        },
+
+        // --- Files of records ---
+
+        {
+            // Each record has its own folder, named <list>/<item ID>, such as tmConsultations/412. The app finds
+            // a record's files by that folder, so the library needs no column that points to the record.
+            name: 'tmRecordFiles', display: 'Record Files', library: true,
+            desc: 'The files of TrackMaster records. Each record that has files has its own folder.',
+            columns: []
+        }
+    ];
+
+    // ### The Starting Rows ###
+
+    // Rows that a new site starts with. List setup adds them when a site owner asks for them, and
+    // the migration adds them by itself. Both find a row by its Legacy Key, so a site never gets
+    // one twice. Values that are left out stay empty.
+    //   list     the internal name of the list
+    //   key      the Legacy Key, which starts with "Default:"
+    //   values   the values of the row, by internal column name
+    function startingRow(list, key, values) {
+        values.LegacyKey = 'Default:' + key;
+        return { list: list, key: values.LegacyKey, values: values };
+    }
+    function reminderRule(title, values) {
+        values.Title = title;
+        values.RemindWhenOverdue = true;
+        values.Active = true;
+        return startingRow('tmReminderRules', title, values);
+    }
+    // A label for a column on the application form. A row with no program type is for every type.
+    function applicationLabel(label, columnName, programType) {
+        var values = { Title: label, ListName: 'tmProgramApplications', ColumnName: columnName, Visibility: 'Show', IsRequired: false, Active: true };
+        if (programType) { values.ProgramType = programType; }
+        return startingRow('tmFieldSettings', columnName + ':' + (programType || 'All'), values);
+    }
+    function cleanupRule(title, values) {
+        values.Title = title;
+        values.KeepForMonths = 24;
+        values.Active = true;
+        return startingRow('tmCleanupRules', title, values);
+    }
+
+    var STARTING_ROWS = [
+        startingRow('tmProgramSteps', 'Inquired', { Title: 'Inquired', StepOrder: 0, IsOptional: false, HasExpense: false, Active: true }),
+        reminderRule('Consultation follow-up', {
+            ListName: 'tmConsultations', DateColumn: 'FollowUpDate', DaysBefore: ['3', '1', '0'], ConditionColumn: 'Status', Condition: 'is not one of',
+            ConditionValue: 'Completed; Declined; Declined on Resubmission; Withdrawn', SendTo: 'Person on the item', RecipientColumn: 'Assignee', TeamWhenEmpty: true
+        }),
+        reminderRule('Interaction follow-up', {
+            ListName: 'tmInteractions', DateColumn: 'FollowUpDate', DaysBefore: ['0'], SendTo: 'Person on the item', RecipientColumn: 'LoggedBy', TeamWhenEmpty: false
+        }),
+        reminderRule('Application follow-up', {
+            ListName: 'tmProgramApplications', DateColumn: 'FollowUpDate', DaysBefore: ['0'], ConditionColumn: 'Status', Condition: 'is not one of',
+            ConditionValue: 'Completed; Declined; Withdrawn', SendTo: 'Person on the item', RecipientColumn: 'Assignee', TeamWhenEmpty: true
+        }),
+        // A program cycle has no team of its own, so the to-do goes to the team of its program.
+        reminderRule('Application closing', {
+            ListName: 'tmProgramCycles', DateColumn: 'ApplicationClosingDate', DaysBefore: ['7', '1'], ConditionColumn: 'Status', Condition: 'is not one of',
+            ConditionValue: 'Cycle Ended; Closed', SendTo: 'Team on the item', TeamWhenEmpty: false
+        }),
+        applicationLabel('Project Name', 'ProjectName', 'Project'),
+        applicationLabel('Application Date', 'ApplicationDate', ''),
+        applicationLabel('Start Date', 'ApplicationDate', 'Project'),
+        applicationLabel('Closed Date', 'ClosedDate', ''),
+        applicationLabel('End Date', 'ClosedDate', 'Project'),
+        cleanupRule('Interactions older than 2 years', {
+            ListName: 'tmInteractions', DateColumn: 'InteractionDate', ConditionColumn: 'IsPinned', Condition: 'does not equal', ConditionValue: 'Yes'
+        }),
+        cleanupRule('Finished to-dos older than 2 years', {
+            ListName: 'tmTodos', DateColumn: 'DueDate', ConditionColumn: 'Status', Condition: 'is one of', ConditionValue: 'Done; Dismissed'
+        })
+    ];
+
+    // ### Read the Table ###
+
+    /**
+     * Gives the definition of one list.
+     * @param {string} name The internal name, such as tmPeople.
+     * @returns {(Object|null)} The definition, or null when TrackMaster has no such list.
+     */
+    function find(name) {
+        for (var i = 0; i < LISTS.length; i++) { if (LISTS[i].name === name) { return LISTS[i]; } }
+        return null;
+    }
+
+    /**
+     * Gives every column of a list except Title, in the order of the data model. The last one is
+     * the Legacy Key column, which every list has.
+     * @param {string} name The internal name of the list, such as tmPeople.
+     * @returns {Array<Object>} The definitions of the columns. It is empty for an unknown list.
+     */
+    function columns(name) {
+        var list = find(name);
+        return list ? list.columns.concat([LEGACY_KEY]) : [];
+    }
+
+    /**
+     * Gives the address of a list after the site address.
+     * @param {string} name The internal name of the list, such as tmPeople.
+     * @returns {string} Such as /Lists/tmPeople, or /tmRecordFiles for the library. An unknown
+     *     list gives ''.
+     */
+    function address(name) {
+        var list = find(name);
+        if (!list) { return ''; }
+        return (list.library === true ? '/' : '/Lists/') + list.name;
+    }
+
+    // ### Check the Table ###
+
+    // SharePoint's limits for one list. A list has two person columns of its own.
+    var MAX_INDEXED_COLUMNS = 20;
+    var MAX_LOOKUP_COLUMNS = 12;
+    var OWN_PERSON_COLUMNS = 2;
+    // The levels that a list can give the members of the site.
+    var MEMBER_LEVELS = ['Read', 'Contribute'];
+    var CALCULATED_RESULTS = ['Text', 'DateTime', 'Boolean', 'Number', 'Currency'];
+
+    // True for a column that gets an index.
+    function hasIndex(definition) {
+        return definition.indexed === true || definition.unique === true || !!definition.onDelete;
+    }
+
+    function isLookup(definition) { return definition.type === 'Lookup' || definition.type === 'LookupMulti'; }
+
+    // Returns the internal names that a formula has in braces.
+    function namesInFormula(formula) {
+        return (String(formula).match(/\{[A-Za-z_][A-Za-z0-9_]*\}/g) || []).map(function (name) { return name.slice(1, -1); });
+    }
+
+    function isSame(one, other) { return one.slice().sort().join('|') === other.slice().sort().join('|'); }
+
+    // Adds the mistakes in one column to the list of mistakes.
+    function checkColumn(list, definition, names, mistakes) {
+        var where = list.name + '.' + definition.name;
+        function wrong(text) { mistakes.push(where + ' ' + text); }
+        if (!/^[A-Za-z][A-Za-z0-9]{0,31}$/.test(definition.name)) { wrong('is not an internal name with letters and digits only, and at most 32 characters.'); }
+        if (isLookup(definition)) {
+            var target = find(definition.to);
+            if (!target) { wrong('points to a list that is not in the table.'); }
+            else if (target.library === true) { wrong('points to a library, and a lookup can point only to a list.'); }
+        }
+        if (definition.type === 'LookupMulti' && hasIndex(definition)) { wrong('has several values, so it cannot have an index.'); }
+        if (definition.type === 'Choice' || definition.type === 'MultiChoice') {
+            var choices = definition.choices || [];
+            if (choices.length === 0 || choices.some(function (choice, index) { return choices.indexOf(choice) !== index; })) { wrong('has no options, or has one twice.'); }
+            if (definition.def && choices.indexOf(definition.def) === -1) { wrong('has a default value that is not one of its options.'); }
+        }
+        if (definition.type === 'Calculated' && CALCULATED_RESULTS.indexOf(definition.result) === -1) { wrong('does not say what its formula gives.'); }
+        var used = definition.formula ? namesInFormula(definition.formula) : [];
+        if (definition.validation) {
+            var tested = namesInFormula(definition.validation.formula);
+            if (tested.length === 0 || tested.some(function (name) { return name !== definition.name; })) {
+                wrong('has a rule that names another column, and SharePoint allows only the column itself.');
+            }
+        }
+        used.forEach(function (name) { if (names.indexOf(name) === -1) { wrong('has a formula that names ' + name + ', which is not on the list.'); } });
+    }
+
+    // Adds the mistakes in one list to the list of mistakes.
+    function checkList(list, mistakes) {
+        function wrong(text) { mistakes.push(list.name + ' ' + text); }
+        if (!/^tm[A-Z][A-Za-z0-9]{0,61}$/.test(list.name)) { wrong('is not an internal name that starts with tm and has letters and digits only.'); }
+        if (LISTS.filter(function (other) { return other.name === list.name || other.display === list.display; }).length > 1) { wrong('has the internal name or the display name of another list.'); }
+        if (list.membersRole && MEMBER_LEVELS.indexOf(list.membersRole) === -1) { wrong('names a level that List setup cannot give.'); }
+        if (list.library === true && list.title) { wrong('is a library, so it cannot have settings for the Title column.'); }
+        var all = columns(list.name);
+        var title = list.title || {};
+        var names = ['ID', 'Title'].concat(all.map(function (definition) { return definition.name; }));
+        var displays = [title.display || 'Title'].concat(all.map(function (definition) { return definition.display; }));
+        names.slice(1).forEach(function (name, index) {
+            if (names.indexOf(name) !== index + 1) { wrong('has the column ' + name + ' twice.'); }
+            // A new column has its internal name as its display name for a moment, and SharePoint
+            // refuses a display name that another column of the list has.
+            displays.forEach(function (display, place) {
+                if (place !== index && display.toLowerCase() === name.toLowerCase()) { wrong('has a column whose display name is the internal name of ' + name + '.'); }
+            });
+        });
+        if (displays.some(function (display, index) { return displays.indexOf(display) !== index; })) { wrong('has two columns with one display name.'); }
+        all.forEach(function (definition) { checkColumn(list, definition, names, mistakes); });
+        var indexes = all.filter(hasIndex).length + (hasIndex(title) ? 1 : 0);
+        if (indexes > MAX_INDEXED_COLUMNS) { wrong('has more than ' + MAX_INDEXED_COLUMNS + ' columns with an index.'); }
+        var lookups = all.filter(function (definition) { return isLookup(definition) || definition.type === 'User'; }).length + OWN_PERSON_COLUMNS;
+        if (lookups > MAX_LOOKUP_COLUMNS) { wrong('has more than ' + MAX_LOOKUP_COLUMNS + ' lookup and person columns.'); }
+    }
+
+    // Adds the mistakes in one starting row to the list of mistakes.
+    function checkStartingRow(row, mistakes) {
+        function wrong(text) { mistakes.push('The starting row ' + row.key + ' ' + text); }
+        var definitions = columns(row.list);
+        function has(listName, columnName) { return columns(listName).some(function (definition) { return definition.name === columnName; }); }
+        if (definitions.length === 0) { wrong('is for a list that is not in the table.'); return; }
+        if (STARTING_ROWS.filter(function (other) { return other.key === row.key; }).length > 1) { wrong('has the key of another row.'); }
+        Object.keys(row.values).forEach(function (name) {
+            if (name === 'Title') { return; }
+            var definition = definitions.filter(function (one) { return one.name === name; })[0];
+            if (!definition) { wrong('has a value for ' + name + ', which is not on the list.'); return; }
+            if (definition.choices && [].concat(row.values[name]).some(function (value) { return definition.choices.indexOf(value) === -1; })) {
+                wrong('has a value for ' + name + ' that is not one of its options.');
+            }
+        });
+        ['DateColumn', 'ConditionColumn', 'RecipientColumn', 'ColumnName'].forEach(function (name) {
+            if (row.values[name] && !has(row.values.ListName, row.values[name])) { wrong('names the column ' + row.values[name] + ', which is not on ' + row.values.ListName + '.'); }
+        });
+    }
+
+    /**
+     * Checks the lists, their columns, and the starting rows against each other and against
+     * SharePoint's limits. List setup calls it before it changes anything on a site.
+     * @returns {Array<string>} One sentence for each mistake, for the developer. It is empty when
+     *     the table has none.
+     */
+    function mistakes() {
+        var found = [];
+        var plainLists = LISTS.filter(function (list) { return list.library !== true; }).map(function (list) { return list.name; });
+        if (!isSame(plainLists, TM_LIST_NAMES)) { found.push('The options that name the lists are not the names of the lists.'); }
+        LISTS.forEach(function (list) { checkList(list, found); });
+        STARTING_ROWS.forEach(function (row) { checkStartingRow(row, found); });
+        return found;
+    }
+
+    // Freezes a value and everything in it, so that no screen can change the table.
+    function frozen(value) {
+        if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+            Object.freeze(value);
+            Object.keys(value).forEach(function (key) { frozen(value[key]); });
+        }
+        return value;
+    }
+
+    // Every list has this column, so it is made once.
+    var LEGACY_KEY = legacyKey();
+
+    TrackMaster.lists = {
+        all: frozen(LISTS),
+        startingRows: frozen(STARTING_ROWS),
+        find: find,
+        columns: columns,
+        address: address,
+        mistakes: mistakes
+    };
+    frozen(LEGACY_KEY);
+})();
+
+/*
+This file is part of TrackMaster
+src/app/parts/setup.js
+Author(s): Gabriel Mongefranco.
+Created: 2026-12-16
+Last Modified: 2026-12-16
+Summary: The work of List setup, with no screen. It compares the lists of a site with the table
+         of lists, says what is missing or differs, creates and corrects it, adds the starting
+         rows, and moves empty lists to the recycle bin on a test site.
+Notes: See README file for documentation and full license information.
+       The build puts this file inside dist/SiteAssets/scripts/trackmaster.js, after lists.js.
+       setup-screens.js has the screen. The migration uses check and addStartingRows too.
+       One function, compare, says how a site differs from the table. Check shows its answer. A
+       run carries it out, then reads the site again and compares once more, so that the report
+       says what is on the site and not what was asked for.
+       A report names lists, columns, options, and numbers of rows. It never has a value of a row.
+       A line keeps SharePoint's own text apart, in detail. A screen can show it. It never goes
+       into a file.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+(function () {
+    'use strict';
+
+    var core = TrackMaster.core;
+    var table = TrackMaster.lists;
+
+    // ### Load Configuration ###
+
+    // How many columns of a new list its default view shows. The app uses no view. They are for
+    // a person who checks data in SharePoint itself.
+    var COLUMNS_IN_VIEW = 12;
+    // How many earlier versions of a row SharePoint keeps on a new list.
+    var VERSION_LIMIT = 50;
+    // A line names the new columns of a list only when there are at most this many.
+    var NAMES_IN_LINE = 5;
+    // SharePoint's number for a document library.
+    var LIBRARY_TEMPLATE = 101;
+    var ROWS_PAGE_SIZE = 5000;
+    // The most characters of a line of text when nobody chose another limit.
+    var SHAREPOINT_TEXT_LIMIT = 255;
+    // The failures after which the rest of a run would fail too, or after which SharePoint may
+    // have made the last change. The run stops, and it is safe to start again.
+    var STOP_KINDS = ['signed-out', 'not-data', 'no-answer', 'time-limit', 'busy'];
+    // A character that SharePoint wrote as a code in an internal name, such as _x0020_ for a space.
+    var NAME_WITH_CODES = /_x[0-9a-f]{4}_/i;
+    // What a person reads for each status of a list.
+    var STATUS_WORDS = {
+        create: 'To create', change: 'To change', same: 'Up to date', problem: 'Problem',
+        created: 'Created', changed: 'Changed', unfinished: 'Not finished'
+    };
+    var WAITING_WORDS = 'Waiting for the cutover';
+    var STEP_LABELS = {
+        check: ['Read the lists of this site', 'Read the columns of each list', 'Compare them with TrackMaster\'s lists'],
+        run: ['Read this site', 'Create the lists', 'Add the columns', 'Add the columns that point to another list', 'Add the calculated columns',
+            'Correct the settings', 'Set who can change three of the lists', 'Add the starting rows', 'Check the result'],
+        remove: ['Read this site', 'Move the empty lists to the recycle bin']
+    };
+    var SAFE_AGAIN = ' List setup is safe to run again. It leaves what is already there.';
+
+    // True while a run or a removal works in this page, so that two of them never change one site
+    // at the same time.
+    var isWorking = false;
+    // The promise of what the site is missing, or null before it is read.
+    var missingLoad = null;
+
+    // ### Words ###
+
+    function countOf(count, one, many) { return count.toLocaleString('en-US') + ' ' + (count === 1 ? one : many); }
+
+    // Joins words the way a sentence does: "A", "A and B", or "A, B, and C".
+    function joined(words) {
+        if (words.length < 3) { return words.join(' and '); }
+        return words.slice(0, -1).join(', ') + ', and ' + words[words.length - 1];
+    }
+
+    function inQuotes(text) { return '"' + text + '"'; }
+
+    function listsAndLibraries(lists, libraries) {
+        var words = [];
+        if (lists > 0) { words.push(countOf(lists, 'list', 'lists')); }
+        if (libraries > 0) { words.push(countOf(libraries, 'document library', 'document libraries')); }
+        return joined(words);
+    }
+
+    function kindWord(definition) { return definition.library === true ? 'document library' : 'list'; }
+
+    // One thing that differs, in words for before the change and for after it: the two forms of
+    // the verb, and the rest of the sentence.
+    function wordsOf(before, after, rest) { return { before: before + ' ' + rest, after: after + ' ' + rest }; }
+
+    // One line of a report. kind is change, waiting, note, or problem. about says what the line is
+    // about, so that one problem never gets two lines.
+    function lineOf(kind, about, column, text, error) {
+        return {
+            kind: kind, about: about, column: column, text: text,
+            status: error && typeof error.status === 'number' ? error.status : 0, detail: error && error.detail ? String(error.detail) : ''
+        };
+    }
+
+    // What an error says to the person.
+    function messageOf(error) {
+        return error && typeof error.userMessage === 'string' && error.userMessage ? error.userMessage :
+            'TrackMaster could not finish this, because of a mistake in the app. Contact your administrator.';
+    }
+
+    function stopsTheRun(error) { return !error || !error.kind || STOP_KINDS.indexOf(error.kind) !== -1; }
+
+    // ### The Steps That a Screen Shows ###
+
+    // Keeps the state of each step, and gives the caller a copy at every change. A caller that
+    // throws stops nothing.
+    function stepsOf(name, onStep) {
+        var steps = STEP_LABELS[name].map(function (label) { return { label: label, state: 'waiting', detail: '' }; });
+        var at = -1;
+        function tell() {
+            if (typeof onStep !== 'function') { return; }
+            try { onStep(steps.map(function (step) { return { label: step.label, state: step.state, detail: step.detail }; })); } catch (failure) {
+                console.error('TrackMaster: a screen could not show a step of List setup.');
+            }
+        }
+        function end(state) { if (at >= 0 && steps[at].state === 'running') { steps[at].state = state; steps[at].detail = ''; } }
+        return {
+            next: function () { end('done'); at += 1; steps[at].state = 'running'; tell(); },
+            skip: function () { end('done'); at += 1; steps[at].state = 'skipped'; tell(); },
+            detail: function (text) { steps[at].detail = text; tell(); },
+            finish: function () { end('done'); tell(); },
+            fail: function () { end('failed'); tell(); }
+        };
+    }
+
+    // The detail of a step that goes through the lists, such as "List 3 of 43: People".
+    function listDetail(index, definition) { return 'List ' + (index + 1) + ' of ' + table.all.length + ': ' + definition.display; }
+
+    // ### Read a Site ###
+
+    function isLookup(definition) { return definition.type === 'Lookup' || definition.type === 'LookupMulti'; }
+
+    function hasOptions(definition) { return definition.type === 'Choice' || definition.type === 'MultiChoice'; }
+
+    // Finds a list of a site by its address after the site address, in any letter case.
+    function listAt(lists, address) {
+        return lists.filter(function (list) { return list.address.toLowerCase() === address.toLowerCase(); })[0] || null;
+    }
+
+    function listCalled(lists, display) {
+        return lists.filter(function (list) { return list.display.toLowerCase() === display.toLowerCase(); })[0] || null;
+    }
+
+    // Finds a column by its internal name.
+    function columnNamed(columns, name) {
+        return columns.filter(function (column) { return column.name === name; })[0] || null;
+    }
+
+    function isRightKind(list, definition) { return (list.template === LIBRARY_TEMPLATE) === (definition.library === true); }
+
+    // Counts the rows that have each option of a choice column that a run would remove.
+    async function countRows(site, definition, columnDefinition, options) {
+        var rows = await core.readAll({
+            site: site, path: core.listPath({ site: site, list: table.address(definition.name), rest: '/items', query: '$select=Id,' + columnDefinition.name + '&$top=' + ROWS_PAGE_SIZE })
+        });
+        var counts = {};
+        options.forEach(function (option) {
+            counts[option] = rows.filter(function (row) { return [].concat(row[columnDefinition.name]).indexOf(option) !== -1; }).length;
+        });
+        return counts;
+    }
+
+    function isOnSite(state, listId) { return state.lists.some(function (list) { return list.id === listId; }); }
+
+    // Counts the TrackMaster lists that have a column that points to a copy of this list that is no
+    // longer on the site. Restoring that copy keeps every link, and a new list would not.
+    function countOldLinks(state, definition) {
+        return table.all.filter(function (other) {
+            var found = state.found[other.name];
+            return !!found && table.columns(other.name).some(function (columnDefinition) {
+                var column = isLookup(columnDefinition) && columnDefinition.to === definition.name ? columnNamed(found.columns, columnDefinition.name) : null;
+                return !!column && !!column.lookupId && !isOnSite(state, column.lookupId);
+            });
+        }).length;
+    }
+
+    // Returns the column that somebody added with the display name that a TrackMaster column needs,
+    // or null when the name is free. SharePoint's own columns can share a name with another one.
+    function holderOfName(found, definitions, columnDefinition) {
+        return found.columns.filter(function (column) {
+            var isOurs = definitions.some(function (other) { return other.name === column.name; });
+            return !isOurs && !column.isSharePointOwn && !column.isHidden && column.display.toLowerCase() === columnDefinition.display.toLowerCase();
+        })[0] || null;
+    }
+
+    // Returns the options that a choice column has on the site and not in the table.
+    function extraOptions(column, columnDefinition) {
+        return (column.choices || []).filter(function (option) { return columnDefinition.choices.indexOf(option) === -1; });
+    }
+
+    // Reads what the comparison needs about one list: its columns, how many rows have an option
+    // that would go, and who can change the list.
+    async function readList(site, definition, list) {
+        var found = { list: list, columns: [], optionRows: {}, access: null, accessError: null };
+        if (!isRightKind(list, definition)) { return found; }
+        found.columns = await core.lists.columns({ site: site, id: list.id });
+        var definitions = table.columns(definition.name);
+        for (var i = 0; i < definitions.length; i++) {
+            var column = columnNamed(found.columns, definitions[i].name);
+            if (!column || !hasOptions(definitions[i]) || column.type !== definitions[i].type) { continue; }
+            var extra = extraOptions(column, definitions[i]);
+            if (extra.length === 0) { continue; }
+            // A list with no rows needs no read.
+            found.optionRows[column.name] = list.rowCount > 0 ? await countRows(site, definition, definitions[i], extra) : {};
+        }
+        if (definition.membersRole) {
+            try {
+                found.access = await core.lists.access({ site: site, id: list.id });
+            } catch (error) {
+                if (stopsTheRun(error)) { throw error; }
+                found.accessError = error;
+            }
+        }
+        return found;
+    }
+
+    // Reads the site: every list on it, and for each TrackMaster list what readList gives, by
+    // the list's internal name.
+    async function readSite(site, steps) {
+        var lists = await core.lists.read({ site: site, withComments: true });
+        var found = {};
+        if (steps.columns) { steps.columns(); }
+        for (var i = 0; i < table.all.length; i++) {
+            var definition = table.all[i];
+            var list = listAt(lists, table.address(definition.name));
+            if (!list) { continue; }
+            steps.detail(listDetail(i, definition));
+            found[definition.name] = await readList(site, definition, list);
+        }
+        return { site: site, lists: lists, found: found, rowKeys: await readRowKeys(site, found) };
+    }
+
+    // Reads the Legacy Keys of the rows on the lists that have starting rows, in small letters.
+    async function readRowKeys(site, found) {
+        var keys = {};
+        for (var i = 0; i < table.startingRows.length; i++) {
+            var name = table.startingRows[i].list;
+            if (keys[name]) { continue; }
+            keys[name] = [];
+            // With no columns given, the caller only wants the keys, and the lists are on the site.
+            var isThere = !found || (found[name] && columnNamed(found[name].columns, 'LegacyKey'));
+            if (!isThere) { continue; }
+            var rows = await core.readAll({
+                site: site, path: core.listPath({ site: site, list: table.address(name), rest: '/items', query: '$select=Id,LegacyKey&$top=' + ROWS_PAGE_SIZE })
+            });
+            keys[name] = rows.map(function (row) { return String(row.LegacyKey || '').toLowerCase(); });
+        }
+        return keys;
+    }
+
+    function missingRows(rowKeys) {
+        return table.startingRows.filter(function (row) { return rowKeys[row.list].indexOf(row.key.toLowerCase()) === -1; });
+    }
+
+    // ### Compare a Site with the Table ###
+
+    // The definition of the Title column, in the form of any other column. SharePoint makes that
+    // column itself, so List setup never creates it.
+    function titleOf(definition) {
+        var given = definition.title || {};
+        return {
+            type: 'Text', name: 'Title', display: given.display || 'Title', required: given.required === true, indexed: given.indexed === true,
+            unique: given.unique === true, desc: given.desc, def: given.def, defFormula: given.defFormula
+        };
+    }
+
+    function sameOrder(one, other) { return one.length === other.length && one.every(function (value, index) { return value === other[index]; }); }
+
+    // Says what a change of the options of a choice column does.
+    function optionWords(definition, column, counts) {
+        var words = [];
+        var added = definition.choices.filter(function (option) { return (column.choices || []).indexOf(option) === -1; });
+        var extra = extraOptions(column, definition);
+        if (added.length === 1) { words.push(wordsOf('Add', 'Added', 'the option ' + inQuotes(added[0]) + ' to ' + definition.display + '.')); }
+        if (added.length > 1) {
+            words.push(wordsOf('Add', 'Added', added.length + ' options to ' + definition.display + ': ' + joined(added.map(inQuotes)) + '.'));
+        }
+        extra.forEach(function (option) {
+            var count = (counts || {})[option] || 0;
+            var kept = count === 0 ? ' No row has it.' : (count === 1 ? ' 1 row has it, and it keeps it.' : ' ' + countOf(count, 'row', 'rows') + ' have it, and they keep it.');
+            words.push(wordsOf('Remove', 'Removed', 'the option ' + inQuotes(option) + ' from ' + definition.display + '.' + kept));
+        });
+        if (words.length === 0) { words.push(wordsOf('Put', 'Put', 'the options of ' + definition.display + ' in TrackMaster\'s order.')); }
+        return words;
+    }
+
+    // Compares the settings of one column that is on the site with its definition. Returns the
+    // changes that a run makes, the words for each one, and the lines about what it leaves.
+    // isNameTaken is true when another column has the display name, which then stays as it is.
+    function compareColumn(definition, column, optionRows, isNameTaken) {
+        var changes = {};
+        var words = [];
+        var notes = [];
+        function differs(name, value, text) { changes[name] = value; words.push(text); }
+        var isTitle = definition.name === 'Title';
+        if (column.display !== definition.display && !isNameTaken) {
+            differs('display', definition.display, wordsOf('Change', 'Changed', 'the display name of ' + definition.name + ' from ' + inQuotes(column.display) + ' to ' + inQuotes(definition.display) + '.'));
+        }
+        if (column.description !== (definition.desc || '')) {
+            differs('description', definition.desc || '', wordsOf('Change', 'Changed', 'the description of ' + definition.display + '.'));
+        }
+        if (definition.type !== 'Calculated' && column.required !== (definition.required === true)) {
+            differs('required', definition.required === true, wordsOf('Make', 'Made', definition.display + (definition.required === true ? ' required.' : ' optional.')));
+        }
+        // An index, unique values, and a rule are only added. SharePoint adds an index by itself,
+        // and somebody may have added any of the three on purpose.
+        var needsIndex = definition.indexed === true || definition.unique === true || !!definition.onDelete;
+        if (needsIndex && !column.indexed) { differs('indexed', true, wordsOf('Add', 'Added', 'an index to ' + definition.display + '.')); }
+        if (definition.unique === true && !column.unique) {
+            differs('unique', true, wordsOf('Make', 'Made', 'SharePoint refuse two rows with the same ' + definition.display + '.'));
+        }
+        if (definition.validation && !column.validation) {
+            differs('validation', definition.validation, wordsOf('Add', 'Added', 'the rule for the values of ' + definition.display + '.'));
+        }
+        if (hasOptions(definition) && !sameOrder(column.choices || [], definition.choices)) {
+            changes.choices = definition.choices;
+            words = words.concat(optionWords(definition, column, optionRows));
+        }
+
+        // SharePoint makes the Title column, so its default value is added when it has none.
+        if (isTitle && definition.def !== undefined && !column.def && !column.defFormula) {
+            differs('def', definition.def, wordsOf('Add', 'Added', 'the default value of ' + definition.display + '.'));
+        }
+        if (isTitle && definition.defFormula && !column.defFormula) {
+            differs('defFormula', definition.defFormula, wordsOf('Add', 'Added', 'the formula for the default value of ' + definition.display + '.'));
+        }
+
+        // List setup says that these differ, and leaves them. It compares no formula, because
+        // SharePoint can keep a formula in another form than the one it was given.
+        function left(what, onSite, wanted) {
+            notes.push(what + ' is ' + onSite + ' on this site, and TrackMaster ' + (wanted === undefined ? 'sets none' : 'uses ' + wanted) + '. List setup does not change it.');
+        }
+        if (definition.def !== undefined && !changes.def && !column.defFormula && !sameValue(definition, column.def)) {
+            left('The default value of ' + definition.display, column.def ? inQuotes(column.def) : 'empty', inQuotes(definition.def));
+        }
+        if (definition.def === undefined && column.def && !definition.defFormula) { left('The default value of ' + definition.display, inQuotes(column.def)); }
+        var textLimit = definition.maxLength || SHAREPOINT_TEXT_LIMIT;
+        if (definition.type === 'Text' && column.maxLength !== null && column.maxLength !== textLimit) { left('The text limit of ' + definition.display, column.maxLength, textLimit); }
+        if (column.min !== (definition.min === undefined ? null : definition.min)) { left('The smallest number in ' + definition.display, column.min === null ? 'not set' : column.min, definition.min); }
+        if (column.max !== (definition.max === undefined ? null : definition.max)) { left('The largest number in ' + definition.display, column.max === null ? 'not set' : column.max, definition.max); }
+        return { definition: definition, column: column, changes: changes, words: words, notes: notes };
+    }
+
+    // True when a default value on the site is the one in the table. A number can be written in
+    // more than one way, such as 1 and 1.0.
+    function sameValue(definition, onSite) {
+        if ((definition.type === 'Number' || definition.type === 'Currency') && onSite !== '') { return Number(onSite) === Number(definition.def); }
+        return String(onSite) === String(definition.def);
+    }
+
+    // Returns the list that has the display name that a TrackMaster list needs, or null when the
+    // name is free. A TrackMaster list that has another one's name gives it up during a run, so it
+    // does not count.
+    function holderOf(state, definition, list) {
+        var holder = listCalled(state.lists, definition.display);
+        if (!holder || (list && holder.id === list.id)) { return null; }
+        var isOurs = table.all.some(function (other) { return table.address(other.name).toLowerCase() === holder.address.toLowerCase(); });
+        return isOurs ? null : holder;
+    }
+
+    // Adds what differs in the settings of a list, and the lines about what a run leaves.
+    function compareListSettings(state, definition, list, work, row) {
+        var changes = {};
+        function differs(name, value, words) { changes[name] = value; work.listWords.push(words); }
+        if (list.display !== definition.display && !holderOf(state, definition, list)) {
+            differs('display', definition.display, wordsOf('Change', 'Changed', 'the display name of the list from ' + inQuotes(list.display) + ' to ' + inQuotes(definition.display) + '.'));
+        }
+        if (list.description !== (definition.desc || '')) { differs('description', definition.desc || '', wordsOf('Change', 'Changed', 'the description of the list.')); }
+        if (definition.library !== true) {
+            if (!list.versions) {
+                differs('versions', true, wordsOf('Turn', 'Turned', 'on earlier versions of rows.'));
+                changes.versionLimit = VERSION_LIMIT;
+            }
+            // Turning attached files off removes the files that rows have, so List setup does that
+            // only on a list with no rows.
+            if (list.attachments && list.rowCount === 0) {
+                work.attachmentWords = wordsOf('Turn', 'Turned', 'off attached files.');
+                differs('attachments', false, work.attachmentWords);
+            }
+            if (list.attachments && list.rowCount > 0) {
+                row.lines.push(lineOf('note', 'attachments', '', 'Rows on this list can have attached files. The list has rows, so List setup leaves this setting as it is, because ' +
+                    'turning it off removes the files. Move the files to the Record Files library first. Then turn off attachments in the advanced settings of the list.'));
+            }
+            if (list.commentsOff === false) { work.comments = wordsOf('Turn', 'Turned', 'off comments.'); }
+        }
+        work.listChanges = changes;
+    }
+
+    // Adds what differs in who can change a list.
+    function compareAccess(definition, found, work, row) {
+        var level = definition.membersRole;
+        if (!level) { return; }
+        var giveLevel = wordsOf('Give', 'Gave', 'site members the level ' + level + ' on this list.');
+        var ownRows = wordsOf('Let', 'Let', 'each person change only the rows they added.');
+        if (!found) {
+            // A new list. Its lines come with the rest of what a run does to it.
+            if (definition.onlyOwnRows) { work.access.push({ about: 'own-rows', words: ownRows }); }
+            work.access.push({ about: 'level', level: level, words: giveLevel });
+            return;
+        }
+        if (found.accessError) {
+            row.lines.push(lineOf('problem', 'level', '', 'List setup could not read who can change this list. ' + messageOf(found.accessError), found.accessError));
+            return;
+        }
+        var access = found.access;
+        if (definition.onlyOwnRows && !access.onlyOwnRows) { work.access.push({ about: 'own-rows', words: ownRows }); }
+        if (!access.hasMembersGroup) {
+            row.lines.push(lineOf('problem', 'level', '', noMembersGroup(level)));
+            return;
+        }
+        var levels = access.memberLevels;
+        if (access.hasOwnPermissions && levels.length === 1 && levels[0] === level) { return; }
+        // A run that stopped leaves the list with a copy of the site's levels, or with no level for
+        // the members. A later run finishes that. Any other level is one that somebody chose.
+        var isUnfinished = !access.hasOwnPermissions || levels.length === 0 || levels.slice().sort().join() === access.siteMemberLevels.slice().sort().join();
+        if (isUnfinished) { work.access.push({ about: 'level', level: level, words: giveLevel }); return; }
+        row.lines.push(lineOf('note', 'level', '', 'Site members have the level ' + joined(levels) + ' on this list, and TrackMaster uses ' + level + '. Somebody may have chosen that, ' +
+            'so List setup leaves it. To change it, open the permissions of the list in its settings.'));
+    }
+
+    function noMembersGroup(level) {
+        return 'This site has no members group, so List setup cannot give site members the level ' + level + '. Set the permissions of the list by hand.';
+    }
+
+    // Adds the lines about columns that are on the site and not in the table.
+    function notesAboutOthers(definition, found, row) {
+        var known = ['Title'].concat(table.columns(definition.name).map(function (column) { return column.name; }));
+        found.columns.forEach(function (column) {
+            if (known.indexOf(column.name) !== -1 || column.isSharePointOwn || column.isHidden) { return; }
+            if (NAME_WITH_CODES.test(column.name)) {
+                var better = column.display.replace(/[^A-Za-z0-9]/g, '') || 'FavoriteColor';
+                row.lines.push(lineOf('note', 'other', column.name, 'Somebody added the column ' + column.display + ', and its internal name is ' + column.name + '. Reports and flows have to use that name. ' +
+                    'For a name that is easier to read, create the column as ' + better + ' first, and then rename it. List setup leaves this column as it is.'));
+            } else {
+                row.lines.push(lineOf('note', 'other', column.name, 'Somebody added the column ' + column.display + '. List setup leaves it as it is.'));
+            }
+        });
+    }
+
+    // Compares one list. Returns its row of the report, and the work that a run has to do.
+    function compareList(state, definition) {
+        var found = state.found[definition.name] || null;
+        var address = table.address(definition.name);
+        var definitions = table.columns(definition.name);
+        var row = { name: definition.name, display: definition.display, address: address, isLibrary: definition.library === true, status: 'same', isWaiting: false,
+            columnsToAdd: 0, columnsAdded: 0, columnsThere: 0, settings: 0, lines: [] };
+        var work = { definition: definition, creates: false, isBlocked: false, listChanges: {}, listWords: [], attachmentWords: null, comments: null, columnsToAdd: [], columnChanges: [], access: [] };
+        var holder = holderOf(state, definition, found && found.list);
+        if (holder) {
+            row.isWaiting = true;
+            row.lines.push(lineOf('waiting', 'display', '', 'The list at ' + holder.address + ' has the display name ' + inQuotes(definition.display) + '. This ' + kindWord(definition) +
+                ' keeps the name ' + inQuotes(definition.name) + ' until the cutover. Run List setup again after the other list has a new name.'));
+        }
+
+        if (!found) {
+            work.creates = true;
+            work.columnsToAdd = definitions;
+            row.columnsToAdd = definitions.length;
+            // A list that SharePoint put at another address still has its internal name as its
+            // display name, so the next one with that name would be refused.
+            var misplaced = listCalled(state.lists, definition.name);
+            if (misplaced) {
+                work.isBlocked = true;
+                row.lines.push(lineOf('problem', 'address', '', 'SharePoint created this ' + kindWord(definition) + ' at ' + misplaced.address + ' instead of ' + address + '. Delete it in its settings. ' +
+                    'Then delete it and the earlier one from the site\'s recycle bin and from the second-stage recycle bin, and run List setup again. Leave everything else in both recycle bins.'));
+            }
+            var oldLinks = countOldLinks(state, definition);
+            if (!misplaced && oldLinks > 0) {
+                work.isBlocked = true;
+                row.lines.push(lineOf('problem', 'old-links', '', 'List setup does not create this list, because ' + (oldLinks === 1 ? '1 list has a column that points' : oldLinks + ' lists have columns that point') +
+                    ' to an earlier copy of it. Restore that copy from the recycle bin of this site, then run List setup again.'));
+            }
+            compareAccess(definition, null, work, row);
+            return { row: row, work: work };
+        }
+        if (!isRightKind(found.list, definition)) {
+            work.isBlocked = true;
+            row.lines.push(lineOf('problem', 'address', '', 'This site has a ' + (definition.library === true ? 'list' : 'document library') + ' at ' + address + ', and TrackMaster needs a ' +
+                kindWord(definition) + ' there. SharePoint cannot change one into the other. Delete it in its settings. Then delete it from the site\'s recycle bin and from the ' +
+                'second-stage recycle bin, and run List setup again. Leave everything else in both recycle bins.'));
+            return { row: row, work: work };
+        }
+
+        compareListSettings(state, definition, found.list, work, row);
+        var withTitle = (definition.library === true ? [] : [titleOf(definition)]).concat(definitions);
+        withTitle.forEach(function (columnDefinition) {
+            var column = columnNamed(found.columns, columnDefinition.name);
+            var nameHolder = holderOfName(found, withTitle, columnDefinition);
+            if (nameHolder) {
+                row.lines.push(lineOf('problem', 'name-taken', columnDefinition.name, 'Somebody added a column with the display name ' + nameHolder.display + ', and its internal name is ' + nameHolder.name +
+                    '. TrackMaster needs that display name for its own column ' + columnDefinition.name + '. Rename the added column in the list settings, then run List setup again.'));
+            }
+            if (!column) {
+                if (columnDefinition.name === 'Title') { row.lines.push(lineOf('problem', 'missing', 'Title', 'This list has no Title column, and List setup cannot create one. Delete the list and run List setup again.')); return; }
+                // Without a free display name, the new column keeps its internal name until a later run.
+                work.columnsToAdd.push(nameHolder ? Object.assign({}, columnDefinition, { display: columnDefinition.name }) : columnDefinition);
+                row.columnsToAdd += 1;
+                return;
+            }
+            if (columnDefinition.name !== 'Title') { row.columnsThere += 1; }
+            if (column.type !== columnDefinition.type) {
+                row.lines.push(lineOf('problem', 'type', column.name, columnDefinition.display + ' is a column of the type ' + column.type + ' on this site, and TrackMaster needs the type ' + columnDefinition.type +
+                    '. SharePoint cannot change it. Delete the column in the list settings, then run List setup again. Deleting a column also deletes its values.'));
+                return;
+            }
+            if (isLookup(columnDefinition)) {
+                var target = state.found[columnDefinition.to];
+                if (!target && column.lookupId && !isOnSite(state, column.lookupId)) {
+                    row.lines.push(lineOf('problem', 'lookup', column.name, columnDefinition.display + ' points to a copy of ' + table.find(columnDefinition.to).display + ' that is no longer on this site. Restore that copy from ' +
+                        'the recycle bin of this site, then run List setup again. If it is not there, delete this column in the list settings first. Deleting a column also deletes its values.'));
+                    return;
+                }
+                if (column.lookupId !== (target ? target.list.id : null)) {
+                    row.lines.push(lineOf('problem', 'lookup', column.name, columnDefinition.display + ' points to another list than ' + table.find(columnDefinition.to).display +
+                        '. SharePoint cannot change that. Delete the column in the list settings, then run List setup again. Deleting a column also deletes its values.'));
+                    return;
+                }
+            }
+            var compared = compareColumn(columnDefinition, column, found.optionRows[column.name], !!nameHolder);
+            compared.notes.forEach(function (text) { row.lines.push(lineOf('note', 'left', column.name, text)); });
+            if (compared.words.length > 0) { work.columnChanges.push(compared); }
+        });
+        compareAccess(definition, found, work, row);
+        notesAboutOthers(definition, found, row);
+        return { row: row, work: work };
+    }
+
+    // Says which columns a run adds to a list: their names when there are few.
+    function columnWords(definitions) {
+        var names = definitions.map(function (column) { return column.display; });
+        if (names.length === 1) { return wordsOf('Add', 'Added', 'the column ' + names[0] + '.'); }
+        return wordsOf('Add', 'Added', names.length + ' columns' + (names.length <= NAMES_IN_LINE ? ': ' + joined(names) : '') + '.');
+    }
+
+    // Adds a line for everything that a run would do to a list, and gives the list its status.
+    function describeWork(row, work) {
+        var lines = [];
+        function add(about, column, words) { lines.push(lineOf('change', about, column, words.before)); }
+        if (work.creates) {
+            add('create', '', wordsOf('Create', 'Created', 'the ' + kindWord(work.definition) + ' with ' + countOf(work.columnsToAdd.length, 'column', 'columns') + '.'));
+        } else {
+            work.listWords.forEach(function (words) { add('settings', '', words); });
+            if (work.comments) { add('comments', '', work.comments); }
+            if (work.columnsToAdd.length > 0) { add('columns', '', columnWords(work.columnsToAdd)); }
+        }
+        work.columnChanges.forEach(function (change) { change.words.forEach(function (words) { add('settings', change.definition.name, words); }); });
+        work.access.forEach(function (change) { add(change.about, '', change.words); });
+        if (!work.creates) { row.settings = lines.filter(function (line) { return line.about !== 'columns'; }).length; }
+        var hasProblem = row.lines.some(function (line) { return line.kind === 'problem'; });
+        if (hasProblem) { row.status = 'problem'; } else if (work.creates) { row.status = 'create'; } else if (lines.length > 0) { row.status = 'change'; }
+        if (!work.isBlocked) { row.lines = row.lines.concat(lines); }
+        row.lines = inOrder(row.lines);
+    }
+
+    // Puts the lines of a list in the order a person needs them: problems, what is waiting, what
+    // changes, and notes.
+    function inOrder(lines) {
+        var order = ['problem', 'waiting', 'change', 'note'];
+        return order.reduce(function (sorted, kind) { return sorted.concat(lines.filter(function (line) { return line.kind === kind; })); }, []);
+    }
+
+    // Compares a whole site. Returns the comparison of each list, in the order of the table, the
+    // notes about the site, and how many lists a person has to correct before a run can work.
+    function compare(state) {
+        var compared = table.all.map(function (definition) { return compareList(state, definition); });
+        var ours = table.all.filter(function (definition) { return state.found[definition.name] && definition.library !== true; });
+        var isUnknown = ours.length > 0 && ours.every(function (definition) { return state.found[definition.name].list.commentsOff === null; });
+        return { lists: compared, notes: isUnknown ? [COMMENTS_UNKNOWN] : [], blocked: compared.filter(function (one) { return one.work.isBlocked; }).length };
+    }
+    var COMMENTS_UNKNOWN = 'SharePoint does not say whether comments are on for these lists, so List setup cannot turn them off. ' +
+        'Turn them off by hand in the advanced settings of each list.';
+
+    // ### Check ###
+
+    // Stops before anything is sent when the table of lists has a mistake.
+    function checkTable() {
+        var mistakes = table.mistakes();
+        if (mistakes.length > 0) {
+            var error = core.notSent('the table of lists has ' + countOf(mistakes.length, 'mistake', 'mistakes') + ': ' + mistakes.join(' '));
+            error.userMessage = 'List setup did nothing, because TrackMaster\'s own table of lists has a mistake. Contact your administrator.';
+            throw error;
+        }
+    }
+
+    // Gives the site of a call: the one in its options, or the site the app is open on.
+    async function siteOf(options) {
+        await core.start();
+        return options && options.site ? options.site : core.site();
+    }
+
+    function rowCounts(rowKeys, added, lines) {
+        var wanted = table.startingRows.length;
+        return { wanted: wanted, there: wanted - missingRows(rowKeys).length, added: added, lines: lines };
+    }
+
+    /**
+     * Compares the lists of a site with the table of lists, and changes nothing. The person needs
+     * permission to read the site's lists.
+     * @param {Object} [options]
+     * @param {string} [options.site] Another site on the same host. The default is the site the
+     *     app is open on.
+     * @param {Function} [options.onStep] Called with the steps, in the form that
+     *     TrackMaster.ui.Progress takes, each time one of them changes.
+     * @returns {Promise<Object>} The report: kind, which is check; site, its address; lists, with
+     *     one row for each list; startingRows, with how many TrackMaster has (wanted) and how
+     *     many the site has (there); notes about the whole site; blocked, which is
+     *     how many lists the person has to correct before a run can change anything; and
+     *     stopped, which is ''. A row has the list's name, display, address, isLibrary, its status (create, change, same, or
+     *     problem), isWaiting when another list has its display name, columnsToAdd, columnsThere,
+     *     settings (how many settings differ), and its lines. A line has its kind (problem,
+     *     waiting, change, or note), the internal name of the column it is about, its text, the
+     *     HTTP status, and detail, which is SharePoint's own text.
+     * @throws {Error} As TrackMaster.core.request does. Of the kind not-sent, when the table of
+     *     lists has a mistake; nothing is sent then.
+     */
+    async function check(options) {
+        checkTable();
+        var site = await siteOf(options);
+        var steps = stepsOf('check', options && options.onStep);
+        steps.next();
+        try {
+            var state = await readSite(site, { columns: steps.next, detail: steps.detail });
+            steps.next();
+            var compared = compare(state);
+            var rows = compared.lists.map(function (one) { describeWork(one.row, one.work); return one.row; });
+            steps.finish();
+            return { kind: 'check', site: site, lists: rows, startingRows: rowCounts(state.rowKeys, 0, []), notes: compared.notes, blocked: compared.blocked, stopped: '' };
+        } catch (error) {
+            steps.fail();
+            throw error;
+        }
+    }
+
+    // ### Run ###
+
+    // Keeps what a run did to each list: the lines about it, how many columns it added, and how
+    // many of its pieces of work are still to do.
+    function newLog(compared) {
+        var log = { byList: {}, rows: { added: 0, lines: [] }, commentsRefused: false, commentsUnknown: false };
+        compared.lists.forEach(function (one) {
+            var work = one.work;
+            // A new list has one more piece of work than its columns: setting up its Title column.
+            var pieces = (work.creates ? 1 : 0) + (hasTitleWork(work) ? 1 : 0) + work.columnsToAdd.length + work.columnChanges.length + work.access.length +
+                (Object.keys(work.listChanges).length > 0 ? 1 : 0) + (work.comments ? 1 : 0);
+            log.byList[work.definition.name] = { created: false, added: [], lines: [], left: pieces, isDone: false };
+        });
+        return log;
+    }
+
+    // True for a new list, whose Title column gets its name and its settings near the end of a run.
+    function hasTitleWork(work) { return work.creates && work.definition.library !== true; }
+
+    function didPiece(entry, about, column, words) {
+        entry.left -= 1;
+        (words || []).forEach(function (one) { entry.lines.push(lineOf('change', about, column, one.after)); });
+    }
+
+    function failedPiece(entry, about, column, text, error) {
+        entry.left -= 1;
+        entry.lines.push(lineOf('problem', about, column, text + ' ' + messageOf(error), error));
+    }
+
+    // Does one piece of work. A refusal becomes a problem line, and the run goes on. A failure
+    // that the rest of the run would meet too stops the run.
+    async function attempt(entry, about, column, text, action) {
+        try { return { value: await action() }; } catch (error) {
+            if (stopsTheRun(error)) { throw error; }
+            failedPiece(entry, about, column, text, error);
+            return null;
+        }
+    }
+
+    // Turns comments off on one list. Microsoft Learn does not document this setting, so the
+    // first refusal decides what the other lists get: no more tries.
+    async function turnCommentsOff(run, entry, id, words) {
+        if (run.log.commentsUnknown) { return; }
+        if (!run.log.commentsRefused) {
+            try {
+                await core.lists.change({ site: run.site, id: id, changes: { commentsOff: true } });
+                if (words) { entry.lines.push(lineOf('change', 'comments', '', words.after)); }
+                return;
+            } catch (error) {
+                if (stopsTheRun(error)) { throw error; }
+                var lists = await core.lists.read({ site: run.site, withComments: true });
+                run.log.commentsUnknown = lists.every(function (list) { return list.commentsOff === null; });
+                run.log.commentsRefused = !run.log.commentsUnknown;
+                if (run.log.commentsUnknown) { return; }
+            }
+        }
+        entry.lines.push(lineOf('problem', 'comments', '', 'Comments are still on, because SharePoint did not let List setup turn them off. ' +
+            'Turn them off by hand in the advanced settings of the list.'));
+    }
+
+    // A display name that one TrackMaster list has and another one needs. The list that has it
+    // gets its own internal name first, so that two lists can also trade their names.
+    async function freeNames(run) {
+        for (var i = 0; i < table.all.length; i++) {
+            var definition = table.all[i];
+            var found = run.state.found[definition.name];
+            if (!found || found.list.display === definition.display) { continue; }
+            var isNeeded = table.all.some(function (other) { return other !== definition && other.display.toLowerCase() === found.list.display.toLowerCase(); });
+            if (!isNeeded) { continue; }
+            await attempt(run.log.byList[definition.name], 'settings', '', 'List setup could not change the display name of this list.', function () {
+                return core.lists.change({ site: run.site, id: found.list.id, changes: { display: definition.name } });
+            });
+        }
+    }
+
+    // Creates one list, checks its address, and gives it its settings.
+    async function createOne(run, work) {
+        var definition = work.definition;
+        var entry = run.log.byList[definition.name];
+        var made = await attempt(entry, 'address', '', 'List setup could not create this ' + kindWord(definition) + '.', function () {
+            return core.lists.create({ site: run.site, name: definition.name, description: definition.desc || '', isLibrary: definition.library === true, lists: run.state.lists });
+        });
+        if (!made) { return; }
+        var list = made.value;
+        entry.created = true;
+        entry.left -= 1;
+        run.state.lists.push(list);
+        run.state.found[definition.name] = { list: list, columns: [] };
+        // The list has its internal name so far, because its address comes from its first name. A
+        // library keeps SharePoint's own settings for versions and has no attached files.
+        var changes = {};
+        if (!holderOf(run.state, definition, list)) { changes.display = definition.display; }
+        if (definition.library !== true) { changes.attachments = false; changes.versions = true; changes.versionLimit = VERSION_LIMIT; }
+        if (Object.keys(changes).length > 0) {
+            await attempt({ left: 0, lines: entry.lines }, 'settings', '', 'List setup could not give this ' + kindWord(definition) + ' its display name and settings.', function () {
+                return core.lists.change({ site: run.site, id: list.id, changes: changes });
+            });
+            if (changes.display) { list.display = changes.display; }
+        }
+        if (definition.library !== true) { await turnCommentsOff(run, entry, list.id, null); }
+        run.state.found[definition.name].columns = await core.lists.columns({ site: run.site, id: list.id });
+    }
+
+    async function createLists(run, steps) {
+        await freeNames(run);
+        for (var i = 0; i < run.work.length; i++) {
+            var work = run.work[i];
+            if (!work.creates || work.isBlocked) { continue; }
+            steps.detail(listDetail(i, work.definition));
+            await createOne(run, work);
+        }
+    }
+
+    // The names of the columns that go into the default view of a new list: the first ones that
+    // are not long text, calculated, or kept out of it by the table.
+    function viewColumns(definition) {
+        return table.columns(definition.name).filter(function (column) {
+            return column.view !== false && column.type !== 'Note' && column.type !== 'Calculated';
+        }).slice(0, COLUMNS_IN_VIEW).map(function (column) { return column.name; });
+    }
+
+    // Adds the missing columns of one kind to every list. SharePoint needs the list that a lookup
+    // points to, and the columns that a formula names, so each kind has its own turn.
+    async function addColumns(run, steps, isWanted) {
+        for (var i = 0; i < run.work.length; i++) {
+            var work = run.work[i];
+            var wanted = work.columnsToAdd.filter(isWanted);
+            if (wanted.length === 0) { continue; }
+            steps.detail(listDetail(i, work.definition));
+            for (var j = 0; j < wanted.length; j++) { await addColumn(run, work, wanted[j]); }
+        }
+    }
+
+    async function addColumn(run, work, column) {
+        var entry = run.log.byList[work.definition.name];
+        var found = run.state.found[work.definition.name];
+        var made;
+        try {
+            made = await core.lists.createColumn({
+                site: run.site, id: found.list.id, column: column, columns: found.columns,
+                lookupId: column.to ? run.state.found[column.to].list.id : undefined,
+                inDefaultView: viewColumns(work.definition).indexOf(column.name) !== -1
+            });
+        } catch (error) {
+            // SharePoint can create a column and then refuse its display name or its rule. The column
+            // is there then, and a formula can name it.
+            var isThere = !!error && !!error.createdColumn;
+            if (isThere) { found.columns.push(error.createdColumn); entry.added.push(column); }
+            if (stopsTheRun(error)) { throw error; }
+            if (isThere) { failedPiece(entry, 'settings', column.name, 'List setup added the column ' + column.display + ', but could not finish its display name or its rule.', error); return; }
+            failedPiece(entry, 'missing', column.name, 'List setup could not add the column ' + column.display + '.', error);
+            return;
+        }
+        entry.left -= 1;
+        entry.added.push(column);
+        found.columns.push(made.column);
+        if (made.secondWay) {
+            entry.lines.push(lineOf('note', 'formula', column.name, 'SharePoint refused the first way of creating the calculated column ' + column.display +
+                ', so List setup created it in a second way. Open the column in the list settings and check its formula.'));
+        }
+    }
+
+    // A display name that one TrackMaster column of a list has and another one needs. The column that
+    // has it gets its own internal name first, so that two columns can also trade their names.
+    async function freeColumnNames(run) {
+        for (var i = 0; i < run.work.length; i++) {
+            var work = run.work[i];
+            if (work.creates) { continue; }
+            var found = run.state.found[work.definition.name];
+            var definitions = (work.definition.library === true ? [] : [titleOf(work.definition)]).concat(table.columns(work.definition.name));
+            for (var j = 0; j < definitions.length; j++) { await freeColumnName(run, work, found, definitions, definitions[j]); }
+        }
+    }
+
+    async function freeColumnName(run, work, found, definitions, definition) {
+        var column = columnNamed(found.columns, definition.name);
+        if (!column || column.display === definition.display) { return; }
+        var isNeeded = definitions.some(function (other) { return other !== definition && other.display.toLowerCase() === column.display.toLowerCase(); });
+        if (!isNeeded) { return; }
+        var entry = run.log.byList[work.definition.name];
+        var made = await attempt({ left: 0, lines: entry.lines }, 'settings', definition.name, 'List setup could not change the display name of ' + definition.name + '.', function () {
+            return core.lists.changeColumn({ site: run.site, id: found.list.id, column: column, changes: { display: definition.name } });
+        });
+        if (made) { column.display = definition.name; }
+    }
+
+    // Corrects the settings of the lists and the columns that were there before the run, and
+    // sets up the Title column of the new lists. That comes after the calculated columns, whose
+    // formulas name the column Title.
+    async function correctSettings(run, steps) {
+        for (var i = 0; i < run.work.length; i++) {
+            var work = run.work[i];
+            var entry = run.log.byList[work.definition.name];
+            var found = run.state.found[work.definition.name];
+            steps.detail(listDetail(i, work.definition));
+            if (Object.keys(work.listChanges).length > 0) { await changeOneList(run, work, entry, found.list.id); }
+            if (work.comments) { await turnCommentsOff(run, entry, found.list.id, work.comments); entry.left -= 1; }
+            var changes = work.columnChanges;
+            if (hasTitleWork(work)) {
+                var title = compareColumn(titleOf(work.definition), columnNamed(found.columns, 'Title'));
+                if (title.words.length > 0) { await changeOneColumn(run, { left: 0, lines: entry.lines }, found.list.id, title, true); }
+                entry.left -= 1;
+            }
+            for (var j = 0; j < changes.length; j++) { await changeOneColumn(run, entry, found.list.id, changes[j], false); }
+        }
+    }
+
+    // Asks SharePoint how many rows a list has now.
+    async function rowsNow(site, definition) {
+        var answer = await core.request({ site: site, path: core.listPath({ site: site, list: table.address(definition.name), query: '$select=ItemCount' }) });
+        if (!answer || typeof answer.ItemCount !== 'number') { throw core.problem('not-data', 'SharePoint did not say how many rows a list has. Reload this page, then try again.'); }
+        return answer.ItemCount;
+    }
+
+    // Takes the change of attached files out of the work when the list has rows by now, because it
+    // removes the files that rows have. A run can be several minutes old at this point.
+    async function keepFilesOfNewRows(run, work) {
+        if (work.listChanges.attachments !== false || await rowsNow(run.site, work.definition) === 0) { return; }
+        delete work.listChanges.attachments;
+        work.listWords = work.listWords.filter(function (words) { return words !== work.attachmentWords; });
+    }
+
+    async function changeOneList(run, work, entry, id) {
+        var checked = await attempt(entry, 'settings', '', 'List setup could not change the settings of this list.', function () { return keepFilesOfNewRows(run, work); });
+        if (!checked) { return; }
+        if (Object.keys(work.listChanges).length === 0) { entry.left -= 1; return; }
+        var made = await attempt(entry, 'settings', '', 'List setup could not change the settings of this list.', function () {
+            return core.lists.change({ site: run.site, id: id, changes: work.listChanges });
+        });
+        if (made) { didPiece(entry, 'settings', '', work.listWords); }
+    }
+
+    async function changeOneColumn(run, entry, id, change, isPartOfCreating) {
+        var made = await attempt(entry, 'settings', change.definition.name, 'List setup could not change the settings of ' + change.definition.display + '.', function () {
+            return core.lists.changeColumn({ site: run.site, id: id, column: change.column, changes: change.changes });
+        });
+        if (made) { didPiece(entry, 'settings', change.definition.name, isPartOfCreating ? [] : change.words); }
+    }
+
+    async function setAccess(run, steps) {
+        for (var i = 0; i < run.work.length; i++) {
+            var work = run.work[i];
+            var entry = run.log.byList[work.definition.name];
+            for (var j = 0; j < work.access.length; j++) {
+                steps.detail(listDetail(i, work.definition));
+                await setOneAccess(run, entry, run.state.found[work.definition.name].list.id, work.access[j]);
+            }
+        }
+    }
+
+    async function setOneAccess(run, entry, id, change) {
+        try {
+            if (change.level) { await core.lists.setMemberLevel({ site: run.site, id: id, level: change.level }); }
+            else { await core.lists.change({ site: run.site, id: id, changes: { onlyOwnRows: true } }); }
+            didPiece(entry, change.about, '', [change.words]);
+        } catch (error) {
+            if (stopsTheRun(error)) { throw error; }
+            if (change.level && error.kind === 'not-found' && error.status === 0) {
+                entry.left -= 1;
+                entry.lines.push(lineOf('problem', change.about, '', noMembersGroup(change.level)));
+                return;
+            }
+            failedPiece(entry, change.about, '', 'List setup could not set who can change this list.', error);
+        }
+    }
+
+    // Adds the starting rows that a site does not have. rowKeys has the keys of the rows that are
+    // there. It counts each row in result right away, and adds a line for each one that SharePoint
+    // refused, so that the counts are right when a failure stops it.
+    async function addRows(site, rowKeys, result) {
+        var missing = missingRows(rowKeys);
+        for (var i = 0; i < missing.length; i++) {
+            var row = missing[i];
+            try {
+                await core.send({ site: site, path: core.listPath({ site: site, list: table.address(row.list), rest: '/items' }), method: 'POST', body: row.values });
+                result.added += 1;
+                rowKeys[row.list].push(row.key.toLowerCase());
+            } catch (error) {
+                if (stopsTheRun(error)) { throw error; }
+                result.lines.push(lineOf('problem', 'row', '', 'List setup could not add the starting row ' + inQuotes(row.values.Title) + '. ' + messageOf(error), error));
+            }
+        }
+    }
+
+    /**
+     * Adds the starting rows that a site does not have yet. It finds a row by its Legacy Key, so
+     * it adds no row twice, and it never changes one that is there. List setup and the migration
+     * both use it. The person needs permission to add items to the four lists.
+     * @param {Object} [options] site, another site on the same host. The default is the site the
+     *     app is open on.
+     * @returns {Promise<{wanted: number, there: number, added: number, lines: Array<Object>}>} How
+     *     many starting rows TrackMaster has, how many were there before, how many were added,
+     *     and a line for each one that SharePoint refused.
+     * @throws {Error} As TrackMaster.core.request does, such as when one of the lists is missing.
+     */
+    async function addStartingRows(options) {
+        var site = await siteOf(options);
+        var keys = await readRowKeys(site, null);
+        var counts = rowCounts(keys, 0, []);
+        await addRows(site, keys, counts);
+        return counts;
+    }
+
+    // Stops a run for a person who may not create lists, before anything is changed.
+    async function checkMayManage(site) {
+        if (!(await core.hasPermission({ site: site, kind: 'ManageLists' }))) {
+            throw core.problem('refused', 'You do not have permission to manage lists on this site, so List setup changed nothing. Ask a site owner to run it.');
+        }
+    }
+
+    // Builds the row of the report for one list, from what the run did and from what the site has
+    // afterward. after is null when the site could not be read again.
+    function finishedRow(before, after, entry, isStopped) {
+        var row = after ? after.row : before.row;
+        var lines = [];
+        var done = entry.added.length;
+        if (entry.created) {
+            var all = before.work.columnsToAdd.length;
+            lines.push(lineOf('change', 'create', '', 'Created the ' + kindWord(before.work.definition) + ' with ' + (done === all ? countOf(all, 'column', 'columns') : done + ' of its ' + all + ' columns') + '.'));
+        } else if (done > 0) {
+            lines.push(lineOf('change', 'columns', '', columnWords(entry.added).after));
+        }
+        lines = lines.concat(entry.lines);
+        // What the site says now. A problem that the run already has a line for is not said twice.
+        var isSaid = function (about, column) { return lines.some(function (line) { return line.kind === 'problem' && line.about === about && line.column === column; }); };
+        if (after) {
+            row.lines.forEach(function (line) { if (line.kind !== 'change' && !(line.kind === 'problem' && isSaid(line.about, line.column))) { lines.push(line); } });
+            if (!isStopped) { lines = lines.concat(notKept(after.work, isSaid)); }
+        } else {
+            // The site could not be read again, so what the first comparison said still counts.
+            lines = lines.concat(row.lines.filter(function (line) { return line.kind !== 'change' && !(line.kind === 'problem' && isSaid(line.about, line.column)); }));
+        }
+        var hasProblem = lines.some(function (line) { return line.kind === 'problem'; });
+        var isLeft = isStopped && (after ? hasWorkLeft(after.work) : entry.left > 0);
+        var settings = entry.created ? 0 : lines.filter(function (line) { return line.kind === 'change' && line.about !== 'columns'; }).length;
+        var status = 'same';
+        if (hasProblem) { status = 'problem'; } else if (isLeft) { status = 'unfinished'; } else if (entry.created) { status = 'created'; } else if (settings > 0 || done > 0) { status = 'changed'; }
+        row.lines = inOrder(lines);
+        row.status = status;
+        row.settings = settings;
+        row.columnsAdded = done;
+        return row;
+    }
+
+    function hasWorkLeft(work) {
+        return work.creates || work.columnsToAdd.length > 0 || work.columnChanges.length > 0 || work.access.length > 0 || !!work.comments || Object.keys(work.listChanges).length > 0;
+    }
+
+    // The lines about changes that SharePoint accepted and that are not on the site afterward.
+    function notKept(work, isSaid) {
+        var lines = [];
+        function add(about, column, words) {
+            if (isSaid(about, column)) { return; }
+            lines.push(lineOf('problem', about, column, 'SharePoint did not keep this change: ' + words.before + ' Make it by hand in the settings of the list, or run List setup again.'));
+        }
+        work.listWords.forEach(function (words) { add('settings', '', words); });
+        if (work.comments) { add('comments', '', work.comments); }
+        work.columnsToAdd.forEach(function (column) { if (!work.creates) { add('missing', column.name, columnWords([column])); } });
+        work.columnChanges.forEach(function (change) { change.words.forEach(function (words) { add('settings', change.definition.name, words); }); });
+        work.access.forEach(function (change) { add(change.about, '', change.words); });
+        return lines;
+    }
+
+    function notAsNeeded(count) {
+        return (count === 1 ? '1 list is' : count + ' lists are') + ' not on this site as TrackMaster needs ' + (count === 1 ? 'it' : 'them') + '. Correct that first, then run List setup again.';
+    }
+
+    // Creates and corrects everything, in the order that SharePoint needs. Returns what stopped
+    // the run, or ''.
+    async function carryOut(run, steps, withRows) {
+        steps.next();
+        var blocked = run.work.filter(function (work) { return work.isBlocked; }).length;
+        if (blocked > 0) { return 'List setup changed nothing, because ' + notAsNeeded(blocked); }
+        await createLists(run, steps);
+        var missing = run.work.filter(function (work) { return work.creates && !run.log.byList[work.definition.name].created; }).length;
+        if (missing > 0) { return 'List setup stopped before it added columns, because ' + notAsNeeded(missing); }
+        steps.next();
+        await freeColumnNames(run);
+        await addColumns(run, steps, function (column) { return !isLookup(column) && column.type !== 'Calculated'; });
+        steps.next();
+        await addColumns(run, steps, isLookup);
+        steps.next();
+        await addColumns(run, steps, function (column) { return column.type === 'Calculated'; });
+        steps.next();
+        await correctSettings(run, steps);
+        steps.next();
+        await setAccess(run, steps);
+        if (!withRows) { steps.skip(); return ''; }
+        steps.next();
+        await addRows(run.site, run.state.rowKeys, run.log.rows);
+        return '';
+    }
+
+    // Allows one run or one removal at a time in this page.
+    async function alone(action) {
+        if (isWorking) { throw core.problem('not-sent', 'List setup is already running in this page. Wait until it finishes.'); }
+        isWorking = true;
+        try { return await action(); } finally {
+            isWorking = false;
+            // What the site is missing can be different now.
+            missingLoad = null;
+        }
+    }
+
+    /**
+     * Creates the lists, the library, and the columns that a site is missing, and corrects the
+     * ones that differ from the table of lists. Nothing that is on the site is removed, except an
+     * option of a choice column that the table does not have. A run that stopped is safe to start
+     * again. Then it reads the site once more, so the report says what is really there. The
+     * person needs permission to manage lists (the ManageLists permission), and permission to
+     * manage permissions for the three lists that have their own.
+     * @param {Object} [options]
+     * @param {string} [options.site] Another site on the same host. The default is the site the
+     *     app is open on.
+     * @param {boolean} [options.addStartingRows] True to add the starting rows that are missing.
+     * @param {Function} [options.onStep] As for check.
+     * @returns {Promise<Object>} The report, in the form that check gives, with kind run. The
+     *     status of a row is created, changed, same, problem, or unfinished. columnsAdded and
+     *     settings count what the run did, startingRows.added how many rows it added, and
+     *     startingRows.lines the rows that SharePoint refused. stopped says why the run ended
+     *     early, and is '' when it did not.
+     * @throws {Error} As check does, and before anything is changed only. Of the kind refused,
+     *     when the person may not manage lists. Of the kind not-sent, while another run works.
+     */
+    function run(options) {
+        return alone(async function () {
+            checkTable();
+            var opts = options || {};
+            var site = await siteOf(opts);
+            var steps = stepsOf('run', opts.onStep);
+            steps.next();
+            var before;
+            var current;
+            try {
+                await checkMayManage(site);
+                var state = await readSite(site, { detail: steps.detail });
+                before = compare(state);
+                current = { site: site, state: state, work: before.lists.map(function (one) { return one.work; }), log: newLog(before) };
+            } catch (error) {
+                steps.fail();
+                throw error;
+            }
+            var rowsBefore = rowCounts(current.state.rowKeys, 0, []);
+            var stopped = '';
+            var canReadAgain = true;
+            try {
+                stopped = await carryOut(current, steps, opts.addStartingRows === true);
+            } catch (error) {
+                canReadAgain = false;
+                stopped = messageOf(error) + SAFE_AGAIN;
+                if (!error || !error.kind) { console.error('TrackMaster: List setup stopped because of a mistake in the app.'); }
+            }
+            var after = null;
+            if (canReadAgain) {
+                // A run that stopped before its last steps goes from there to the last one.
+                if (stopped) { steps.fail(); } else { steps.next(); }
+                try {
+                    after = compare(await readSite(site, { detail: stopped ? function () {} : steps.detail }));
+                } catch (error) {
+                    stopped = stopped || 'List setup made its changes and could not read the site again to check them. ' + messageOf(error) + ' Then select Check.';
+                }
+            }
+            if (stopped) { steps.fail(); } else { steps.finish(); }
+            return {
+                kind: 'run', site: site,
+                lists: before.lists.map(function (one, index) {
+                    return finishedRow(one, after ? after.lists[index] : null, current.log.byList[one.work.definition.name], stopped !== '');
+                }),
+                startingRows: { wanted: rowsBefore.wanted, there: rowsBefore.there, added: current.log.rows.added, lines: current.log.rows.lines },
+                notes: after ? after.notes : [], blocked: (after || before).blocked, stopped: stopped
+            };
+        });
+    }
+
+    // ### The Report in Words ###
+
+    function sumOf(report, name) { return report.lists.reduce(function (sum, row) { return sum + row[name]; }, 0); }
+
+    function countStatus(report, status, isLibrary) {
+        return report.lists.filter(function (row) { return row.status === status && row.isLibrary === isLibrary; }).length;
+    }
+
+    // How many lists or libraries a report creates. A list that was created and has a problem counts too.
+    function countCreated(report, isLibrary) {
+        return report.lists.filter(function (row) {
+            return row.isLibrary === isLibrary && row.lines.some(function (line) { return line.about === 'create'; });
+        }).length;
+    }
+
+    /**
+     * Says what a report means, in a few sentences.
+     * @param {Object} report The report that check or run gave.
+     * @returns {Array<string>} The sentences, such as "List setup would create 42 lists and 1
+     *     document library and add 504 columns."
+     */
+    function summary(report) {
+        var isRun = report.kind === 'run';
+        if (!isRun && report.blocked > 0) { return ['List setup cannot change anything on this site until you correct ' + countOf(report.blocked, 'list', 'lists') + '.']; }
+        var sentences = [];
+        var parts = [];
+        var created = listsAndLibraries(countCreated(report, false), countCreated(report, true));
+        var columns = sumOf(report, isRun ? 'columnsAdded' : 'columnsToAdd');
+        var settings = sumOf(report, 'settings');
+        if (created) { parts.push((isRun ? 'created ' : 'create ') + created); }
+        if (columns > 0) { parts.push((isRun ? 'added ' : 'add ') + countOf(columns, 'column', 'columns')); }
+        var start = isRun ? 'List setup ' : 'List setup would ';
+        if (parts.length > 0) { sentences.push(start + joined(parts) + '.'); }
+        if (settings > 0) {
+            // The settings get a sentence of their own, because there can be many of them.
+            if (parts.length > 0) { start = isRun ? 'It ' : 'It would '; }
+            parts.push((isRun ? 'changed ' : 'change ') + countOf(settings, 'setting', 'settings'));
+            sentences.push(start + parts[parts.length - 1] + '.');
+        }
+        var hasProblem = countProblems(report) > 0;
+        var hasRows = report.startingRows.added > 0;
+        if (parts.length === 0 && !hasProblem && !report.stopped) {
+            sentences.push(isRun ? 'Every list, library, and column was on this site already.' + (hasRows ? '' : ' List setup changed nothing.') :
+                'Every list, library, and column is on this site. There is nothing to do.');
+        }
+        if (parts.length === 0 && !hasRows && (hasProblem || report.stopped)) { sentences.push(isRun ? 'List setup changed nothing.' : 'There is nothing that List setup can do until you correct the problems.'); }
+        if (hasRows) { sentences.push('List setup added ' + countOf(report.startingRows.added, 'starting row', 'starting rows') + '.'); }
+        var waiting = report.lists.filter(function (row) { return row.isWaiting; }).length;
+        if (waiting > 0) { sentences.push(waiting === 1 ? '1 list is waiting for the cutover.' : waiting + ' lists are waiting for the cutover.'); }
+        return sentences;
+    }
+
+    /**
+     * Counts the problems in a report, those of the starting rows too.
+     * @param {Object} report The report that check or run gave.
+     * @returns {number} How many lines are about a problem.
+     */
+    function countProblems(report) {
+        return report.lists.reduce(function (sum, row) {
+            return sum + row.lines.filter(function (line) { return line.kind === 'problem'; }).length;
+        }, report.startingRows.lines.length);
+    }
+
+    /**
+     * Says whether a run would change anything after a check.
+     * @param {Object} report The report that check gave.
+     * @param {boolean} [withRows] True to count the starting rows too.
+     * @returns {boolean} True when the run has something to do. False while the person has to correct
+     *     a list first, because a run then changes nothing.
+     */
+    function hasWork(report, withRows) {
+        if (report.blocked > 0) { return false; }
+        var hasLists = report.lists.some(function (row) { return row.lines.some(function (line) { return line.kind === 'change'; }); });
+        return hasLists || (withRows === true && report.startingRows.there < report.startingRows.wanted);
+    }
+
+    /**
+     * Gives the status of a list as a person reads it.
+     * @param {Object} row A row of a report.
+     * @returns {string} Such as "To create", "Up to date", or "Waiting for the cutover".
+     */
+    function statusWords(row) {
+        if (!row.isWaiting) { return STATUS_WORDS[row.status]; }
+        return row.status === 'same' ? WAITING_WORDS : STATUS_WORDS[row.status] + ', ' + WAITING_WORDS.charAt(0).toLowerCase() + WAITING_WORDS.slice(1);
+    }
+
+    /**
+     * Gives a report as the rows of a table for a downloaded file. It has the app's own messages
+     * and the HTTP status, and never SharePoint's own text.
+     * @param {Object} report The report that check or run gave.
+     * @returns {{name: string, columns: Array<string>, rows: Array<Array<string>>}} The name of the
+     *     sheet, its headings, and its rows, with every value as text.
+     */
+    function sheet(report) {
+        var rows = [];
+        function add(display, address, status, line) {
+            rows.push([display, address, status, line ? line.column : '', line ? line.text : '', line && line.status ? String(line.status) : '']);
+        }
+        report.lists.forEach(function (row) {
+            if (row.lines.length === 0) { add(row.display, row.address, statusWords(row), null); }
+            row.lines.forEach(function (line) { add(row.display, row.address, statusWords(row), line); });
+        });
+        report.startingRows.lines.forEach(function (line) { add('Starting rows', '', STATUS_WORDS.problem, line); });
+        report.notes.forEach(function (text) { add('All lists', '', 'Note', lineOf('note', 'site', '', text)); });
+        if (report.stopped) { add('All lists', '', STATUS_WORDS.unfinished, lineOf('problem', 'site', '', report.stopped)); }
+        return { name: 'List setup', columns: ['List', 'Address', 'Status', 'Column', 'Details', 'HTTP status'], rows: rows };
+    }
+
+    // ### Remove Empty Lists ###
+
+    // Returns the TrackMaster lists that can go and the ones that stay, with the reason. mayGo
+    // says whether the person allows one of them to go. Every other list of the site stays, so a
+    // TrackMaster list that one of those points to stays too, and so on.
+    async function planRemoval(site, mayGo) {
+        var lists = await core.lists.read({ site: site });
+        var ours = [];
+        table.all.forEach(function (definition) {
+            var list = listAt(lists, table.address(definition.name));
+            if (list) { ours.push({ name: definition.name, display: definition.display, address: list.address, list: list, reason: '' }); }
+        });
+        ours.forEach(function (one) {
+            if (one.list.rowCount > 0) {
+                one.reason = one.list.isLibrary ? 'It has ' + countOf(one.list.rowCount, 'file or folder', 'files and folders') + '.' : 'It has ' + countOf(one.list.rowCount, 'row', 'rows') + '.';
+            } else if (!mayGo(one.name)) {
+                one.reason = 'It was not in the list of lists to move.';
+            }
+        });
+        // ours gets shorter as lists move. everyone keeps all of them.
+        var plan = { site: site, ours: ours, everyone: ours.slice(), columns: {} };
+        var staying = lists.filter(function (list) {
+            var own = ours.filter(function (one) { return one.list === list; })[0];
+            return !own || own.reason !== '';
+        });
+        await keepTargets(plan, staying);
+        return plan;
+    }
+
+    // Reads the columns of a list once. SharePoint's own hidden lists can refuse the read, and they
+    // point to no list of TrackMaster.
+    async function columnsOf(plan, list) {
+        if (!plan.columns[list.id]) {
+            try {
+                plan.columns[list.id] = await core.lists.columns({ site: plan.site, id: list.id });
+            } catch (error) {
+                if (!list.isHidden || stopsTheRun(error)) { throw error; }
+                plan.columns[list.id] = [];
+            }
+        }
+        return plan.columns[list.id];
+    }
+
+    function pointsTo(columns, listId) { return columns.some(function (column) { return column.lookupId === listId; }); }
+
+    // Puts lists into groups, in the order to move them: a list goes before the lists that it points
+    // to. Lists that point to each other, such as Teams and People, are in one group.
+    async function groupsOf(plan, lists) {
+        var reach = {};
+        for (var i = 0; i < lists.length; i++) { await columnsOf(plan, lists[i].list); }
+        // Every list that a list points to, also through other lists, and the list itself.
+        lists.forEach(function (from) {
+            var seen = [from];
+            for (var at = 0; at < seen.length; at++) {
+                var columns = plan.columns[seen[at].list.id];
+                lists.forEach(function (to) { if (seen.indexOf(to) === -1 && pointsTo(columns, to.list.id)) { seen.push(to); } });
+            }
+            reach[from.name] = seen;
+        });
+        var groups = [];
+        lists.forEach(function (one) {
+            var isGrouped = groups.some(function (group) { return group.indexOf(one) !== -1; });
+            if (!isGrouped) { groups.push(reach[one.name].filter(function (other) { return reach[other.name].indexOf(one) !== -1; })); }
+        });
+        // A list reaches more lists than any list that it points to, so the longest reach goes first.
+        return groups.sort(function (one, other) { return reach[other[0].name].length - reach[one[0].name].length; });
+    }
+
+    // Keeps a whole group when one of its lists has rows by now, because the lists point to each other.
+    async function keepGroupWithRows(plan, group) {
+        if (group.length < 2) { return; }
+        var lists = await core.lists.read({ site: plan.site });
+        for (var i = 0; i < group.length; i++) {
+            var now = lists.filter(function (list) { return list.id === group[i].list.id; })[0];
+            if (group[i].reason || !now || now.rowCount === 0) { continue; }
+            group[i].reason = 'Somebody added a row to it.';
+            await keepTargets(plan, [group[i].list]);
+        }
+    }
+
+    // Returns the moved lists that a list that stayed points to, each with the reason to restore it.
+    function listsToRestore(plan, moved) {
+        var stayed = plan.everyone.filter(function (one) { return !moved.some(function (other) { return other.name === one.name; }); });
+        return plan.everyone.filter(function (one) { return stayed.indexOf(one) === -1; }).map(function (one) {
+            var from = stayed.filter(function (other) { return pointsTo(plan.columns[other.list.id] || [], one.list.id); })[0];
+            return from ? { name: one.name, display: one.display, address: one.address, reason: from.display + ' has a column that points to it.' } : null;
+        }).filter(function (one) { return one !== null; });
+    }
+
+    // Keeps every TrackMaster list that one of the staying lists points to, and then the lists
+    // that those point to.
+    async function keepTargets(plan, staying) {
+        var queue = staying.slice();
+        while (queue.length > 0) {
+            var from = queue.shift();
+            var columns = await columnsOf(plan, from);
+            plan.ours.forEach(function (one) {
+                if (!pointsTo(columns, one.list.id) || one.reason || one.list.id === from.id) { return; }
+                one.reason = from.display + ' has a column that points to it.';
+                queue.push(one.list);
+            });
+        }
+    }
+
+    function shortForm(one) { return { name: one.name, display: one.display, address: one.address, reason: one.reason }; }
+
+    /**
+     * Says which empty TrackMaster lists could go to the recycle bin, and which ones stay. It
+     * changes nothing. It is for starting over on a test site.
+     * @param {Object} [options] site, another site on the same host. The default is the site the
+     *     app is open on.
+     * @returns {Promise<{site: string, remove: Array<Object>, keep: Array<Object>}>} The address of
+     *     the site, the lists with no rows, and the lists that stay because they have rows or
+     *     because a list that stays points to them. Each one has name, display, address, and
+     *     reason, which is '' for a list that can go.
+     * @throws {Error} As TrackMaster.core.request does.
+     */
+    async function emptyLists(options) {
+        var site = await siteOf(options);
+        var plan = await planRemoval(site, function () { return true; });
+        return {
+            site: site,
+            remove: plan.ours.filter(function (one) { return one.reason === ''; }).map(shortForm),
+            keep: plan.ours.filter(function (one) { return one.reason !== ''; }).map(shortForm)
+        };
+    }
+
+    /**
+     * Moves empty TrackMaster lists to the site's recycle bin. It reads the site again first, and
+     * asks for the number of rows of each list right before it moves it. It never moves a list
+     * that is not in names, that has rows, or that a list that stays points to. When SharePoint
+     * refuses to move a list after one that it points to, the result says which list to restore.
+     * The person needs
+     * permission to manage lists (the ManageLists permission).
+     * @param {Object} options
+     * @param {Array<string>} options.names The internal names of the lists that the person
+     *     confirmed, as emptyLists gave them.
+     * @param {string} [options.site] Another site on the same host. The default is the site the
+     *     app is open on.
+     * @param {Function} [options.onStep] As for check.
+     * @returns {Promise<{site: string, moved: Array<Object>, kept: Array<Object>, failed: Array<Object>, restore: Array<Object>, stopped: string}>}
+     *     The lists that went to the recycle bin; the confirmed lists that stayed, with the
+     *     reason; the ones that SharePoint refused to move, with the reason and SharePoint's own
+     *     text in detail; the ones of moved that a list that stayed points to, with the reason to
+     *     restore them; and why the work ended early, or ''.
+     * @throws {Error} As run does, and before anything is moved only.
+     */
+    function removeEmptyLists(options) {
+        return alone(async function () {
+            var names = options && Array.isArray(options.names) ? options.names : [];
+            var site = await siteOf(options);
+            var steps = stepsOf('remove', options && options.onStep);
+            steps.next();
+            var plan;
+            var groups;
+            try {
+                await checkMayManage(site);
+                plan = await planRemoval(site, function (name) { return names.indexOf(name) !== -1; });
+                groups = await groupsOf(plan, plan.ours.filter(function (one) { return one.reason === ''; }));
+            } catch (error) {
+                steps.fail();
+                throw error;
+            }
+            var confirmed = plan.ours.filter(function (one) { return names.indexOf(one.name) !== -1; });
+            var result = { site: site, moved: [], kept: [], failed: [], restore: [], stopped: '' };
+            steps.next();
+            try {
+                for (var i = 0; i < groups.length; i++) {
+                    await keepGroupWithRows(plan, groups[i]);
+                    for (var j = 0; j < groups[i].length; j++) {
+                        if (groups[i][j].reason) { continue; }
+                        steps.detail(groups[i][j].display);
+                        await removeOne(plan, groups[i][j], result);
+                    }
+                }
+                steps.finish();
+            } catch (error) {
+                steps.fail();
+                result.stopped = messageOf(error) + ' You can start again. The lists that are already in the recycle bin stay there.';
+            }
+            result.kept = confirmed.filter(function (one) { return one.reason !== '' && !one.isFailed; }).map(shortForm);
+            result.restore = listsToRestore(plan, result.moved);
+            return result;
+        });
+    }
+
+    async function removeOne(plan, one, result) {
+        try {
+            if (await core.lists.recycleEmpty({ site: plan.site, id: one.list.id })) { result.moved.push(shortForm(one)); return; }
+            one.reason = 'Somebody added a row to it.';
+        } catch (error) {
+            if (stopsTheRun(error)) { throw error; }
+            one.reason = messageOf(error);
+            one.isFailed = true;
+            var failed = shortForm(one);
+            failed.detail = error.detail || '';
+            result.failed.push(failed);
+        }
+        // The list stays, so the lists that it points to stay too.
+        plan.ours = plan.ours.filter(function (other) { return !result.moved.some(function (moved) { return moved.name === other.name; }); });
+        await keepTargets(plan, [one.list]);
+    }
+
+    // ### What a Site Is Missing ###
+
+    /**
+     * Counts the TrackMaster lists that the site is missing. It asks SharePoint once for each
+     * time the page is loaded, and again after a run or a removal.
+     * @returns {Promise<{lists: number, libraries: number, hasNone: boolean}>} How many lists and
+     *     libraries are missing, and whether the site has none of them.
+     * @throws {Error} As TrackMaster.core.request does. A call after a failure asks again.
+     */
+    function missing() {
+        if (!missingLoad) {
+            var load = core.lists.read().then(function (lists) {
+                var gone = table.all.filter(function (definition) { return !listAt(lists, table.address(definition.name)); });
+                var libraries = gone.filter(function (definition) { return definition.library === true; }).length;
+                return { lists: gone.length - libraries, libraries: libraries, hasNone: gone.length === table.all.length };
+            });
+            missingLoad = load;
+            load.then(null, function () { if (missingLoad === load) { missingLoad = null; } });
+        }
+        return missingLoad;
+    }
+
+    TrackMaster.setup = {
+        check: check,
+        run: run,
+        addStartingRows: addStartingRows,
+        emptyLists: emptyLists,
+        removeEmptyLists: removeEmptyLists,
+        missing: missing,
+        summary: summary,
+        countProblems: countProblems,
+        hasWork: hasWork,
+        statusWords: statusWords,
+        listsAndLibraries: listsAndLibraries,
+        sheet: sheet
+    };
+})();
+
+/*
+This file is part of TrackMaster
+src/app/parts/excel.js
+Author(s): Gabriel Mongefranco.
+Created: 2026-12-16
+Last Modified: 2026-12-16
+Summary: Excel files. TrackMaster.excel.download writes rows into an Excel file, with every value
+         as text, and gives it to the browser to download.
+Notes: See README file for documentation and full license information.
+       The build puts this file inside dist/SiteAssets/scripts/trackmaster.js.
+       It loads SheetJS, the library that writes the file, the first time somebody needs a file.
+       Every cell is text, so a value that starts with an equal sign never becomes a formula, and
+       007 keeps its zeros.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+(function () {
+    'use strict';
+
+    var core = TrackMaster.core;
+
+    // ### Load Configuration ###
+
+    var LIBRARY_FILE = 'xlsx.full.min.js';
+    var FILE_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    // Excel's own name for its Text format. A person who edits a cell that has it gets text again.
+    var TEXT_FORMAT = '@';
+    // The longest text of a cell and the longest name of a sheet that Excel accepts.
+    var CELL_MAX = 32767;
+    var SHEET_NAME_MAX = 31;
+    // The width of a column, in characters, follows its longest value, up to this many.
+    var COLUMN_WIDTH_MAX = 60;
+    // How long the browser gets to start the download before the app lets go of the file.
+    var RELEASE_AFTER_MS = 60000;
+    // Characters that an Excel file cannot have: control characters, and half of a pair of codes
+    // that together are one character.
+    var NOT_IN_FILE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]|\p{Surrogate}/gu;
+    // The start of a code such as _x0020_. Excel reads the code as one character, so Favorite_x0020_Color
+    // would show as Favorite Color. Writing the underscore itself as a code keeps the text as it is.
+    var START_OF_CODE = /_(?=x[0-9a-f]{4}_)/gi;
+    var UNDERSCORE_AS_CODE = '_x005F_';
+
+    // ### Values and Names ###
+
+    function withCodes(value) { return value.replace(START_OF_CODE, UNDERSCORE_AS_CODE); }
+
+    // Returns a value as the text that goes into a cell. A text that is too long ends with three dots.
+    function cellText(value) {
+        var kept = core.text(value).replace(/\r\n?/g, '\n').replace(NOT_IN_FILE, '');
+        var stored = withCodes(kept);
+        while (stored.length > CELL_MAX) {
+            kept = kept.slice(0, kept.length - (stored.length - CELL_MAX) - 1);
+            stored = withCodes(kept.replace(NOT_IN_FILE, '') + '…');
+        }
+        return stored;
+    }
+
+    // Returns a name without the characters that forbidden finds, with one space in the place of each group.
+    function cleanName(name, forbidden) {
+        return core.text(name).replace(NOT_IN_FILE, '').replace(forbidden, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function fileNameOf(name) {
+        return (cleanName(name, /[\\/:*?"<>|]/g) || 'TrackMaster') + '.xlsx';
+    }
+
+    function sheetNameOf(name, index) {
+        return cleanName(name, /[\\/:*?[\]']/g).slice(0, SHEET_NAME_MAX).trim() || 'Sheet ' + (index + 1);
+    }
+
+    // ### Write a File ###
+
+    // Builds one sheet from its headings and its rows.
+    function sheetOf(library, sheet) {
+        var rows = [sheet.columns].concat(sheet.rows);
+        var cells = {};
+        var widths = [];
+        rows.forEach(function (row, rowIndex) {
+            row.forEach(function (value, columnIndex) {
+                var stored = cellText(value);
+                cells[library.utils.encode_cell({ r: rowIndex, c: columnIndex })] = { t: 's', v: stored, z: TEXT_FORMAT };
+                widths[columnIndex] = Math.min(COLUMN_WIDTH_MAX, Math.max(widths[columnIndex] || 0, stored.length + 2));
+            });
+        });
+        cells['!ref'] = library.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: sheet.columns.length - 1 } });
+        cells['!cols'] = widths.map(function (width) { return { wch: width }; });
+        return cells;
+    }
+
+    function isSheet(sheet) {
+        return !!sheet && Array.isArray(sheet.columns) && sheet.columns.length > 0 && Array.isArray(sheet.rows) && sheet.rows.every(Array.isArray);
+    }
+
+    // Gives a file to the browser to download. The link is never put on the page, so the scripts of
+    // the SharePoint page, which watch the links that a person selects, do not see it.
+    function give(bytes, fileName) {
+        var address = URL.createObjectURL(new Blob([bytes], { type: FILE_TYPE }));
+        var link = document.createElement('a');
+        link.href = address;
+        link.download = fileName;
+        link.click();
+        window.setTimeout(function () { URL.revokeObjectURL(address); }, RELEASE_AFTER_MS);
+    }
+
+    /**
+     * Writes an Excel file and gives it to the browser to download. Every value is stored as
+     * text. A screen decides what may be in the file: this function leaves out nothing but
+     * the characters that Excel cannot store.
+     * @param {Object} options
+     * @param {string} options.fileName The name of the file without .xlsx, such as "TrackMaster
+     *     list setup 2026-12-16". A character that Windows does not allow becomes a space.
+     * @param {Array<{name: string, columns: Array<string>, rows: Array<Array>}>} options.sheets
+     *     The sheets: the name of each one, its headings, and its rows with one value for each heading.
+     * @returns {Promise<undefined>} Resolves when the browser has the file.
+     * @throws {Error} With userMessage. Of the kind not-sent, when a sheet has no headings or no
+     *     list of rows. As TrackMaster.loadFile does, when SheetJS does not load.
+     */
+    async function download(options) {
+        var sheets = options && Array.isArray(options.sheets) ? options.sheets : [];
+        if (sheets.length === 0 || !sheets.every(isSheet)) { throw core.notSent('an Excel file needs at least one sheet with headings and rows.'); }
+        var library = await TrackMaster.loadFile(LIBRARY_FILE);
+        var book = library.utils.book_new();
+        sheets.forEach(function (sheet, index) { library.utils.book_append_sheet(book, sheetOf(library, sheet), sheetNameOf(sheet.name, index)); });
+        // bookSST keeps the texts in one table inside the file, which is how Excel itself stores them.
+        give(library.write(book, { bookType: 'xlsx', type: 'array', bookSST: true }), fileNameOf(options.fileName));
+    }
+
+    TrackMaster.excel = { download: download };
+})();
+
+/*
+This file is part of TrackMaster
+src/app/parts/setup-screens.js
+Author(s): Gabriel Mongefranco.
+Created: 2026-12-16
+Last Modified: 2026-12-16
+Summary: The List setup screen, as Preact components, and TrackMaster.ui.SiteNotice, the line that
+         Home shows when the site is missing some of TrackMaster's lists.
+Notes: See README file for documentation and full license information.
+       The build puts this file inside dist/SiteAssets/scripts/trackmaster.js, after ui.js, setup.js,
+       and excel.js. setup.js does the work. This file shows it and asks the questions.
+       What List setup is doing is kept outside the components, so a run goes on when the person opens
+       another screen, and its result is there when they come back.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+(function () {
+    'use strict';
+
+    var h = preact.h;
+    var Fragment = preact.Fragment;
+    var useState = preactHooks.useState;
+    var useEffect = preactHooks.useEffect;
+    var useLayoutEffect = preactHooks.useLayoutEffect;
+    var useRef = preactHooks.useRef;
+    var core = TrackMaster.core;
+    var screens = TrackMaster.screens;
+    var setup = TrackMaster.setup;
+    var ui = TrackMaster.ui;
+    var icon = ui.icon;
+    var text = core.text;
+
+    // ### Load Configuration ###
+
+    var ADDRESS = 'settings/list-setup';
+    var CREATE_LABEL = 'Create or update lists';
+    // The heading while each kind of work runs, and the one when it could not start or finish.
+    var WORKING_TITLES = {
+        check: 'Checking this site', run: 'Creating and updating lists', find: 'Finding the empty lists', remove: 'Moving the empty lists to the recycle bin'
+    };
+    var FAILED_TITLES = {
+        check: 'The check did not finish', run: 'List setup changed nothing', find: 'TrackMaster could not read the lists', remove: 'List setup moved nothing'
+    };
+    // The kinds of work that change the site. The browser asks before it leaves the page during one.
+    var CHANGES_SITE = ['run', 'remove'];
+    // The order of the lists in the report: what needs the person first, then what changes.
+    var STATUS_ORDER = ['problem', 'unfinished', 'create', 'created', 'change', 'changed', 'same'];
+    // The icon of a line in the report and the word that a screen reader gets before it. A line
+    // about a change has neither.
+    var LINE_KINDS = {
+        problem: { icon: 'x-circle', word: 'Problem' },
+        waiting: { icon: 'info-circle', word: 'Note' },
+        note: { icon: 'info-circle', word: 'Note' }
+    };
+    var GENERAL_MESSAGE = 'TrackMaster could not finish this, because of a mistake in the app. Contact your administrator.';
+
+    // ### What List Setup Is Doing ###
+
+    // working is check, run, find, or remove while one of them runs, and '' otherwise. last is the
+    // kind that ran last. turn counts each start and each end, so the screen knows when to move the
+    // keyboard focus. problem is the failure of the last one, or null. withRows is the choice "Add the
+    // starting rows". isUnseen is true when work that changed the site ended and nobody has opened
+    // List setup since.
+    var job = { working: '', last: '', turn: 0, steps: [], report: null, plan: null, removal: null, problem: null, withRows: false, isUnseen: false };
+    var listeners = [];
+
+    function changeJob(changes) {
+        job = Object.assign({}, job, changes);
+        listeners.slice().forEach(function (listener) { listener(job); });
+    }
+
+    // The browser asks the person before it leaves the page. It writes the question itself.
+    function keepPage(event) {
+        event.preventDefault();
+        event.returnValue = '';
+    }
+
+    function problemOf(error) {
+        var isKnown = !!error && typeof error.userMessage === 'string' && error.userMessage !== '';
+        if (!isKnown) { console.error('TrackMaster: List setup stopped because of a mistake in the app.'); }
+        return { text: isKnown ? error.userMessage : GENERAL_MESSAGE, detail: isKnown ? text(error.detail) : '' };
+    }
+
+    // Starts one kind of work. action gets the function that takes the steps, and resolves with what
+    // the job keeps afterward. Results that the work makes out of date go away first.
+    function startJob(kind, action) {
+        if (job.working) { return; }
+        var fresh = { working: kind, last: kind, turn: job.turn + 1, steps: [], problem: null, isUnseen: false };
+        if (kind !== 'find') { fresh.report = null; }
+        if (kind !== 'check') { fresh.plan = null; fresh.removal = null; }
+        changeJob(fresh);
+        if (CHANGES_SITE.indexOf(kind) !== -1) { window.addEventListener('beforeunload', keepPage); }
+        function end(changes) {
+            window.removeEventListener('beforeunload', keepPage);
+            changeJob(Object.assign({ working: '', turn: job.turn + 1, isUnseen: CHANGES_SITE.indexOf(kind) !== -1 }, changes));
+        }
+        action(function (steps) { changeJob({ steps: steps }); }).then(end, function (error) { end({ problem: problemOf(error) }); });
+    }
+
+    function startCheck() {
+        startJob('check', function (onStep) { return setup.check({ onStep: onStep }).then(function (report) { return { report: report }; }); });
+    }
+
+    function startRun() {
+        var withRows = job.withRows;
+        startJob('run', function (onStep) {
+            return setup.run({ addStartingRows: withRows, onStep: onStep }).then(function (report) { return { report: report }; });
+        });
+    }
+
+    function startFind() {
+        startJob('find', function () { return setup.emptyLists().then(function (plan) { return { plan: plan }; }); });
+    }
+
+    function startRemoval(plan) {
+        var names = plan.remove.map(function (list) { return list.name; });
+        startJob('remove', function (onStep) {
+            return setup.removeEmptyLists({ names: names, onStep: onStep }).then(function (removal) { return { removal: removal }; });
+        });
+    }
+
+    // What List setup is doing now. The component draws again each time that changes.
+    function useJob() {
+        var state = useState(job);
+        var setShown = state[1];
+        useLayoutEffect(function () {
+            listeners.push(setShown);
+            // It can have changed between the first drawing and now.
+            setShown(job);
+            return function () { listeners.splice(listeners.indexOf(setShown), 1); };
+        }, []);
+        return state[0];
+    }
+
+    // ### Words ###
+
+    function countOf(count, one, many) { return count + ' ' + (count === 1 ? one : many); }
+
+    // Says how many lists and libraries are in a list of lists, such as "42 lists and 1 document library".
+    function numberOf(lists) {
+        var libraries = lists.filter(function (list) { return TrackMaster.lists.find(list.name).library === true; }).length;
+        return setup.listsAndLibraries(lists.length - libraries, libraries);
+    }
+
+    function problemWords(count) {
+        return count === 1 ? '1 problem needs your attention. It is at the top of the table.' : count + ' problems need your attention. They are at the top of the table.';
+    }
+
+    // How the work that changed the site ended, for a person who was on another screen: the kind of
+    // message, and its text.
+    function endingOf(ended) {
+        var result = ended.last === 'run' ? ended.report : ended.removal;
+        if (ended.problem || !result || result.stopped) { return { kind: 'error', text: 'List setup stopped before it finished. Open List setup to see what to do next.' }; }
+        var problems = ended.last === 'run' ? setup.countProblems(result) : result.failed.length + result.restore.length;
+        if (problems === 0) { return { kind: 'done', text: 'List setup finished.' }; }
+        return { kind: 'error', text: 'List setup finished, and ' + (problems === 1 ? '1 problem needs your attention. Open List setup to see it.' : problems + ' problems need your attention. Open List setup to see them.') };
+    }
+
+    function missingRowsOf(report) { return report.startingRows.wanted - report.startingRows.there; }
+
+    // Says how many of the starting rows a check found.
+    function rowWords(report) {
+        var there = report.startingRows.there;
+        var wanted = report.startingRows.wanted;
+        if (there === wanted) { return 'All ' + wanted + ' starting rows are on this site.'; }
+        return (there === 0 ? 'None' : there) + ' of the ' + wanted + ' starting rows ' + (there < 2 ? 'is' : 'are') + ' on this site.';
+    }
+
+    // What a run would do, for the question before it.
+    function questionWords(report, withRows) {
+        var sentences = setup.hasWork(report) ? setup.summary(report) : [];
+        var rows = missingRowsOf(report);
+        if (withRows && rows > 0) {
+            sentences = sentences.concat([(sentences.length > 0 ? 'It would also add ' : 'List setup would add ') + countOf(rows, 'starting row', 'starting rows') + '.']);
+        }
+        return sentences;
+    }
+
+    // Today, as the person's computer has it, such as 2026-12-16.
+    function today() {
+        var now = new Date();
+        function two(number) { return (number < 10 ? '0' : '') + number; }
+        return now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate());
+    }
+
+    // ### The Report ###
+
+    function ownText(detail) { return detail ? h('span', { class: 'tm-line-detail' }, 'SharePoint\'s own text: ' + text(detail)) : null; }
+
+    function Line(props) {
+        var line = props.line;
+        var kind = LINE_KINDS[line.kind];
+        return h('li', { class: 'tm-line tm-line-' + line.kind },
+            kind ? icon(kind.icon) : null,
+            h('span', { class: 'tm-line-text' }, kind ? h('span', { class: 'tm-vh' }, kind.word + ': ') : null, text(line.text), ownText(line.detail)));
+    }
+
+    function listCell(row) {
+        return h(Fragment, null, text(row.display), row.address ? h('span', { class: 'tm-line-detail' }, text(row.address)) : null);
+    }
+
+    function statusCell(row) {
+        var words = setup.statusWords(row);
+        return row.status === 'problem' || row.status === 'unfinished' ? h(ui.Badge, { label: words, strong: true }) : words;
+    }
+
+    function detailsCell(row) {
+        if (row.lines.length === 0) { return h('span', { class: 'tm-none' }, 'Nothing to change.'); }
+        return h('ul', { class: 'tm-lines' }, row.lines.map(function (line, index) { return h(Line, { key: index, line: line }); }));
+    }
+
+    // The rows of the report, with the starting rows that SharePoint refused as a row of their own.
+    function rowsOf(report) {
+        var rows = report.lists.slice();
+        if (report.startingRows.lines.length > 0) { rows.push({ name: 'starting-rows', display: 'Starting rows', address: '', status: 'problem', lines: report.startingRows.lines }); }
+        return rows.sort(function (one, other) { return STATUS_ORDER.indexOf(one.status) - STATUS_ORDER.indexOf(other.status); });
+    }
+
+    function Report(props) {
+        var report = props.report;
+        var isRun = report.kind === 'run';
+        var problems = setup.countProblems(report);
+        // What to do when the report could not be downloaded, or ''.
+        var downloadState = useState('');
+        var setDownload = downloadState[1];
+
+        function download() {
+            setDownload('');
+            TrackMaster.excel.download({ fileName: 'TrackMaster list setup ' + today(), sheets: [setup.sheet(report)] })
+                .then(null, function (error) { setDownload(problemOf(error).text); });
+        }
+
+        return h(Fragment, null,
+            h('h2', { tabindex: -1, ref: props.focusRef }, isRun ? 'Result of the run' : 'Result of the check'),
+            report.stopped ? h(ui.Message, { kind: 'error' }, text(report.stopped)) : null,
+            h('div', null, setup.summary(report).map(function (sentence) { return h('p', { key: sentence }, sentence); }),
+                isRun ? null : h('p', null, rowWords(report))),
+            problems > 0 ? h(ui.Message, { kind: 'warning' }, problemWords(problems)) : null,
+            report.notes.map(function (note) { return h(ui.Message, { key: note, kind: 'info' }, text(note)); }),
+            h('div', { class: 'tm-actions' }, h('button', { type: 'button', class: 'tm-btn', onClick: download }, icon('download'), 'Download the report')),
+            downloadState[0] ? h(ui.Message, { kind: 'error' }, downloadState[0]) : null,
+            h(ui.Table, {
+                caption: 'Changes to each list', rows: rowsOf(report), rowKey: 'name',
+                columns: [{ key: 'display', label: 'List', render: listCell }, { key: 'status', label: 'Status', render: statusCell }, { key: 'lines', label: 'Details', render: detailsCell }]
+            }));
+    }
+
+    // ### Work That Runs, and Work That Failed ###
+
+    function Working(props) {
+        var kind = props.job.working;
+        return h(Fragment, null,
+            h('h2', { tabindex: -1, ref: props.focusRef }, WORKING_TITLES[kind]),
+            CHANGES_SITE.indexOf(kind) !== -1 ?
+                h('p', null, (kind === 'run' ? 'This can take several minutes. ' : '') + 'Keep this page open until it finishes. You can open other screens of TrackMaster in the meantime.') : null,
+            props.job.steps.length > 0 ? h(ui.Progress, { label: 'List setup', steps: props.job.steps }) :
+                h('p', { role: 'status' }, 'TrackMaster is reading the lists of this site.'));
+    }
+
+    function Failed(props) {
+        return h(Fragment, null,
+            h('h2', { tabindex: -1, ref: props.focusRef }, FAILED_TITLES[props.job.last]),
+            h(ui.Message, { kind: 'error' }, props.job.problem.text, ownText(props.job.problem.detail)));
+    }
+
+    // ### Remove Empty Lists ###
+
+    function NameList(props) {
+        return h('ul', { class: 'tm-name-list' }, props.lists.map(function (list) {
+            return h('li', { key: list.name }, text(list.display) + (props.withReason ? ': ' + text(list.reason) : ''), ownText(list.detail));
+        }));
+    }
+
+    // The lists that stay, with the reason for each one.
+    function Staying(props) {
+        if (props.lists.length === 0) { return null; }
+        return h(Fragment, null,
+            h('p', null, numberOf(props.lists) + (props.lists.length === 1 ? ' stays:' : ' stay:')),
+            h(NameList, { lists: props.lists, withReason: true }));
+    }
+
+    function Plan(props) {
+        var plan = props.plan;
+        return h(Fragment, null,
+            h('h2', { tabindex: -1, ref: props.focusRef }, 'Lists with no rows'),
+            plan.remove.length === 0 ? h('p', null, 'This site has no empty TrackMaster list that can be moved.') : h(Fragment, null,
+                h('p', null, 'List setup can move ' + numberOf(plan.remove) + ' to the recycle bin of this site:'),
+                h(NameList, { lists: plan.remove })),
+            h(Staying, { lists: plan.keep }),
+            plan.remove.length === 0 ? null : h('div', { class: 'tm-actions' },
+                h('button', { type: 'button', class: 'tm-btn', disabled: props.isWorking, onClick: props.onMove }, icon('trash'), 'Move ' + numberOf(plan.remove) + ' to the recycle bin')));
+    }
+
+    function Removal(props) {
+        var removal = props.removal;
+        var moved = removal.moved;
+        var restore = removal.restore;
+        // A list to restore must not be deleted from the recycle bin.
+        var toDelete = moved.filter(function (list) { return !restore.some(function (other) { return other.name === list.name; }); });
+        return h(Fragment, null,
+            h('h2', { tabindex: -1, ref: props.focusRef }, 'Lists moved to the recycle bin'),
+            removal.stopped ? h(ui.Message, { kind: 'error' }, text(removal.stopped)) : null,
+            h('p', null, moved.length === 0 ? 'List setup moved nothing.' : 'List setup moved ' + numberOf(moved) + ' to the recycle bin of this site.'),
+            removal.failed.length === 0 ? null : h(ui.Message, { kind: 'warning' },
+                h('p', null, 'SharePoint did not move ' + numberOf(removal.failed) + '.'), h(NameList, { lists: removal.failed, withReason: true })),
+            restore.length === 0 ? null : h('div', { class: 'tm-restore' }, h(ui.Message, { kind: 'error' },
+                h('p', null, restore.length === 1 ? 'Restore it from the recycle bin of this site, because a list that stayed points to it:' :
+                    'Restore them from the recycle bin of this site, because a list that stayed points to them:'),
+                h(NameList, { lists: restore, withReason: true }))),
+            h(Staying, { lists: removal.kept }),
+            toDelete.length === 0 ? null : h(Fragment, null,
+                h('p', null, toDelete.length === 1 ? 'Before you create it again, delete it from the recycle bin of this site and then from the second-stage recycle bin. ' +
+                    'Otherwise SharePoint gives the new list another address. Leave everything else in both recycle bins.' :
+                    'Before you create them again, delete them from the recycle bin of this site and then from the second-stage recycle bin. ' +
+                    'Otherwise SharePoint gives the new lists other addresses. Leave everything else in both recycle bins.'),
+                h(NameList, { lists: toDelete })));
+    }
+
+    // ### The Screen ###
+
+    /**
+     * The List setup screen. It checks the site, creates and corrects the lists after a question,
+     * shows and downloads the report, and moves empty lists to the recycle bin after another
+     * question. The shell shows it to site owners only, and SharePoint decides what they can change.
+     * @param {Object} props
+     * @param {Object} props.entry The entry of this screen, which has its title and its icon.
+     * @returns {Object} The description that Preact draws.
+     */
+    function ListSetup(props) {
+        var shown = useJob();
+        var withRows = shown.withRows;
+        // The question that is open: run, remove, or ''.
+        var questionState = useState('');
+        var question = questionState[0];
+        var setQuestion = questionState[1];
+        // A sentence for a screen reader when work ended and the focus could not move to its result.
+        var endingState = useState('');
+        var setEnding = endingState[1];
+        // What the person said yes to. The work starts after the dialog is closed, because nothing
+        // behind an open dialog can get the keyboard focus.
+        var confirmedRef = useRef(null);
+        var areaRef = useRef(null);
+        var focusRef = useRef(null);
+        var turnRef = useRef(shown.turn);
+
+        var report = shown.report;
+        var isWorking = shown.working !== '';
+        var canCreate = !isWorking && !!report && report.kind === 'check' && setup.hasWork(report, withRows);
+        // Finding and moving empty lists shows in the lower part of the screen.
+        var isLower = shown.last === 'find' || shown.last === 'remove';
+        var site = core.site();
+
+        useEffect(function () {
+            if (question || !confirmedRef.current) { return; }
+            var start = confirmedRef.current;
+            confirmedRef.current = null;
+            start();
+        }, [question]);
+
+        // The focus goes to the heading of what just started or ended, unless the person has moved it
+        // out of this screen in the meantime.
+        useLayoutEffect(function () {
+            if (turnRef.current === shown.turn) { return; }
+            turnRef.current = shown.turn;
+            var focused = document.activeElement;
+            // The shell puts the focus on the box around this screen when the person comes back to it.
+            var isHere = !focused || areaRef.current.contains(focused) || focused.contains(areaRef.current);
+            if (isHere && focusRef.current) { focusRef.current.focus(); }
+            setEnding(isHere || shown.working ? '' : 'List setup finished. The result is on this screen.');
+        }, [shown.turn]);
+
+        useEffect(function () { if (shown.isUnseen) { changeJob({ isUnseen: false }); } }, [shown.isUnseen]);
+
+        function confirm(start) {
+            confirmedRef.current = start;
+            setQuestion('');
+        }
+
+        // What shows in one part of the screen. The other part keeps its earlier result.
+        function result(isForLower) {
+            var isLatest = isForLower === isLower;
+            var ref = isLatest ? focusRef : null;
+            if (isLatest && isWorking) { return h(Working, { job: shown, focusRef: ref }); }
+            if (isLatest && shown.problem) { return h(Failed, { job: shown, focusRef: ref }); }
+            if (!isForLower) { return report ? h(Report, { report: report, focusRef: ref }) : null; }
+            if (shown.removal) { return h(Removal, { removal: shown.removal, focusRef: ref }); }
+            return shown.plan ? h(Plan, { plan: shown.plan, focusRef: ref, isWorking: isWorking, onMove: function () { setQuestion('remove'); } }) : null;
+        }
+
+        function buttonsOf(label, start) {
+            return [h('button', { key: 'yes', type: 'button', class: 'tm-btn tm-btn-primary', onClick: function () { confirm(start); } }, label),
+                h('button', { key: 'no', type: 'button', class: 'tm-btn', onClick: function () { setQuestion(''); } }, 'Cancel')];
+        }
+
+        return h(Fragment, null,
+            h(ui.Header, { title: props.entry.title, icon: props.entry.icon, about: 'Create TrackMaster\'s lists on this site, or add what is missing.' }),
+            h('p', { class: 'tm-vh', role: 'status' }, endingState[0]),
+            h('div', { class: 'tm-setup', ref: areaRef },
+                h('p', null, 'This site: ', h('strong', null, site)),
+                h(ui.Field, {
+                    label: 'Add the starting rows', type: 'checkbox', markOptional: false, value: withRows, disabled: isWorking,
+                    onChange: function (event) { changeJob({ withRows: event.target.checked }); },
+                    hint: 'Leave this off if you will copy the data of TrackMaster 1.0, because the migration adds these rows.'
+                }),
+                h('div', { class: 'tm-actions' },
+                    h('button', { type: 'button', class: canCreate ? 'tm-btn' : 'tm-btn tm-btn-primary', disabled: isWorking, onClick: startCheck }, icon('list-check'), 'Check'),
+                    h('button', { type: 'button', class: canCreate ? 'tm-btn tm-btn-primary' : 'tm-btn', disabled: !canCreate, onClick: function () { setQuestion('run'); } }, CREATE_LABEL)),
+                !isWorking && (!report || report.kind === 'run') ? h('p', { class: 'tm-hint' }, 'Select Check first. TrackMaster then shows what it would create or change.') : null,
+                result(false),
+                h('div', { class: 'tm-setup-part' },
+                    h('h2', null, 'Remove empty lists'),
+                    h('p', null, 'This is for starting over on a test site. TrackMaster first shows which of its lists have no rows. It moves them to the recycle bin only after you confirm.'),
+                    h('div', { class: 'tm-actions' }, h('button', { type: 'button', class: 'tm-btn', disabled: isWorking, onClick: startFind }, 'Find empty lists')),
+                    result(true))),
+            h(ui.Dialog, {
+                open: question === 'run', title: 'Create or update the lists on this site?', onClose: function () { setQuestion(''); },
+                actions: buttonsOf(CREATE_LABEL, startRun)
+            }, question !== 'run' || !report ? null : h(Fragment, null,
+                h('p', null, 'List setup will change this site: ', h('strong', null, site)),
+                h('p', null, questionWords(report, withRows).join(' ')),
+                h('p', null, 'This can take several minutes. Keep this page open until it finishes.'))),
+            h(ui.Dialog, {
+                open: question === 'remove', title: 'Move the empty lists to the recycle bin?', onClose: function () { setQuestion(''); },
+                actions: buttonsOf('Move to the recycle bin', function () { startRemoval(shown.plan); })
+            }, question !== 'remove' || !shown.plan ? null : h(Fragment, null,
+                h('p', null, 'List setup will move ' + numberOf(shown.plan.remove) + ' from this site to its recycle bin: ', h('strong', null, site)),
+                h('p', null, 'Do this on a test site only. On a site that people use, a list can be empty on purpose.'))));
+    }
+
+    // ### Home on a Site That Is Missing Lists ###
+
+    /**
+     * The message for a site that is missing some of TrackMaster's lists, or nothing. With none of
+     * the lists there, a site owner gets a link to List setup, and everyone else is told to ask
+     * a site owner. With some of them missing, only a site owner gets a message. While List setup
+     * runs, and after it ended, it says so until the person opens List setup. It asks SharePoint
+     * once for each time the page is loaded, and again after List setup ran.
+     * @param {Object} props
+     * @param {{isSiteOwner: boolean}} props.person The signed-in person.
+     * @returns {(Object|null)} The description that Preact draws.
+     */
+    function SiteNotice(props) {
+        var shown = useJob();
+        var isChanging = CHANGES_SITE.indexOf(shown.working) !== -1;
+        var missingState = useState(null);
+        var missing = missingState[0];
+        var setMissing = missingState[1];
+
+        useEffect(function () {
+            if (isChanging) { return undefined; }
+            var isShown = true;
+            setup.missing().then(function (found) { if (isShown) { setMissing(found); } },
+                function () { /* Home shows without the message. The failure has its line in the console. */ });
+            return function () { isShown = false; };
+        }, [isChanging]);
+
+        var isOwner = props.person.isSiteOwner === true;
+        var open = isOwner ? h('a', { class: 'tm-btn', href: screens.href(ADDRESS) }, 'Open List setup') : null;
+        if (isChanging) { return h(ui.Message, { kind: 'info', actions: open }, 'List setup is running. Keep this page open until it finishes.'); }
+        var isMissing = !!missing && missing.lists + missing.libraries > 0;
+        if (!isOwner) {
+            return isMissing && missing.hasNone ? h(ui.Message, { kind: 'info' }, 'TrackMaster is not set up on this site yet. Ask a site owner to finish the setup.') : null;
+        }
+        var ending = shown.isUnseen ? endingOf(shown) : null;
+        // One button is enough when both messages show.
+        return h(Fragment, null,
+            ending ? h(ui.Message, { kind: ending.kind, actions: open }, ending.text) : null,
+            isMissing ? h(ui.Message, { kind: 'warning', actions: ending ? null : open }, missing.hasNone ? 'TrackMaster\'s lists are not on this site yet.' :
+                'This site is missing ' + setup.listsAndLibraries(missing.lists, missing.libraries) + '.') : null);
+    }
+
+    // Home has only this message so far, above the sentence that says Home is not built yet.
+    function Home(props) {
+        return h(ui.NotBuilt, { entry: props.entry }, h(SiteNotice, { person: props.person }));
+    }
+
+    // ### Add the Screens ###
+
+    screens.add(Object.assign({}, screens.find(ADDRESS), { view: ListSetup, phase: undefined }));
+    screens.add(Object.assign({}, screens.find(screens.home), { view: Home }));
+
+    TrackMaster.ui.SiteNotice = SiteNotice;
 })();
 }
 

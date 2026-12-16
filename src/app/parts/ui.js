@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/app/parts/ui.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-15
+Last Modified: 2026-12-16
 Summary: The shell of the app and its shared parts, as Preact components. The shell is
          TrackMaster.ui.App, which the entry point shows: the sidebar with a button for each main
          screen, the top bar with the signed-in person and their menu, and the screen that the
@@ -244,11 +244,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * the screen is planned for.
      * @param {Object} props
      * @param {Object} props.entry The entry of the table of screens, with its phase.
+     * @param {*} [props.children] What shows above the sentence, such as a message about this site.
      * @returns {Object} The description that Preact draws.
      */
     function NotBuilt(props) {
         return h(Fragment, null,
             h(Header, { title: props.entry.title, icon: props.entry.icon }),
+            props.children,
             h('p', null, 'This screen is not built yet. It is planned for phase ' + text(props.entry.phase) + '.')
         );
     }
