@@ -897,10 +897,24 @@ test.describe('Remove empty lists', function () {
         standIn.addField('/Lists/Workflow', { InternalName: 'Todo', Title: 'Todo', TypeAsString: 'Lookup', LookupList: '{' + standIn.listAt('/Lists/tmTodos').id + '}' });
         const plan = plain(await loadApp(standIn).TrackMaster.setup.emptyLists());
         expect(plan.keep.filter(function (list) { return list.name === 'tmTodos'; })[0].reason).toBe('Workflow has a column that points to it.');
-        // One of SharePoint's own hidden lists can refuse the read. It stops nothing.
-        const id = standIn.listAt('/Lists/Workflow').id;
-        standIn.failWhen(function (request) { return request.path.indexOf(id) !== -1 ? { status: 403, text: 'Made up.' } : null; });
-        expect(plain(await loadApp(standIn).TrackMaster.setup.emptyLists()).remove).toHaveLength(LISTS + 1);
+    });
+
+    test('moves nothing when SharePoint refuses to show the columns of a list, a hidden one too', async function () {
+        for (const hidden of [true, false]) {
+            const standIn = await finishedSite();
+            standIn.addList('/Lists/Workflow', { title: 'Workflow', hidden: hidden });
+            standIn.addField('/Lists/Workflow', { InternalName: 'Todo', Title: 'Todo', TypeAsString: 'Lookup', LookupList: '{' + standIn.listAt('/Lists/tmTodos').id + '}' });
+            const setup = loadApp(standIn).TrackMaster.setup;
+            const names = plain(await setup.emptyLists()).remove.map(function (list) { return list.name; }).concat('tmTodos');
+            const before = standIn.allLists().length;
+            const id = standIn.listAt('/Lists/Workflow').id;
+            standIn.failWhen(function (request) { return request.path.indexOf(id) !== -1 ? { status: 403, text: 'Made up.' } : null; });
+            const expected = 'TrackMaster could not read the columns of the ' + (hidden ? 'hidden list' : 'list') + ' "Workflow", so it does not know which lists that list needs. ' +
+                'It moves no list until it can read them. SharePoint did not allow the request (HTTP 403). You may not have permission for it. Ask a site owner to check.';
+            expect((await failureOf(setup.emptyLists())).userMessage).toBe(expected);
+            expect((await failureOf(setup.removeEmptyLists({ names: names }))).userMessage).toBe(expected);
+            expect(standIn.allLists()).toHaveLength(before);
+        }
     });
 
     test('never touches a list that is not in the table', async function () {

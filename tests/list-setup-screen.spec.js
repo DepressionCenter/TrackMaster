@@ -434,6 +434,19 @@ test.describe('Remove empty lists', function () {
         for (const line of restore) { await expect(last.getByText(line.split(':')[0], { exact: true })).toHaveCount(0); }
     });
 
+    test('names the list whose columns it could not read, and offers no button that moves lists', async function ({ page }) {
+        const standIn = await finishedSite();
+        standIn.addList('/Lists/Workflow', { title: 'Workflow', hidden: true });
+        const id = standIn.listAt('/Lists/Workflow').id;
+        standIn.failWhen(function (request) { return request.path.indexOf(id) !== -1 ? { status: 403, text: 'Made up.' } : null; });
+        await openSetup(page, standIn);
+        await button(page, 'Find empty lists').click();
+        await expect(heading(page, 'TrackMaster could not read the lists')).toBeFocused();
+        await expect(page.getByText(/^TrackMaster could not read the columns of the hidden list "Workflow", so it does not know which lists that list needs\./)).toBeVisible();
+        await expect(page.getByRole('button', { name: /to the recycle bin$/ })).toHaveCount(0);
+        expect(changesSent(standIn)).toEqual([]);
+    });
+
     test('says so when no list can go', async function ({ page }) {
         await openSetup(page, ownerStandIn());
         await button(page, 'Find empty lists').click();

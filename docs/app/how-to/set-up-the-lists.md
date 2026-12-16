@@ -180,7 +180,9 @@ purpose.
 4. Select **Check**, then create the lists again.
 
 List setup never moves a list that has rows, or a list that another list on the
-site points to.
+site points to. It has to read the columns of every list on the site to know that.
+If SharePoint refuses to show one of them, List setup moves nothing and names the
+list. Ask a site owner to check who can open that list, then try again.
 
 ### Delete lists from the recycle bins
 

@@ -946,7 +946,9 @@ The developer made these further choices while building the checkpoint:
     does not change it.
 22. **A removed list never leaves a broken column behind.** "Remove empty
     lists" also keeps a list that any other list of the site points to, a
-    hidden list too. It moves a list before the lists that it points to.
+    hidden list too. When SharePoint refuses to show the columns of a list
+    on the site, it moves nothing and names that list. It moves a list
+    before the lists that it points to.
     People and Teams point to each other, so it asks for the rows of both
     before it moves one. If SharePoint then refuses the other one, the
     result names the list to restore.

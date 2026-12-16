@@ -262,7 +262,9 @@ file.
   Moving empty lists to the recycle bin needs a second confirmation, and the app
   asks SharePoint for the number of rows again right before each move. A list moves
   before the lists that it points to. If SharePoint refuses one in the middle, the
-  result names the lists to restore.
+  result names the lists to restore. If SharePoint does not show the columns of any
+  list on the site, a hidden one too, the app moves nothing, because that list can
+  need one of the empty lists.
 - **Careful messages.** The app writes the kind of a failure and its status number to
   the browser console. It never writes a name, an account, or SharePoint's own text.
   When a person's picture does not load, the browser itself writes the address of the

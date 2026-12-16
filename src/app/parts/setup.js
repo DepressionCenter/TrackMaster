@@ -1261,15 +1261,18 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return plan;
     }
 
-    // Reads the columns of a list once. SharePoint's own hidden lists can refuse the read, and they
-    // point to no list of TrackMaster.
+    // Reads the columns of a list once. A list that refuses the read can point to a list of
+    // TrackMaster, a hidden one too, so the removal then stops and names that list.
     async function columnsOf(plan, list) {
         if (!plan.columns[list.id]) {
             try {
                 plan.columns[list.id] = await core.lists.columns({ site: plan.site, id: list.id });
             } catch (error) {
-                if (!list.isHidden || stopsTheRun(error)) { throw error; }
-                plan.columns[list.id] = [];
+                if (!stopsTheRun(error)) {
+                    error.userMessage = 'TrackMaster could not read the columns of the ' + (list.isHidden ? 'hidden list ' : 'list ') + inQuotes(list.display) +
+                        ', so it does not know which lists that list needs. It moves no list until it can read them. ' + messageOf(error);
+                }
+                throw error;
             }
         }
         return plan.columns[list.id];
@@ -1361,7 +1364,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      *     the site, the lists with no rows, and the lists that stay because they have rows or
      *     because a list that stays points to them. Each one has name, display, address, and
      *     reason, which is '' for a list that can go.
-     * @throws {Error} As TrackMaster.core.request does.
+     * @throws {Error} As TrackMaster.core.request does. When SharePoint refuses to show the columns
+     *     of a list, userMessage names that list.
      */
     async function emptyLists(options) {
         var site = await siteOf(options);
