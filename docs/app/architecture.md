@@ -44,7 +44,7 @@ flowchart TB
     entry -->|"loads"| spdev
     entry -.->|"loads when a screen needs one"| libs
     spdev -->|"sends requests as the signed-in person"| rest
-    entry -->|"keeps the theme, the colors,<br>and the width of the sidebar"| browser
+    entry -->|"keeps the text size, the theme, the colors,<br>and the width of the sidebar"| browser
 ```
 
 Text description of the diagram: a SharePoint page has the Modern Script Editor
@@ -86,7 +86,7 @@ The build joins the source files into the files above.
 | `src/app/parts/data.js` | `trackmaster.js` | Reading, adding, saving, and removing the rows of a list |
 | `src/app/parts/icons.js` | `trackmaster.js` | The table of icons, copied from Bootstrap Icons |
 | `src/app/parts/screens.js` | `trackmaster.js` | The table of screens and the address of each one |
-| `src/app/parts/look.js` | `trackmaster.js` | The themes, the color palettes, and the change to dark colors |
+| `src/app/parts/look.js` | `trackmaster.js` | The themes, the color palettes, the text sizes, and the change to dark colors |
 | `src/app/parts/full-screen.js` | `trackmaster.js` | Full screen, and everything the app knows about SharePoint's own bars |
 | `src/app/parts/ui.js` | `trackmaster.js` | The sidebar, the top bar, Profile settings, and the shared parts of a screen, such as a table or a dialog |
 | `src/app/parts/lists.js` | `trackmaster.js` | The table of lists: every list, its columns, and the 12 starting rows |
@@ -116,7 +116,7 @@ Everything in the app is inside one object, `TrackMaster`, such as
 5. The shared library finds the address of the site and has SharePoint confirm it.
    It then asks who is signed in and whether they are a site owner.
 6. The app shows the sidebar, the top bar, and the screen that the page's address
-   names. It uses the theme and the colors that the person chose, and it fills the
+   names. It uses the text size, the theme, and the colors that the person chose, and it fills the
    window.
 
 When a step fails, the app shows a message in its own place on the page. It never
@@ -226,14 +226,21 @@ another screen is open. It stops when the page closes.
 
 | What | Where | How long |
 |---|---|---|
-| The theme, the colors, the dark mode choice, and the width of the sidebar | The browser's own database (IndexedDB), under `trackmaster:profile`, for each site and each person | Until the person clears the browser's data |
+| The text size, the theme, the colors, the dark mode choice, and the width of the sidebar | The browser's own database (IndexedDB), under `trackmaster:profile`, for each site and each person | Until the person clears the browser's data |
 | That full screen is off | The browser's storage for the tab, under a name that starts with `trackmaster:full-screen-off:` | Until the person closes the tab |
 
 The app keeps no password, no key, and nothing about another person. When the
 browser refuses to store data, the app uses a choice until the page closes and says
 so.
 
-### Themes, colors, and full screen
+### Text size, themes, colors, and full screen
+
+The style sheet multiplies every text size by `--tm-type`, a number that the person's
+text size sets. So a new rule gives a text size as
+`calc(0.875rem * var(--tm-type))`, and never as `0.875rem` alone. An automated check
+finds a rule that does not. Space and most widths do not use the number. The longest
+line of the sentence at the top of a screen and of a message does, so a line keeps
+about 80 letters at every size.
 
 A theme decides the shapes, and a color palette decides the colors. The style sheet
 gives each color a name, such as `--tm-text`, and each palette sets the same names.
@@ -284,7 +291,8 @@ The target is level AA of the Web Content Accessibility Guidelines (WCAG) 2.2.
 
 The shared parts have the keyboard and screen reader behavior that a screen needs, so
 a screen does not build its own. The automated checks scan the app and measure the
-contrast of every palette. They also use the app with the keyboard and in a window
+contrast of every palette. They compare every text at each text size, and look for
+text that is cut off at the smallest and the largest size. They also use the app with the keyboard and in a window
 320 pixels wide. Automated checks find only some problems. No test with a screen
 reader is recorded yet.
 

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/app/trackmaster.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-17
 Summary: The entry point of the TrackMaster app. The Modern Script Editor web part loads this one file.
          It finds its own folder in the site's Site Assets library, adds the style sheet, loads Preact
          and spdev.js, the shared SharePoint library, and then starts the app. It loads each other
@@ -379,7 +379,7 @@ function showLoading(mount) {
 function showStartupError(mount, message) {
     var box = document.createElement('div');
     box.setAttribute('role', 'alert');
-    box.style.cssText = 'font-family: "Segoe UI", Tahoma, Arial, sans-serif; font-size: 1rem; line-height: 1.5; ' +
+    box.style.cssText = 'font-family: "Segoe UI", Tahoma, Arial, sans-serif; font-size: 1.125rem; line-height: 1.5; ' +
         'color: #a4262c; background: #ffffff; padding: 1rem; border: 1px solid #a4262c; border-radius: 4px;';
     box.textContent = message;
     emptyElement(mount);

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/app/trackmaster.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-17
 Summary: The entry point of the TrackMaster app. The Modern Script Editor web part loads this one file.
          It finds its own folder in the site's Site Assets library, adds the style sheet, loads Preact
          and spdev.js, the shared SharePoint library, and then starts the app. It loads each other
@@ -49,7 +49,7 @@ var TM_VERSION = '2.0-beta1';
 // The build code: a short checksum of every file the build read. The build replaces the next line,
 // so keep it exactly as written. The app adds the code to the address of each file it loads, as ?v=,
 // so a browser never pairs this file with an older copy of a style sheet or a library that it kept.
-var TM_BUILD = '71c3604db791';
+var TM_BUILD = 'e10f14093e2d';
 
 // Id of the <div> in dist/SitePages/trackmaster.html.txt that holds the app.
 var TM_MOUNT_ID = 'trackmaster-app';
@@ -2070,14 +2070,15 @@ This file is part of TrackMaster
 src/app/parts/look.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-15
-Last Modified: 2026-12-15
-Summary: The look of the app that each person chooses: the theme, the color palette, and whether
-         the app uses dark colors while the person's computer does. This file has the names and
-         the choices. The style sheet, trackmaster.css, has the colors and the shapes.
+Last Modified: 2026-12-17
+Summary: The look of the app that each person chooses: the theme, the color palette, the text size,
+         and whether the app uses dark colors while the person's computer does. This file has the
+         names and the choices. The style sheet, trackmaster.css, has the colors, the shapes, and
+         the sizes.
 Notes: See README file for documentation and full license information.
        The build puts this file inside dist/SiteAssets/scripts/trackmaster.js.
        This file draws nothing. The shell in ui.js puts the names on its own element as
-       data-theme and data-palette, and the style sheet does the rest.
+       data-theme, data-palette, and data-text-size, and the style sheet does the rest.
        The choices are kept with TrackMaster.core.profile, for each person and each site.
 
 Copyright © 2026 The Regents of the University of Michigan
@@ -2121,10 +2122,24 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         { id: 'high-contrast-light', name: 'High contrast light', about: 'Black on white with strong lines', dark: false, whenDark: 'high-contrast-dark' },
         { id: 'high-contrast-dark', name: 'High contrast dark', about: 'White and yellow on black', dark: true }
     ];
-    // The names of the three choices in TrackMaster.core.profile.
+    // The text sizes, from the smallest to the largest. The style sheet has the size of each one
+    // under its id.
+    var TEXT_SIZES = [
+        { id: 'smallest', name: 'Smallest' },
+        { id: 'very-small', name: 'Very small' },
+        { id: 'small', name: 'Small' },
+        { id: 'medium', name: 'Medium' },
+        { id: 'large', name: 'Large' },
+        { id: 'very-large', name: 'Very large' },
+        { id: 'largest', name: 'Largest' }
+    ];
+    // The text size that a person sees before they choose.
+    var FIRST_TEXT_SIZE = 'medium';
+    // The names of the four choices in TrackMaster.core.profile.
     var THEME_CHOICE = 'theme';
     var PALETTE_CHOICE = 'palette';
     var FOLLOW_CHOICE = 'dark-with-computer';
+    var TEXT_SIZE_CHOICE = 'text-size';
     // What the browser says about the computer's light or dark mode.
     var DARK_COMPUTER = '(prefers-color-scheme: dark)';
 
@@ -2132,7 +2147,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // What the person chose, or null where they have not chosen. A value that was kept is used
     // only when it is in the tables above.
-    var chosen = { theme: null, palette: null, followsComputer: null };
+    var chosen = { theme: null, palette: null, followsComputer: null, textSize: null };
     // The functions to call when the look changes.
     var listeners = [];
     // The browser's answer about the computer, which also says when it changes.
@@ -2156,12 +2171,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     /**
      * Gives the look that the app shows now.
-     * @returns {{theme: string, palette: string, chosenPalette: string, followsComputer: boolean, isDarkForComputer: boolean}}
+     * @returns {{theme: string, palette: string, chosenPalette: string, followsComputer: boolean, isDarkForComputer: boolean, textSize: string}}
      *     theme is the id of the theme, such as calm. palette is the id of the palette that
      *     shows, such as night. chosenPalette is the palette the person chose, or the one their
      *     theme starts with, such as navy. followsComputer says whether the app uses dark colors
      *     while the computer does. isDarkForComputer is true when palette is not chosenPalette,
-     *     because the computer is in dark mode.
+     *     because the computer is in dark mode. textSize is the id of the text size, such as medium.
      */
     function current() {
         var theme = entryOf(THEMES, chosen.theme) || THEMES[0];
@@ -2173,16 +2188,18 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             palette: usesDark ? palette.whenDark : palette.id,
             chosenPalette: palette.id,
             followsComputer: followsComputer,
-            isDarkForComputer: usesDark
+            isDarkForComputer: usesDark,
+            textSize: (entryOf(TEXT_SIZES, chosen.textSize) || entryOf(TEXT_SIZES, FIRST_TEXT_SIZE)).id
         };
     }
 
-    // Returns the part of an object that names a known theme, a known palette, or true or false
-    // for followsComputer. Anything else is left out.
+    // Returns the part of an object that names a known theme, a known palette, a known text size, or
+    // true or false for followsComputer. Anything else is left out.
     function knownChoices(given) {
         var known = {};
         if (entryOf(THEMES, given.theme)) { known.theme = given.theme; }
         if (entryOf(PALETTES, given.palette)) { known.palette = given.palette; }
+        if (entryOf(TEXT_SIZES, given.textSize)) { known.textSize = given.textSize; }
         if (typeof given.followsComputer === 'boolean') { known.followsComputer = given.followsComputer; }
         return known;
     }
@@ -2198,9 +2215,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     function load() {
         if (!choicesLoad) {
             var profile = TrackMaster.core.profile;
-            choicesLoad = Promise.all([profile.get(THEME_CHOICE), profile.get(PALETTE_CHOICE), profile.get(FOLLOW_CHOICE)])
+            choicesLoad = Promise.all([profile.get(THEME_CHOICE), profile.get(PALETTE_CHOICE), profile.get(FOLLOW_CHOICE), profile.get(TEXT_SIZE_CHOICE)])
                 .then(function (kept) {
-                    var known = knownChoices({ theme: kept[0], palette: kept[1], followsComputer: kept[2] });
+                    var known = knownChoices({ theme: kept[0], palette: kept[1], followsComputer: kept[2], textSize: kept[3] });
                     Object.keys(known).forEach(function (name) {
                         if (chosen[name] === null) { chosen[name] = known[name]; }
                     });
@@ -2219,6 +2236,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * @param {string} [choice.theme] The id of a theme: calm or layered.
      * @param {string} [choice.palette] The id of a palette, such as forest.
      * @param {boolean} [choice.followsComputer] True to use dark colors while the computer does.
+     * @param {string} [choice.textSize] The id of a text size, such as large.
      * @returns {Promise<boolean>} True when the browser has the choice for the next visit. False
      *     when it is kept only until the page closes.
      * @throws {Error} The promise is rejected with an Error that has userMessage, when nothing
@@ -2228,12 +2246,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var known = knownChoices(choice || {});
         var names = Object.keys(known);
         if (names.length === 0) {
-            return Promise.reject(TrackMaster.core.problem('not-sent', 'TrackMaster does not have that theme or color palette. ' +
+            return Promise.reject(TrackMaster.core.problem('not-sent', 'TrackMaster does not have that theme, color palette, or text size. ' +
                 'Choose one of the others.'));
         }
         names.forEach(function (name) { chosen[name] = known[name]; });
         tellListeners();
-        var keptUnder = { theme: THEME_CHOICE, palette: PALETTE_CHOICE, followsComputer: FOLLOW_CHOICE };
+        var keptUnder = { theme: THEME_CHOICE, palette: PALETTE_CHOICE, followsComputer: FOLLOW_CHOICE, textSize: TEXT_SIZE_CHOICE };
         return Promise.all(names.map(function (name) {
             return TrackMaster.core.profile.set(keptUnder[name], known[name]);
         })).then(function (kept) { return kept.every(function (isKept) { return isKept === true; }); });
@@ -2263,6 +2281,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     TrackMaster.look = {
         themes: frozen(THEMES),
         palettes: frozen(PALETTES),
+        textSizes: frozen(TEXT_SIZES),
+        firstTextSize: FIRST_TEXT_SIZE,
         current: current,
         load: load,
         choose: choose,
@@ -2895,8 +2915,8 @@ Last Modified: 2026-12-17
 Summary: The shell of the app and its shared parts, as Preact components. The shell is
          TrackMaster.ui.App, which the entry point shows: the sidebar with a button for each main
          screen, the top bar with the signed-in person and their menu, and the screen that the
-         browser's address names. Profile settings, where a person chooses the theme and the
-         colors, is here too. The shared parts are the header of a screen, the card, the badge,
+         browser's address names. Profile settings, where a person chooses the text size, the
+         theme, and the colors, is here too. The shared parts are the header of a screen, the card, the badge,
          the filter buttons, the dialog, the side panel, the message, the table, the boxes of a
          form, the menu button, the tabs, and the progress list for a long job.
 Notes: See README file for documentation and full license information.
@@ -3267,10 +3287,91 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return found ? found.name : '';
     }
 
+    // Scrolls so that an element moves by a distance in the window, in pixels. Returns the distance
+    // that is left, such as when the screen is already at its top.
+    function scrollAway(element, moved) {
+        for (var box = element.parentElement; box && Math.abs(moved) >= 1; box = box.parentElement) {
+            if (box !== document.documentElement && !/auto|scroll/.test(getComputedStyle(box).overflowY)) { continue; }
+            var before = box.scrollTop;
+            box.scrollTop = before + moved;
+            moved -= box.scrollTop - before;
+        }
+        return moved;
+    }
+
+    // The text size: a slider with a notch for each size, and a button at each end that moves it by
+    // one notch, for a person who cannot drag. Both change the app at once. The text above them gets
+    // another height then, so the part scrolls, or gets space above it, to stay under the pointer.
+    function TextSize(props) {
+        var sizes = look.textSizes;
+        var baseId = useId();
+        var index = 0;
+        sizes.forEach(function (size, at) { if (size.id === props.value) { index = at; } });
+        // What a screen reader says after a button. It reads the slider's own value by itself.
+        var saidState = useState('');
+        var setSaid = saidState[1];
+        var rowRef = useRef(null);
+        // Where the slider was in the window when the person chose, or null.
+        var placeRef = useRef(null);
+        // The space above this part, in pixels, for what scrolling cannot do at the top of the screen.
+        // It stays until the screen closes, because taking it away would move the part again.
+        var spaceState = useState(0);
+        var space = spaceState[0];
+        var setSpace = spaceState[1];
+
+        useLayoutEffect(function () {
+            if (placeRef.current === null) { return; }
+            var moved = rowRef.current.getBoundingClientRect().top - placeRef.current;
+            placeRef.current = null;
+            // The space goes first when the part moved down, and scrolling does the rest.
+            var taken = Math.min(space, Math.max(0, moved));
+            var left = scrollAway(rowRef.current, moved - taken);
+            setSpace(space - taken + Math.max(0, -left));
+        }, [props.value]);
+
+        function choose(at) {
+            if (!sizes[at] || at === index) { return; }
+            placeRef.current = rowRef.current.getBoundingClientRect().top;
+            props.onChoose(sizes[at].id);
+        }
+
+        // A button that cannot go on stays a button that the keyboard can reach, so it keeps the focus.
+        function stepButton(step, name, className) {
+            return h('button', {
+                type: 'button', class: classes('tm-btn tm-size-btn', className), title: name, 'aria-disabled': sizes[index + step] ? 'false' : 'true',
+                onClick: function () {
+                    if (!sizes[index + step]) { return; }
+                    setSaid('Text size: ' + sizes[index + step].name);
+                    choose(index + step);
+                }
+            }, h('span', { class: 'tm-size-letter', 'aria-hidden': 'true' }, 'A'), h('span', { class: 'tm-vh' }, name));
+        }
+
+        return h('div', { class: 'tm-choices', style: { paddingTop: space + 'px' } },
+            h('h2', { id: baseId + '-title' }, 'Text size'),
+            h('div', { class: 'tm-size' },
+                h('div', { class: 'tm-size-row', ref: rowRef },
+                    stepButton(-1, 'Smaller text', null),
+                    h('div', { class: 'tm-size-track' },
+                        h('input', {
+                            type: 'range', class: 'tm-size-slider', min: 1, max: sizes.length, step: 1, value: index + 1,
+                            'aria-labelledby': baseId + '-title', 'aria-describedby': baseId + '-hint', 'aria-valuetext': text(sizes[index].name),
+                            onInput: function (event) { setSaid(''); choose(Number(event.target.value) - 1); }
+                        }),
+                        h('div', { class: 'tm-size-marks', 'aria-hidden': 'true' }, sizes.map(function (size) {
+                            return h('span', { key: size.id, class: size.id === look.firstTextSize ? 'tm-size-start' : null });
+                        }))),
+                    stepButton(1, 'Larger text', 'tm-size-btn-large')),
+                h('p', { class: 'tm-size-now' }, 'Your text size: ' + text(sizes[index].name)),
+                h('p', { class: 'tm-hint', id: baseId + '-hint' }, 'This changes the text only. To make everything larger, use the zoom of your browser.'),
+                h('p', { class: 'tm-vh', role: 'status' }, saidState[0])),
+            props.children);
+    }
+
     /**
-     * Profile settings: the choices that each person makes for themself. It has the theme, the
-     * colors, and whether the app uses dark colors while the computer does. A choice changes the
-     * app at once, and is kept for the person on this site in this browser.
+     * Profile settings: the choices that each person makes for themself. It has the text size, the
+     * theme, the colors, and whether the app uses dark colors while the computer does. A choice
+     * changes the app at once, and is kept for the person on this site in this browser.
      * @param {Object} props
      * @param {Object} props.entry The entry of this screen, which has its title and its icon.
      * @returns {Object} The description that Preact draws.
@@ -3285,9 +3386,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var setProblem = problemState[1];
         var problemRef = useRef(null);
 
-        // A message under a choice at the bottom of the window would be out of view.
+        // A message under a choice at the bottom of the window would be out of view. The one about the
+        // text size does not scroll, because the slider would move away from the pointer.
         useLayoutEffect(function () {
-            if (problem && problemRef.current) { problemRef.current.scrollIntoView({ block: 'nearest' }); }
+            if (problem && problem.name !== 'textSize' && problemRef.current) { problemRef.current.scrollIntoView({ block: 'nearest' }); }
         }, [problem]);
 
         function choose(name, value) {
@@ -3315,6 +3417,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 title: props.entry.title, icon: props.entry.icon,
                 about: 'Your choices change TrackMaster at once. They are kept for you in this browser, for this site.'
             }),
+            h(TextSize, { value: shown.textSize, onChoose: function (id) { choose('textSize', id); } },
+                // The message is about every size, so it stays while the person goes on choosing.
+                problemAt('textSize', problem && problem.value)),
             h('fieldset', { class: 'tm-choices' },
                 h('legend', null, h('h2', null, 'Theme')),
                 h('div', { class: 'tm-choices-list' }, look.themes.map(function (theme) {
@@ -3828,8 +3933,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * web part already has one. It starts the app, which asks SharePoint who is signed in, and
      * then shows the shell. While SharePoint has not answered, it shows a line that says so,
      * and when the start fails, a message that says what went wrong and what to do next. It
-     * gives the region the theme and the color palette that the person chose, and covers the
-     * window with it once the shell shows.
+     * gives the region the theme, the color palette, and the text size that the person chose, and
+     * covers the window with it once the shell shows.
      * @returns {Object} The description of the app that Preact draws.
      */
     function App() {
@@ -3868,7 +3973,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         }
         return h('section', {
             class: classes('tm-app', full.covers && 'tm-full'), 'aria-label': 'TrackMaster', ref: layerRef,
-            'data-theme': shownLook.theme, 'data-palette': shownLook.palette, style: style
+            'data-theme': shownLook.theme, 'data-palette': shownLook.palette, 'data-text-size': shownLook.textSize, style: style
         }, view.status === 'known' ? h(Shell, { person: view.person, full: full, layerRef: layerRef }) :
             h('div', { class: 'tm-start' },
                 h('h1', null, 'TrackMaster'),
@@ -8184,7 +8289,7 @@ function showLoading(mount) {
 function showStartupError(mount, message) {
     var box = document.createElement('div');
     box.setAttribute('role', 'alert');
-    box.style.cssText = 'font-family: "Segoe UI", Tahoma, Arial, sans-serif; font-size: 1rem; line-height: 1.5; ' +
+    box.style.cssText = 'font-family: "Segoe UI", Tahoma, Arial, sans-serif; font-size: 1.125rem; line-height: 1.5; ' +
         'color: #a4262c; background: #ffffff; padding: 1rem; border: 1px solid #a4262c; border-radius: 4px;';
     box.textContent = message;
     emptyElement(mount);

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/README.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: Index of the TrackMaster documentation folder.
 Notes: See README file for documentation and full license information.
 
@@ -32,8 +32,8 @@ until TrackMaster 2.0 is released, and then they replace the pages that are out
 of date.
 
 - [App documentation index](app/README.md): a list of the pages about the app.
-- [Use the app](app/usage.md): moving between screens, choosing a theme and
-  colors, full screen, and the keyboard.
+- [Use the app](app/usage.md): moving between screens, choosing a text size, a
+  theme, and colors, full screen, and the keyboard.
 - [Build and install the app](app/how-to/build-and-install-the-app.md): putting
   the app on a site, updating it, building it, and updating Preact.
 - [Set up the lists](app/how-to/set-up-the-lists.md): creating TrackMaster's lists on

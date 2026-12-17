@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/app/how-to/build-and-install-the-app.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-16
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: Steps to install the TrackMaster app on a SharePoint site, update it, build it from its source, and update Preact.
 Notes: See README file for documentation and full license information.
 
@@ -96,7 +96,7 @@ is the next step. [Use the app](../usage.md) says what a person can do afterward
 
 If the page still shows the earlier build code, your browser kept the earlier
 file. Clear the browser's saved files for the site, then reload the page. Each
-person keeps the theme and the colors they chose.
+person keeps the text size, the theme, and the colors they chose.
 
 If words run together or a part of a screen looks plain, the page uses the
 earlier style sheet. Upload `dist/SiteAssets/styles/trackmaster.css` again. Then
@@ -118,7 +118,7 @@ the steps.
    `styles` folders. Keep any file there that belongs to something else.
 
 This removes the app and not its data. TrackMaster's lists and the Record Files
-library stay on the site. Each person's theme, colors, and sidebar
+library stay on the site. Each person's text size, theme, colors, and sidebar
 width stay in their own browser until they clear its data.
 
 ### Problems when the app starts
