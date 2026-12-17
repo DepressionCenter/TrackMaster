@@ -759,7 +759,7 @@ The TrackMaster administrator confirmed these on 2026-12-07:
     message is `StaffNotificationPreference`, shown as "Notification
     Preference (Staff Only)". It was `DailySummary` before.
 
-Decisions 60 to 207 came while the TrackMaster app was planned, phase 1 of it
+Decisions 60 to 208 came while the TrackMaster app was planned, phase 1 of it
 was built, and phase 2 was started. Each one is here in a short form. The
 [app plan](app-plan.md#decisions-confirmed-on-2026-12-08) has the full text
 and the reasons. A decision that a later one changed says so.
@@ -1020,6 +1020,7 @@ The TrackMaster administrator confirmed these on 2026-12-17:
      sees the details it gives. The app does not keep them.
 207. The app asks Microsoft Graph for the signed-in person's picture only when
      SharePoint's own picture does not load.
+208. The six choices of the text size stay as they are.
 
 ### Open decisions
 
@@ -1095,7 +1096,7 @@ points that are open for phase 2 of the app.
 - `docs/flow-impact.md`: automation checklist.
 - `docs/migration-plan.md`: migration steps and REST details.
 - `docs/app-plan.md`: every screen of the app, with the full text of decisions
-  60 to 207.
+  60 to 208.
 - `docs/implementation-plan.md`: the order in which the app is built.
 - `docs/sharepoint-library.md`: the shared library that sends the app's
   requests to SharePoint.

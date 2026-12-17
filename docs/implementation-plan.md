@@ -35,8 +35,8 @@ check, is built, and most of its [tries](#tries-of-checkpoint-22) worked on
 
 | Item | State |
 |---|---|
-| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 207 too. |
-| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 192 add the themes, the color palettes, and full screen, and decision 193 confirms their choices. Decision 194 gives the documentation of the app its own folder. Decision 195 confirms the choices of checkpoint 1.5, and decision 196 adds system notes. Decision 197 says how phase 2 is split into pull requests, and decisions 198 and 199 confirm the choices of checkpoint 2.1. Decision 200 says when "Remove empty lists" is taken out, and decision 201 adds a link to the site's recycle bin. Decisions 202 and 203 are about the size of the text. Decisions 204 to 207 answer the open points of checkpoint 2.2. |
+| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 208 too. |
+| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 192 add the themes, the color palettes, and full screen, and decision 193 confirms their choices. Decision 194 gives the documentation of the app its own folder. Decision 195 confirms the choices of checkpoint 1.5, and decision 196 adds system notes. Decision 197 says how phase 2 is split into pull requests, and decisions 198 and 199 confirm the choices of checkpoint 2.1. Decision 200 says when "Remove empty lists" is taken out, and decision 201 adds a link to the site's recycle bin. Decisions 202 and 203 are about the size of the text. Decisions 204 to 207 answer the open points of checkpoint 2.2, and decision 208 confirms the choices of the text size. |
 | Code | Phase 1 is merged, and phase 2 is being built. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 were merged with pull request 16 on 2026-12-15: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) on 2026-12-14 (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The [look and full screen](#look-and-full-screen) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5 was merged with pull request 18 on 2026-12-16. It changed pages only. Checkpoint 2.1 is built on the branch `feature/app-checkpoint-2-1-list-setup`. On 2026-12-16 the administrator ran List setup on the test site, and it created the 42 lists and the document library. The [tries of checkpoint 2.1](#tries-of-checkpoint-21) have the results. The script that created the lists before, `create-lists.js`, is removed (decision 130). The [text size](#text-size) (decisions 202 and 203) is built on the branch `feature/app-text-size`. On 2026-12-17 the administrator tried it on the test site and reported that it works. Checkpoint 2.1 was merged with pull request 19 and the text size with pull request 20, both on 2026-12-17. Checkpoint 2.2, Site check, is built on the branch `feature/app-checkpoint-2-2-site-check`. On 2026-12-17 the administrator ran it on the test site, and every row about Microsoft Graph and the directory worked. |
 
 ### Changes from the app plan
@@ -46,7 +46,7 @@ decisions 126 to 172 ([2026-12-11](app-plan.md#decisions-confirmed-on-2026-12-11
 173 to 184 ([2026-12-14](app-plan.md#decisions-confirmed-on-2026-12-14)),
 185 to 192 ([2026-12-15](app-plan.md#decisions-confirmed-on-2026-12-15)),
 193 to 200 ([2026-12-16](app-plan.md#decisions-confirmed-on-2026-12-16)),
-and 201 to 207 ([2026-12-17](app-plan.md#decisions-confirmed-on-2026-12-17))
+and 201 to 208 ([2026-12-17](app-plan.md#decisions-confirmed-on-2026-12-17))
 in the app plan.
 
 | Decision | The change | What it replaces |
@@ -133,6 +133,7 @@ in the app plan.
 | 205 | Site check has eight rows: the lists and the library, the directory, a token for Microsoft Graph, its permissions, the site's group, the group calendar, the person's own calendar, and their picture. A calendar row has counts only. A site with no group has no problem. | Four things to check, with no list of the rows |
 | 206 | The site owner types a colleague's email address to test the directory. Site check shows the details that SharePoint's own profile service gives. The app does not keep them. | The open point of checkpoint 2.2, with the proposed answer to show yes or no and never a value |
 | 207 | The top bar asks Microsoft Graph for the signed-in person's picture only when SharePoint's own picture does not load. | Nothing. Decision 177 did not say what the picture is for. |
+| 208 | The six choices of the text size stay as they are. | Nothing. The developer made them where decisions 202 and 203 said nothing. |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -766,7 +767,8 @@ On 2026-12-17 the administrator reported that the text size works on the
 test site, and later the same day that all the sizes look fine. Nobody has
 tried it with a screen reader yet.
 
-The developer made these choices where the decisions said nothing:
+The developer made these choices where the decisions said nothing. The
+administrator confirmed them on 2026-12-17 (decision 208):
 
 1. **The steps are not all the same.** Body text is 15, 16, 17, 18, 20, 22,
    or 24 pixels. Very small is the size that the app had before.
@@ -1127,7 +1129,7 @@ decisions said nothing:
 |---|---|
 | Check with the box empty. Compare the rows about Microsoft Graph with the tests of [2026-12-09](app-plan.md#calendar) and [2026-12-10](app-plan.md#the-calendar-button). | Worked on 2026-12-17, as in those tests. The page got a token with `Group.Read.All`, `Calendars.Read`, and `User.Read`. Site check read the group calendar, which had no events in the next 30 days, and the person's own calendar. Microsoft Graph gave the person's picture. |
 | The row of the group says whether the test site has a Microsoft 365 group | Worked on 2026-12-17. The test site has one. |
-| Check with the address of a colleague at Michigan Medicine, and then of a colleague at U-M. The details are theirs. | Worked on 2026-12-17 for one colleague: the picture, name, job title, department, and the other details were theirs. A colleague in the other part of the university is still to try. |
+| Check with the address of a colleague at Michigan Medicine, and then of a colleague at U-M. The details are theirs. | Worked on 2026-12-17 for colleagues at Michigan Medicine: the picture, name, job title, department, and the other details were theirs. Colleagues at U-M did not show, as expected. U-M has its own Microsoft 365, and a SharePoint page reads only the directory of its own. The app plan already [adds such a person](app-plan.md#adding-one-person) with what it has, and the existing flows fill in their MCommunity details later. |
 | Check with an address that does not exist, such as `nobody-at-all@umich.edu`. The row says "Not found", or it has an HTTP status. Nobody has seen how SharePoint answers here. | On 2026-12-17 the row showed no details for that address, and no error. |
 | The same checks with `?csp=enforce` at the end of the page address | To try |
 | A second Check gives the same results, and the page does not reload | To try |
@@ -1587,8 +1589,9 @@ Decision 197 says which branches phase 2 uses, and decisions 198 to 200
 answer the questions of
 [checkpoint 2.1](#choices-of-checkpoint-21). Decision 201 adds the link to
 the site's recycle bin, which is built with that checkpoint. Decisions 202
-and 203 are about the [text size](#text-size). Decisions 204 to 207 answer
-the open points of [checkpoint 2.2](#choices-of-checkpoint-22).
+and 203 are about the [text size](#text-size), and decision 208 confirms its
+choices. Decisions 204 to 207 answer the open points of
+[checkpoint 2.2](#choices-of-checkpoint-22).
 
 #### Open points of phase 2
 
