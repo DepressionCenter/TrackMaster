@@ -25,18 +25,19 @@ page needs to call SharePoint as the person who is signed in: finding the site,
 sending requests, reading people and permissions, creating lists and columns,
 and working with files. The TrackMaster app is the first app that uses it, and
 the app's phases build it. The page is written for the developer who builds the
-library and for developers of other apps who may use it. Its first five parts
+library and for developers of other apps who may use it. Its first six parts
 are built. The site address, requests, the signed-in person, and permissions came
 at checkpoint 1.2 of the [implementation plan](implementation-plan.md), and the
 administrator first ran them on the test site on 2026-12-12. Lists and columns came
-at checkpoint 2.1, and the administrator ran them there on 2026-12-16. See
+at checkpoint 2.1, and the administrator ran them there on 2026-12-16. Microsoft
+Graph came at checkpoint 2.2, and nobody has tried it on the test site yet. See
 [things to try on the test site](#things-to-try-on-the-test-site).
 
 ### Status
 
 | Item | State |
 |---|---|
-| The library | Its first four parts are built, at checkpoint 1.2: the site address, requests, the signed-in person, and permissions (decision 150 of the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11)). Their checks pass against the stand-in for SharePoint. On 2026-12-12 the administrator opened the app on the test site, and the library found the site, the signed-in person, and their picture, with and without `?csp=enforce`. The administrator ran the console script on 2026-12-12 and again on 2026-12-14, and most rules held. Four did not: a delete removes a row for good, `recycle()` ignores the row version, a row version is not a plain number, and on a site that does not allow custom scripts Full Control lacks one permission. The library and the app changed to match (decisions 174 and 175 of the app plan). The fifth part, lists and columns, is built at checkpoint 2.1. Its checks pass against the stand-in. On 2026-12-16 the administrator ran its console script on the test site, and every step worked. See [things to try on the test site](#things-to-try-on-the-test-site). The other parts are planned. |
+| The library | Its first four parts are built, at checkpoint 1.2: the site address, requests, the signed-in person, and permissions (decision 150 of the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11)). Their checks pass against the stand-in for SharePoint. On 2026-12-12 the administrator opened the app on the test site, and the library found the site, the signed-in person, and their picture, with and without `?csp=enforce`. The administrator ran the console script on 2026-12-12 and again on 2026-12-14, and most rules held. Four did not: a delete removes a row for good, `recycle()` ignores the row version, a row version is not a plain number, and on a site that does not allow custom scripts Full Control lacks one permission. The library and the app changed to match (decisions 174 and 175 of the app plan). The fifth part, lists and columns, is built at checkpoint 2.1. Its checks pass against the stand-in. On 2026-12-16 the administrator ran its console script on the test site, and every step worked. The sixth part, Microsoft Graph, and reading one person's profile are built at checkpoint 2.2, and their checks pass against the stand-in. See [things to try on the test site](#things-to-try-on-the-test-site). The other parts are planned. |
 | Where its code is | In this repository, in `src/spdev/`. It can move once the administrator creates a project for it (decision 147). |
 | Its version | Set by hand in one place, `src/spdev/version.txt`. It starts at 0.1.0, and only the administrator changes it (decision 149). |
 | Its rules | The [SharePoint development skill](../skills/sharepoint-development/SKILL.md), which was added with this page |
@@ -84,7 +85,7 @@ those rules as code.
    library and no build tool to use. It does not use Preact.
 4. **The same host only.** It sends requests to the host the page is on, with
    `credentials: 'same-origin'`, and to Microsoft Graph when a project asks for
-   that. It refuses any other address.
+   that. It refuses any other address. It only reads from Microsoft Graph.
 5. **The person's own access.** It acts as the signed-in person. It stores no
    password, key, or token.
 6. **No personal information in messages.** An error's message has the status
@@ -103,7 +104,8 @@ those rules as code.
 ### Parts of the library
 
 Each part is built at the checkpoint of the first screen that needs it.
-Checkpoint 1.2 built the first four parts and checkpoint 2.1 the fifth, and the
+Checkpoint 1.2 built the first four parts, checkpoint 2.1 the fifth, and checkpoint
+2.2 the sixth. The
 table has the names they have now. A later change to one of those names means changing every app that
 uses it. The names of the other parts are planned names.
 
@@ -111,10 +113,10 @@ uses it. The names of the other parts are planned names.
 |---|---|---|---|
 | Site | Finds the address of the site the page is on. It tries the page's own object, then the page address, then the script's address, and has SharePoint confirm the result. A site can have the name of a folder that every site has, such as a subsite named `lists`, so from an address it tries the longest guess first and then each shorter one, until SharePoint confirms one. It also gives the address of the site collection, and it confirms the address of another site on the same host. | `start()`, `site()`, `findSite()` | 1.2 |
 | Requests | Sends one request and gives back the answer. It checks the address, asks for the small answer shape, gets a request digest for each site, and waits and tries again when SharePoint is busy. It stops after a time limit of 90 seconds, which a caller can change (decision 160). It turns an error into a message that has the status only, and keeps SharePoint's own text, with accounts removed, as a separate detail (decision 159). It sends the row version the caller read, and replaces a row only when the caller says so. Three small functions put a value into an address safely. | `request(options)`, `send(options)`, `readAll(options)`, `quoted(value)`, `idOf(value)`, `listPath(options)` | 1.2 |
-| People | Says who is signed in, and gives the address of a person's picture. Finds the same person on another site collection by sign-in name. Adds a person to a site and gives their ID there. Keeps the people it has read, and reads one more when an ID is not among them. Searches for people by the start of a name. | Built at 1.2: `people.me()`, `people.signInName()`, `people.pictureAddress()`. Planned: `people.ensure()`, `people.byId()`, `people.search()` | 1.2, 2.4, and 3.3 |
+| People | Says who is signed in, gives the address of a person's picture, and reads one person's profile from the directory. Finds the same person on another site collection by sign-in name. Adds a person to a site and gives their ID there. Keeps the people it has read, and reads one more when an ID is not among them. Searches for people by the start of a name. | Built at 1.2: `people.me()`, `people.signInName()`, `people.pictureAddress()`. Built at 2.2: `people.profile()`, `people.isSignInName()`. Planned: `people.ensure()`, `people.byId()`, `people.search()` | 1.2, 2.2, 2.4, and 3.3 |
 | Permissions | Reads what the signed-in person may do on a site or a list, and tests one permission by its documented number. Says whether the person is a site owner. | `permissions.read()`, `permissions.has()`, `permissions.isSiteOwner()`, `permissions.kinds` | 1.2 |
 | Lists and columns | Reads the lists and columns of a site. Creates a list or a column under its internal name, then gives it its display name, and reports a problem when SharePoint gave it any other name. Changes the settings of a list or a column. Reads who can change a list, and gives the members of the site one level on it. Moves a list to the recycle bin, or only when it has no rows. | `lists.read()`, `lists.columns()`, `lists.create()`, `lists.change()`, `lists.createColumn()`, `lists.changeColumn()`, `lists.access()`, `lists.setMemberLevel()`, `lists.recycle()`, `lists.recycleEmpty()` | 2.1 |
-| Microsoft Graph | Tries to get a token for Microsoft Graph and sends a read request with it. It answers "not available" when no token comes back, so the app can keep working without it. | `graph.read()` | 2.2 |
+| Microsoft Graph | Gets a token for Microsoft Graph from the page, or from SharePoint when the page gives none, and sends a read with it. It also names the permissions on the token, and gives the signed-in person's picture. Its error of the kind `not-available` says that no token came back, so the app can keep working without it. | `graph.read()`, `graph.permissions()`, `graph.picture()` | 2.2 |
 | Files | Downloads and uploads a file, makes a folder, and moves a file or folder to the recycle bin. It never replaces a file unless the caller says so. | `files.download()`, `files.upload()`, `files.addFolder()`, `files.recycle()` | 2.7 |
 | Term store | Reads term sets and their terms, and reads the term values on a row in each shape SharePoint uses | `termStore.sets()`, `termStore.terms()`, `termStore.valuesOf()` | 2.8 |
 | Recycle bin | Reads what is in the site's recycle bin and restores it | `recycleBin.read()`, `recycleBin.restore()` | 3.7 |
@@ -171,29 +173,69 @@ SharePoint's own text, so it names no account (decision 159).
 | `name` | `SPDevError` |
 | `kind` | One word that says what happened. See the next table. |
 | `status` | The HTTP status, or 0 when no answer arrived |
-| `code` | SharePoint's own code for the error, when it sent one |
-| `detail` | SharePoint's own text, with every account replaced by "the account", and at most 500 characters. It can still hold a person's display name or a value from a row, because the library can only recognize an account. A screen can show it to the signed-in person. Never store it, and never write it to the browser console. |
+| `code` | The service's own code for the error, when it sent one |
+| `service` | The service that the failure came from: `SharePoint` or `Microsoft Graph`. When SharePoint refuses to give a token for Microsoft Graph, it is `SharePoint`. |
+| `detail` | The service's own text, with every account replaced by "the account", and at most 500 characters. It can still hold a person's display name or a value from a row, because the library can only recognize an account. A screen can show it to the signed-in person. Never store it, and never write it to the browser console. |
 
 | `kind` | When |
 |---|---|
 | `not-sent` | The library refused to send the request, such as for an address on another host or a change with no row version |
-| `no-answer` | The request did not reach SharePoint |
+| `no-answer` | The request did not reach the service |
 | `time-limit` | No answer came within the time limit, which is 90 seconds unless the caller gave another (decision 160) |
-| `busy` | SharePoint still said it was busy after five more tries, or asked for a wait of more than 10 minutes |
+| `busy` | The service still said it was busy after five more tries, or asked for a wait of more than 10 minutes |
 | `signed-out` | HTTP 401 |
 | `refused` | HTTP 403 |
 | `not-found` | HTTP 404 |
 | `changed` | HTTP 412. Someone else saved the row first, and nothing was saved. |
 | `not-data` | The answer was not in the form the library reads, such as a sign-in page in place of data, or an answer with no list of rows |
+| `not-available` | The page could not get a token for Microsoft Graph. An app treats this as normal and works without it. |
 | `wrong-name` | SharePoint created a list at another address, or a column with another internal name, than the one asked for. The message says what to delete. |
 | `failed` | Any other status |
 
 The library sends a request again in two cases only. After a busy answer it
-waits as long as SharePoint asked, and every other request of the page waits
+waits as long as the service asked, and every other request to that service waits
 too. After a request digest ran out it gets a new one, once. It sends nothing
 again after a time limit, a network failure, or an answer that says the
 sign-in ended, because SharePoint may have saved the first request
 (decision 158).
+
+### Microsoft Graph
+
+Microsoft Graph is Microsoft's service for what is outside SharePoint, such as
+Outlook calendars. This example counts the signed-in person's meetings of one week:
+
+```js
+// These lines belong inside an async function, after SPDev.start().
+try {
+    var answer = await SPDev.graph.read({
+        path: '/me/calendarView?startDateTime=2026-12-14T00%3A00%3A00Z&endDateTime=2026-12-21T00%3A00%3A00Z&$select=id&$top=100'
+    });
+    showCount(answer.value.length);
+} catch (error) {
+    // Nothing else of the app needs the calendar, so it works without it.
+    showMessage(error.message);
+}
+```
+
+- **Two ways to get a token.** The library first asks the page, the way that
+  SharePoint's own web parts do, for at most 20 seconds, or for the caller's own time
+  limit when that is shorter. Then it asks SharePoint.
+  Microsoft documents neither way for a script in a web part, so both can stop
+  working after an update.
+- **Asking can reload the page.** SharePoint can open a sign-in page, or reload the
+  page while a request for a permission waits for an administrator. The library
+  cannot prevent that. An app that asks while it starts must notice the reload and
+  stop asking. TrackMaster does this in `core.js`, which counts the waits for a token.
+  Only that wait can reload the page, and the read after it cannot.
+- **The token.** It is sent to `https://graph.microsoft.com` only, with no cookie. An
+  answer that sends the browser to another address is an error. The library keeps
+  the token in memory for one minute.
+- **Permissions.** They are whatever the organization's administrators approved for
+  SharePoint pages. `graph.permissions()` names them, to show to an administrator.
+  Never decide from that list what an app does. Send the read, and see whether it
+  works.
+- **Pages.** A long answer has `@odata.nextLink` when there are more events. No
+  function follows that link yet.
 
 ### Names, internal and display
 
@@ -288,11 +330,15 @@ use it too (decision 153).
 - A list that has rows is never moved by `lists.recycleEmpty`, also when the first
   row arrived after the caller read the list.
 - No message holds an account name.
+- Only Microsoft Graph gets the token, and only reads are sent there. A path that
+  would leave `/v1.0/` is refused before the library asks for a token.
+- While Microsoft Graph is busy, requests to SharePoint do not wait.
 
 From the top folder of the repository, run the checks with
 `node --test "src/spdev/tests/*.test.js"`. On 2026-12-14 the four parts of
 checkpoint 1.2 passed 946 checks against the stand-in. On 2026-12-16, with lists and
-columns, the library passed 1,044. GitHub runs the same
+columns, the library passed 1,044. On 2026-12-17, with Microsoft Graph, it passed
+1,117. GitHub runs the same
 checks for each pull request that changes `src/spdev/`. The stand-in was written
 from the same rules as the library, so the checks cannot show that a rule is
 wrong. Where the test site showed how SharePoint answers, the stand-in answers
@@ -337,7 +383,9 @@ says what the test site showed, or "To try" when nobody has seen it yet.
 | Moving two lists to the recycle bin when a lookup with a delete rule connects them | 2.1 | Refused on 2026-12-16, for both lists, with HTTP 500. Taking the rule away first worked on 2026-12-17. |
 | Adding a row with several options of a choice column in the small body form | 2.1 | Worked on 2026-12-16. The read gave the same options back. |
 | Giving the members of a site one level on a list, and letting each person change only their own rows | 2.1 | SharePoint kept both settings on 2026-12-16. Nobody has signed in as a member to see what they allow. |
-| A token for Microsoft Graph, and what it may read | 2.2 | To try |
+| A token for Microsoft Graph, and what it may read | 2.2 | To try with the library. On 2026-12-09 and 2026-12-10 a short script in the browser console got one on a site of the same tenant, and read a group calendar and the person's own calendar with it. |
+| Reading the profile of another person, and what SharePoint answers for an address that does not exist | 2.2 | To try |
+| The signed-in person's picture from Microsoft Graph | 2.2 | To try |
 | Adding a person to a site with the small body form | 2.4 | To try |
 | Finding a person on another site collection without adding them there | 2.4 | To try |
 | Uploading a large file in parts | 2.7 | To try |
@@ -445,7 +493,7 @@ follows them.
 
 `spdev.js` puts what four sets of code learned about SharePoint into
 one file with three authors. The administrator confirmed its first choices on
-2026-12-11. TrackMaster builds it part by part. Its first five parts are built, and
+2026-12-11. TrackMaster builds it part by part. Its first six parts are built, and
 each part is tried on the test site before people depend on it. Read the [SharePoint development skill](../skills/sharepoint-development/SKILL.md)
 for the rules, and the [implementation plan](implementation-plan.md) for the order
 of the work.
@@ -459,6 +507,8 @@ of the work.
 - [Project instructions](../AGENTS.md)
 - [Modern Script Editor web part](https://github.com/pnp/sp-dev-fx-webparts/tree/main/samples/react-script-editor)
 - [Support for Content Security Policy (CSP) in SharePoint Online](https://learn.microsoft.com/en-us/sharepoint/dev/spfx/content-securty-policy-trusted-script-sources)
+- [The provider of tokens in the SharePoint Framework](https://learn.microsoft.com/sharepoint/dev/spfx/use-aadtokenprovider)
+- [Access tokens in the Microsoft identity platform](https://learn.microsoft.com/entra/identity-platform/access-tokens)
 - [Get to know the SharePoint REST service](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/get-to-know-the-sharepoint-rest-service)
 - [TrackMaster license](../LICENSE)
 

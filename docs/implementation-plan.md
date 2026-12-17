@@ -25,17 +25,18 @@ page splits that work into 12 phases, and each phase into checkpoints. A
 checkpoint is a place where the work can stop, and the app can be built,
 uploaded, and tried. The page is written for the TrackMaster
 administrator, who approves it, and for the developer who builds each
-phase. Phase 1 is merged. Phase 2 starts with checkpoint 2.1, List setup,
-which is built. It created the lists on the test site on 2026-12-16, and
-some of its [tries](#tries-of-checkpoint-21) are still to come.
+phase. Phase 1 is merged, and so is checkpoint 2.1, List setup, which
+created the lists on the test site on 2026-12-16. Some of its
+[tries](#tries-of-checkpoint-21) are still to come. Checkpoint 2.2, Site
+check, is built, and its [tries](#tries-of-checkpoint-22) are to come.
 
 ### Status
 
 | Item | State |
 |---|---|
-| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 203 too. |
-| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 192 add the themes, the color palettes, and full screen, and decision 193 confirms their choices. Decision 194 gives the documentation of the app its own folder. Decision 195 confirms the choices of checkpoint 1.5, and decision 196 adds system notes. Decision 197 says how phase 2 is split into pull requests, and decisions 198 and 199 confirm the choices of checkpoint 2.1. Decision 200 says when "Remove empty lists" is taken out, and decision 201 adds a link to the site's recycle bin. Decisions 202 and 203 are about the size of the text. |
-| Code | Phase 1 is merged, and phase 2 is being built. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 were merged with pull request 16 on 2026-12-15: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) on 2026-12-14 (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The [look and full screen](#look-and-full-screen) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5 was merged with pull request 18 on 2026-12-16. It changed pages only. Checkpoint 2.1 is built on the branch `feature/app-checkpoint-2-1-list-setup`. On 2026-12-16 the administrator ran List setup on the test site, and it created the 42 lists and the document library. The [tries of checkpoint 2.1](#tries-of-checkpoint-21) have the results. The script that created the lists before, `create-lists.js`, is removed (decision 130). The [text size](#text-size) (decisions 202 and 203) is built on the branch `feature/app-text-size`. On 2026-12-17 the administrator tried it on the test site and reported that it works. |
+| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 207 too. |
+| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 192 add the themes, the color palettes, and full screen, and decision 193 confirms their choices. Decision 194 gives the documentation of the app its own folder. Decision 195 confirms the choices of checkpoint 1.5, and decision 196 adds system notes. Decision 197 says how phase 2 is split into pull requests, and decisions 198 and 199 confirm the choices of checkpoint 2.1. Decision 200 says when "Remove empty lists" is taken out, and decision 201 adds a link to the site's recycle bin. Decisions 202 and 203 are about the size of the text. Decisions 204 to 207 answer the open points of checkpoint 2.2. |
+| Code | Phase 1 is merged, and phase 2 is being built. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 were merged with pull request 16 on 2026-12-15: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) on 2026-12-14 (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The [look and full screen](#look-and-full-screen) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5 was merged with pull request 18 on 2026-12-16. It changed pages only. Checkpoint 2.1 is built on the branch `feature/app-checkpoint-2-1-list-setup`. On 2026-12-16 the administrator ran List setup on the test site, and it created the 42 lists and the document library. The [tries of checkpoint 2.1](#tries-of-checkpoint-21) have the results. The script that created the lists before, `create-lists.js`, is removed (decision 130). The [text size](#text-size) (decisions 202 and 203) is built on the branch `feature/app-text-size`. On 2026-12-17 the administrator tried it on the test site and reported that it works. Checkpoint 2.1 was merged with pull request 19 and the text size with pull request 20, both on 2026-12-17. Checkpoint 2.2, Site check, is built on the branch `feature/app-checkpoint-2-2-site-check`. Nobody has tried it on the test site yet. |
 
 ### Changes from the app plan
 
@@ -44,7 +45,7 @@ decisions 126 to 172 ([2026-12-11](app-plan.md#decisions-confirmed-on-2026-12-11
 173 to 184 ([2026-12-14](app-plan.md#decisions-confirmed-on-2026-12-14)),
 185 to 192 ([2026-12-15](app-plan.md#decisions-confirmed-on-2026-12-15)),
 193 to 200 ([2026-12-16](app-plan.md#decisions-confirmed-on-2026-12-16)),
-and 201 to 203 ([2026-12-17](app-plan.md#decisions-confirmed-on-2026-12-17))
+and 201 to 207 ([2026-12-17](app-plan.md#decisions-confirmed-on-2026-12-17))
 in the app plan.
 
 | Decision | The change | What it replaces |
@@ -127,6 +128,10 @@ in the app plan.
 | 201 | More has a link to the site's recycle bin, which opens SharePoint's own page in a new tab. A screen of TrackMaster's own takes its place in phase 3, as checkpoint 3.7. | Nothing. The app sent deleted rows to the recycle bin and had no way to open it. |
 | 202 | The text of the app is 12.5% larger. This size is called Medium, and everyone starts with it. | Body text of 16 pixels |
 | 203 | Each person chooses their text size in Profile settings, with a slider that has three notches on each side of Medium. | Nothing. The app had one text size, which followed the browser's own. |
+| 204 | Site check does not try to read a flow's run from Power Automate. Phase 11 looks at it again. | The row for it in Site check, and the try that the app plan had for phase 2 |
+| 205 | Site check has eight rows: the lists and the library, the directory, a token for Microsoft Graph, its permissions, the site's group, the group calendar, the person's own calendar, and their picture. A calendar row has counts only. A site with no group has no problem. | Four things to check, with no list of the rows |
+| 206 | The site owner types a colleague's email address to test the directory. Site check shows the details that SharePoint's own profile service gives. The app does not keep them. | The open point of checkpoint 2.2, with the proposed answer to show yes or no and never a value |
+| 207 | The top bar asks Microsoft Graph for the signed-in person's picture only when SharePoint's own picture does not load. | Nothing. Decision 177 did not say what the picture is for. |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -274,6 +279,7 @@ has the full [list of source files](app-plan.md#files).
 | `src/app/parts/data.js` | Reading and saving rows. From phase 2, the saved data in the browser. | 1 |
 | `src/app/parts/lists.js` | The table of lists: every list, its columns, and its starting rows. Moved from `create-lists.js`. | 2 |
 | `src/app/parts/setup.js` | The work of List setup, with no screen: the check, the run, the starting rows, and "Remove empty lists". The migration uses it too. | 2 |
+| `src/app/parts/site-check.js` | The work of Site check, with no screen | 2 |
 | `src/app/parts/setup-screens.js` | The List setup and Site check screens, and the message on Home for a site that is missing lists | 2 |
 | `src/app/parts/excel.js` | Writing a downloaded Excel file with every value stored as text, and reading the cell values of a file that a person chooses | 2 |
 | `src/app/parts/home.js` | Home, the search box, the current team, and what phase 2 adds to Profile settings | 2 |
@@ -812,7 +818,7 @@ tried with it.
 | Checkpoint | What it adds | Try it |
 |---|---|---|
 | 2.1 List setup | `lists.js`, `setup.js`, and `excel.js`. The lists and columns part of the shared SharePoint library, and a stand-in that can create and change lists and columns. The List setup screen, in place of the entry that phase 1 added. The line for a site that is missing lists. The Settings screen stays as phase 1 built it. In More, a link to the site's recycle bin (decision 201). | The test site has none of TrackMaster's lists. Check reports 42 lists, 1 document library, and 504 columns to create. Create them. A second Check reports nothing to do. Then do the [tries of checkpoint 2.1](#tries-of-checkpoint-21). The automated checks cover a site that has the 37 earlier lists, where Check reports 5 lists, 1 document library, and 53 columns to add. |
-| 2.2 Site check | A screen that reports what works on this site. The Microsoft Graph part of the shared SharePoint library, which also gives the signed-in person's picture (decision 177). | Open Site check on the test site and compare it with the tests of 2026-12-09 and 2026-12-10 in the app plan. |
+| 2.2 Site check | `site-check.js` and the Site check screen, which reports what works on this site. The Microsoft Graph part of the shared SharePoint library, which also gives the signed-in person's picture (decisions 177 and 207), and reading one person's profile. A stand-in that answers for Microsoft Graph. | Open Site check on the test site and compare it with the tests of 2026-12-09 and 2026-12-10 in the app plan. Then do the [tries of checkpoint 2.2](#tries-of-checkpoint-22). |
 | 2.3 Migration: the screen and the check of the two sites | `trackmaster-migration.js` with the screen, the part that reads the source site, and the rules. "Check the two sites". | Type the current site as the source and the test site as the destination. The check lists every source list with its row count and reports no column without a rule. |
 | 2.4 Migration: reference lists, people, and their links | Steps 1 to 3 of the [migration steps](#migration-steps), with the organization crosswalk | Run "Check only", read the report, then Copy. In SharePoint, the new People list on the test site has the people, and the lists next to it have their email addresses, groups, and tags. Run Copy again. No row is added twice. |
 | 2.5 Home, search, and the current team | `home.js`. The saved data in the browser. The search box on Home and at the top of every screen. The current team in the menu under the picture, and "Clear saved data" in Profile settings. | Type part of a name, a uniqname, and a department. The right people show as you type. Change your current team. |
@@ -1060,14 +1066,69 @@ also says that the settings it compares are on the site.
 
 #### Site check
 
-Site check reads the site and reports whether each of these works. For
-each one that does not, it says in one sentence what the app does
-without it. It changes nothing.
+Site check is the second screen in Settings. A site owner can type the
+email address of a colleague, and then selects Check. The app tries
+eight things and says for each one whether it works. For each one that
+does not, it says what to do, and in one sentence what the app does
+without it. It changes nothing. The app plan has
+[the eight rows](app-plan.md#site-check).
 
-- Every TrackMaster list and the Record Files library are on the site.
-- The app can read another person's profile from the directory.
-- The app can read the group calendar, and the person's own calendar.
-- The app can read a flow's run from Power Automate.
+- **The work has its own file.** `site-check.js` draws nothing, as
+  `setup.js` does, so its checks need no browser.
+- **One failure stops nothing else.** Each row has its own result. The rows
+  that need a token say "Not checked" when the page cannot get one, so one
+  cause counts as one problem.
+- **The read decides, and not the permissions.** Microsoft says that a page
+  may look inside a token only to find out why something does not work. So
+  Site check sends each read, and uses the permissions only to explain a
+  refusal.
+- **The library only reads from Microsoft Graph.** It has no function that
+  changes something there. It refuses every address outside
+  `https://graph.microsoft.com/v1.0/`.
+
+#### Choices of checkpoint 2.2
+
+The administrator answered the four open points of this checkpoint before it
+was built (decisions 204 to 207). The developer made these choices where the
+decisions said nothing:
+
+1. **One button.** Check tries everything. With no address in the box, the row
+   of the directory says "Not checked".
+2. **The results are a list, and not a table.** Each result has sentences to
+   read. In a narrow window a table would make people scroll sideways to
+   read them.
+3. **Three answers are not problems:** a site with no group, a person who has
+   no profile in the directory, and a person with no picture in Microsoft
+   Graph.
+4. **No download.** The results can have a colleague's details, so the app
+   offers no file. List setup has the report about the lists.
+5. **The lists are counted, and not compared.** Check in List setup compares
+   their columns and settings.
+6. **The app stops asking for a token after two reloads.** Microsoft confirms
+   that SharePoint can reload the page each time a script asks for a token,
+   while a request for a permission waits for an administrator. The app
+   counts the visits that ended while it waited for a token, in the
+   browser's storage for the tab. For the picture in the top bar, one such
+   visit is enough. A missing picture then never reloads the page again and
+   again. When the browser does not let the app keep the count, the top bar
+   does not ask for a picture.
+7. **The page's own way to get a token may take 20 seconds.** It can wait
+   forever. After that, the library asks SharePoint in a second way.
+8. **The library keeps a token for one minute, in memory only.** Reads that
+   start together then share it.
+9. **A busy Microsoft Graph does not hold up SharePoint.** Each of the two
+   services has its own wait.
+
+#### Tries of checkpoint 2.2
+
+| Try | Result |
+|---|---|
+| Check with the box empty. Compare the rows about Microsoft Graph with the tests of [2026-12-09](app-plan.md#calendar) and [2026-12-10](app-plan.md#the-calendar-button). | To try |
+| The row of the group says whether the test site has a Microsoft 365 group | To try |
+| Check with the address of a colleague at Michigan Medicine, and then of a colleague at U-M. The details are theirs. | To try |
+| Check with an address that does not exist, such as `nobody-at-all@umich.edu`. The row says "Not found", or it has an HTTP status. Nobody has seen how SharePoint answers here. | To try |
+| The same checks with `?csp=enforce` at the end of the page address | To try |
+| A second Check gives the same results, and the page does not reload | To try |
 
 #### Migration from TrackMaster 1.0
 
@@ -1270,6 +1331,20 @@ Automated checks added in this phase:
   whose author is not in People keeps Copy unavailable for step 7, and
   the downloaded report has the count of such authors without their
   names.
+- Site check on a site where everything works, with no token, with each
+  permission missing, with no group, and for a person who is not in the
+  group. It sends only requests that read.
+- The token goes to Microsoft Graph and nowhere else, with no cookie.
+- A page that reloads when it is asked for a token is left alone after the
+  first time for the picture, and after the second time for Site check. The
+  same page is opened with the browser's storage refused, and with storage
+  that cannot be written to.
+- When Site check ends, the keyboard focus moves to the heading of the
+  result. A person who moved the focus out of the screen gets a sentence
+  for a screen reader in its place. So does a person who presses Enter
+  with a wrong address in the box.
+- The details of a colleague are in no other row, in no storage of the
+  browser, and not in the browser console.
 - The part that reads the source site sends only requests that read.
 - "Check only" saves nothing, and reports the same counts as Copy.
 - A copy that is stopped after some rows and started again ends with the
@@ -1510,7 +1585,8 @@ Decision 197 says which branches phase 2 uses, and decisions 198 to 200
 answer the questions of
 [checkpoint 2.1](#choices-of-checkpoint-21). Decision 201 adds the link to
 the site's recycle bin, which is built with that checkpoint. Decisions 202
-and 203 are about the [text size](#text-size).
+and 203 are about the [text size](#text-size). Decisions 204 to 207 answer
+the open points of [checkpoint 2.2](#choices-of-checkpoint-22).
 
 #### Open points of phase 2
 
@@ -1524,10 +1600,6 @@ as a decision in that checkpoint's pull request.
 
 | Checkpoint | Open point | Proposed answer |
 |---|---|---|
-| 2.2 | Site check is to read a flow's run from Power Automate. That needs a token for a second service and a request to a third host, which the shared library and the security section of the app plan do not allow. No flow runs on the test site. | Leave the row out until phase 11, where the Automation requests screen shows the status of a request and a link to its run |
-| 2.2 | The rows of Site check are not listed, and no page says whether the test site is connected to a Microsoft 365 group | Rows for the lists and the library, the directory lookup, a Microsoft Graph token, the permissions on it, whether the site has a group, the group calendar, and the person's own calendar. A site with no group is not a problem. The administrator says whether the test site has a group. |
-| 2.2 | The directory test does not say whose profile it reads or which request it sends | A box for a colleague's email address. The app asks SharePoint's own profile service and shows yes or no for each detail, never a value. |
-| 2.2 | Decision 177 does not say what the picture from Microsoft Graph is used for | Site check reports whether Microsoft Graph gives the picture. The top bar uses it only when SharePoint's picture does not load. The security section of the app plan names the picture as a third use of Microsoft Graph. |
 | 2.3 | Who reads the data dictionary workbook to write the file of decision 135, and whether that file may also say that a column is hidden or read-only | The developer reads the names and types of the columns only, after the administrator agrees. An automated check proves that the file has nothing else. |
 | 2.3 | "Every column has a rule" does not say which columns count. A current list has many hidden columns and columns of SharePoint's own. | A column needs a rule when it is not hidden and the center added it, or when it is Title, Created, Modified, Created By, Modified By, or Attachments. One general rule leaves out calculated columns and columns that show a column of another list. |
 | 2.3 | "Only requests that read" is not defined, and confirming the source address sends one POST to `contextinfo` | A written list: GET requests to the source, and that one POST. The part that reads the source refuses every other request before it is sent. |
@@ -1568,8 +1640,8 @@ and the first parts of the shared SharePoint library. It then makes the
 app able to set up a site and fill it with the center's data, and then
 adds the screens in the order of the app plan. The choices that came
 with decisions 141 to 145 are confirmed. Phase 1 is merged. Phase 2 has
-six pull requests (decision 197), and it starts with checkpoint 2.1, whose
-choices are confirmed (decisions 198 and 199). The
+six pull requests (decision 197). Checkpoint 2.1 is merged, and checkpoint
+2.2 is built. The
 [open points of phase 2](#open-points-of-phase-2) list what the later
 checkpoints still need an answer for. Read the [app plan](app-plan.md) for
 what each screen does, and the [data migration plan](migration-plan.md) for the rule of every

@@ -23,7 +23,8 @@ This page is for anyone who opens the TrackMaster app, the new interface of
 TrackMaster. It says how to move between screens, how to choose the text size,
 the theme, and the colors, and how to leave full screen. The app is not finished. Most screens
 open and say that they are not built yet, so you cannot look up or change a
-record in it today. Site owners can already use one tool in it, List setup.
+record in it today. Site owners can already use two tools in it, List setup and
+Site check.
 
 ### Open TrackMaster
 
@@ -76,6 +77,33 @@ creates TrackMaster's lists on the site, or adds what is missing.
 
 [Set up the lists](how-to/set-up-the-lists.md) has every step, and says what to do
 about each problem in the report.
+
+### Check what works on your site
+
+Only site owners have this screen. Select **Settings**, then **Site check**. It
+tries what TrackMaster needs from your site and from Microsoft 365, and changes
+nothing.
+
+1. If you want to check the directory, type the email address of a colleague.
+   TrackMaster shows you their details and does not keep them.
+2. Select **Check**. This can take half a minute.
+3. Read the result of each line.
+
+| Result | What it means |
+|---|---|
+| Works | TrackMaster can use it. |
+| Does not work | The line says what to do, and what TrackMaster does without it. |
+| None | Your site or your account does not have it, and TrackMaster does not need it. For example, not every site has a Microsoft 365 group. |
+| Not found | The directory has nobody with the address you typed. |
+| Not checked | Something else has to come first. The line says what. |
+
+A line about a calendar says how many events there are. It never shows what they
+are about.
+
+If the page reloads when you select Check, a message on the screen says so. Select
+Check once more. SharePoint can reload the page while a request for a permission waits
+for an administrator. After two reloads, TrackMaster stops asking, and the line about
+the token says what to do.
 
 ### Restore something that was deleted
 

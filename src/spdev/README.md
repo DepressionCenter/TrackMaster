@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/README.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-17
 Summary: A short page about spdev.js, the shared SharePoint library: what it is, how to build and check it, its authors, and its license.
 Notes: See README file for documentation and full license information.
 
@@ -21,8 +21,8 @@ See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license inf
 
 `spdev.js` is one JavaScript file for an app that runs on a SharePoint Online
 page and calls SharePoint as the person who is signed in. It finds the site,
-sends requests, says who is signed in, reads permissions, and creates and changes
-lists and columns. It adds one name to the page, `SPDev`, and it needs no other
+sends requests, says who is signed in, reads permissions, creates and changes
+lists and columns, and reads from Microsoft Graph. It adds one name to the page, `SPDev`, and it needs no other
 library. It names no tenant, site, list, or app.
 
 Its checks pass against a stand-in for SharePoint. The SharePoint development
@@ -35,9 +35,10 @@ one test site)".
 |---|---|
 | Site | `SPDev.start()`, `SPDev.site()`, `SPDev.findSite()` |
 | Requests | `SPDev.request()`, `SPDev.send()`, `SPDev.readAll()`, `SPDev.quoted()`, `SPDev.idOf()`, `SPDev.listPath()` |
-| People | `SPDev.people.me()`, `SPDev.people.signInName()`, `SPDev.people.pictureAddress()` |
+| People | `SPDev.people.me()`, `SPDev.people.signInName()`, `SPDev.people.isSignInName()`, `SPDev.people.pictureAddress()`, `SPDev.people.profile()` |
 | Permissions | `SPDev.permissions.read()`, `SPDev.permissions.has()`, `SPDev.permissions.isSiteOwner()`, `SPDev.permissions.kinds` |
 | Lists and columns | `SPDev.lists.read()`, `SPDev.lists.columns()`, `SPDev.lists.create()`, `SPDev.lists.change()`, `SPDev.lists.createColumn()`, `SPDev.lists.changeColumn()`, `SPDev.lists.access()`, `SPDev.lists.setMemberLevel()`, `SPDev.lists.recycle()`, `SPDev.lists.recycleEmpty()` |
+| Microsoft Graph | `SPDev.graph.read()`, `SPDev.graph.permissions()`, `SPDev.graph.picture()` |
 
 `SPDev.version` is the library's version. Each function has its options, its
 results, and its errors in a comment above it in `parts/`. The
