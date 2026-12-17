@@ -33,9 +33,9 @@ some of its [tries](#tries-of-checkpoint-21) are still to come.
 
 | Item | State |
 |---|---|
-| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 201 too. |
-| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 192 add the themes, the color palettes, and full screen, and decision 193 confirms their choices. Decision 194 gives the documentation of the app its own folder. Decision 195 confirms the choices of checkpoint 1.5, and decision 196 adds system notes. Decision 197 says how phase 2 is split into pull requests, and decisions 198 and 199 confirm the choices of checkpoint 2.1. Decision 200 says when "Remove empty lists" is taken out, and decision 201 adds a link to the site's recycle bin. |
-| Code | Phase 1 is merged, and phase 2 is being built. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 were merged with pull request 16 on 2026-12-15: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) on 2026-12-14 (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The [look and full screen](#look-and-full-screen) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5 was merged with pull request 18 on 2026-12-16. It changed pages only. Checkpoint 2.1 is built on the branch `feature/app-checkpoint-2-1-list-setup`. On 2026-12-16 the administrator ran List setup on the test site, and it created the 42 lists and the document library. The [tries of checkpoint 2.1](#tries-of-checkpoint-21) have the results. The script that created the lists before, `create-lists.js`, is removed (decision 130). |
+| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 203 too. |
+| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 192 add the themes, the color palettes, and full screen, and decision 193 confirms their choices. Decision 194 gives the documentation of the app its own folder. Decision 195 confirms the choices of checkpoint 1.5, and decision 196 adds system notes. Decision 197 says how phase 2 is split into pull requests, and decisions 198 and 199 confirm the choices of checkpoint 2.1. Decision 200 says when "Remove empty lists" is taken out, and decision 201 adds a link to the site's recycle bin. Decisions 202 and 203 are about the size of the text. |
+| Code | Phase 1 is merged, and phase 2 is being built. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 were merged with pull request 16 on 2026-12-15: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) on 2026-12-14 (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The [look and full screen](#look-and-full-screen) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5 was merged with pull request 18 on 2026-12-16. It changed pages only. Checkpoint 2.1 is built on the branch `feature/app-checkpoint-2-1-list-setup`. On 2026-12-16 the administrator ran List setup on the test site, and it created the 42 lists and the document library. The [tries of checkpoint 2.1](#tries-of-checkpoint-21) have the results. The script that created the lists before, `create-lists.js`, is removed (decision 130). The [text size](#text-size) (decisions 202 and 203) is built on the branch `feature/app-text-size`. On 2026-12-17 the administrator tried it on the test site and reported that it works. |
 
 ### Changes from the app plan
 
@@ -44,7 +44,7 @@ decisions 126 to 172 ([2026-12-11](app-plan.md#decisions-confirmed-on-2026-12-11
 173 to 184 ([2026-12-14](app-plan.md#decisions-confirmed-on-2026-12-14)),
 185 to 192 ([2026-12-15](app-plan.md#decisions-confirmed-on-2026-12-15)),
 193 to 200 ([2026-12-16](app-plan.md#decisions-confirmed-on-2026-12-16)),
-and 201 ([2026-12-17](app-plan.md#decisions-confirmed-on-2026-12-17))
+and 201 to 203 ([2026-12-17](app-plan.md#decisions-confirmed-on-2026-12-17))
 in the app plan.
 
 | Decision | The change | What it replaces |
@@ -125,6 +125,8 @@ in the app plan.
 | 199 | Choices 17 to 25 of [checkpoint 2.1](#choices-of-checkpoint-21) stay as they were built. | Nothing. It confirms what the developer chose while building the checkpoint. |
 | 200 | "Remove empty lists" is taken out of List setup when phase 3 or phase 4 is built. | The open point of checkpoint 2.1, with the proposed answer to take it out before List setup runs on the current site |
 | 201 | More has a link to the site's recycle bin, which opens SharePoint's own page in a new tab. A screen of TrackMaster's own takes its place in phase 3, as checkpoint 3.7. | Nothing. The app sent deleted rows to the recycle bin and had no way to open it. |
+| 202 | The text of the app is 12.5% larger. This size is called Medium, and everyone starts with it. | Body text of 16 pixels |
+| 203 | Each person chooses their text size in Profile settings, with a slider that has three notches on each side of Medium. | Nothing. The app had one text size, which followed the browser's own. |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -265,7 +267,7 @@ has the full [list of source files](app-plan.md#files).
 | `src/app/trackmaster.css` | The app's styles: the colors of each palette, the shapes of each theme, and every part, in direction A | 1 |
 | `src/app/parts/core.js` | The app's site, its requests, and the signed-in person, each through the shared SharePoint library. A person's choices kept in the browser, dates, and safe text. | 1 |
 | `src/app/parts/screens.js` | The table of screens, the address of each screen, and the browser's Back button | 1 |
-| `src/app/parts/look.js` | The themes and the color palettes, the choice each person made, and the change to dark colors with the computer (decisions 185 to 188). The colors themselves are in `trackmaster.css`. | 1 |
+| `src/app/parts/look.js` | The themes, the color palettes, and the text sizes, the choices each person made, and the change to dark colors with the computer (decisions 185 to 188 and 203). The colors and the sizes themselves are in `trackmaster.css`. | 1 |
 | `src/app/parts/full-screen.js` | Full screen: the choice, SharePoint's bars and its Edit button, and the page that the app covers (decision 189) | 1 |
 | `src/app/parts/ui.js` | The shell, Profile settings, and the shared parts, as Preact components | 1 |
 | `src/app/parts/icons.js` | The table of icons: the SVG code of each Bootstrap Icons icon the app uses, under the icon's name | 1 |
@@ -732,6 +734,46 @@ documented, and the local test page only imitates them. So each change to
 full screen, "Exit full screen", or "Edit this page" is tried on the test
 site too.
 
+#### Text size
+
+Decisions 202 and 203 have their own branch and pull request, after
+checkpoint 2.1. The [app plan](app-plan.md#text-size) has the seven sizes.
+Try them on the test site:
+
+1. Upload `SiteAssets/scripts/trackmaster.js` and
+   `SiteAssets/styles/trackmaster.css`, and open the page. The text is a
+   little larger than before.
+2. Select your name, then Profile settings. Drag the slider under "Text
+   size" to each end. The text and the icons next to it change. The
+   pictures, the space, and the width of the sidebar stay. A button or a
+   row gets larger when its text needs the room.
+3. Select the large A and the small A a few times without moving the
+   pointer. Then use the arrow keys, Home, and End on the slider.
+4. Choose Largest, and open More, Settings, and List setup. No text is cut
+   off, and no screen scrolls sideways. Repeat in a narrow window.
+5. Reload the page. Your size is still there.
+6. If you can, do step 3 with a screen reader. It says the name of each
+   size, such as "Very large".
+
+On 2026-12-17 the administrator reported that the text size works on the
+test site. Nobody has tried it with a screen reader yet.
+
+The developer made these choices where the decisions said nothing:
+
+1. **The steps are not all the same.** Body text is 15, 16, 17, 18, 20, 22,
+   or 24 pixels. Very small is the size that the app had before.
+2. **"Text size" is the first choice in Profile settings.** Less of the
+   page moves above the slider when the text changes there.
+3. **Two buttons, and not only a slider.** Some people cannot drag, and
+   some phones move a slider only when a person drags it.
+4. **Lines of text stay about 80 letters long.** The sentence at the top of
+   a screen and the messages get wider when the text gets larger.
+5. **The icons next to the text change with it.** The other pictures stay.
+6. **The slider and its buttons stay under the pointer.** The text above
+   them gets another height at each step. The app scrolls by the same
+   distance. At the top of the screen it cannot scroll, so it leaves space
+   above "Text size" until the person opens another screen.
+
 #### Choices of checkpoint 1.5
 
 The developer made these choices where this page said nothing. The
@@ -1012,7 +1054,7 @@ also says that the settings it compares are on the site.
 | "Add the starting rows": the 12 rows are added once, and a second run adds none | To try |
 | A column added by hand with the name "Favorite Color", which Check reports | To try |
 | "Remove empty lists" | On 2026-12-16 it moved 38 lists and the library. SharePoint refused Taxonomy Links and Tag Links, because each has a lookup with a delete rule, so Taxonomy and Tags stayed too. The app now takes the rule away right before the move. On 2026-12-17 this worked for the four lists that had stayed. |
-| The link to the recycle bin in More: it opens SharePoint's page in a new tab, and TrackMaster stays open in its own tab | To try |
+| The link to the recycle bin in More: it opens SharePoint's page in a new tab, and TrackMaster stays open in its own tab | Worked on 2026-12-17 |
 | The deletes from both recycle bins, and Create again. List setup reports any list that SharePoint creates at another address. | Worked on 2026-12-17 |
 | The report as an Excel file | Worked on 2026-12-16 |
 
@@ -1467,7 +1509,8 @@ page lists the choices the developer made while building checkpoint
 Decision 197 says which branches phase 2 uses, and decisions 198 to 200
 answer the questions of
 [checkpoint 2.1](#choices-of-checkpoint-21). Decision 201 adds the link to
-the site's recycle bin, which is built with that checkpoint.
+the site's recycle bin, which is built with that checkpoint. Decisions 202
+and 203 are about the [text size](#text-size).
 
 #### Open points of phase 2
 

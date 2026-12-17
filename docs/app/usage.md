@@ -20,8 +20,8 @@ See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license inf
 [Back to project README](../../README.md)
 
 This page is for anyone who opens the TrackMaster app, the new interface of
-TrackMaster. It says how to move between screens, how to choose the theme and
-the colors, and how to leave full screen. The app is not finished. Most screens
+TrackMaster. It says how to move between screens, how to choose the text size,
+the theme, and the colors, and how to leave full screen. The app is not finished. Most screens
 open and say that they are not built yet, so you cannot look up or change a
 record in it today. Site owners can already use one tool in it, List setup.
 
@@ -91,6 +91,20 @@ What people delete on your site goes to the site's recycle bin. It stays there f
 SharePoint decides what you see in the recycle bin. If you cannot find something,
 ask a site owner to look for it.
 
+### Change the text size
+
+1. Select your name at the top right, then **Profile settings**.
+2. Under **Text size**, move the slider. You can also select the small **A** for
+   smaller text or the large **A** for larger text.
+
+There are seven sizes, and everyone starts with **Medium**, the one in the middle.
+The name of your size shows under the slider. TrackMaster changes at once, and there
+is no Save button.
+
+This changes the text and the icons next to it. To make everything larger, also the
+pictures and the space, use the zoom of your browser. Press Ctrl and the plus sign, or Command and
+the plus sign on a Mac.
+
 ### Choose a theme and colors
 
 1. Select your name at the top right, then **Profile settings**.
@@ -158,6 +172,7 @@ where you are.
 | Enter | Opens a link or selects a button |
 | Space | Selects a button, or checks and clears a check box |
 | Up and Down arrows | Move through an open menu, and through the choices of a theme or a color |
+| Arrow keys, Home, and End | On the text size slider, move by one size, or to the smallest or the largest size |
 | Escape | Closes an open menu, or a message that is in front of the screen |
 
 The first control of TrackMaster is **Skip to the screen**. It moves past the

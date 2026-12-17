@@ -470,7 +470,7 @@ the [shared SharePoint library](sharepoint-library.md). The
 | Email address endings | New | Change which organization the app suggests for an email address. |
 | Automation requests | New | See the work that the app asked a flow to do, and its status. |
 | Migration from TrackMaster 1.0 | New | Copies the current lists to the new lists. It has a check that changes nothing, counts for each list, and a report. |
-| Profile settings | New | Each person chooses their theme and colors. |
+| Profile settings | New | Each person chooses their text size, theme, and colors. |
 
 The existing People search pages read `SchoolAffiliation` and `Company` from
 the old list. The app replaces them, and phase 11 of the
@@ -759,7 +759,7 @@ The TrackMaster administrator confirmed these on 2026-12-07:
     message is `StaffNotificationPreference`, shown as "Notification
     Preference (Staff Only)". It was `DailySummary` before.
 
-Decisions 60 to 201 came while the TrackMaster app was planned, phase 1 of it
+Decisions 60 to 203 came while the TrackMaster app was planned, phase 1 of it
 was built, and phase 2 was started. Each one is here in a short form. The
 [app plan](app-plan.md#decisions-confirmed-on-2026-12-08) has the full text
 and the reasons. A decision that a later one changed says so.
@@ -1004,10 +1004,13 @@ The TrackMaster administrator confirmed these on 2026-12-16:
 200. "Remove empty lists" is taken out of List setup when phase 3 or phase 4 is
      built.
 
-The TrackMaster administrator confirmed this on 2026-12-17:
+The TrackMaster administrator confirmed these on 2026-12-17:
 
 201. More has a link to the site's recycle bin, which opens SharePoint's own page
      in a new tab. A screen in TrackMaster takes its place in phase 3.
+202. The text of the app is 12.5% larger. This size is called Medium.
+203. Each person chooses their text size in Profile settings, with a slider that
+     has three notches on each side of Medium.
 
 ### Open decisions
 
@@ -1083,7 +1086,7 @@ points that are open for phase 2 of the app.
 - `docs/flow-impact.md`: automation checklist.
 - `docs/migration-plan.md`: migration steps and REST details.
 - `docs/app-plan.md`: every screen of the app, with the full text of decisions
-  60 to 201.
+  60 to 203.
 - `docs/implementation-plan.md`: the order in which the app is built.
 - `docs/sharepoint-library.md`: the shared library that sends the app's
   requests to SharePoint.

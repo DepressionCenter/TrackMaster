@@ -3,14 +3,15 @@ This file is part of TrackMaster
 src/app/parts/look.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-15
-Last Modified: 2026-12-15
-Summary: The look of the app that each person chooses: the theme, the color palette, and whether
-         the app uses dark colors while the person's computer does. This file has the names and
-         the choices. The style sheet, trackmaster.css, has the colors and the shapes.
+Last Modified: 2026-12-17
+Summary: The look of the app that each person chooses: the theme, the color palette, the text size,
+         and whether the app uses dark colors while the person's computer does. This file has the
+         names and the choices. The style sheet, trackmaster.css, has the colors, the shapes, and
+         the sizes.
 Notes: See README file for documentation and full license information.
        The build puts this file inside dist/SiteAssets/scripts/trackmaster.js.
        This file draws nothing. The shell in ui.js puts the names on its own element as
-       data-theme and data-palette, and the style sheet does the rest.
+       data-theme, data-palette, and data-text-size, and the style sheet does the rest.
        The choices are kept with TrackMaster.core.profile, for each person and each site.
 
 Copyright © 2026 The Regents of the University of Michigan
@@ -54,10 +55,24 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         { id: 'high-contrast-light', name: 'High contrast light', about: 'Black on white with strong lines', dark: false, whenDark: 'high-contrast-dark' },
         { id: 'high-contrast-dark', name: 'High contrast dark', about: 'White and yellow on black', dark: true }
     ];
-    // The names of the three choices in TrackMaster.core.profile.
+    // The text sizes, from the smallest to the largest. The style sheet has the size of each one
+    // under its id.
+    var TEXT_SIZES = [
+        { id: 'smallest', name: 'Smallest' },
+        { id: 'very-small', name: 'Very small' },
+        { id: 'small', name: 'Small' },
+        { id: 'medium', name: 'Medium' },
+        { id: 'large', name: 'Large' },
+        { id: 'very-large', name: 'Very large' },
+        { id: 'largest', name: 'Largest' }
+    ];
+    // The text size that a person sees before they choose.
+    var FIRST_TEXT_SIZE = 'medium';
+    // The names of the four choices in TrackMaster.core.profile.
     var THEME_CHOICE = 'theme';
     var PALETTE_CHOICE = 'palette';
     var FOLLOW_CHOICE = 'dark-with-computer';
+    var TEXT_SIZE_CHOICE = 'text-size';
     // What the browser says about the computer's light or dark mode.
     var DARK_COMPUTER = '(prefers-color-scheme: dark)';
 
@@ -65,7 +80,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     // What the person chose, or null where they have not chosen. A value that was kept is used
     // only when it is in the tables above.
-    var chosen = { theme: null, palette: null, followsComputer: null };
+    var chosen = { theme: null, palette: null, followsComputer: null, textSize: null };
     // The functions to call when the look changes.
     var listeners = [];
     // The browser's answer about the computer, which also says when it changes.
@@ -89,12 +104,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     /**
      * Gives the look that the app shows now.
-     * @returns {{theme: string, palette: string, chosenPalette: string, followsComputer: boolean, isDarkForComputer: boolean}}
+     * @returns {{theme: string, palette: string, chosenPalette: string, followsComputer: boolean, isDarkForComputer: boolean, textSize: string}}
      *     theme is the id of the theme, such as calm. palette is the id of the palette that
      *     shows, such as night. chosenPalette is the palette the person chose, or the one their
      *     theme starts with, such as navy. followsComputer says whether the app uses dark colors
      *     while the computer does. isDarkForComputer is true when palette is not chosenPalette,
-     *     because the computer is in dark mode.
+     *     because the computer is in dark mode. textSize is the id of the text size, such as medium.
      */
     function current() {
         var theme = entryOf(THEMES, chosen.theme) || THEMES[0];
@@ -106,16 +121,18 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             palette: usesDark ? palette.whenDark : palette.id,
             chosenPalette: palette.id,
             followsComputer: followsComputer,
-            isDarkForComputer: usesDark
+            isDarkForComputer: usesDark,
+            textSize: (entryOf(TEXT_SIZES, chosen.textSize) || entryOf(TEXT_SIZES, FIRST_TEXT_SIZE)).id
         };
     }
 
-    // Returns the part of an object that names a known theme, a known palette, or true or false
-    // for followsComputer. Anything else is left out.
+    // Returns the part of an object that names a known theme, a known palette, a known text size, or
+    // true or false for followsComputer. Anything else is left out.
     function knownChoices(given) {
         var known = {};
         if (entryOf(THEMES, given.theme)) { known.theme = given.theme; }
         if (entryOf(PALETTES, given.palette)) { known.palette = given.palette; }
+        if (entryOf(TEXT_SIZES, given.textSize)) { known.textSize = given.textSize; }
         if (typeof given.followsComputer === 'boolean') { known.followsComputer = given.followsComputer; }
         return known;
     }
@@ -131,9 +148,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     function load() {
         if (!choicesLoad) {
             var profile = TrackMaster.core.profile;
-            choicesLoad = Promise.all([profile.get(THEME_CHOICE), profile.get(PALETTE_CHOICE), profile.get(FOLLOW_CHOICE)])
+            choicesLoad = Promise.all([profile.get(THEME_CHOICE), profile.get(PALETTE_CHOICE), profile.get(FOLLOW_CHOICE), profile.get(TEXT_SIZE_CHOICE)])
                 .then(function (kept) {
-                    var known = knownChoices({ theme: kept[0], palette: kept[1], followsComputer: kept[2] });
+                    var known = knownChoices({ theme: kept[0], palette: kept[1], followsComputer: kept[2], textSize: kept[3] });
                     Object.keys(known).forEach(function (name) {
                         if (chosen[name] === null) { chosen[name] = known[name]; }
                     });
@@ -152,6 +169,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * @param {string} [choice.theme] The id of a theme: calm or layered.
      * @param {string} [choice.palette] The id of a palette, such as forest.
      * @param {boolean} [choice.followsComputer] True to use dark colors while the computer does.
+     * @param {string} [choice.textSize] The id of a text size, such as large.
      * @returns {Promise<boolean>} True when the browser has the choice for the next visit. False
      *     when it is kept only until the page closes.
      * @throws {Error} The promise is rejected with an Error that has userMessage, when nothing
@@ -161,12 +179,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var known = knownChoices(choice || {});
         var names = Object.keys(known);
         if (names.length === 0) {
-            return Promise.reject(TrackMaster.core.problem('not-sent', 'TrackMaster does not have that theme or color palette. ' +
+            return Promise.reject(TrackMaster.core.problem('not-sent', 'TrackMaster does not have that theme, color palette, or text size. ' +
                 'Choose one of the others.'));
         }
         names.forEach(function (name) { chosen[name] = known[name]; });
         tellListeners();
-        var keptUnder = { theme: THEME_CHOICE, palette: PALETTE_CHOICE, followsComputer: FOLLOW_CHOICE };
+        var keptUnder = { theme: THEME_CHOICE, palette: PALETTE_CHOICE, followsComputer: FOLLOW_CHOICE, textSize: TEXT_SIZE_CHOICE };
         return Promise.all(names.map(function (name) {
             return TrackMaster.core.profile.set(keptUnder[name], known[name]);
         })).then(function (kept) { return kept.every(function (isKept) { return isKept === true; }); });
@@ -196,6 +214,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     TrackMaster.look = {
         themes: frozen(THEMES),
         palettes: frozen(PALETTES),
+        textSizes: frozen(TEXT_SIZES),
+        firstTextSize: FIRST_TEXT_SIZE,
         current: current,
         load: load,
         choose: choose,

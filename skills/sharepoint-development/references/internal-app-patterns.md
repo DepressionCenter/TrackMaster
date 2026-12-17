@@ -3,7 +3,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/references/internal-app-patterns.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-15
-Last Modified: 2026-12-15
+Last Modified: 2026-12-17
 Summary: The look of an internal app that people work in every day: two themes, eight color palettes with measured contrast, dark mode, each person's own choice, and the parts of a screen.
 Notes: See README file for documentation and full license information.
 
@@ -62,6 +62,19 @@ with any theme.
   answer, use Calm with the Navy palette.
 - **Default.** Write text sizes in `rem`, so the app follows the text size that a
   person set in the browser.
+- **Default.** When each person can choose a text size, multiply every text size in
+  the style sheet by one CSS variable, such as
+  `font-size: calc(0.875rem * var(--app-type))`. Leave space, pictures, and widths as
+  they are, and give boxes a minimum height, so they grow with their text. Multiply
+  only the maximum width of a line of text, so a line keeps about 80 letters.
+- **Default.** Start with body text of 18 pixels. Offer at most three smaller and
+  three larger sizes. Keep the smallest text at 12 pixels or more.
+- **Default.** Use an `<input type="range">` with `aria-valuetext` for the name of the
+  size, and show that name as text. Put a button at each end, because some people
+  cannot drag. At an end, give its button `aria-disabled="true"` and not `disabled`,
+  so it keeps the keyboard focus. Give the slider a width that does not depend on the
+  text size, and scroll by the height that the text above it gained or lost, so that
+  the controls stay under the pointer.
 
 ```js
 // The first theme is the default. palette is the one that a theme starts with.
@@ -176,7 +189,8 @@ function appCss() {
         '--brand:var(--app-ink);--brand-hover:var(--app-solid-hover);--accent:var(--app-mark);--surface:var(--app-paper);',
         '--panel:var(--app-soft);--tile:var(--app-paper);--line:var(--app-rule);--edge:var(--app-field);',
         '--ink:var(--app-text);--ink-soft:var(--app-muted);--app-card-radius:4px;--app-filter-radius:4px;',
-        'position:relative;font-size:1rem;'
+        // Body text of 18 pixels. A choice of text size gives --app-type another number.
+        '--app-type:1.125;position:relative;font-size:1rem;'
     ].concat(PALETTES.map(function (palette) {
         // The app's element has the palette that shows, and each sample in the settings has its own.
         var name = '[data-palette="' + palette.id + '"]';
@@ -250,7 +264,8 @@ function appCss() {
         '@media print{.app-button,.app-badge,.app-head-icon,.app-swatch{print-color-adjust:exact;}' +
             darkPalettes.map(function (palette) { return '&[data-palette="' + palette.id + '"]'; }).join(',') +
             '{' + paletteCss(rowOf(PALETTES, 'high-contrast-light')) + '}}'
-    ]).join('\n') + '}';
+    // Every text size is multiplied by --app-type.
+    ]).join('\n').replace(/font-size:([\d.]+rem)/g, 'font-size:calc($1*var(--app-type))') + '}';
 }
 
 CSS = CSS + '\n' + appCss();

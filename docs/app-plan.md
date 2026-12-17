@@ -34,9 +34,9 @@ phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 192 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. Decisions 193 to 196 came on 2026-12-16. They confirm the choices of the look, full screen, and checkpoint 1.5, say where the documentation of the app is, and add system notes. Decisions 197 and 198 came the same day, before phase 2 started. They say how phase 2 is split into pull requests and confirm the choices of checkpoint 2.1. Decisions 199 to 201 came after the first runs of List setup on the test site. Some points about the later checkpoints of phase 2 are open. See [open questions](#open-questions). |
-| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 201 too. See the [implementation plan](implementation-plan.md). |
-| Code | Phase 1 is merged, and phase 2 is being built. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, were merged with pull request 16 on 2026-12-15, with their choices confirmed (decision 183). The same day the administrator opened the page on the test site and saw the sidebar with the site's title, the picture and the name, the Home screen, and the version line. The other tries are to come. The themes, the color palettes, Profile settings, and full screen (decisions 185 to 189) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5, the documentation, was merged with pull request 18 on 2026-12-16 and changed no code. Checkpoint 2.1, List setup, is built on the branch `feature/app-checkpoint-2-1-list-setup`. On 2026-12-16 the administrator ran it on the test site, and it created the 42 lists and the document library. The [implementation plan](implementation-plan.md#tries-of-checkpoint-21) has the results. It replaced the script `create-lists.js`, which is removed (decision 130). |
+| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 192 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. Decisions 193 to 196 came on 2026-12-16. They confirm the choices of the look, full screen, and checkpoint 1.5, say where the documentation of the app is, and add system notes. Decisions 197 and 198 came the same day, before phase 2 started. They say how phase 2 is split into pull requests and confirm the choices of checkpoint 2.1. Decisions 199 to 201 came after the first runs of List setup on the test site. Decisions 202 and 203 came on 2026-12-17, about the size of the text. Some points about the later checkpoints of phase 2 are open. See [open questions](#open-questions). |
+| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 203 too. See the [implementation plan](implementation-plan.md). |
+| Code | Phase 1 is merged, and phase 2 is being built. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, were merged with pull request 16 on 2026-12-15, with their choices confirmed (decision 183). The same day the administrator opened the page on the test site and saw the sidebar with the site's title, the picture and the name, the Home screen, and the version line. The other tries are to come. The themes, the color palettes, Profile settings, and full screen (decisions 185 to 189) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5, the documentation, was merged with pull request 18 on 2026-12-16 and changed no code. Checkpoint 2.1, List setup, is built on the branch `feature/app-checkpoint-2-1-list-setup`. On 2026-12-16 the administrator ran it on the test site, and it created the 42 lists and the document library. The [implementation plan](implementation-plan.md#tries-of-checkpoint-21) has the results. It replaced the script `create-lists.js`, which is removed (decision 130). The [text size](implementation-plan.md#text-size) (decisions 202 and 203) is built on the branch `feature/app-text-size`. On 2026-12-17 the administrator tried it on the test site and reported that it works. |
 
 The [implementation plan](implementation-plan.md) says how the work is
 split into branches, commits, and pull requests.
@@ -763,6 +763,14 @@ setup on the test site.
      [implementation plan](implementation-plan.md#phase-3-people-and-organizations)
      has it as checkpoint 3.7, before the first checkpoint that adds files to a
      record.
+202. The text of the app is 12.5% larger than it was, because it looked a
+     little too small. This size is called Medium, and everyone starts with
+     it.
+203. Each person chooses their own text size in Profile settings, with a
+     slider that has three notches on each side of Medium. It changes the
+     text only, and not the space or the pictures around it. It follows the
+     [accessibility skill](../skills/accessibility/SKILL.md). See
+     [text size](#text-size).
 
 ### Findings that change the request
 
@@ -998,7 +1006,7 @@ look through menus for it (decision 100).
 | "Add" button | A person, an interaction, an event, or people in bulk |
 | More | Records: Organizations, Referrals, Publications, Email tracker, Form review, and Groups and communities. Bulk entry: Add people in bulk, Import, and Grid entry. This site: Recycle bin (decision 201). |
 | Settings | List setup, Site check, Migration from TrackMaster 1.0, Teams, Field settings, Reminder rules, Cleanup, Research terms and tags, Email address endings, and Automation requests |
-| Profile settings | Theme, colors, and "Use dark colors when this computer does" (decisions 185 to 188). Phase 2 adds "Clear saved data", and phase 3 adds split view or full width. |
+| Profile settings | Text size (decision 203), theme, colors, and "Use dark colors when this computer does" (decisions 185 to 188). Phase 2 adds "Clear saved data", and phase 3 adds split view or full width. |
 
 - **Two kinds of settings.** Settings is for site owners.
   Profile settings is each person's own choices. The app hides Settings
@@ -1021,6 +1029,39 @@ look through menus for it (decision 100).
   (decision 103).
 - **Small screens.** At 320 pixels wide, or at 200% text size, the sidebar
   becomes one Menu button that opens the same list.
+
+#### Text size
+
+Each person chooses one of seven text sizes in Profile settings (decision
+203). The sizes here are for a browser with its usual text size.
+
+| Text size | Body text | Compared with the text before decision 202 |
+|---|---|---|
+| Smallest | 15 pixels | 6% smaller |
+| Very small | 16 pixels | The same |
+| Small | 17 pixels | 6% larger |
+| Medium | 18 pixels | 12.5% larger |
+| Large | 20 pixels | 25% larger |
+| Very large | 22 pixels | 38% larger |
+| Largest | 24 pixels | 50% larger |
+
+- **The steps.** The steps down from Medium are smaller than the steps up.
+  With steps of 10%, the smallest labels would be about 10 pixels. Now no
+  text is smaller than 12 pixels.
+- **Text only.** The text and the icons next to it change. The space, the
+  pictures, and the width of the sidebar stay. A box gets taller when its
+  text needs the room, so no text is cut off.
+- **Without dragging.** The slider works with the arrow keys, Home, and
+  End. A button at each end moves it by one notch. The buttons are 44
+  pixels wide and high.
+- **In words.** The name of the size shows under the slider, and a screen
+  reader says it.
+- **It stays under the pointer.** When the text above the slider changes
+  its size, the app scrolls by the same distance where it can.
+- **With the browser's own settings.** The browser's own text size and zoom
+  still work, and this choice is added to them.
+- **Where the choice is kept.** In the browser, like the theme and the
+  colors.
 
 #### Themes and colors
 
@@ -1159,7 +1200,7 @@ address, and the web part's own tag gets none (decision 149).
 | `src/app/parts/lists.js` | The table of lists: every list, its columns, and its starting rows |
 | `src/app/parts/setup.js` | The work of List setup, with no screen. The migration uses it too. |
 | `src/app/parts/setup-screens.js` | The List setup and Site check screens, and the message on Home for a site that is missing lists |
-| `src/app/parts/look.js` | The themes and the color palettes, the choice each person made, and the change to dark colors with the computer (decisions 185 to 188) |
+| `src/app/parts/look.js` | The themes, the color palettes, and the text sizes, the choices each person made, and the change to dark colors with the computer (decisions 185 to 188 and 203) |
 | `src/app/parts/full-screen.js` | Full screen, SharePoint's bars, and its Edit button (decision 189) |
 | `src/app/parts/ui.js` | Shared parts, as Preact components: the header of a screen, the sidebar, the side panel, the split view, tables, filters, forms, the person picker, dialogs, messages, and charts |
 | `src/app/parts/icons.js` | The table of icons: the SVG code of each Bootstrap Icons icon the app uses, under the icon's name |
@@ -3416,6 +3457,7 @@ says what flow 273 does now that the new lists have no comments. Decision 197
 says which branches phase 2 uses, and decisions 198 and 199 confirm the
 choices of checkpoint 2.1. Decision 200 says when "Remove empty lists" is
 taken out of the app, and decision 201 adds a link to the site's recycle bin.
+Decisions 202 and 203 set the size of the text and let each person change it.
 
 ### Conclusion
 

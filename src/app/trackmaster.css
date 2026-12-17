@@ -3,13 +3,14 @@ This file is part of TrackMaster
 src/app/trackmaster.css
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: All of the TrackMaster app's own styles: the colors of each palette, the shapes of each
          theme, the type, the spacing, the shell with its sidebar and top bar, full screen, and
          the shared parts. The entry point adds this file to the page.
 Notes: See README file for documentation and full license information.
        Every rule starts with #trackmaster-app, so the app cannot restyle the SharePoint page around it.
-       Sizes are in rem, so the app follows the text size a person set in the browser.
+       Sizes are in rem, so the app follows the text size a person set in the browser. Every text size
+       is also multiplied by --tm-type, the person's choice in Profile settings.
        The colors are in the palettes. Every other rule uses a color's name, such as var(--tm-text),
        so each rule works in every palette. There are two exceptions: what is over the page behind a
        dialog has its own color, and the rules for paper repeat one palette.
@@ -123,6 +124,20 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     --tm-filter-radius: 999px;
 }
 
+/* --- Text sizes --- */
+/* An element with data-text-size gets the text of that size: each text size in this file is multiplied by
+   --tm-type. Medium is what everyone starts with. Body text is 15, 16, 17, 18, 20, 22, or 24 pixels when the
+   browser has its usual text size, and the smallest text is then 12 pixels or more. Only text and the icons
+   next to it change. Space, pictures, and the sidebar keep their size, and a box gets taller when its text
+   needs the room. */
+#trackmaster-app, #trackmaster-app [data-text-size="medium"] { --tm-type: 1.125; }
+#trackmaster-app [data-text-size="smallest"] { --tm-type: 0.9375; }
+#trackmaster-app [data-text-size="very-small"] { --tm-type: 1; }
+#trackmaster-app [data-text-size="small"] { --tm-type: 1.0625; }
+#trackmaster-app [data-text-size="large"] { --tm-type: 1.25; }
+#trackmaster-app [data-text-size="very-large"] { --tm-type: 1.375; }
+#trackmaster-app [data-text-size="largest"] { --tm-type: 1.5; }
+
 /* --- Type and resets --- */
 #trackmaster-app {
     --tm-side-width: 15rem;      /* The wide sidebar */
@@ -131,21 +146,22 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     --tm-top: 0px;               /* Where the app starts in the window. The shell sets it. */
     --tm-right: 0px;             /* What a pane of SharePoint takes at the right. The app sets it. */
     font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Tahoma, Arial, sans-serif;
-    font-size: 1rem;
+    font-size: calc(1rem * var(--tm-type));
     line-height: 1.5;
     text-align: left;
 }
 #trackmaster-app, #trackmaster-app .tm-app { color: var(--tm-text); background: var(--tm-paper); }
-#trackmaster-app .tm-app { position: relative; }
+/* The text size is here too, because the app's own element has the choice. */
+#trackmaster-app .tm-app { position: relative; font-size: calc(1rem * var(--tm-type)); }
 #trackmaster-app .tm-app[data-theme="layered"] { background: var(--tm-tint); }
 #trackmaster-app, #trackmaster-app *, #trackmaster-app *::before, #trackmaster-app *::after { box-sizing: border-box; }
 #trackmaster-app [hidden] { display: none !important; }
 #trackmaster-app h1, #trackmaster-app h2, #trackmaster-app h3, #trackmaster-app p,
 #trackmaster-app ul, #trackmaster-app ol, #trackmaster-app dl, #trackmaster-app dd { margin: 0; padding: 0; }
 #trackmaster-app ul, #trackmaster-app ol { list-style: none; }
-#trackmaster-app h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 600; color: var(--tm-ink); overflow-wrap: anywhere; }
-#trackmaster-app h2 { font-size: 1.0625rem; line-height: 1.35; font-weight: 600; color: var(--tm-ink); }
-#trackmaster-app h3 { font-size: 1rem; line-height: 1.35; font-weight: 600; color: var(--tm-ink); }
+#trackmaster-app h1 { font-size: calc(1.75rem * var(--tm-type)); line-height: 1.2; font-weight: 600; color: var(--tm-ink); overflow-wrap: anywhere; }
+#trackmaster-app h2 { font-size: calc(1.0625rem * var(--tm-type)); line-height: 1.35; font-weight: 600; color: var(--tm-ink); }
+#trackmaster-app h3 { font-size: calc(1rem * var(--tm-type)); line-height: 1.35; font-weight: 600; color: var(--tm-ink); }
 #trackmaster-app a { color: var(--tm-link); text-decoration: underline; text-underline-offset: 2px; }
 #trackmaster-app a:hover { color: var(--tm-ink); }
 #trackmaster-app button, #trackmaster-app input, #trackmaster-app select, #trackmaster-app textarea { font: inherit; color: inherit; }
@@ -196,11 +212,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-brand { display: flex; align-items: center; gap: 0.625rem; min-height: 3.75rem; padding: 0.75rem 0.75rem; border-bottom: 1px solid var(--tm-rule); }
 #trackmaster-app .tm-brand-mark {
     display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.125rem; height: 2.125rem;
-    background: var(--tm-mark); color: var(--tm-on-mark); border-radius: var(--tm-radius); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.02em;
+    background: var(--tm-mark); color: var(--tm-on-mark); border-radius: var(--tm-radius); font-size: calc(0.8125rem * var(--tm-type)); font-weight: 700; letter-spacing: 0.02em;
 }
 #trackmaster-app .tm-brand-text { min-width: 0; }
-#trackmaster-app .tm-brand-name { display: block; font-weight: 700; line-height: 1.2; }
-#trackmaster-app .tm-brand-sub { display: block; font-size: 0.8125rem; line-height: 1.3; color: var(--tm-muted); overflow-wrap: anywhere; }
+#trackmaster-app .tm-brand-name { display: block; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+#trackmaster-app .tm-brand-sub { display: block; font-size: calc(0.8125rem * var(--tm-type)); line-height: 1.3; color: var(--tm-muted); overflow-wrap: anywhere; }
 /* The Close button of the drawer and the Menu button show in a narrow window only. These rules name
    the parent too, so they win over the rule for every button. */
 #trackmaster-app .tm-side .tm-side-close { display: none; margin-left: auto; }
@@ -208,7 +224,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-nav-bottom { margin-top: auto; padding-top: 0.75rem; border-top: 1px solid var(--tm-rule); }
 #trackmaster-app .tm-nav a, #trackmaster-app .tm-side-btn {
     position: relative; display: flex; align-items: center; gap: 0.625rem; width: 100%; min-height: 2.5rem; padding: 0.375rem 1rem 0.375rem 0.75rem;
-    background: none; border: 0; border-left: 4px solid transparent; border-radius: 0; color: var(--tm-ink); font-size: 0.9375rem; text-align: left; text-decoration: none; cursor: pointer;
+    background: none; border: 0; border-left: 4px solid transparent; border-radius: 0; color: var(--tm-ink); font-size: calc(0.9375rem * var(--tm-type)); text-align: left; text-decoration: none; cursor: pointer;
 }
 #trackmaster-app .tm-nav a:hover, #trackmaster-app .tm-side-btn:hover { background: var(--tm-soft); text-decoration: underline; }
 #trackmaster-app .tm-nav a:focus-visible, #trackmaster-app .tm-side-btn:focus-visible { outline-offset: -3px; }
@@ -261,27 +277,29 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-main > .tm-head { max-width: none; }
 #trackmaster-app .tm-start { padding: 1.25rem 1.5rem 3rem; }
 #trackmaster-app .tm-start > * + * { margin-top: 1rem; }
-#trackmaster-app .tm-lead { margin-top: 0.25rem; color: var(--tm-muted); max-width: 44rem; }
-#trackmaster-app .tm-hint { margin-top: 0.25rem; font-size: 0.875rem; color: var(--tm-muted); }
-#trackmaster-app .tm-main > .tm-foot { margin-top: 3rem; padding-top: 0.75rem; border-top: 1px solid var(--tm-rule); font-size: 0.8125rem; color: var(--tm-muted); }
+#trackmaster-app .tm-lead { margin-top: 0.25rem; color: var(--tm-muted); max-width: calc(39rem * var(--tm-type)); }
+#trackmaster-app .tm-hint { margin-top: 0.25rem; font-size: calc(0.875rem * var(--tm-type)); color: var(--tm-muted); }
+#trackmaster-app .tm-main > .tm-foot { margin-top: 3rem; padding-top: 0.75rem; border-top: 1px solid var(--tm-rule); font-size: calc(0.8125rem * var(--tm-type)); color: var(--tm-muted); }
 
 /* --- The header of a screen --- */
 #trackmaster-app .tm-head { margin: 0 -1.5rem; padding: 1.25rem 1.5rem; background: var(--tm-paper); border-bottom: 1px solid var(--tm-rule); }
 #trackmaster-app .tm-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
-#trackmaster-app .tm-head-icon { display: none; flex: none; width: 3rem; height: 3rem; background: var(--tm-solid); color: var(--tm-on-solid); border-radius: var(--tm-card-radius); font-size: 1.5rem; }
-#trackmaster-app .tm-head-text { flex: 1 1 12rem; min-width: 0; }
+#trackmaster-app .tm-head-icon { display: none; flex: none; width: 3rem; height: 3rem; background: var(--tm-solid); color: var(--tm-on-solid); border-radius: var(--tm-card-radius); font-size: calc(1.5rem * var(--tm-type)); }
+/* The title asks for more room when its text is larger. In a narrow window the icon then gets a line of its
+   own, and a long word such as Consultations stays whole. */
+#trackmaster-app .tm-head-text { flex: 1 1 calc(11.5rem * var(--tm-type)); min-width: 0; }
 #trackmaster-app .tm-head > * + * { margin-top: 1rem; }
 #trackmaster-app .tm-app[data-theme="layered"] .tm-head { background: var(--tm-soft); }
 #trackmaster-app .tm-app[data-theme="layered"] .tm-head-icon { display: inline-flex; align-items: center; justify-content: center; }
 /* Each number is above its words for the eye. A screen reader reads the words first. */
 #trackmaster-app .tm-numbers { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; }
 #trackmaster-app .tm-numbers > div { display: flex; flex-direction: column-reverse; }
-#trackmaster-app .tm-numbers dt { font-size: 0.875rem; color: var(--tm-muted); }
-#trackmaster-app .tm-numbers dd { font-size: 1.5rem; line-height: 1.2; font-weight: 600; color: var(--tm-ink); }
+#trackmaster-app .tm-numbers dt { font-size: calc(0.875rem * var(--tm-type)); color: var(--tm-muted); }
+#trackmaster-app .tm-numbers dd { font-size: calc(1.5rem * var(--tm-type)); line-height: 1.2; font-weight: 600; color: var(--tm-ink); }
 
 /* --- The signed-in person --- */
 /* The picture keeps its size, and a long name wraps inside the space that is left. */
-#trackmaster-app .tm-person { display: flex; align-items: center; gap: 0.5rem; min-width: 0; font-size: 0.9375rem; font-weight: 600; color: var(--tm-ink); text-align: left; }
+#trackmaster-app .tm-person { display: flex; align-items: center; gap: 0.5rem; min-width: 0; font-size: calc(0.9375rem * var(--tm-type)); font-weight: 600; color: var(--tm-ink); text-align: left; }
 #trackmaster-app .tm-person-picture {
     flex: 0 0 auto; width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover; background: var(--tm-soft);
 }
@@ -298,11 +316,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-links a:hover .tm-link-title { text-decoration: underline; }
 #trackmaster-app .tm-link-icon {
     display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem;
-    background: var(--tm-soft); color: var(--tm-ink); border-radius: var(--tm-radius); font-size: 1.125rem;
+    background: var(--tm-soft); color: var(--tm-ink); border-radius: var(--tm-radius); font-size: calc(1.125rem * var(--tm-type));
 }
 #trackmaster-app .tm-link-text { min-width: 0; overflow-wrap: anywhere; }
 #trackmaster-app .tm-link-title { display: block; font-weight: 600; line-height: 1.35; color: var(--tm-ink); }
-#trackmaster-app .tm-link-about { display: block; font-size: 0.875rem; line-height: 1.35; color: var(--tm-muted); }
+#trackmaster-app .tm-link-about { display: block; font-size: calc(0.875rem * var(--tm-type)); line-height: 1.35; color: var(--tm-muted); }
 #trackmaster-app .tm-links a:hover .tm-link-about { color: var(--tm-text); }
 
 /* --- Cards and badges --- */
@@ -313,7 +331,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-card-list > li > * { min-width: 0; overflow-wrap: anywhere; }
 #trackmaster-app .tm-badge {
     display: inline-block; flex: none; padding: 0.0625rem 0.5rem; background: var(--tm-soft); color: var(--tm-ink);
-    border-radius: var(--tm-radius); font-size: 0.8125rem; font-weight: 600; white-space: nowrap;
+    border-radius: var(--tm-radius); font-size: calc(0.8125rem * var(--tm-type)); font-weight: 600; white-space: nowrap;
 }
 #trackmaster-app .tm-badge-strong { background: var(--tm-mark); color: var(--tm-on-mark); }
 
@@ -321,13 +339,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.5rem; padding: 0.375rem 0.875rem;
     background: var(--tm-paper); color: var(--tm-ink); border: 1px solid var(--tm-ink); border-radius: var(--tm-radius);
-    font-size: 0.9375rem; font-weight: 600; line-height: 1.25; text-decoration: none; cursor: pointer;
+    font-size: calc(0.9375rem * var(--tm-type)); font-weight: 600; line-height: 1.25; text-decoration: none; cursor: pointer;
 }
 #trackmaster-app .tm-btn:hover { background: var(--tm-soft); color: var(--tm-ink); }
 #trackmaster-app .tm-btn-primary { background: var(--tm-solid); border-color: var(--tm-solid); color: var(--tm-on-solid); }
 #trackmaster-app .tm-btn-primary:hover { background: var(--tm-solid-hover); border-color: var(--tm-solid-hover); color: var(--tm-on-solid); }
-#trackmaster-app .tm-btn-small { min-height: 2rem; padding: 0.1875rem 0.625rem; font-size: 0.875rem; }
-#trackmaster-app .tm-btn:disabled { color: var(--tm-muted); border-color: var(--tm-field); background: var(--tm-tint); cursor: default; }
+#trackmaster-app .tm-btn-small { min-height: 2rem; padding: 0.1875rem 0.625rem; font-size: calc(0.875rem * var(--tm-type)); }
+#trackmaster-app .tm-btn:disabled, #trackmaster-app .tm-btn[aria-disabled="true"] { color: var(--tm-muted); border-color: var(--tm-field); background: var(--tm-tint); cursor: default; }
 /* The button with the person's picture and name has no edge until the pointer is on it. */
 #trackmaster-app .tm-btn-face { min-width: 0; max-width: 100%; padding: 0.1875rem 0.625rem 0.1875rem 0.375rem; border-color: transparent; }
 #trackmaster-app .tm-btn-face:hover, #trackmaster-app .tm-btn-face[aria-expanded="true"] { border-color: var(--tm-field); }
@@ -337,7 +355,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 #trackmaster-app .tm-filter {
     min-height: 2.5rem; padding: 0.375rem 0.875rem; background: var(--tm-paper); color: var(--tm-ink); border: 1px solid var(--tm-field);
-    border-radius: var(--tm-filter-radius); font-size: 0.9375rem; font-weight: 600; line-height: 1.25; cursor: pointer;
+    border-radius: var(--tm-filter-radius); font-size: calc(0.9375rem * var(--tm-type)); font-weight: 600; line-height: 1.25; cursor: pointer;
 }
 #trackmaster-app .tm-filter:hover { background: var(--tm-soft); }
 #trackmaster-app .tm-filter[aria-pressed="true"] { background: var(--tm-solid); border-color: var(--tm-solid); color: var(--tm-on-solid); }
@@ -345,14 +363,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
 /* --- Messages inside a screen --- */
 /* Each kind of message has its own border, background, and icon, and its text says what
-   happened, so the color is never the only sign. The width has a limit, so a line stays
-   short enough to read. */
+   happened, so the color is never the only sign. The width has a limit that follows the text
+   size, so a line stays short enough to read. */
 #trackmaster-app .tm-callout {
     display: flex; align-items: flex-start; gap: 0.625rem; padding: 0.625rem 0.875rem; background: var(--tm-tint);
-    max-width: 44rem;
+    max-width: calc(39rem * var(--tm-type));
     border: 1px solid var(--tm-field); border-left-width: 4px; border-radius: var(--tm-radius);
 }
-#trackmaster-app .tm-callout-icon { margin-top: 0.25rem; }
+#trackmaster-app .tm-callout-icon { margin-top: 0.25em; }
 #trackmaster-app .tm-callout-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 #trackmaster-app .tm-callout-title { font-weight: 600; }
 #trackmaster-app .tm-callout-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
@@ -365,7 +383,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-dialog {
     width: 34rem; max-width: calc(100vw - 2rem); max-height: calc(100vh - 2rem); padding: 0; background: var(--tm-paper); color: var(--tm-text);
     border: 1px solid var(--tm-field); border-radius: var(--tm-card-radius); box-shadow: 0 16px 48px var(--tm-shadow);
-    font-size: 1rem; line-height: 1.5;
+    font-size: calc(1rem * var(--tm-type)); line-height: 1.5;
 }
 /* A screen puts space above each of its parts. A dialog and a side panel have their own place. */
 #trackmaster-app .tm-app .tm-dialog { margin: auto; }
@@ -374,7 +392,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 /* The part behind a dialog does not get the app's named colors in every browser, so it has its own. */
 #trackmaster-app .tm-dialog::backdrop { background: rgba(0, 16, 32, 0.55); }
 #trackmaster-app .tm-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--tm-rule); }
-#trackmaster-app .tm-dialog-head h2 { min-width: 0; font-size: 1.1875rem; overflow-wrap: anywhere; }
+#trackmaster-app .tm-dialog-head h2 { min-width: 0; font-size: calc(1.1875rem * var(--tm-type)); overflow-wrap: anywhere; }
 #trackmaster-app .tm-dialog-body { padding: 1rem; overflow-wrap: anywhere; }
 #trackmaster-app .tm-dialog-body > * + * { margin-top: 0.875rem; }
 #trackmaster-app .tm-dialog-foot { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem 1rem; background: var(--tm-tint); border-top: 1px solid var(--tm-rule); }
@@ -386,7 +404,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     background: var(--tm-paper); color: var(--tm-text); border-left: 1px solid var(--tm-field); box-shadow: -8px 0 24px var(--tm-shadow);
 }
 #trackmaster-app .tm-side-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--tm-rule); }
-#trackmaster-app .tm-side-panel-head h2 { font-size: 1.1875rem; }
+#trackmaster-app .tm-side-panel-head h2 { font-size: calc(1.1875rem * var(--tm-type)); }
 #trackmaster-app .tm-side-panel-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 /* SharePoint's Copilot button is over the lower right corner of the window. The room at the end lets a person
    scroll the last control out from under it. */
@@ -397,7 +415,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 /* position: relative keeps text that only screen readers read inside the scrolling box, so it cannot widen the page. */
 #trackmaster-app .tm-tablewrap { position: relative; overflow-x: auto; }
 #trackmaster-app .tm-app[data-theme="layered"] .tm-tablewrap { padding: 0 0.5rem; background: var(--tm-paper); border: 1px solid var(--tm-rule); border-radius: var(--tm-card-radius); }
-#trackmaster-app .tm-table { width: 100%; min-width: 36rem; border-collapse: collapse; font-size: 0.9375rem; }
+#trackmaster-app .tm-table { width: 100%; min-width: 36rem; border-collapse: collapse; font-size: calc(0.9375rem * var(--tm-type)); }
 #trackmaster-app .tm-table-wide { min-width: 58rem; }
 #trackmaster-app .tm-table-fit { min-width: 0; }
 #trackmaster-app .tm-table caption { padding: 0.5rem 0; text-align: left; font-weight: 600; color: var(--tm-ink); }
@@ -415,11 +433,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     background: none; border: 0; border-radius: var(--tm-radius); color: var(--tm-ink); font-weight: 600; cursor: pointer;
 }
 #trackmaster-app .tm-sort:hover { background: var(--tm-soft); }
-#trackmaster-app .tm-sort .tm-icon { width: 0.875rem; height: 0.875rem; }
+#trackmaster-app .tm-sort .tm-icon { width: calc(0.875rem * var(--tm-type)); height: calc(0.875rem * var(--tm-type)); }
 #trackmaster-app th:not([aria-sort]) .tm-sort .tm-icon { color: var(--tm-muted); }
 
 /* --- The Tabulator grid --- */
-/* Tabulator's own style sheet is for a white page. These rules give its grid the palette's colors. */
+/* Tabulator's own style sheet is for a white page. These rules give its grid the palette's colors and the
+   text size that the person chose. */
+#trackmaster-app .tabulator { font-size: calc(0.9375rem * var(--tm-type)); }
 #trackmaster-app .tabulator, #trackmaster-app .tabulator .tabulator-header, #trackmaster-app .tabulator .tabulator-header .tabulator-col,
 #trackmaster-app .tabulator .tabulator-tableholder .tabulator-table, #trackmaster-app .tabulator .tabulator-row { background-color: var(--tm-paper); color: var(--tm-text); border-color: var(--tm-rule); }
 #trackmaster-app .tabulator .tabulator-header { color: var(--tm-ink); border-bottom-color: var(--tm-field); }
@@ -429,7 +449,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 /* --- The boxes of a form --- */
 #trackmaster-app .tm-field { min-width: 0; }
 #trackmaster-app .tm-field + .tm-field { margin-top: 0.875rem; }
-#trackmaster-app .tm-label { display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--tm-ink); }
+#trackmaster-app .tm-label { display: block; margin-bottom: 0.25rem; font-size: calc(0.875rem * var(--tm-type)); font-weight: 600; color: var(--tm-ink); }
 #trackmaster-app .tm-optional { font-weight: 400; color: var(--tm-muted); }
 #trackmaster-app .tm-input {
     display: block; width: 100%; min-height: 2.5rem; padding: 0.375rem 0.625rem; background: var(--tm-paper); color: var(--tm-text);
@@ -441,8 +461,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-input::placeholder { color: var(--tm-muted); opacity: 1; }
 #trackmaster-app .tm-checkfield { display: flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; }
 #trackmaster-app .tm-checkfield input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--tm-solid); }
-#trackmaster-app .tm-checkfield label { font-size: 0.9375rem; font-weight: 600; color: var(--tm-ink); cursor: pointer; }
-#trackmaster-app .tm-error { margin-top: 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--tm-red); }
+#trackmaster-app .tm-checkfield label { font-size: calc(0.9375rem * var(--tm-type)); font-weight: 600; color: var(--tm-ink); cursor: pointer; }
+#trackmaster-app .tm-error { margin-top: 0.25rem; font-size: calc(0.875rem * var(--tm-type)); font-weight: 600; color: var(--tm-red); }
 #trackmaster-app .tm-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
 #trackmaster-app .tm-field-row .tm-field + .tm-field { margin-top: 0; }
 
@@ -464,9 +484,43 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-choice input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--tm-solid); }
 #trackmaster-app .tm-choice-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 #trackmaster-app .tm-choice-name { display: block; font-weight: 600; color: var(--tm-ink); }
-#trackmaster-app .tm-choice-about { display: block; font-size: 0.875rem; line-height: 1.35; color: var(--tm-muted); }
+#trackmaster-app .tm-choice-about { display: block; font-size: calc(0.875rem * var(--tm-type)); line-height: 1.35; color: var(--tm-muted); }
 #trackmaster-app .tm-choice:hover .tm-choice-about { color: var(--tm-text); }
 #trackmaster-app .tm-choices-now:not(:empty) { margin-top: 0.5rem; }
+/* The slider for the text size, between its two buttons. The whole part keeps its width at every text size, so
+   the track stays still under the pointer while a person drags. The browser's own track is too pale for 3 to 1. */
+#trackmaster-app .tm-size { max-width: 28rem; margin-top: 0.75rem; }
+#trackmaster-app .tm-size-row { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: start; gap: 0.625rem; }
+#trackmaster-app .tm-size-btn { width: 2.75rem; height: 2.75rem; padding: 0; }
+/* A small letter and a large one show which button makes the text smaller. */
+#trackmaster-app .tm-size-letter { font-size: calc(0.8125rem * var(--tm-type)); line-height: 1; }
+#trackmaster-app .tm-size-btn-large .tm-size-letter { font-size: calc(1.375rem * var(--tm-type)); }
+#trackmaster-app .tm-size-slider { display: block; width: 100%; height: 2.75rem; margin: 0; background: none; border-radius: var(--tm-radius); cursor: pointer; appearance: none; -webkit-appearance: none; }
+#trackmaster-app .tm-size-slider:focus-visible { outline-offset: 0; }
+#trackmaster-app .tm-size-slider::-webkit-slider-runnable-track { height: 0.375rem; background: var(--tm-field); border-radius: 999px; }
+#trackmaster-app .tm-size-slider::-moz-range-track { height: 0.375rem; background: var(--tm-field); border-radius: 999px; }
+#trackmaster-app .tm-size-slider::-webkit-slider-thumb {
+    width: 1.5rem; height: 1.5rem; margin-top: -0.5625rem; background: var(--tm-solid); border: 3px solid var(--tm-paper); border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--tm-solid); appearance: none; -webkit-appearance: none;
+}
+#trackmaster-app .tm-size-slider::-moz-range-thumb {
+    width: 1.5rem; height: 1.5rem; background: var(--tm-solid); border: 3px solid var(--tm-paper); border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--tm-solid); box-sizing: border-box;
+}
+/* One mark under each notch. The handle is 1.5rem wide, so the first mark is half of that from the edge. */
+#trackmaster-app .tm-size-marks { display: flex; justify-content: space-between; margin-top: 0.375rem; padding: 0 calc(0.75rem - 1px); }
+#trackmaster-app .tm-size-marks > span { width: 2px; height: 0.5rem; background: var(--tm-field); }
+#trackmaster-app .tm-size-marks > .tm-size-start { height: 0.875rem; }
+/* 18rem is 288 pixels at the usual text size, and 576 pixels when the browser's text size is 200%. The slider
+   then has the whole width, with its two buttons under it, and the picture of a theme goes under its name. */
+@media (max-width: 18rem) {
+    #trackmaster-app .tm-choice { flex-wrap: wrap; }
+    #trackmaster-app .tm-choice-text { flex-basis: 0; }
+    #trackmaster-app .tm-size-row { grid-template-columns: 2.75rem 2.75rem; justify-content: space-between; }
+    #trackmaster-app .tm-size-track { grid-column: 1 / -1; grid-row: 1; }
+}
+#trackmaster-app .tm-size-now { margin-top: 0.5rem; font-weight: 600; color: var(--tm-ink); }
+#trackmaster-app .tm-size + .tm-choices-problem { margin-top: 0.75rem; }
 #trackmaster-app .tm-swatch, #trackmaster-app .tm-sample { flex: none; overflow: hidden; border: 1px solid var(--tm-field); border-radius: var(--tm-radius); forced-color-adjust: none; }
 #trackmaster-app .tm-swatch { display: flex; width: 4.5rem; height: 2rem; background: var(--tm-paper); }
 #trackmaster-app .tm-swatch > span { flex: 1 1 0; }
@@ -491,14 +545,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-setup-part > * + h2 { margin-top: 1.5rem; }
 #trackmaster-app .tm-setup > p, #trackmaster-app .tm-setup-part > p { max-width: 60rem; overflow-wrap: anywhere; }
 /* The address of a list in the report. */
-#trackmaster-app .tm-list-address { font-size: 0.875rem; color: var(--tm-muted); }
+#trackmaster-app .tm-list-address { font-size: calc(0.875rem * var(--tm-type)); color: var(--tm-muted); }
 /* The lines about one list in its cell of the report. */
 #trackmaster-app .tm-lines > li + li { margin-top: 0.375rem; }
 #trackmaster-app .tm-line { display: flex; align-items: flex-start; gap: 0.375rem; max-width: 60rem; }
-#trackmaster-app .tm-line .tm-icon { margin-top: 0.25rem; }
+#trackmaster-app .tm-line .tm-icon { margin-top: 0.25em; }
 #trackmaster-app .tm-line-text { min-width: 0; overflow-wrap: anywhere; }
 #trackmaster-app .tm-line-problem { color: var(--tm-red); }
-#trackmaster-app .tm-line-detail { display: block; font-size: 0.875rem; font-weight: 400; color: var(--tm-muted); overflow-wrap: anywhere; }
+#trackmaster-app .tm-line-detail { display: block; font-size: calc(0.875rem * var(--tm-type)); font-weight: 400; color: var(--tm-muted); overflow-wrap: anywhere; }
 #trackmaster-app .tm-callout .tm-line-detail { color: inherit; }
 /* The names of lists, in as many columns as fit. */
 #trackmaster-app .tm-name-list { columns: 18rem; column-gap: 1.5rem; padding-left: 1.25rem; list-style: disc; }
@@ -513,7 +567,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-menu-end .tm-menu-list { left: auto; right: 0; }
 #trackmaster-app .tm-menu-item {
     display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2.5rem; padding: 0.375rem 0.875rem;
-    background: none; border: 0; border-radius: 0; color: var(--tm-text); font-size: 0.9375rem; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
+    background: none; border: 0; border-radius: 0; color: var(--tm-text); font-size: calc(0.9375rem * var(--tm-type)); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
 }
 #trackmaster-app .tm-menu-item:hover { background: var(--tm-soft); }
 #trackmaster-app .tm-menu-item:focus-visible { outline-offset: -3px; }
@@ -523,12 +577,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-tabs { display: flex; flex-wrap: wrap; gap: 0 0.25rem; border-bottom: 1px solid var(--tm-rule); }
 #trackmaster-app .tm-tab {
     display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.75rem; margin-bottom: -1px; padding: 0.5rem 0.875rem;
-    background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--tm-text); font-size: 0.9375rem; font-weight: 600; cursor: pointer;
+    background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--tm-text); font-size: calc(0.9375rem * var(--tm-type)); font-weight: 600; cursor: pointer;
 }
 #trackmaster-app .tm-tab:hover { background: var(--tm-soft); }
 #trackmaster-app .tm-tab[aria-selected="true"] { color: var(--tm-ink); border-bottom-color: var(--tm-solid); }
 #trackmaster-app .tm-tab:focus-visible { outline-offset: -3px; }
-#trackmaster-app .tm-count { min-width: 1.5rem; padding: 0 0.4375rem; border: 1px solid var(--tm-field); border-radius: 999px; font-size: 0.8125rem; text-align: center; white-space: nowrap; }
+#trackmaster-app .tm-count { min-width: 1.5rem; padding: 0 0.4375rem; border: 1px solid var(--tm-field); border-radius: 999px; font-size: calc(0.8125rem * var(--tm-type)); text-align: center; white-space: nowrap; }
 #trackmaster-app .tm-tabpanel { padding-top: 1rem; }
 #trackmaster-app .tm-tabpanel > * + * { margin-top: 1rem; }
 
@@ -537,9 +591,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-progress-steps { margin-top: 0.5rem; background: var(--tm-paper); border: 1px solid var(--tm-rule); border-radius: var(--tm-card-radius); }
 #trackmaster-app .tm-progress-step { display: flex; align-items: flex-start; gap: 0.625rem; padding: 0.5rem 0.875rem; border-bottom: 1px solid var(--tm-rule); }
 #trackmaster-app .tm-progress-step:last-child { border-bottom: 0; }
-#trackmaster-app .tm-progress-step .tm-icon { margin-top: 0.25rem; }
+#trackmaster-app .tm-progress-step .tm-icon { margin-top: 0.25em; }
 #trackmaster-app .tm-progress-text { min-width: 0; overflow-wrap: anywhere; }
-#trackmaster-app .tm-progress-detail { display: block; font-size: 0.875rem; color: var(--tm-muted); }
+#trackmaster-app .tm-progress-detail { display: block; font-size: calc(0.875rem * var(--tm-type)); color: var(--tm-muted); }
 #trackmaster-app .tm-progress-waiting { color: var(--tm-muted); }
 #trackmaster-app .tm-progress-running { color: var(--tm-link); font-weight: 600; }
 #trackmaster-app .tm-progress-done { color: var(--tm-green); }
@@ -562,6 +616,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     #trackmaster-app .tm-side-inner { position: static; max-height: none; min-height: 100%; }
     #trackmaster-app .tm-menu-open .tm-side-holder { display: block; }
     #trackmaster-app .tm-menu-open .tm-backdrop { display: block; position: fixed; top: 0; bottom: 0; left: 0; z-index: 50; width: calc(100vw - var(--tm-right)); padding: 0; background: var(--tm-shade); border: 0; }
+    /* With large text, the Close button goes under the name and not over it. */
+    #trackmaster-app .tm-brand { flex-wrap: wrap; }
+    #trackmaster-app .tm-app .tm-brand-text { flex: 1 1 calc(6rem * var(--tm-type)); }
     #trackmaster-app .tm-side .tm-side-close { display: inline-flex; }
     #trackmaster-app .tm-side .tm-side-width { display: none; }
     /* The drawer is always wide, so the names show as they do in the wide sidebar. */
@@ -588,6 +645,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     }
 }
 @media (forced-colors: active) {
+    #trackmaster-app .tm-btn[aria-disabled="true"] { color: GrayText; border-color: GrayText; }
     #trackmaster-app .tm-callout, #trackmaster-app .tm-dialog, #trackmaster-app .tm-side-panel, #trackmaster-app .tm-menu-list { border: 2px solid CanvasText; }
     #trackmaster-app .tm-nav a, #trackmaster-app .tm-side-btn { border-left-color: Canvas; }
     #trackmaster-app .tm-app .tm-nav a[aria-current="page"] { border-left-color: Highlight; }
@@ -597,6 +655,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     #trackmaster-app .tm-filter[aria-pressed="true"], #trackmaster-app .tm-filter[aria-pressed="true"]:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
     #trackmaster-app .tm-filter[aria-pressed="true"]:focus-visible { outline-color: CanvasText; }
     #trackmaster-app .tm-choice:has(input:checked) { border-color: Highlight; }
+    #trackmaster-app .tm-size-slider::-webkit-slider-runnable-track { forced-color-adjust: none; background: CanvasText; }
+    #trackmaster-app .tm-size-slider::-moz-range-track { forced-color-adjust: none; background: CanvasText; }
+    #trackmaster-app .tm-size-slider::-webkit-slider-thumb { forced-color-adjust: none; background: Highlight; border-color: Canvas; box-shadow: 0 0 0 1px CanvasText; }
+    #trackmaster-app .tm-size-slider::-moz-range-thumb { forced-color-adjust: none; background: Highlight; border-color: Canvas; box-shadow: 0 0 0 1px CanvasText; }
+    #trackmaster-app .tm-size-marks > span { forced-color-adjust: none; background: CanvasText; }
 }
 /* A part that stays in one place of the window prints one page only, so the app goes back into the page.
    A browser leaves backgrounds out when it prints, so light text would be on white paper. The dark palettes
