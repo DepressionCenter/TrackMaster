@@ -42,7 +42,7 @@ var GRAPH = {
     afterNoAnswer: 'Check your connection, then try again.',
     gate: null
 };
-// How long the page's own way to get a token may take, in seconds. It can wait forever. It can
+// The longest that the page's own way to get a token may take, in seconds. It can wait forever. It can
 // also open a sign-in page, or reload this page, while an administrator has not answered a request
 // for a permission. The library cannot prevent that, so an app asks for a token only when it
 // needs one.
@@ -98,7 +98,7 @@ async function newToken(timeoutSeconds) {
     var token = '';
     var failure = null;
     try {
-        token = await withinSeconds(PAGE_TOKEN_SECONDS, tokenFromPage());
+        token = await withinSeconds(Math.min(PAGE_TOKEN_SECONDS, timeoutSeconds), tokenFromPage());
     } catch (noToken) {
         // The second way is tried next. The text of this error can name the person, so it is not kept.
         token = '';
@@ -110,9 +110,10 @@ async function newToken(timeoutSeconds) {
         failure = error;
     }
     if (isToken(token)) { return token; }
+    // The code and the text are SharePoint's own when SharePoint refused, so the error names SharePoint.
     throw problem('not-available', failure ? failure.status : 0, 'This page could not get a token for Microsoft Graph, ' +
         'Microsoft\'s service for calendars and pictures. Reload this page, then try again. If this message shows again, contact your administrator.',
-        { code: failure ? failure.code : '', detail: failure ? failure.detail : '', service: GRAPH.name });
+        { code: failure ? failure.code : '', detail: failure ? failure.detail : '', service: failure ? failure.service : GRAPH.name });
 }
 
 // Gives the token that is kept, or a new one. Reads that start together get the same one.
@@ -202,13 +203,15 @@ async function readGraph(path, accept, options, asBytes) {
  * @param {string} options.path The path after the version of the service, such as
  *     /me/calendarView?startDateTime=...&endDateTime=...&$select=id&$top=50. It starts with one
  *     slash, and every value in it is already encoded with encodeURIComponent.
- * @param {number} [options.timeoutSeconds] The time limit for each time a request is sent. The
- *     default is 90 seconds.
+ * @param {number} [options.timeoutSeconds] The time limit for each time a request is sent, and for
+ *     each of the two ways to get a token. The default is 90 seconds, and the first way to get a
+ *     token never takes more than 20.
  * @returns {Promise<Object>} The data of the answer. A long list comes in pages: the answer has
  *     '@odata.nextLink' when there are more.
  * @throws {Error} Of the kind not-available, when the page cannot get a token. An app treats that
  *     as normal and works without Microsoft Graph. Otherwise of one of the kinds that send has.
- *     service is Microsoft Graph. The message names no account.
+ *     service is Microsoft Graph, or SharePoint when SharePoint refused to give a token. The
+ *     message names no account.
  */
 async function graphRead(options) {
     var answer = await readGraph(options ? options.path : undefined, 'application/json', options, false);
@@ -223,7 +226,8 @@ async function graphRead(options) {
  * not work, and that its form can change. So never decide from this list what an app does: send
  * the read, and see whether it works.
  * @param {Object} [options]
- * @param {number} [options.timeoutSeconds] The time limit for getting the token.
+ * @param {number} [options.timeoutSeconds] The time limit for each of the two ways to get a
+ *     token, as read has it.
  * @returns {Promise<(Array<string>|null)>} The names in order, such as Calendars.Read, or null
  *     when the token cannot be read.
  * @throws {Error} Of the kind not-available, when the page cannot get a token.
@@ -244,7 +248,7 @@ async function graphPermissions(options) {
 /**
  * Reads the signed-in person's picture from Microsoft Graph.
  * @param {Object} [options]
- * @param {number} [options.timeoutSeconds] The time limit. The default is 90 seconds.
+ * @param {number} [options.timeoutSeconds] The time limit, as read has it.
  * @returns {Promise<string>} The picture as an address for an image, which starts with data: and
  *     holds the picture itself. A person with no picture gives ''.
  * @throws {Error} Of the kind not-data, when the answer is not a picture. Otherwise as read does.

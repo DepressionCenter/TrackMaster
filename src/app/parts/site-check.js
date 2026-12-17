@@ -54,12 +54,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var GROUP_CALENDAR = PERMISSIONS[0];
     var OWN_CALENDAR = PERMISSIONS[1];
     var OWN_PICTURE = PERMISSIONS[2];
-    // The rows of a report, in their order, with what TrackMaster does when one does not work.
+    // The rows of a report, in their order, with what TrackMaster does when one does not work. The
+    // row of the lists says that only when one is missing, so it is not here.
     var ROWS = [
-        { id: 'lists', name: 'TrackMaster\'s lists and document library', without: 'Until they are there, a screen that uses one of them cannot show or save its rows.' },
+        { id: 'lists', name: 'TrackMaster\'s lists and document library' },
         { id: 'directory', name: 'A person\'s details from the directory', without: 'Without it, you type the details of a new person yourself.' },
-        { id: 'token', name: 'A token for Microsoft Graph', without: 'Without it, TrackMaster shows no Outlook calendar and no group calendar. Everything on this site still works.' },
-        { id: 'permissions', name: 'The permissions on the token', without: 'What follows shows what works without them.' },
+        { id: 'token', name: 'A token for Microsoft Graph', without: 'Without it, TrackMaster shows no Outlook calendar and no group calendar. TrackMaster\'s own lists do not need it.' },
+        { id: 'permissions', name: 'The permissions on the token', without: 'The rest of this list shows what works now.' },
         { id: 'group', name: 'The Microsoft 365 group of this site', without: 'Without it, the calendar shows only the events of this site\'s own list.' },
         { id: 'group-calendar', name: 'The group calendar', without: 'Without it, the calendar shows only the events of this site\'s own list.' },
         { id: 'own-calendar', name: 'Your own Outlook calendar', without: 'Without it, you type the details of a meeting yourself.' },
@@ -68,6 +69,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // What a person reads for each status of a row.
     var STATUS_WORDS = { works: 'Works', problem: 'Does not work', none: 'None', skipped: 'Not checked' };
     var NO_TOKEN = 'TrackMaster did not check this, because this page has no token for Microsoft Graph.';
+    // The row of the token starts with this, whatever the result is.
+    var ABOUT_TOKEN = 'A token is a short-lived key that lets this page read from Microsoft Graph as you. ';
 
     // ### Words ###
 
@@ -111,7 +114,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return tried(setup.missing({ again: true }), function (missing) {
             if (missing.lists + missing.libraries > 0) {
                 return doesNotWork('This site is missing ' + setup.listsAndLibraries(missing.lists, missing.libraries) + '. Open List setup to create what is missing.',
-                    { opensListSetup: true });
+                    { opensListSetup: true, without: 'A screen that uses a missing list or library cannot show or save anything in it.' });
             }
             var libraries = table.all.filter(function (definition) { return definition.library === true; }).length;
             return works('This site has all of them: ' + setup.listsAndLibraries(table.all.length - libraries, libraries) + '.');
@@ -153,12 +156,16 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // names is null for a token that cannot be read. hasNoGroup is true for a site with no group,
     // which does not need the permission for the group calendar.
     function checkPermissions(names, hasNoGroup) {
-        if (names === null) { return skipped('TrackMaster could not read the permissions on this token. What follows still shows what works.'); }
+        if (names === null) { return skipped('TrackMaster could not read the permissions on this token. The rest of this list still shows what works.'); }
         var lacking = 0;
         var answers = PERMISSIONS.map(function (permission) {
             var found = permissionOn(names, permission);
-            if (!found && !(hasNoGroup && permission === GROUP_CALENDAR)) { lacking += 1; }
-            return { label: permission.name + ', for ' + permission.use, value: !found ? 'No' : (found === permission.name ? 'Yes' : 'Yes, with ' + found) };
+            var isNeeded = !(hasNoGroup && permission === GROUP_CALENDAR);
+            if (!found && isNeeded) { lacking += 1; }
+            return {
+                label: permission.name + ', for ' + permission.use,
+                value: found ? (found === permission.name ? 'Yes' : 'Yes, with ' + found) : (isNeeded ? 'No' : 'No, and this site does not need it')
+            };
         });
         if (lacking === 0) { return works('The token has every permission that TrackMaster needs on this site.', { answers: answers }); }
         return doesNotWork('The token does not have ' + (lacking === 1 ? '1 permission' : lacking + ' permissions') + ' that TrackMaster uses. ' +
@@ -218,24 +225,29 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // Checks everything that needs a token. group is the promise of the group's ID.
     async function checkGraph(group) {
         var names;
+        var noToken = null;
         try {
             names = await core.graph.permissions();
         } catch (error) {
-            return { token: failed(error), permissions: skipped(NO_TOKEN), groupCalendar: skipped(NO_TOKEN), ownCalendar: skipped(NO_TOKEN), picture: skipped(NO_TOKEN) };
+            noToken = failed(error);
+            noToken.says = ABOUT_TOKEN + noToken.says;
         }
         // null when the group could not be read. The row of the group says why.
         var id = await group.then(null, function () { return null; });
         var groupCalendar;
-        if (id) {
-            groupCalendar = checkGroupCalendar(id, names);
-        } else if (id === null) {
-            groupCalendar = skipped('TrackMaster did not check this, because it could not read the group of this site.');
-        } else {
+        if (id === '') {
             groupCalendar = none('This site has no Microsoft 365 group, so it has no group calendar.');
+        } else if (noToken) {
+            groupCalendar = skipped(NO_TOKEN);
+        } else {
+            groupCalendar = id ? checkGroupCalendar(id, names) : skipped('TrackMaster did not check this, because it could not read the group of this site.');
+        }
+        if (noToken) {
+            return { token: noToken, permissions: skipped(NO_TOKEN), groupCalendar: groupCalendar, ownCalendar: skipped(NO_TOKEN), picture: skipped(NO_TOKEN) };
         }
         var results = await Promise.all([groupCalendar, checkOwnCalendar(names), checkPicture(names)]);
         return {
-            token: works('This page can get a token, the short-lived key for Microsoft Graph. Microsoft Graph is the Microsoft service that has Outlook calendars and pictures.'),
+            token: works(ABOUT_TOKEN + 'This page can get one. Microsoft Graph is the Microsoft service that has Outlook calendars and pictures.'),
             permissions: checkPermissions(names, id === ''), groupCalendar: results[0], ownCalendar: results[1], picture: results[2]
         };
     }
@@ -251,10 +263,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * @returns {Promise<{site: string, rows: Array<Object>}>} The address of the site, and one row
      *     for each thing. A row has id, name, status (works, problem, none, or skipped), and says,
      *     which is what was found and what to do. A row with a problem, and the row of the directory
-     *     when it has no such person, has without: what TrackMaster does without it. A row can also
-     *     have answers, a list of label and value; person, the details of the colleague;
-     *     opensListSetup, when List setup corrects it; word, another word for its status; and ownText and service, for a failure: the
-     *     text of the service's own, and the service's name.
+     *     when it has no such person, has without: what TrackMaster does without it. The row of the
+     *     lists has it only when one is missing. A row can also have answers, a list of label and
+     *     value; person, the details of the colleague; opensListSetup, when List setup corrects it;
+     *     word, another word for its status; and ownText and service, for a failure: the text of the
+     *     service's own, and the service's name.
      * @throws {Error} Of the kind not-sent, when the account is not in the form of an email
      *     address. Otherwise as TrackMaster.core.start does.
      */
@@ -273,7 +286,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             site: core.site(),
             rows: ROWS.map(function (row) {
                 var result = Object.assign({ id: row.id, name: row.name }, byId[row.id]);
-                if (result.status === 'problem' || (row.id === 'directory' && result.status === 'none')) { result.without = row.without; }
+                if (row.without && (result.status === 'problem' || (row.id === 'directory' && result.status === 'none'))) { result.without = row.without; }
                 return result;
             })
         };

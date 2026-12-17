@@ -59,9 +59,18 @@ function withGraphAnswer(change) {
     };
 }
 
-// An error of this part says that it is about Microsoft Graph, and names no account.
-function checkGraphError(error) {
-    assert.strictEqual(error.service, 'Microsoft Graph');
+// An answer of Microsoft Graph whose bytes are read with the given function.
+function bytesAnswer(read) {
+    return {
+        status: 200, ok: true, headers: { get: function (name) { return name === 'Content-Type' ? 'image/png' : null; } },
+        text: function () { return Promise.resolve(''); }, arrayBuffer: read
+    };
+}
+
+// An error of this part says that it is about Microsoft Graph, and names no account. service is
+// the service that the failure came from, which is Microsoft Graph unless the check names another.
+function checkGraphError(error, service) {
+    assert.strictEqual(error.service, service || 'Microsoft Graph');
     assert.doesNotMatch(error.message + error.detail + error.code, /@|pat/i);
     assert.match(error.message, /Microsoft Graph/);
 }
@@ -105,12 +114,30 @@ describe('Reading from Microsoft Graph', function () {
         test('with no token at all, read says that Microsoft Graph is not available, when the page\'s own way ends as ' + how, async function () {
             const page = await graphPage({ pageToken: how });
             const error = await tools.failureOf(page.SPDev.graph.read({ path: OWN_CALENDAR }));
-            checkGraphError(error);
+            // SharePoint refused the last try, so the status and the text are SharePoint's own.
+            checkGraphError(error, 'SharePoint');
             assert.strictEqual(error.kind, 'not-available');
-            // The status of the last try, so that a person can report it.
             assert.strictEqual(error.status, 403);
+            assert.match(error.detail, /^Access denied for the account/);
             assert.strictEqual(graphCalls(page).length, 0);
         });
+    });
+
+    test('with an answer of SharePoint that has no token in it, the error is about Microsoft Graph', async function () {
+        const page = await graphPage({ pageToken: 'none' }, function (standIn) {
+            return tools.withFetch(standIn, function (url, init, sendOn) { return TOKEN_ADDRESS.test(url) ? tools.answerOf(200, {}) : sendOn(); });
+        });
+        const error = await tools.failureOf(page.SPDev.graph.read({ path: OWN_CALENDAR }));
+        checkGraphError(error);
+        assert.deepStrictEqual([error.kind, error.status, error.detail], ['not-available', 0, '']);
+    });
+
+    test('a page that never gives a token is given up after the caller\'s own time limit, when that is shorter', async function () {
+        const page = await graphPage({ pageToken: 'silent', sharePointToken: true });
+        await page.SPDev.graph.permissions({ timeoutSeconds: 5 });
+        page.moveTime(61);
+        await page.SPDev.graph.read({ path: OWN_CALENDAR, timeoutSeconds: 60 });
+        assert.deepStrictEqual(page.waits, [5, 20]);
     });
 
     [null, '', 'two words', 'a\nb', { access_token: 'x' }].forEach(function (value) {
@@ -204,6 +231,11 @@ describe('A failure of Microsoft Graph', function () {
         const error = await tools.failureOf(page.SPDev.graph.read({ path: OWN_CALENDAR }));
         checkGraphError(error);
         assert.deepStrictEqual([error.kind, error.status, graphCalls(page).length], ['busy', 429, 6]);
+
+        const closed = await graphPage({}, withGraphAnswer(function () { return tools.answerOf(503, ''); }));
+        const other = await tools.failureOf(closed.SPDev.graph.read({ path: OWN_CALENDAR }));
+        checkGraphError(other);
+        assert.deepStrictEqual([other.kind, other.status], ['busy', 503]);
     });
 
     test('while Microsoft Graph is busy, a request to SharePoint does not wait', async function () {
@@ -297,5 +329,26 @@ describe('The signed-in person\'s picture', function () {
         assert.match(await (await graphPage({ pictureType: 'Image/PNG; charset=binary' })).SPDev.graph.picture(), /^data:image\/png;base64,/);
         const error = await tools.failureOf((await graphPage({ permissions: ['Calendars.Read'] })).SPDev.graph.picture());
         assert.strictEqual(error.kind, 'refused');
+        assert.match(error.detail, /^Access is denied for the account/);
+    });
+
+    test('picture refuses an answer with nothing in it', async function () {
+        const page = await graphPage({}, withGraphAnswer(function () {
+            return Promise.resolve(bytesAnswer(function () { return Promise.resolve(new ArrayBuffer(0)); }));
+        }));
+        const error = await tools.failureOf(page.SPDev.graph.picture());
+        checkGraphError(error);
+        assert.strictEqual(error.kind, 'not-data');
+    });
+
+    test('the time limit also covers a picture that stops before its end', { timeout: 20000 }, async function () {
+        const page = await graphPage({}, withGraphAnswer(function (url, init) {
+            return Promise.resolve(bytesAnswer(function () {
+                return new Promise(function (resolve, reject) { init.signal.addEventListener('abort', function () { reject(new Error('stopped')); }); });
+            }));
+        }));
+        const error = await tools.failureOf(page.SPDev.graph.picture({ timeoutSeconds: 5 }));
+        checkGraphError(error);
+        assert.strictEqual(error.kind, 'time-limit');
     });
 });

@@ -30,7 +30,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 const { test, expect } = require('@playwright/test');
 const { AxeBuilder } = require('@axe-core/playwright');
 const { createStandIn } = require('../src/spdev/tests/sharepoint-stand-in.js');
-const { openLocalSite, SITE_URL, TENANT_ORIGIN } = require('./local-site');
+const { openLocalSite, PAGE_URL, SITE_URL, TENANT_ORIGIN } = require('./local-site');
 const { WCAG_TAGS, appHasStarted, screenTitle, sidebar, pageWidths, watchConsole, everyConsoleLine, appLines, callApp } = require('./page-tools');
 const { finishedSite, changesSent } = require('./setup-tools');
 const { PROFILE, graphOptions } = require('./site-check-tools');
@@ -40,6 +40,8 @@ const { PROFILE, graphOptions } = require('./site-check-tools');
 const SCREEN = '#tm/settings/site-check';
 const GRAPH = 'https://graph.microsoft.com/';
 const PICTURE = '#trackmaster-app .tm-person-picture';
+const WRONG_ADDRESS = 'This is not an email address. Type one address, such as pat@example.org, or leave the box empty.';
+const RELOADED = 'This page was reloaded, or you left it, while TrackMaster waited for Microsoft Graph';
 
 // ### Small Functions ###
 
@@ -56,6 +58,37 @@ function button(page) { return page.locator('#trackmaster-app').getByRole('butto
 function box(page) { return page.getByRole('textbox', { name: 'Email address of a colleague (optional)' }); }
 function heading(page, name) { return page.locator('#trackmaster-app').getByRole('heading', { name: name, exact: true }); }
 function rowOf(page, name) { return page.locator('#trackmaster-app .tm-check-item').filter({ has: page.getByRole('heading', { name: name, exact: true, level: 3 }) }); }
+
+// The line that only a screen reader reads, which is on the screen at all times.
+function spokenLine(page) { return page.locator('#trackmaster-app p.tm-vh[role="status"]'); }
+
+// Holds SharePoint's answer about the group, so that a check goes on until the function that this
+// gives is called.
+async function holdCheck(page) {
+    let letGo;
+    const held = new Promise(function (resolve) { letGo = resolve; });
+    await page.route(TENANT_ORIGIN + '/**/_api/site?*', async function (route) { await held; return route.fallback(); });
+    return letGo;
+}
+
+// Waits long enough for a page to do something that it should not do.
+function shortWait(page, milliseconds) {
+    return page.evaluate(function (time) { return new Promise(function (resolve) { setTimeout(resolve, time); }); }, milliseconds);
+}
+
+// The counts of unfinished visits in the browser's storage for the tab.
+function keptCounts(page) {
+    return page.evaluate(function () {
+        return Object.keys(window.sessionStorage).filter(function (name) { return name.indexOf('trackmaster:graph-unfinished:') === 0; })
+            .map(function (name) { return window.sessionStorage.getItem(name); });
+    });
+}
+
+function countLoads(page) {
+    const loads = { count: 0 };
+    page.on('load', function () { loads.count += 1; });
+    return loads;
+}
 
 async function check(page) {
     await button(page).click();
@@ -89,6 +122,7 @@ test.describe('Site check', function () {
         await expect(page.getByText('Site check only reads. It changes nothing.')).toBeVisible();
         await expect(box(page)).toHaveValue('');
         await expect(button(page)).toBeEnabled();
+        await expect(page.locator('#trackmaster-app')).not.toContainText(RELOADED);
         expect(standIn.requests.filter(function (request) { return /\/lists$|\/site$|PeopleManager/i.test(request.path); })).toEqual([]);
         expect(sent).toEqual([]);
         expect(problems).toEqual([]);
@@ -98,8 +132,15 @@ test.describe('Site check', function () {
         const problems = watchConsole(page);
         const standIn = await workingSite();
         await openSiteCheck(page, standIn);
+        await page.evaluate(function () {
+            window.focusedHeadings = [];
+            document.addEventListener('focusin', function (event) { if (event.target.tagName === 'H2') { window.focusedHeadings.push(event.target.textContent); } });
+        });
         await check(page);
         await expect(heading(page, 'Result of the check')).toBeFocused();
+        // The focus moves each time. A heading that only changes its words says nothing to a screen reader.
+        expect(await page.evaluate(function () { return window.focusedHeadings; })).toEqual(['Checking this site', 'Result of the check']);
+        await expect(spokenLine(page)).toHaveText('');
         await expect(page.getByText('TrackMaster found no problem.')).toBeVisible();
         const list = page.locator('#trackmaster-app .tm-check-list');
         expect(await list.getByRole('heading', { level: 3 }).allTextContents()).toEqual(['TrackMaster\'s lists and document library', 'A person\'s details from the directory',
@@ -170,12 +211,50 @@ test.describe('Site check', function () {
             await button(page).click();
             await expect(box(page)).toBeFocused();
             await expect(box(page)).toHaveAttribute('aria-invalid', 'true');
-            await expect(box(page)).toHaveAccessibleDescription(/This is not an email address\. Type one address, such as pat@example\.org, or leave the box empty\./);
+            await expect(box(page)).toHaveAccessibleDescription(new RegExp(WRONG_ADDRESS.replace(/\./g, '\\.')));
+            // The focus moved to the box, so a screen reader reads the description.
+            await expect(spokenLine(page)).toHaveText('');
         }
         expect(standIn.requests.length).toBe(before);
         await box(page).fill('');
         await check(page);
         await expect(box(page)).not.toHaveAttribute('aria-invalid');
+    });
+
+    test('a wrong address is also said when a person presses Enter in the box, each time', async function ({ page }) {
+        await openSiteCheck(page, await workingSite());
+        await page.evaluate(function () {
+            window.said = 0;
+            new MutationObserver(function (changes) {
+                changes.forEach(function (change) { if (change.addedNodes.length > 0) { window.said += 1; } });
+            }).observe(document.querySelector('#trackmaster-app p.tm-vh[role="status"]'), { childList: true, subtree: true, characterData: true });
+        });
+        await box(page).fill('sam');
+        await box(page).press('Enter');
+        await expect(spokenLine(page)).toHaveText(WRONG_ADDRESS);
+        await box(page).press('Enter');
+        await expect.poll(function () { return page.evaluate(function () { return window.said; }); }).toBe(2);
+        await expect(box(page)).toBeFocused();
+        await box(page).fill(PROFILE.Email);
+        await box(page).press('Enter');
+        await expect(heading(page, 'Result of the check')).toBeVisible();
+        await expect(spokenLine(page)).toHaveText('');
+    });
+
+    test('says that the check ended to a person who moved the focus out of the screen', async function ({ page }) {
+        await openSiteCheck(page, await workingSite());
+        const letGo = await holdCheck(page);
+        await button(page).click();
+        await expect(heading(page, 'Checking this site')).toBeFocused();
+        const home = sidebar(page).getByRole('link', { name: 'Home' });
+        await home.focus();
+        await expect(spokenLine(page)).toHaveText('');
+        letGo();
+        await expect(heading(page, 'Result of the check')).toBeVisible();
+        await expect(home).toBeFocused();
+        await expect(spokenLine(page)).toHaveText('Site check finished. The result is on this screen.');
+        await check(page);
+        await expect(spokenLine(page)).toHaveText('');
     });
 
     test('says how many things do not work, what to do, and what TrackMaster does without them', async function ({ page }) {
@@ -203,9 +282,7 @@ test.describe('Site check', function () {
     test('cannot be started twice, and a person can check again', async function ({ page }) {
         const standIn = await workingSite();
         await openSiteCheck(page, standIn);
-        let letGo;
-        const held = new Promise(function (resolve) { letGo = resolve; });
-        await page.route(TENANT_ORIGIN + '/**/_api/site?*', async function (route) { await held; return route.fallback(); });
+        const letGo = await holdCheck(page);
         await button(page).click();
         await expect(heading(page, 'Checking this site')).toBeFocused();
         await expect(button(page)).toBeDisabled();
@@ -220,14 +297,12 @@ test.describe('Site check', function () {
     test('a check that ends after the person left the screen changes nothing', async function ({ page }) {
         const problems = watchConsole(page);
         await openSiteCheck(page, await workingSite());
-        let letGo;
-        const held = new Promise(function (resolve) { letGo = resolve; });
-        await page.route(TENANT_ORIGIN + '/**/_api/site?*', async function (route) { await held; return route.fallback(); });
+        const letGo = await holdCheck(page);
         await button(page).click();
         await sidebar(page).getByRole('link', { name: 'Home' }).click();
         letGo();
         await expect(screenTitle(page)).toHaveText('Home');
-        await page.evaluate(function () { return new Promise(function (resolve) { setTimeout(resolve, 300); }); });
+        await shortWait(page, 300);
         await expect(screenTitle(page)).toHaveText('Home');
         expect(problems).toEqual([]);
     });
@@ -308,7 +383,35 @@ test.describe('Microsoft Graph', function () {
         expect(await page.locator(PICTURE).evaluate(function (image) { return image.complete && image.naturalWidth > 0; })).toBe(true);
         await expect(page.locator(PICTURE)).toHaveAttribute('alt', '');
         expect(appLines(lines)).toEqual([]);
-        expect(await page.evaluate(function () { return Object.keys(window.sessionStorage).length; })).toBe(0);
+        expect(await keptCounts(page)).toEqual([]);
+    });
+
+    test('a person who leaves the page while the picture loads still gets it on the next visit', async function ({ page }) {
+        await openLocalSite(page, { standIn: withoutPicture(), open: false });
+        let isHeld = true;
+        await page.route(GRAPH + '**/photos/**', function (route) { return isHeld ? undefined : route.fallback(); });
+        const asked = page.waitForRequest(GRAPH + '**/photos/**');
+        await page.goto(PAGE_URL);
+        await asked;
+        // Only the wait for a token can reload the page, and that wait is over.
+        expect(await keptCounts(page)).toEqual([]);
+        isHeld = false;
+        await page.reload();
+        await expect(page.locator(PICTURE)).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+    });
+
+    test('a picture that cannot be drawn is asked for once, and left out', async function ({ page }) {
+        const sent = watchRequests(page, GRAPH);
+        await openLocalSite(page, { standIn: withoutPicture(), open: false });
+        await page.route(GRAPH + '**/photos/**', function (route) {
+            return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'image/jpeg' }, body: 'This is not a picture.' });
+        });
+        await page.goto(PAGE_URL);
+        await appHasStarted(page);
+        await expect.poll(function () { return sent.length; }).toBe(1);
+        await shortWait(page, 1000);
+        expect(sent.length).toBe(1);
+        await expect(page.locator('#trackmaster-app img')).toHaveCount(0);
     });
 
     for (const one of [{ name: 'the person has none there either', graph: { hasPicture: false }, lines: 0 }, { name: 'the token does not allow it', graph: { permissions: [] }, lines: 1 },
@@ -321,19 +424,70 @@ test.describe('Microsoft Graph', function () {
             await appHasStarted(page);
             await expect(page.locator('#trackmaster-app img')).toHaveCount(0);
             await expect.poll(function () { return appLines(lines).length; }).toBe(one.lines);
-            appLines(lines).forEach(function (line) { expect(line).toMatch(/^TrackMaster: a request to Microsoft Graph failed \((refused|not-available), HTTP 403\)\.$/); });
+            appLines(lines).forEach(function (line) {
+                expect(line).toMatch(/^TrackMaster: a request to (Microsoft Graph failed \(refused|SharePoint failed \(not-available), HTTP 403\)\.$/);
+            });
+            // An answer that is a refusal is an answer, so the next visit asks again.
+            await expect.poll(function () { return keptCounts(page); }).toEqual([]);
         });
     }
 
     test('a page that reloads when it is asked for a token is asked once for the picture, and then left alone', async function ({ page }) {
-        let opened = 0;
-        page.on('load', function () { opened += 1; });
+        const loads = countLoads(page);
         await openLocalSite(page, { standIn: withoutPicture({ pageToken: 'reloads' }) });
-        await expect.poll(function () { return opened; }).toBe(2);
+        await expect.poll(function () { return loads.count; }).toBe(2);
         await appHasStarted(page);
-        await page.evaluate(function () { return new Promise(function (resolve) { setTimeout(resolve, 1000); }); });
-        expect(opened).toBe(2);
+        await shortWait(page, 1000);
+        expect(loads.count).toBe(2);
         await expect(page.locator('#trackmaster-app img')).toHaveCount(0);
+    });
+
+    test('after those reloads, a new tab asks again', async function ({ page, context }) {
+        const standIn = withoutPicture({ pageToken: 'reloads' });
+        const loads = countLoads(page);
+        await openLocalSite(page, { standIn: standIn });
+        await expect.poll(function () { return loads.count; }).toBe(2);
+        await appHasStarted(page);
+        standIn.settings.graph.pageToken = 'works';
+        const second = await context.newPage();
+        await openLocalSite(second, { standIn: standIn });
+        await expect(second.locator(PICTURE)).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+    });
+
+    // A browser can refuse the storage for the tab, or let a page read it and not write to it, such as
+    // when it is full. The app could then not notice that the page was reloaded.
+    for (const how of ['refuses the storage', 'cannot write to the storage']) {
+        test('no picture is asked for when the browser ' + how, async function ({ page }) {
+            const loads = countLoads(page);
+            await page.addInitScript(function (isRefused) {
+                if (isRefused) {
+                    Object.defineProperty(window, 'sessionStorage', { get: function () { throw new Error('refused'); } });
+                } else {
+                    Storage.prototype.setItem = function () { throw new DOMException('The storage is full.', 'QuotaExceededError'); };
+                }
+            }, how === 'refuses the storage');
+            await openLocalSite(page, { standIn: withoutPicture({ pageToken: 'reloads' }) });
+            await page.waitForTimeout(2500);
+            expect(loads.count).toBe(1);
+            await expect(page.locator('#trackmaster-app .tm-person-name')).toBeVisible();
+        });
+    }
+
+    test('a check that gets an answer starts the count of reloads again', async function ({ page }) {
+        await openSiteCheck(page, await workingSite());
+        await page.evaluate(function (site) { window.sessionStorage.setItem('trackmaster:graph-unfinished:' + site, '1'); }, SITE_URL);
+        await page.reload();
+        await appHasStarted(page);
+        await page.evaluate(function () {
+            const usual = Storage.prototype.setItem;
+            window.written = [];
+            Storage.prototype.setItem = function (name, value) { window.written.push(value); return usual.call(this, name, value); };
+        });
+        await check(page);
+        expect(new Set(await page.evaluate(function () { return window.written.splice(0); }))).toEqual(new Set(['2', '1']));
+        expect(await keptCounts(page)).toEqual([]);
+        await check(page);
+        expect(new Set(await page.evaluate(function () { return window.written; }))).toEqual(new Set(['1']));
     });
 
     test('Site check stops asking after two reloads, and says why', async function ({ page }) {
@@ -343,11 +497,16 @@ test.describe('Microsoft Graph', function () {
             await button(page).click();
             await reloaded;
             await appHasStarted(page);
+            // The person sees an empty screen again, so it says why.
+            await expect(page.getByText(RELOADED + ', Microsoft\'s service for calendars and pictures. Select Check to try again. ' +
+                'If the page is reloaded each time, TrackMaster stops asking and says what to do.')).toBeVisible();
         }
         await check(page);
+        await expect(page.locator('#trackmaster-app')).not.toContainText(RELOADED);
         const row = rowOf(page, 'A token for Microsoft Graph');
         await expect(row).toContainText('Does not work');
-        await expect(row).toContainText('This page was reloaded each time TrackMaster waited for Microsoft Graph, so TrackMaster stopped asking.');
+        await expect(row).toContainText('A token is a short-lived key that lets this page read from Microsoft Graph as you. ' +
+            'This page was reloaded each time TrackMaster waited for Microsoft Graph, Microsoft\'s service for calendars and pictures, so TrackMaster stopped asking.');
         await expect(row).toContainText('Then open TrackMaster in a new tab.');
         await expect(rowOf(page, 'TrackMaster\'s lists and document library')).toContainText('Works');
     });

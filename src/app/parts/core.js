@@ -47,13 +47,15 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var NO_GROUP = /^0{8}-0{4}-0{4}-0{4}-0{12}$/;
     var GROUP_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
     // The start of a name in the browser's storage for the tab. Under it the app counts the visits to
-    // the page that ended while the page was waiting for Microsoft Graph.
+    // the page that ended while the page was waiting for a token for Microsoft Graph.
     var UNFINISHED_NAME = 'trackmaster:graph-unfinished:';
     // After this many of those visits in a row, the app no longer asks for a token in this tab,
     // because SharePoint reloads the page each time.
     var UNFINISHED_LIMIT = 2;
+    // The same for the picture, which the app asks for by itself while it starts.
+    var PICTURE_LIMIT = 1;
     // What a person reads then.
-    var RELOADS_MESSAGE = 'This page was reloaded each time TrackMaster waited for Microsoft Graph, so TrackMaster stopped asking. ' +
+    var RELOADS_MESSAGE = 'This page was reloaded each time TrackMaster waited for Microsoft Graph, Microsoft\'s service for calendars and pictures, so TrackMaster stopped asking. ' +
         'SharePoint can do that while a request for a permission waits for an administrator. Ask a Microsoft 365 administrator to ' +
         'approve or reject the waiting requests on the API access page of the SharePoint admin center. Then open TrackMaster in a new tab.';
     // What a person reads when a failure has no message of its own.
@@ -90,10 +92,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var usesMemory = false;
     // True once the console has been told that choices are kept until the page closes.
     var saidMemory = false;
-    // How many calls wait for Microsoft Graph now.
-    var graphCalls = 0;
-    // How many visits to this page in a row had ended while the page waited for Microsoft Graph,
-    // when this visit started, or null before the app has looked.
+    // How many visits to this page in a row ended while the page waited for a token, before this
+    // visit. It is 0 again after such a wait ends in this visit, and null before the app has looked.
     var unfinishedVisits = null;
     // The choices that are kept until the page closes, by the text of their key. A choice whose
     // value is REMOVED was removed in this page while the database still holds it.
@@ -536,24 +536,33 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         }
     }
 
-    // Calls one function of the library's Microsoft Graph part. While a call waits, the tab's
-    // storage has a count, which stays there when SharePoint reloads the page in the meantime. So
-    // the next visit knows about it. limit is the count at which this call is no longer made.
+    // Gives the count of unfinished visits before this one.
+    function earlierUnfinished() {
+        if (unfinishedVisits === null) { unfinishedVisits = unfinished() || 0; }
+        return unfinishedVisits;
+    }
+
+    // Calls one function of the library's Microsoft Graph part. It first waits for the token, because
+    // only that wait can make SharePoint reload the page. During the wait, the tab's storage has a
+    // count, which stays there when the page is reloaded, so the next visit knows about it. limit is
+    // the count at which this call is no longer made.
     function callGraph(name, options, limit) {
+        var given = options || {};
         return start().then(function () {
-            if (unfinishedVisits === null) { unfinishedVisits = unfinished() || 0; }
-            if (unfinishedVisits >= limit) {
+            if (earlierUnfinished() >= limit) {
                 var stopped = problem('not-available', RELOADS_MESSAGE);
                 stopped.service = SERVICES[1];
                 throw stopped;
             }
-            graphCalls += 1;
-            unfinished(unfinishedVisits + 1);
-            function end() {
-                graphCalls -= 1;
-                if (graphCalls === 0) { unfinishedVisits = 0; unfinished(0); }
-            }
-            return withExplanation(SPDev.graph[name](options || {})).then(function (result) { end(); return result; }, function (error) { end(); throw error; });
+            // Without the count, no visit would know that the one before it was reloaded. The page could
+            // then reload again and again, so the app asks for no picture by itself.
+            if (unfinished(earlierUnfinished() + 1) === null && limit === PICTURE_LIMIT) { return ''; }
+            function end() { unfinishedVisits = 0; unfinished(0); }
+            // The library keeps the token for a minute, so the call after this wait uses the same one.
+            return withExplanation(SPDev.graph.permissions({ timeoutSeconds: given.timeoutSeconds }).then(function (names) {
+                end();
+                return name === 'permissions' ? names : SPDev.graph[name](given);
+            }, function (error) { end(); throw error; }));
         });
     }
 
@@ -563,8 +572,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * shared SharePoint library, with its options and its results, and each one only reads. A
      * failure has userMessage, as request gives it. The kind not-available means that the page cannot
      * get a token, and a screen then works without Microsoft Graph. A call can make SharePoint
-     * reload the page, so a screen calls it only when the person needs what it gives. After two visits in a row that
-     * ended that way, every call gives an error of the kind not-available until the tab closes.
+     * reload the page, so a screen calls it only when the person needs what it gives. After two
+     * visits in a row that ended that way, every call gives an error of the kind not-available until
+     * the tab closes.
      */
     var graph = {};
     ['read', 'permissions', 'picture'].forEach(function (name) {
@@ -573,14 +583,24 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     /**
      * Gives the signed-in person's picture from Microsoft Graph, for when the one from SharePoint
-     * does not load. The app calls it while it starts, so it asks for nothing when an earlier
-     * visit in this tab ended while the page waited for Microsoft Graph, or when the browser
-     * refuses the storage that would show that.
+     * does not load. The app calls it while it starts, so it asks for nothing when the visit
+     * before this one in the tab ended while the page waited for a token, or when the browser does
+     * not let the app keep the count that would show that.
      * @returns {Promise<string>} The picture as the address of an image, or '' when there is none.
      * @throws {Error} As graph.picture does.
      */
     function otherPicture() {
-        return start().then(function () { return unfinished() === null ? '' : callGraph('picture', {}, 1); });
+        return callGraph('picture', {}, PICTURE_LIMIT);
+    }
+
+    /**
+     * Says whether the visit before this one in the tab ended while the page waited for a token
+     * for Microsoft Graph. A screen that the person used then is empty again, and can say why. Use
+     * it after the app has started.
+     * @returns {boolean} True when that visit ended that way, and no wait has ended well since.
+     */
+    function leftWhileWaiting() {
+        return earlierUnfinished() > 0;
     }
 
     // ### A Person's Own Choices ###
@@ -782,6 +802,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     TrackMaster.core.groupId = groupId;
     TrackMaster.core.graph = graph;
     TrackMaster.core.otherPicture = otherPicture;
+    TrackMaster.core.leftWhileWaiting = leftWhileWaiting;
     TrackMaster.core.notSent = notSent;
     TrackMaster.core.problem = problem;
     TrackMaster.core.profile = profile;

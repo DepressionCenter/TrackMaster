@@ -52,6 +52,18 @@ function refusing(pattern, status) {
     };
 }
 
+// Makes Microsoft Graph answer each read of a calendar with the given data.
+function calendarAnswering(data) {
+    return function (standIn) {
+        const usual = standIn.fetch;
+        standIn.fetch = function (url, init) {
+            return /\/calendarView\?/.test(String(url)) ?
+                Promise.resolve({ status: 200, ok: true, headers: { get: function () { return null; } }, text: function () { return Promise.resolve(JSON.stringify(data)); } }) :
+                usual(url, init);
+        };
+    };
+}
+
 test.describe('Site check', function () {
     test('on a site where everything works, every row says so, and nothing is changed', async function () {
         const result = await checked({}, PROFILE.Email);
@@ -121,22 +133,38 @@ test.describe('Site check', function () {
         const one = await checked({ change: function (standIn) { standIn.removeList('/Lists/tmTodos'); } });
         expect(one.row.lists).toMatchObject({
             status: 'problem', opensListSetup: true, says: 'This site is missing 1 list. Open List setup to create what is missing.',
-            without: 'Until they are there, a screen that uses one of them cannot show or save its rows.'
+            without: 'A screen that uses a missing list or library cannot show or save anything in it.'
         });
         ['/Lists/tmTags', '/Lists/tmTeams', '/tmRecordFiles'].forEach(function (address) { one.standIn.removeList(address); });
         const again = plain(await one.app.TrackMaster.siteCheck.run());
         expect(again.rows[0].says).toBe('This site is missing 3 lists and 1 document library. Open List setup to create what is missing.');
     });
 
+    test('when the lists cannot be read, the row does not say that one is missing', async function () {
+        const lists = (await checked({ change: refusing(/\/_api\/web\/lists$/i, 500) })).row.lists;
+        expect(lists.status).toBe('problem');
+        expect(lists.says).toContain('(HTTP 500)');
+        expect([lists.without, lists.opensListSetup]).toEqual([undefined, undefined]);
+    });
+
     test('with no token, one row is a problem and the rows that need a token are not checked', async function () {
         const result = await checked({ graph: { pageToken: 'none' } });
         expect(statuses(result)).toEqual(['lists: works', 'directory: skipped', 'token: problem', 'permissions: skipped', 'group: works', 'group-calendar: skipped',
             'own-calendar: skipped', 'picture: skipped']);
-        expect(result.row.token.says).toContain('This page could not get a token for Microsoft Graph');
-        expect(result.row.token.without).toContain('Everything on this site still works.');
+        // The row says what a token is before it says what is wrong.
+        expect(result.row.token.says).toMatch(/^A token is a short-lived key that lets this page read from Microsoft Graph as you\. This page could not get a token for Microsoft Graph/);
+        expect(result.row.token.without).toBe('Without it, TrackMaster shows no Outlook calendar and no group calendar. TrackMaster\'s own lists do not need it.');
+        // SharePoint refused to give one, so the text is SharePoint's, and the console names SharePoint.
+        expect([result.row.token.ownText, result.row.token.service]).toEqual(['Access denied for the account', 'SharePoint']);
         expect(result.row.picture.says).toBe('TrackMaster did not check this, because this page has no token for Microsoft Graph.');
         expect(result.problems).toBe(1);
-        expect(result.app.consoleLines).toEqual(['TrackMaster: a request to Microsoft Graph failed (not-available, HTTP 403).']);
+        expect(result.app.consoleLines).toEqual(['TrackMaster: a request to SharePoint failed (not-available, HTTP 403).']);
+    });
+
+    test('a site with no group has no group calendar, also when the page has no token', async function () {
+        const result = await checked({ graph: { pageToken: 'none', groupId: '00000000-0000-0000-0000-000000000000' } });
+        expect([result.row.group.status, result.row['group-calendar'].status, result.row['own-calendar'].status]).toEqual(['none', 'none', 'skipped']);
+        expect(result.row['group-calendar'].says).toBe('This site has no Microsoft 365 group, so it has no group calendar.');
     });
 
     test('the permissions say yes or no, and how many are missing', async function () {
@@ -147,6 +175,7 @@ test.describe('Site check', function () {
         });
         expect(some.row.permissions.says)
             .toBe('The token does not have 1 permission that TrackMaster uses. Ask a Microsoft 365 administrator whether SharePoint pages can have it.');
+        expect(some.row.permissions.without).toBe('The rest of this list shows what works now.');
         // Only the permissions that TrackMaster uses are named.
         expect(JSON.stringify(some.report)).not.toContain('Mail.Read');
         const nothing = await checked({ graph: { permissions: [] } });
@@ -158,17 +187,34 @@ test.describe('Site check', function () {
         expect(nothing.row['own-calendar'].says).toContain('does not have the permission Calendars.Read.');
     });
 
+    for (const name of ['Group.ReadWrite.All', 'Calendars.ReadBasic', 'Calendars.ReadWrite', 'ProfilePhoto.Read.All', 'ProfilePhoto.ReadWrite.All', 'User.ReadBasic.All',
+        'User.Read.All', 'User.ReadWrite', 'User.ReadWrite.All']) {
+        test('the permission ' + name + ' is enough for one of the three uses', async function () {
+            const answers = (await checked({ graph: { permissions: [name] } })).row.permissions.answers;
+            expect(answers.map(function (one) { return one.value; }).sort()).toEqual(['No', 'No', 'Yes, with ' + name]);
+        });
+    }
+
     test('a token that cannot be read does not stop the rows below it', async function () {
         const result = await checked({ graph: { tokenCannotBeRead: true } });
         expect(result.row.permissions.status).toBe('skipped');
         expect(result.row['group-calendar'].status).toBe('works');
         expect(result.problems).toBe(0);
+        // Without the names of the permissions, a refusal says only what Microsoft Graph said.
+        const refused = await checked({ graph: { tokenCannotBeRead: true, permissions: [] } });
+        expect(statuses(refused).slice(5)).toEqual(['group-calendar: problem', 'own-calendar: problem', 'picture: problem']);
+        expect(refused.row.picture.says).toContain('Microsoft Graph did not allow this (HTTP 403).');
+        expect(refused.row.picture.says).not.toContain('does not have the permission');
     });
 
     test('a site with no group has no group calendar, needs no permission for one, and has no problem', async function () {
         const result = await checked({ graph: { groupId: '00000000-0000-0000-0000-000000000000', permissions: ['Calendars.Read', 'User.Read'] } });
         expect([result.row.group.status, result.row['group-calendar'].status, result.row.permissions.status, result.problems]).toEqual(['none', 'none', 'works', 0]);
         expect(result.row.group.says).toContain('TrackMaster works without one.');
+        // The number of missing permissions fits the list under it.
+        const some = (await checked({ graph: { groupId: '00000000-0000-0000-0000-000000000000', permissions: ['Calendars.Read'] } })).row.permissions;
+        expect(some.says).toContain('The token does not have 1 permission that TrackMaster uses.');
+        expect(some.answers.map(function (one) { return one.value; })).toEqual(['No, and this site does not need it', 'Yes', 'No']);
     });
 
     test('a refused group calendar says which of the two reasons it is', async function () {
@@ -188,6 +234,30 @@ test.describe('Site check', function () {
         const result = await checked({ change: refusing(/\/_api\/site$/, 403) });
         expect([result.row.group.status, result.row['group-calendar'].status, result.row['own-calendar'].status]).toEqual(['problem', 'skipped', 'works']);
         expect(result.row['group-calendar'].says).toBe('TrackMaster did not check this, because it could not read the group of this site.');
+        // The site can have a group, so the permission for its calendar still counts.
+        const lacking = await checked({ graph: { permissions: ['Calendars.Read', 'User.Read'] }, change: refusing(/\/_api\/site$/, 403) });
+        expect(lacking.row.permissions.status).toBe('problem');
+    });
+
+    test('a calendar is asked only for the values that a row counts, and never for a subject', async function () {
+        const result = await checked();
+        const asked = result.standIn.fetchCalls.filter(function (call) { return /\/calendarView\?/.test(call.url); })
+            .map(function (call) { return new URL(call.url).searchParams.get('$select'); });
+        expect(asked.sort()).toEqual(['id', 'id,attendees,isOnlineMeeting']);
+    });
+
+    test('an answer without a list of events is a problem with something to do, and not a mistake in the app', async function () {
+        const result = await checked({ change: calendarAnswering({ other: 1 }) });
+        for (const id of ['group-calendar', 'own-calendar']) {
+            expect(result.row[id]).toMatchObject({ status: 'problem', says: 'Microsoft Graph answered without a list of events. Reload this page, then check again.' });
+        }
+        expect(result.app.consoleLines).toEqual([]);
+    });
+
+    test('an attendee with no email address is not counted as one', async function () {
+        const inRoom = Object.assign(meeting(-1), { attendees: [{ emailAddress: { name: 'A made-up room' } }, {}, null] });
+        expect((await checked({ graph: { ownEvents: [inRoom] } })).row['own-calendar'].says)
+            .toBe('TrackMaster can read it. It has 1 meeting in the last 14 days. 0 have attendee addresses, and 0 are Teams meetings.');
     });
 
     test('the sentences are right for no events, for one, and for more than one answer holds', async function () {

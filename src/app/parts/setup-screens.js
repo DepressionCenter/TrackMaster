@@ -53,6 +53,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var SITE_CHECK_ADDRESS = 'settings/site-check';
     // The id of the box for a colleague's address, so that the focus can move to it.
     var ACCOUNT_BOX_ID = 'tm-site-check-account';
+    var WRONG_ACCOUNT = 'This is not an email address. Type one address, such as pat@example.org, or leave the box empty.';
     var CREATE_LABEL = 'Create or update lists';
     // The heading while each kind of work runs, and the one when it could not start or finish.
     var WORKING_TITLES = {
@@ -529,12 +530,24 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var checkState = useState({ working: false, report: null, problem: null, turn: 0 });
         var shown = checkState[0];
         var setShown = checkState[1];
+        // True when the visit before this one ended while the app waited for a token, such as during a check.
+        var wasReloaded = useState(function () { return core.leftWhileWaiting(); })[0];
+        // A sentence for a screen reader, for when the keyboard focus cannot move to what it says.
+        // count makes the same sentence a new one, so that it is read again.
+        var spokenState = useState({ text: '', count: 0 });
+        var spoken = spokenState[0];
         var isOpenRef = useRef(true);
         var areaRef = useRef(null);
         var focusRef = useRef(null);
 
         useEffect(function () { return function () { isOpenRef.current = false; }; }, []);
-        useLayoutEffect(function () { if (shown.turn > 0) { focusIfHere(areaRef, focusRef); } }, [shown.turn]);
+        useLayoutEffect(function () {
+            if (shown.turn === 0) { return; }
+            var isHere = focusIfHere(areaRef, focusRef);
+            say(isHere || shown.working ? '' : 'Site check finished. The result is on this screen.');
+        }, [shown.turn]);
+
+        function say(sentence) { spokenState[1](function (before) { return { text: sentence, count: before.count + 1 }; }); }
 
         function end(changes) {
             if (!isOpenRef.current) { return; }
@@ -547,8 +560,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             if (shown.working) { return; }
             var typed = account.trim();
             if (typed && !core.isAccount(typed)) {
-                errorState[1]('This is not an email address. Type one address, such as pat@example.org, or leave the box empty.');
-                document.getElementById(ACCOUNT_BOX_ID).focus();
+                var box = document.getElementById(ACCOUNT_BOX_ID);
+                errorState[1](WRONG_ACCOUNT);
+                // A screen reader reads the error with the box when the focus moves there. After Enter in
+                // the box the focus is there already, so the sentence is read on its own.
+                say(document.activeElement === box ? WRONG_ACCOUNT : '');
+                box.focus();
                 return;
             }
             errorState[1]('');
@@ -556,23 +573,29 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             siteCheck.run({ account: typed }).then(function (report) { end({ report: report }); }, function (error) { end({ problem: problemOf(error) }); });
         }
 
+        // Each state has its own key, so its heading is a new element. The focus can then move to it,
+        // and a screen reader reads it.
         function result() {
             if (shown.working) {
-                return h(Fragment, null, h('h2', { tabindex: -1, ref: focusRef }, 'Checking this site'),
+                return h(Fragment, { key: 'working' }, h('h2', { tabindex: -1, ref: focusRef }, WORKING_TITLES.check),
                     h('p', { role: 'status' }, 'This can take half a minute.'));
             }
             if (shown.problem) {
-                return h(Fragment, null, h('h2', { tabindex: -1, ref: focusRef }, FAILED_TITLES.check),
+                return h(Fragment, { key: 'failed' }, h('h2', { tabindex: -1, ref: focusRef }, FAILED_TITLES.check),
                     h(ui.Message, { kind: 'error' }, shown.problem.text, ownText(shown.problem.detail)));
             }
-            if (!shown.report) { return null; }
-            return h(Fragment, null, h('h2', { tabindex: -1, ref: focusRef }, 'Result of the check'),
+            if (!shown.report) {
+                return wasReloaded ? h(ui.Message, { kind: 'info' }, 'This page was reloaded, or you left it, while TrackMaster waited for Microsoft Graph, ' +
+                    'Microsoft\'s service for calendars and pictures. Select Check to try again. If the page is reloaded each time, TrackMaster stops asking and says what to do.') : null;
+            }
+            return h(Fragment, { key: 'report' }, h('h2', { tabindex: -1, ref: focusRef }, 'Result of the check'),
                 h(CheckSummary, { report: shown.report }),
                 h('ul', { class: 'tm-check-list' }, shown.report.rows.map(function (row) { return h(CheckedThing, { key: row.id, row: row }); })));
         }
 
         return h(Fragment, null,
             h(ui.Header, { title: props.entry.title, icon: props.entry.icon, about: 'See what works on this site, and what TrackMaster does without the rest.' }),
+            h('p', { class: 'tm-vh', role: 'status' }, spoken.text ? h('span', { key: spoken.count }, spoken.text) : null),
             h('div', { class: 'tm-setup', ref: areaRef },
                 h('p', null, 'This site: ', h('strong', null, core.site())),
                 h('form', { class: 'tm-check-form', noValidate: true, onSubmit: start },
