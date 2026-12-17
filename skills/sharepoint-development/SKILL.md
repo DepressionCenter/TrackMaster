@@ -10,7 +10,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/SKILL.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-15
+Last Modified: 2026-12-16
 Summary: Rules and tested patterns for browser scripts that call SharePoint Online as the signed-in person.
 Notes: See README file for documentation and full license information.
 
@@ -417,7 +417,8 @@ the meaning of an address.
 - **Observation (2026-12, one test site).** SharePoint also saves a
   new row or a MERGE with no `__metadata`, sent with
   `Content-Type: application/json;odata=nometadata`. The shared library sends this
-  form.
+  form. Several options of a choice column are then a plain list, such as
+  `["Email", "Phone"]`.
 - **Constraint (Microsoft Learn). Observation (2026-12, one test site).** A delete
   through REST or the client object model removes a row for good, and nothing
   of it is in the site's recycle bin. A recycle puts the row in the recycle bin.
@@ -524,9 +525,10 @@ rule that matters most there, and the functions the page has.
 A stand-in for SharePoint that is written from these rules cannot show that a
 rule is wrong. Only a real site can. In this repository, the shared library
 `spdev.js` has the functions for the site address, requests, the signed-in person,
-and permissions, with its own checks and stand-in in `src/spdev/tests/`. Its
-script `try-on-a-site.js` checks statements about requests on a test site, and
-prints statuses, counts, and yes or no answers only.
+permissions, and lists and columns, with its own checks and stand-in in `src/spdev/tests/`. Its
+scripts `try-on-a-site.js`, for requests and rows, and `try-lists-on-a-site.js`, for
+lists and columns, check these statements on a test site. They print statuses,
+counts, and yes or no answers only.
 
 ### Microsoft Graph from a page
 

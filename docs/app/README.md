@@ -31,6 +31,7 @@ read the [TrackMaster knowledge base](https://teamdynamix.umich.edu/TDClient/210
 |---|---|---|
 | [Use the app](usage.md) | Moving between screens, choosing a theme and colors, full screen, and using the keyboard | Everyone |
 | [Build and install the app](how-to/build-and-install-the-app.md) | Installing the app on a SharePoint site, updating it, building it from its source, and updating Preact | Site owners and developers |
+| [Set up the lists](how-to/set-up-the-lists.md) | Creating TrackMaster's lists on a site, bringing them up to date, and reading the report | Site owners |
 | [Architecture](architecture.md) | The files of the app, how it starts, how it works with SharePoint, and what it keeps in the browser | Developers and reviewers |
 
 ### Planned
@@ -47,7 +48,7 @@ then.
 
 Start with [Use the app](usage.md) to try the app on a site that has it. Start
 with [Build and install the app](how-to/build-and-install-the-app.md) to put it
-on a site.
+on a site, and continue with [Set up the lists](how-to/set-up-the-lists.md).
 
 ### Additional resources
 

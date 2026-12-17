@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/shell.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-14
-Last Modified: 2026-12-15
+Last Modified: 2026-12-17
 Summary: Checks, in a browser, of the shell of the TrackMaster app on the local test page: the sidebar,
          the top bar, the addresses of the screens, the More and Settings screens, the two fixed
          messages, the narrow sidebar, the Menu button of a narrow window, the keyboard, and the
@@ -29,7 +29,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
 const { test, expect } = require('@playwright/test');
 const { AxeBuilder } = require('@axe-core/playwright');
-const { openLocalSite, PAGE_URL } = require('./local-site');
+const { openLocalSite, PAGE_URL, SITE_URL } = require('./local-site');
 const { createStandIn } = require('../src/spdev/tests/sharepoint-stand-in.js');
 const { WCAG_TAGS, PERSON_NAME, watchConsole, everyConsoleLine, appLines, appHasStarted, screenTitle, sidebar, pageWidths, personButton, callApp } = require('./page-tools');
 
@@ -47,13 +47,13 @@ const SIDEBAR = [
     { title: 'Reports', address: 'reports', phase: 9 }
 ];
 const MORE_LINKS = ['Organizations', 'Referrals', 'Publications', 'Email tracker', 'Form review', 'Groups and communities',
-    'Add people in bulk', 'Import', 'Grid entry'];
+    'Add people in bulk', 'Import', 'Grid entry', 'Recycle bin'];
 const SETTINGS_LINKS = ['List setup', 'Site check', 'Migration from TrackMaster 1.0', 'Teams', 'Field settings', 'Reminder rules',
     'Cleanup', 'Research terms and tags', 'Email address endings', 'Automation requests'];
 // What More shows under each title, in the same order.
 const MORE_ABOUTS = ['Schools, departments, and partners', 'People sent from one team to another', 'Papers and talks, with their authors',
     'Emails you record for people and groups', 'New form answers to check', 'Groups, and who belongs to each one',
-    'Paste a list of names or email addresses', 'Add rows from a spreadsheet', 'Type several rows at once'];
+    'Paste a list of names or email addresses', 'Add rows from a spreadsheet', 'Type several rows at once', 'Restore something that was deleted (opens in a new tab)'];
 const NO_SCREEN = 'TrackMaster has no screen at this address.';
 const OWNERS_ONLY = 'Only site owners can open this screen.';
 
@@ -140,7 +140,7 @@ test.describe('The sidebar and the top bar', function () {
         const moreLinks = page.locator('#trackmaster-app .tm-links a');
         await expect(moreLinks.locator('.tm-link-title')).toHaveText(MORE_LINKS);
         await expect(moreLinks.locator('.tm-link-about')).toHaveText(MORE_ABOUTS);
-        await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Records', 'Bulk entry']);
+        await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Records', 'Bulk entry', 'This site']);
         // A screen reader reads the title and then what the screen is for, with a space between them.
         await expect(page.getByRole('link', { name: 'Import Add rows from a spreadsheet', exact: true })).toHaveCount(1);
         await moreLinks.filter({ hasText: 'Organizations' }).click();
@@ -159,6 +159,45 @@ test.describe('The sidebar and the top bar', function () {
         expect(new URL(page.url()).hash).toBe('#tm/settings/cleanup');
         // A screen inside Settings keeps the Settings button marked as the current one.
         await expect(sidebar(page).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+    });
+
+    test('Recycle bin in More opens the page of SharePoint in a new tab, and TrackMaster stays open', async function ({ page, context }) {
+        await openLocalSite(page, { hash: '#tm/more' });
+        await appHasStarted(page);
+        const link = page.getByRole('link', { name: 'Recycle bin Restore something that was deleted (opens in a new tab)', exact: true });
+        await expect(link).toHaveAttribute('href', SITE_URL + '/_layouts/15/RecycleBin.aspx?view=5');
+        // SharePoint opens a link in the same tab, whatever its target says, unless it has this attribute.
+        await expect(link).toHaveAttribute('data-interception', 'off');
+
+        await context.route('**/_layouts/15/RecycleBin.aspx*', function (route) {
+            return route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html><title>Recycle bin</title>' });
+        });
+        const opening = context.waitForEvent('page');
+        await link.click();
+        const recycleBin = await opening;
+        await recycleBin.waitForLoadState();
+        expect(recycleBin.url()).toBe(SITE_URL + '/_layouts/15/RecycleBin.aspx?view=5');
+        // The page that opens gets no way to reach the tab that has TrackMaster.
+        expect(await recycleBin.evaluate(function () { return window.opener; })).toBe(null);
+        await expect(screenTitle(page)).toHaveText('More');
+        expect(page.url()).toBe(PAGE_URL + '#tm/more');
+    });
+
+    test('a later screen takes the place of the link to the page of SharePoint', async function ({ page, context }) {
+        await openLocalSite(page, { hash: '#tm/more' });
+        await appHasStarted(page);
+        await page.evaluate(function () {
+            // The way the app adds a screen that takes the place of a planned one: a copy of its entry, with a view.
+            const screens = window.TrackMaster.screens;
+            screens.add(Object.assign({}, screens.find('recycle-bin'), {
+                view: function () { return window.preact.h('h1', null, 'What was deleted'); }, phase: undefined
+            }));
+        });
+        const link = page.getByRole('link', { name: 'Recycle bin Restore something that was deleted', exact: true });
+        await expect(link).toHaveAttribute('href', '#tm/recycle-bin');
+        await link.click();
+        await expect(screenTitle(page)).toHaveText('What was deleted');
+        expect(context.pages()).toHaveLength(1);
     });
 
     test('a bookmark opens its screen', async function ({ page }) {
@@ -575,14 +614,21 @@ test.describe('TrackMaster.screens', function () {
                 { address: 'fine', title: 'Fine', phase: 3, icon: 'no-such-icon' },
                 { address: 'fine', title: 'Fine', phase: 3, file: '../other.js' },
                 { address: 'fine', title: 'Fine', phase: 3, about: { text: 'Not text' } },
-                { address: 'fine', title: 'Fine', phase: 3, group: '' }
+                { address: 'fine', title: 'Fine', phase: 3, group: '' },
+                { address: 'fine', title: 'Fine', phase: 3, place: 'more', sitePage: 'https://example.org/_layouts/15/RecycleBin.aspx' },
+                { address: 'fine', title: 'Fine', phase: 3, place: 'more', sitePage: '//example.org/_layouts/15/RecycleBin.aspx' },
+                { address: 'fine', title: 'Fine', phase: 3, place: 'more', sitePage: '.example.org/_layouts/15/RecycleBin.aspx' },
+                { address: 'fine', title: 'Fine', phase: 3, place: 'more', sitePage: '/_layouts/15/../../SitePages/Home.aspx' },
+                { address: 'fine', title: 'Fine', phase: 3, place: 'more', sitePage: '/_layouts/15/RecycleBin.aspx?view=<b>' },
+                { address: 'fine', title: 'Fine', phase: 3, place: 'more', sitePage: '' },
+                { address: 'fine', title: 'Fine', phase: 3, place: 'sidebar', sitePage: '/_layouts/15/RecycleBin.aspx?view=5' }
             ];
             return wrong.map(function (entry) {
                 try { screens.add(entry); return 'added'; } catch (error) { return error.message; }
             }).concat([screens.find('fine') === null, screens.entries('sidebar').length]);
         });
-        expect(results.slice(0, 12).every(function (message) { return message.indexOf('TrackMaster.screens.add did not add the screen, because ') === 0; })).toBe(true);
-        expect(results.slice(12)).toEqual([true, 11]);
+        expect(results.slice(0, 19).every(function (message) { return message.indexOf('TrackMaster.screens.add did not add the screen, because ') === 0; })).toBe(true);
+        expect(results.slice(19)).toEqual([true, 11]);
     });
 
     test('href and open take either form of an address, and refuse one with other characters', async function ({ page }) {

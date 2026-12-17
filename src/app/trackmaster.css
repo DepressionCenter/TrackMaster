@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/app/trackmaster.css
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-15
+Last Modified: 2026-12-16
 Summary: All of the TrackMaster app's own styles: the colors of each palette, the shapes of each
          theme, the type, the spacing, the shell with its sidebar and top bar, full screen, and
          the shared parts. The entry point adds this file to the page.
@@ -374,8 +374,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 /* The part behind a dialog does not get the app's named colors in every browser, so it has its own. */
 #trackmaster-app .tm-dialog::backdrop { background: rgba(0, 16, 32, 0.55); }
 #trackmaster-app .tm-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--tm-rule); }
-#trackmaster-app .tm-dialog-head h2 { font-size: 1.1875rem; }
-#trackmaster-app .tm-dialog-body { padding: 1rem; }
+#trackmaster-app .tm-dialog-head h2 { min-width: 0; font-size: 1.1875rem; overflow-wrap: anywhere; }
+#trackmaster-app .tm-dialog-body { padding: 1rem; overflow-wrap: anywhere; }
 #trackmaster-app .tm-dialog-body > * + * { margin-top: 0.875rem; }
 #trackmaster-app .tm-dialog-foot { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem 1rem; background: var(--tm-tint); border-top: 1px solid var(--tm-rule); }
 
@@ -483,6 +483,26 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-sample[data-theme="layered"] { background: var(--tm-tint); }
 #trackmaster-app .tm-sample[data-theme="layered"] .tm-sample-head { background: linear-gradient(to right, var(--tm-solid) 0.875rem, var(--tm-soft) 0.875rem); }
 #trackmaster-app .tm-sample[data-theme="layered"] .tm-sample-card { border-radius: 4px; }
+
+/* --- List setup --- */
+#trackmaster-app .tm-setup > * + * { margin-top: 1rem; }
+#trackmaster-app .tm-setup > .tm-setup-part { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--tm-rule); }
+#trackmaster-app .tm-setup-part > * + * { margin-top: 0.75rem; }
+#trackmaster-app .tm-setup-part > * + h2 { margin-top: 1.5rem; }
+#trackmaster-app .tm-setup > p, #trackmaster-app .tm-setup-part > p { max-width: 60rem; overflow-wrap: anywhere; }
+/* The address of a list in the report. */
+#trackmaster-app .tm-list-address { font-size: 0.875rem; color: var(--tm-muted); }
+/* The lines about one list in its cell of the report. */
+#trackmaster-app .tm-lines > li + li { margin-top: 0.375rem; }
+#trackmaster-app .tm-line { display: flex; align-items: flex-start; gap: 0.375rem; max-width: 60rem; }
+#trackmaster-app .tm-line .tm-icon { margin-top: 0.25rem; }
+#trackmaster-app .tm-line-text { min-width: 0; overflow-wrap: anywhere; }
+#trackmaster-app .tm-line-problem { color: var(--tm-red); }
+#trackmaster-app .tm-line-detail { display: block; font-size: 0.875rem; font-weight: 400; color: var(--tm-muted); overflow-wrap: anywhere; }
+#trackmaster-app .tm-callout .tm-line-detail { color: inherit; }
+/* The names of lists, in as many columns as fit. */
+#trackmaster-app .tm-name-list { columns: 18rem; column-gap: 1.5rem; padding-left: 1.25rem; list-style: disc; }
+#trackmaster-app .tm-name-list li { break-inside: avoid; overflow-wrap: anywhere; }
 
 /* --- The menu button --- */
 #trackmaster-app .tm-menu { position: relative; display: inline-block; min-width: 0; max-width: 100%; }

@@ -21,9 +21,9 @@ See <https://www.gnu.org/licenses/fdl-1.3.html>. See README for full license inf
 
 `spdev.js` is one JavaScript file for an app that runs on a SharePoint Online
 page and calls SharePoint as the person who is signed in. It finds the site,
-sends requests, says who is signed in, and reads permissions. It adds one name
-to the page, `SPDev`, and it needs no other library. It names no tenant, site,
-list, or app.
+sends requests, says who is signed in, reads permissions, and creates and changes
+lists and columns. It adds one name to the page, `SPDev`, and it needs no other
+library. It names no tenant, site, list, or app.
 
 Its checks pass against a stand-in for SharePoint. The SharePoint development
 skill marks what a test site showed with labels such as "Observation (2026-12,
@@ -37,6 +37,7 @@ one test site)".
 | Requests | `SPDev.request()`, `SPDev.send()`, `SPDev.readAll()`, `SPDev.quoted()`, `SPDev.idOf()`, `SPDev.listPath()` |
 | People | `SPDev.people.me()`, `SPDev.people.signInName()`, `SPDev.people.pictureAddress()` |
 | Permissions | `SPDev.permissions.read()`, `SPDev.permissions.has()`, `SPDev.permissions.isSiteOwner()`, `SPDev.permissions.kinds` |
+| Lists and columns | `SPDev.lists.read()`, `SPDev.lists.columns()`, `SPDev.lists.create()`, `SPDev.lists.change()`, `SPDev.lists.createColumn()`, `SPDev.lists.changeColumn()`, `SPDev.lists.access()`, `SPDev.lists.setMemberLevel()`, `SPDev.lists.recycle()`, `SPDev.lists.recycleEmpty()` |
 
 `SPDev.version` is the library's version. Each function has its options, its
 results, and its errors in a comment above it in `parts/`. The
@@ -65,7 +66,7 @@ var mayAdd = SPDev.permissions.has(await SPDev.permissions.read({ list: '/Lists/
 | `parts/` | The source, one file for each part |
 | `build-files.txt` | The parts in the order the build joins them |
 | `version.txt` | The library's version. Only the administrator of the project changes it. |
-| `tests/` | The checks, the stand-in for SharePoint, and the script for trying the library on a test site |
+| `tests/` | The checks, the stand-in for SharePoint, and two scripts for trying the library on a test site |
 
 ### Build it
 
@@ -91,9 +92,10 @@ do not have.
 
 The stand-in was written from the same rules as the library, so it cannot show
 that a rule is wrong. To try the library on a real site, follow the steps at
-the top of `tests/try-on-a-site.js`. Use a test site, never a site that people
-use. The script prints statuses, counts, and yes or no answers only. It never
-prints an address, a name, an account, or what a row holds.
+the top of `tests/try-on-a-site.js`, for requests and rows, and of
+`tests/try-lists-on-a-site.js`, for lists and columns. Use a test site, never a site
+that people use. The scripts print statuses, counts, and yes or no answers only. They
+never print an address, a name, an account, or what a row holds.
 
 ### Rules for a change
 

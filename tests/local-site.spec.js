@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/local-site.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-16
 Summary: Checks, in a browser, of the local server that a person starts with "node tests/local-site.js".
          The page is then on this computer's own address, and the stand-in for SharePoint knows only
          the made-up host, so the local server changes each address on the way in and on the way out.
@@ -64,6 +64,18 @@ test.describe('The local server that a person starts', function () {
             expect((await callApp(page, 'data.row', [EXAMPLE_LIST, 4, ['Title', 'Status']])).value)
                 .toEqual({ row: { Title: 'Added from the page', Status: 'Done' }, version: versionText(4, 2) });
             expect(problems).toEqual([]);
+        } finally {
+            await site.close();
+        }
+    });
+
+    test('lets a person try List setup, because the made-up person is a site owner', async function ({ page }) {
+        const site = await serve(0);
+        try {
+            await page.goto(site.pageAddress + '#tm/settings/list-setup');
+            await appHasStarted(page, site.person);
+            await page.getByRole('button', { name: 'Check', exact: true }).click();
+            await expect(page.getByText('List setup would create 42 lists and 1 document library and add 504 columns.')).toBeVisible();
         } finally {
             await site.close();
         }

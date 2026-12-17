@@ -3,7 +3,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/references/internal-site-patterns.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-12
-Last Modified: 2026-12-15
+Last Modified: 2026-12-17
 Summary: The U-M Automators Anonymous UI patterns for home pages and overview pages of internal SharePoint Online sites: styles, colors, elements, filters, tiles, dialogs, states, and words.
 Notes: See README file for documentation and full license information.
 
@@ -235,6 +235,10 @@ says it fails.
   address. A `<div>` with a click handler cannot be reached with the keyboard.
 - **Default.** A link that opens another tab has `target="_blank"` and
   `rel="noopener"`, and its text says that it opens a new tab.
+- **Constraint (Microsoft Learn).** A modern page handles a click on a link to
+  another SharePoint page itself. It ignores `target` and opens the page in the same
+  tab, which closes the app. Add `data-interception="off"` to a link that opens a new
+  tab.
 - **Default.** An address from a list or from a person becomes an `href` only after
   `httpsAddress` says that it is an `https` address.
 
@@ -290,7 +294,7 @@ function httpsAddress(value) {
 function newTabLink(text, address) {
     var href = httpsAddress(address);
     if (!href) { return el('span', { text: text }); }
-    return el('a', { href: href, target: '_blank', rel: 'noopener', text: text + ' (opens in a new tab)' });
+    return el('a', { href: href, target: '_blank', rel: 'noopener', 'data-interception': 'off', text: text + ' (opens in a new tab)' });
 }
 ```
 
@@ -584,6 +588,7 @@ function failedBox(whatHappened, tryAgain) {
 - [Depression Center external website UI patterns](external-site-patterns.md)
 - [Requests in code](requests.md)
 - [Accessibility skill](../../accessibility/SKILL.md)
+- [Links on a modern page, and `data-interception`](https://learn.microsoft.com/sharepoint/dev/spfx/hyperlinking)
 - [Web Content Accessibility Guidelines (WCAG) 2.2](https://www.w3.org/TR/WCAG22/)
 - [Relative luminance, the formula behind every contrast ratio](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance)
 - [Contrast (Minimum), WCAG 2.2](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)

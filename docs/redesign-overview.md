@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/redesign-overview.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-11-05
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: Design document for restructuring TrackMaster's SharePoint lists into a relational model, with organizations, schools, and Peer-to-Peer tracking.
 Notes: See README file for documentation and full license information.
 
@@ -464,7 +464,7 @@ the [shared SharePoint library](sharepoint-library.md). The
 | Reports | New | Read a chart and a table with the same numbers, and download them. |
 | Calendar | New | See the Events list and the group calendar together, by month, week, or year. |
 | Files | Attached files on list rows | Browse, add, open, share, and delete files, and open the files of a record. |
-| List setup | The console script `create-lists.js` | Create the lists on a site, and add what is missing. |
+| List setup | A script that was pasted into the browser console | Create the lists on a site, add what is missing, and correct a setting that differs. |
 | Site check | New | See what works on this site, such as reading the group calendar. |
 | Field settings | New | Show, hide, or rename a field for a team, with no code change. |
 | Email address endings | New | Change which organization the app suggests for an email address. |
@@ -759,8 +759,8 @@ The TrackMaster administrator confirmed these on 2026-12-07:
     message is `StaffNotificationPreference`, shown as "Notification
     Preference (Staff Only)". It was `DailySummary` before.
 
-Decisions 60 to 196 came while the TrackMaster app was planned and phase 1 of it
-was built. Each one is here in a short form. The
+Decisions 60 to 201 came while the TrackMaster app was planned, phase 1 of it
+was built, and phase 2 was started. Each one is here in a short form. The
 [app plan](app-plan.md#decisions-confirmed-on-2026-12-08) has the full text
 and the reasons. A decision that a later one changed says so.
 
@@ -994,10 +994,26 @@ The TrackMaster administrator confirmed these on 2026-12-16:
      interaction that only flows add. It can be about any record, such as a
      person, a consultation, or an event. No one can pin it, and the cleanup
      removes it after 2 years.
+197. Phase 2 of the app has six pull requests: one for checkpoint 2.1, one for
+     2.2, one for 2.3 and 2.4, one for 2.5, one for 2.6 and 2.7, and one for 2.8
+     and 2.9. This changes decision 129 for phase 2.
+198. The choices of checkpoint 2.1, List setup, are confirmed before it is built.
+     List setup turns comments off on the new lists, and a new list keeps its
+     internal name as its display name while an old list has the name.
+199. The choices made while List setup was built stay as they are.
+200. "Remove empty lists" is taken out of List setup when phase 3 or phase 4 is
+     built.
+
+The TrackMaster administrator confirmed this on 2026-12-17:
+
+201. More has a link to the site's recycle bin, which opens SharePoint's own page
+     in a new tab. A screen in TrackMaster takes its place in phase 3.
 
 ### Open decisions
 
-No decision is open.
+No decision about the data model is open. The
+[implementation plan](implementation-plan.md#open-points-of-phase-2) lists the
+points that are open for phase 2 of the app.
 
 ### Risks
 
@@ -1067,14 +1083,14 @@ No decision is open.
 - `docs/flow-impact.md`: automation checklist.
 - `docs/migration-plan.md`: migration steps and REST details.
 - `docs/app-plan.md`: every screen of the app, with the full text of decisions
-  60 to 196.
+  60 to 201.
 - `docs/implementation-plan.md`: the order in which the app is built.
 - `docs/sharepoint-library.md`: the shared library that sends the app's
   requests to SharePoint.
 - `docs/app/`: the documentation of the app, for the people who use, install,
   and change it.
-- `migration/create-lists.js`: the script that creates the new lists until the
-  app does.
+- `src/app/parts/lists.js`: the new lists and their columns, as the List setup
+  screen of the app creates them.
 - `src/lists/<List name>/`: current schema exports (`schema.xml`,
   `fields.csv`), column formatting under `columns/`, and views under
   `views/`. Calculated column formulas and column formatting are copied from

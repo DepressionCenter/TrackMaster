@@ -412,10 +412,12 @@ describe('Loading the library', function () {
     test('adds one object to the page, SPDev, with the names that apps use', function () {
         const page = loadLibrary();
         assert.deepStrictEqual(Object.keys(page.window).sort(), ['SPDev', 'location']);
-        assert.deepStrictEqual(Object.keys(page.SPDev).sort(), ['findSite', 'idOf', 'listPath', 'people', 'permissions',
+        assert.deepStrictEqual(Object.keys(page.SPDev).sort(), ['findSite', 'idOf', 'listPath', 'lists', 'people', 'permissions',
             'quoted', 'readAll', 'request', 'send', 'site', 'start', 'version']);
         assert.deepStrictEqual(Object.keys(page.SPDev.people).sort(), ['me', 'pictureAddress', 'signInName']);
         assert.deepStrictEqual(Object.keys(page.SPDev.permissions).sort(), ['has', 'isSiteOwner', 'kinds', 'read']);
+        assert.deepStrictEqual(Object.keys(page.SPDev.lists).sort(), ['access', 'change', 'changeColumn', 'columns', 'create', 'createColumn',
+            'read', 'recycle', 'recycleEmpty', 'setMemberLevel']);
         assert.strictEqual(page.SPDev.version, libraryVersion());
         assert.match(page.SPDev.version, /^[0-9A-Za-z][0-9A-Za-z.+-]*$/);
     });

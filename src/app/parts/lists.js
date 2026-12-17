@@ -1,62 +1,38 @@
-// This file is part of TrackMaster
-// create-lists.js: Creates the new TrackMaster lists and columns on a SharePoint site
-// Author(s): Gabriel Mongefranco.
-// Created: 2026-12-08
-// Last Modified: 2026-12-16
-// Summary: Paste this file into the browser console on a page of the SharePoint site. It creates the 42 lists and the
-//          one document library of the new TrackMaster data model, with their columns, lookups, indexes, and
-//          settings. It adds no rows and no files.
-// Notes: See migration/README.md for how to run it, and docs/data-model.md for the lists it creates.
-//        See README file for documentation and full license information.
-//
-// Copyright © 2023-2026 The Regents of the University of Michigan
-//
-// This program is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
-// This program is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-// GNU General Public License for more details.
-// You should have received a copy of the GNU General Public License along
-// with this program. If not, see https://www.gnu.org/licenses/.
+/*
+This file is part of TrackMaster
+src/app/parts/lists.js
+Author(s): Gabriel Mongefranco.
+Created: 2026-12-16
+Last Modified: 2026-12-16
+Summary: The table of lists. It has the definition of every TrackMaster list and of the Record
+         Files library: the internal name, the display name, the description, and every column
+         with its settings. It also has the 12 starting rows. List setup, the forms, and the
+         migration all read the lists from here.
+Notes: See README file for documentation and full license information.
+       The build puts this file inside dist/SiteAssets/scripts/trackmaster.js.
+       docs/data-model.md describes the same lists for people. Change both together.
+       A new option of a choice column is added here first. List setup then adds it to the site.
+       An internal name never changes after a site has the list or the column.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
 
 (function () {
     'use strict';
 
-    // ### Settings ###
-
-    // Pasting this file runs a check that changes nothing. To create the lists, type this in the console afterward:
-    //     TrackMasterLists.run({ dryRun: false })
-    // Any setting below can be passed the same way, such as { dryRun: false, setListPermissions: false }.
-    var SETTINGS = {
-        // The site to work on, such as 'https://example.sharepoint.com/sites/Example-Site'.
-        // Leave empty to use the site of the page this console belongs to.
-        siteUrl: '',
-
-        // true: read the site and report what the script would create. false: create it.
-        dryRun: true,
-
-        // true: give site members Read on the Taxonomy and Cleanup Rules lists and Contribute on the Tags list, as the
-        // data model says. false: leave the permissions of every list as SharePoint created them.
-        setListPermissions: true,
-
-        // false: rows cannot have attached files, because the files of a record are kept in the Record Files library.
-        // true: leave attached files turned on, as SharePoint creates a list.
-        listAttachments: false,
-
-        // How many columns of each list the script adds to the list's All Items view. 0 adds none.
-        // The app does not use list views. They are only for checking data by hand.
-        columnsInDefaultView: 12,
-
-        // How many versions of each row SharePoint keeps.
-        majorVersionLimit: 50,
-
-        // How many times to try a request again when SharePoint says it is too busy.
-        maxBusyRetries: 5
-    };
-
-    // ### Choice options ###
+    // ### The Options of Choice Columns ###
 
     // State and province options, as on the current People list.
     var STATES = ['Alabama', 'Alaska', 'Alberta', 'American Samoa', 'Arizona', 'Arkansas', 'British Columbia',
@@ -197,8 +173,7 @@
     // How a reminder rule or a cleanup rule compares a column with a value.
     var CONDITIONS = ['equals', 'does not equal', 'is one of', 'is not one of', 'is empty', 'is not empty'];
 
-    // The internal names of the lists this script creates, without the document library. Three columns offer them
-    // as choices.
+    // The internal names of the lists, without the document library. Three columns offer them as choices.
     var TM_LIST_NAMES = ['tmUmSchools', 'tmUmDepartments', 'tmOrganizations', 'tmTeams', 'tmGroups', 'tmPrograms',
         'tmConsultationTypes', 'tmPeople', 'tmPersonEmails', 'tmOrganizationContacts', 'tmGroupMemberships',
         'tmCommunityRules', 'tmProgramCycles', 'tmProgramApplications', 'tmProgramSteps', 'tmApplicationSteps',
@@ -208,7 +183,7 @@
         'tmTaxonomy', 'tmTags', 'tmTaxonomyLinks', 'tmTagLinks', 'tmFieldSettings', 'tmSavedViews', 'tmEmailDomains',
         'tmReminderRules', 'tmTodos', 'tmCleanupRules'];
 
-    // ### Column helpers ###
+    // ### Functions That Describe a Column ###
 
     // Each helper returns the definition of one column. The options are:
     //   required, unique, indexed   true or false. A unique column is always indexed.
@@ -316,7 +291,7 @@
             'FIND(".",' + c + ',FIND("@",' + c + ',2)+2)<LEN(' + c + '))))))';
     }
 
-    // ### List definitions ###
+    // ### The Lists ###
 
     // Each list has:
     //   name       the internal name, which becomes the last part of the list's address
@@ -326,7 +301,7 @@
     //   columns    the other columns, in the order of docs/data-model.md
     //   membersRole, onlyOwnRows   permissions that differ from the site's. See the Taxonomy and Tags lists.
     //   library    true for a document library. Its address has no /Lists/ part, and it has no title settings.
-    // The script adds the Legacy Key column to every list and to the library.
+    // Every list and the library also have the Legacy Key column, which TrackMaster.lists.columns adds.
 
     var LISTS = [
 
@@ -1188,1053 +1163,235 @@
         }
     ];
 
-    // ### Constants ###
+    // ### The Starting Rows ###
 
-    var LOG_PREFIX = 'TrackMaster: ';
-    var GENERIC_LIST_TEMPLATE = 100;
-    var DOCUMENT_LIBRARY_TEMPLATE = 101;
-
-    // Options for creating a column. KEEP_NAME makes SharePoint use the internal name in the column definition.
-    var COLUMN_OPTION_KEEP_NAME = 8;
-    var COLUMN_OPTION_ADD_TO_VIEW = 16;
-
-    // SharePoint's numbers for the result type of a calculated column.
-    var CALCULATED_RESULT_KINDS = { Text: 2, DateTime: 4, Boolean: 8, Number: 9, Currency: 10 };
-    var CALCULATED_COLUMN_KIND = 17;
-
-    // SharePoint's numbers for the Read and Contribute permission levels.
-    var ROLE_KINDS = { Read: 2, Contribute: 3 };
-
-    // SharePoint's number for "each person can change only the rows they added".
-    var OWN_ROWS_ONLY = 2;
-
-    // SharePoint's limits for one list.
-    var MAX_INDEXED_COLUMNS = 20;
-    var MAX_LOOKUP_COLUMNS = 12;
-
-    // The "manage lists" permission, written the way SharePoint's permission check asks for it.
-    var MANAGE_LISTS_PERMISSION = "{'High':'0','Low':'2048'}";
-
-    // ### Small helpers ###
-
-    function say(message) { console.log(LOG_PREFIX + message); }
-
-    function countOf(count, singular, plural) { return count + ' ' + (count === 1 ? singular : plural); }
-
-    function stripSlash(address) { return String(address || '').replace(/\/+$/, ''); }
-
-    function cleanGuid(value) { return String(value || '').replace(/[{}]/g, '').toLowerCase(); }
-
-    function xmlEscape(value) {
-        return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+    // Rows that a new site starts with. List setup adds them when a site owner asks for them, and
+    // the migration adds them by itself. Both find a row by its Legacy Key, so a site never gets
+    // one twice. Values that are left out stay empty.
+    //   list     the internal name of the list
+    //   key      the Legacy Key, which starts with "Default:"
+    //   values   the values of the row, by internal column name
+    function startingRow(list, key, values) {
+        values.LegacyKey = 'Default:' + key;
+        return { list: list, key: values.LegacyKey, values: values };
+    }
+    function reminderRule(title, values) {
+        values.Title = title;
+        values.RemindWhenOverdue = true;
+        values.Active = true;
+        return startingRow('tmReminderRules', title, values);
+    }
+    // A label for a column on the application form. A row with no program type is for every type.
+    function applicationLabel(label, columnName, programType) {
+        var values = { Title: label, ListName: 'tmProgramApplications', ColumnName: columnName, Visibility: 'Show', IsRequired: false, Active: true };
+        if (programType) { values.ProgramType = programType; }
+        return startingRow('tmFieldSettings', columnName + ':' + (programType || 'All'), values);
+    }
+    function cleanupRule(title, values) {
+        values.Title = title;
+        values.KeepForMonths = 24;
+        values.Active = true;
+        return startingRow('tmCleanupRules', title, values);
     }
 
-    function waitSeconds(seconds) {
-        return new Promise(function (resolve) { setTimeout(resolve, seconds * 1000); });
-    }
+    var STARTING_ROWS = [
+        startingRow('tmProgramSteps', 'Inquired', { Title: 'Inquired', StepOrder: 0, IsOptional: false, HasExpense: false, Active: true }),
+        reminderRule('Consultation follow-up', {
+            ListName: 'tmConsultations', DateColumn: 'FollowUpDate', DaysBefore: ['3', '1', '0'], ConditionColumn: 'Status', Condition: 'is not one of',
+            ConditionValue: 'Completed; Declined; Declined on Resubmission; Withdrawn', SendTo: 'Person on the item', RecipientColumn: 'Assignee', TeamWhenEmpty: true
+        }),
+        reminderRule('Interaction follow-up', {
+            ListName: 'tmInteractions', DateColumn: 'FollowUpDate', DaysBefore: ['0'], SendTo: 'Person on the item', RecipientColumn: 'LoggedBy', TeamWhenEmpty: false
+        }),
+        reminderRule('Application follow-up', {
+            ListName: 'tmProgramApplications', DateColumn: 'FollowUpDate', DaysBefore: ['0'], ConditionColumn: 'Status', Condition: 'is not one of',
+            ConditionValue: 'Completed; Declined; Withdrawn', SendTo: 'Person on the item', RecipientColumn: 'Assignee', TeamWhenEmpty: true
+        }),
+        // A program cycle has no team of its own, so the to-do goes to the team of its program.
+        reminderRule('Application closing', {
+            ListName: 'tmProgramCycles', DateColumn: 'ApplicationClosingDate', DaysBefore: ['7', '1'], ConditionColumn: 'Status', Condition: 'is not one of',
+            ConditionValue: 'Cycle Ended; Closed', SendTo: 'Team on the item', TeamWhenEmpty: false
+        }),
+        applicationLabel('Project Name', 'ProjectName', 'Project'),
+        applicationLabel('Application Date', 'ApplicationDate', ''),
+        applicationLabel('Start Date', 'ApplicationDate', 'Project'),
+        applicationLabel('Closed Date', 'ClosedDate', ''),
+        applicationLabel('End Date', 'ClosedDate', 'Project'),
+        cleanupRule('Interactions older than 2 years', {
+            ListName: 'tmInteractions', DateColumn: 'InteractionDate', ConditionColumn: 'IsPinned', Condition: 'does not equal', ConditionValue: 'Yes'
+        }),
+        cleanupRule('Finished to-dos older than 2 years', {
+            ListName: 'tmTodos', DateColumn: 'DueDate', ConditionColumn: 'Status', Condition: 'is one of', ConditionValue: 'Done; Dismissed'
+        })
+    ];
 
-    function sameList(a, b) {
-        if (a.length !== b.length) { return false; }
-        for (var i = 0; i < a.length; i++) { if (a[i] !== b[i]) { return false; } }
-        return true;
-    }
+    // ### Read the Table ###
 
-    // Every column of a list, with the Legacy Key column the script adds to each one.
-    function columnsOf(listSpec) { return listSpec.columns.concat([legacyKey()]); }
-
-    function isLibrary(listSpec) { return listSpec.library === true; }
-
-    // The address of a list after the site's own address: Lists/<name> for a list, and <name> for a library.
-    function addressAfterSite(listSpec) { return (isLibrary(listSpec) ? '' : 'Lists/') + listSpec.name; }
-
-    // What the site has for a list of this script, or undefined. lists is from readLists().
-    function onSite(lists, listSpec) { return lists.byAddress[addressAfterSite(listSpec).toLowerCase()]; }
-
-    function kindOf(listSpec) { return isLibrary(listSpec) ? 'library' : 'list'; }
-
-    function isLookup(columnSpec) { return columnSpec.type === 'Lookup' || columnSpec.type === 'LookupMulti'; }
-
-    function isIndexed(columnSpec) { return columnSpec.indexed === true || columnSpec.unique === true || !!columnSpec.onDelete; }
-
-    function findListSpec(name) {
+    /**
+     * Gives the definition of one list.
+     * @param {string} name The internal name, such as tmPeople.
+     * @returns {(Object|null)} The definition, or null when TrackMaster has no such list.
+     */
+    function find(name) {
         for (var i = 0; i < LISTS.length; i++) { if (LISTS[i].name === name) { return LISTS[i]; } }
         return null;
     }
 
-    // The name people see for a column that a formula names by its internal name.
-    function displayNameIn(listSpec, internalName) {
-        if (internalName === 'ID') { return 'ID'; }
-        if (internalName === 'Title') { return (listSpec.title && listSpec.title.display) || 'Title'; }
-        var all = columnsOf(listSpec);
-        for (var i = 0; i < all.length; i++) { if (all[i].name === internalName) { return all[i].display; } }
-        return null;
+    /**
+     * Gives every column of a list except Title, in the order of the data model. The last one is
+     * the Legacy Key column, which every list has.
+     * @param {string} name The internal name of the list, such as tmPeople.
+     * @returns {Array<Object>} The definitions of the columns. It is empty for an unknown list.
+     */
+    function columns(name) {
+        var list = find(name);
+        return list ? list.columns.concat([LEGACY_KEY]) : [];
     }
-
-    function formulaColumnNames(formula) {
-        var names = [];
-        var pattern = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
-        var match;
-        while ((match = pattern.exec(formula)) !== null) {
-            if (names.indexOf(match[1]) === -1) { names.push(match[1]); }
-        }
-        return names;
-    }
-
-    // Writes a formula the way SharePoint's REST service reads it, with display names in square brackets.
-    // It uses the display name each column has on the site at that moment. siteColumns is from readColumns().
-    function formulaWithDisplayNames(siteColumns, formula) {
-        return formula.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name) {
-            if (name === 'ID') { return '[ID]'; }
-            if (!siteColumns[name]) { throw new Error('Its formula uses the column ' + name + ', which is not on the list.'); }
-            return '[' + siteColumns[name].Title + ']';
-        });
-    }
-
-    // Writes a formula the way a column definition holds it, with internal names.
-    function formulaWithInternalNames(formula) {
-        return formula.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name) { return name; });
-    }
-
-    // ### Check the list definitions ###
 
     /**
-     * Checks the list definitions in this file against each other and against SharePoint's limits.
-     * @returns {string[]} One sentence per mistake. Empty when the definitions are consistent.
+     * Gives the address of a list after the site address.
+     * @param {string} name The internal name of the list, such as tmPeople.
+     * @returns {string} Such as /Lists/tmPeople, or /tmRecordFiles for the library. An unknown
+     *     list gives ''.
      */
-    function checkDefinitions() {
-        var mistakes = [];
-        var listNames = LISTS.map(function (listSpec) { return listSpec.name; });
-        var plainListNames = LISTS.filter(function (listSpec) { return !isLibrary(listSpec); })
-            .map(function (listSpec) { return listSpec.name; });
-        if (!sameList(plainListNames.sort(), TM_LIST_NAMES.slice().sort())) {
-            mistakes.push('TM_LIST_NAMES does not match the names of the lists in LISTS.');
-        }
-        var displayNames = {};
-        LISTS.forEach(function (listSpec) {
-            if (!/^tm[A-Z][A-Za-z]+$/.test(listSpec.name)) { mistakes.push(listSpec.name + ' is not a valid list name.'); }
-            if (listNames.indexOf(listSpec.name) !== listNames.lastIndexOf(listSpec.name)) { mistakes.push(listSpec.name + ' is defined twice.'); }
-            if (displayNames[listSpec.display]) { mistakes.push(listSpec.name + ' and ' + displayNames[listSpec.display] + ' have the same display name.'); }
-            displayNames[listSpec.display] = listSpec.name;
-            if (listSpec.membersRole && !ROLE_KINDS[listSpec.membersRole]) { mistakes.push(listSpec.name + ' has an unknown members role.'); }
-            if (isLibrary(listSpec) && listSpec.title) { mistakes.push(listSpec.name + ' is a library, so it cannot have title settings.'); }
+    function address(name) {
+        var list = find(name);
+        if (!list) { return ''; }
+        return (list.library === true ? '/' : '/Lists/') + list.name;
+    }
 
-            var seenNames = { Title: true };
-            var seenDisplays = {};
-            seenDisplays[(listSpec.title && listSpec.title.display) || 'Title'] = true;
-            var indexedCount = (listSpec.title && (listSpec.title.unique || listSpec.title.indexed)) ? 1 : 0;
-            var lookupCount = 2; // Created By and Modified By
-            columnsOf(listSpec).forEach(function (columnSpec) {
-                var where = listSpec.name + '.' + columnSpec.name;
-                if (!/^[A-Za-z][A-Za-z0-9]{0,31}$/.test(columnSpec.name)) { mistakes.push(where + ' is not a valid column name.'); }
-                if (seenNames[columnSpec.name]) { mistakes.push(where + ' is defined twice.'); }
-                if (seenDisplays[columnSpec.display]) { mistakes.push(where + ' has the same display name as another column.'); }
-                seenNames[columnSpec.name] = true;
-                seenDisplays[columnSpec.display] = true;
-                if (isIndexed(columnSpec)) { indexedCount++; }
-                if (isLookup(columnSpec) || columnSpec.type === 'User') { lookupCount++; }
-                if (isLookup(columnSpec) && !findListSpec(columnSpec.to)) { mistakes.push(where + ' points to a list that is not defined.'); }
-                if (isLookup(columnSpec) && findListSpec(columnSpec.to) && isLibrary(findListSpec(columnSpec.to))) {
-                    mistakes.push(where + ' points to a library. A lookup can only point to a list.');
-                }
-                if (columnSpec.type === 'LookupMulti' && isIndexed(columnSpec)) { mistakes.push(where + ' is a multi-value lookup, which cannot be indexed.'); }
-                if (columnSpec.type === 'Choice' || columnSpec.type === 'MultiChoice') {
-                    var options = columnSpec.choices || [];
-                    var distinct = options.filter(function (option, index) { return options.indexOf(option) === index; });
-                    if (options.length === 0 || distinct.length !== options.length) { mistakes.push(where + ' has no choices, or has a choice twice.'); }
-                    if (columnSpec.def && options.indexOf(columnSpec.def) === -1) { mistakes.push(where + ' has a default that is not one of its choices.'); }
-                }
-                if (columnSpec.type === 'Calculated' && !CALCULATED_RESULT_KINDS[columnSpec.result]) { mistakes.push(where + ' has an unknown result type.'); }
-                var formulas = [];
-                if (columnSpec.formula) { formulas.push(columnSpec.formula); }
-                if (columnSpec.validation) {
-                    formulas.push(columnSpec.validation.formula);
-                    if (!sameList(formulaColumnNames(columnSpec.validation.formula), [columnSpec.name])) {
-                        mistakes.push(where + ' has a validation formula that uses another column. SharePoint allows only the column itself.');
-                    }
-                }
-                formulas.forEach(function (formula) {
-                    formulaColumnNames(formula).forEach(function (name) {
-                        if (displayNameIn(listSpec, name) === null) { mistakes.push(where + ' has a formula that names ' + name + ', which is not a column of the list.'); }
-                    });
-                });
+    // ### Check the Table ###
+
+    // SharePoint's limits for one list. A list has two person columns of its own.
+    var MAX_INDEXED_COLUMNS = 20;
+    var MAX_LOOKUP_COLUMNS = 12;
+    var OWN_PERSON_COLUMNS = 2;
+    // The levels that a list can give the members of the site.
+    var MEMBER_LEVELS = ['Read', 'Contribute'];
+    var CALCULATED_RESULTS = ['Text', 'DateTime', 'Boolean', 'Number', 'Currency'];
+
+    // True for a column that gets an index.
+    function hasIndex(definition) {
+        return definition.indexed === true || definition.unique === true || !!definition.onDelete;
+    }
+
+    function isLookup(definition) { return definition.type === 'Lookup' || definition.type === 'LookupMulti'; }
+
+    // Returns the internal names that a formula has in braces.
+    function namesInFormula(formula) {
+        return (String(formula).match(/\{[A-Za-z_][A-Za-z0-9_]*\}/g) || []).map(function (name) { return name.slice(1, -1); });
+    }
+
+    function isSame(one, other) { return one.slice().sort().join('|') === other.slice().sort().join('|'); }
+
+    // Adds the mistakes in one column to the list of mistakes.
+    function checkColumn(list, definition, names, mistakes) {
+        var where = list.name + '.' + definition.name;
+        function wrong(text) { mistakes.push(where + ' ' + text); }
+        if (!/^[A-Za-z][A-Za-z0-9]{0,31}$/.test(definition.name)) { wrong('is not an internal name with letters and digits only, and at most 32 characters.'); }
+        if (isLookup(definition)) {
+            var target = find(definition.to);
+            if (!target) { wrong('points to a list that is not in the table.'); }
+            else if (target.library === true) { wrong('points to a library, and a lookup can point only to a list.'); }
+        }
+        if (definition.type === 'LookupMulti' && hasIndex(definition)) { wrong('has several values, so it cannot have an index.'); }
+        if (definition.type === 'Choice' || definition.type === 'MultiChoice') {
+            var choices = definition.choices || [];
+            if (choices.length === 0 || choices.some(function (choice, index) { return choices.indexOf(choice) !== index; })) { wrong('has no options, or has one twice.'); }
+            if (definition.def && choices.indexOf(definition.def) === -1) { wrong('has a default value that is not one of its options.'); }
+        }
+        if (definition.type === 'Calculated' && CALCULATED_RESULTS.indexOf(definition.result) === -1) { wrong('does not say what its formula gives.'); }
+        var used = definition.formula ? namesInFormula(definition.formula) : [];
+        if (definition.validation) {
+            var tested = namesInFormula(definition.validation.formula);
+            if (tested.length === 0 || tested.some(function (name) { return name !== definition.name; })) {
+                wrong('has a rule that names another column, and SharePoint allows only the column itself.');
+            }
+        }
+        used.forEach(function (name) { if (names.indexOf(name) === -1) { wrong('has a formula that names ' + name + ', which is not on the list.'); } });
+    }
+
+    // Adds the mistakes in one list to the list of mistakes.
+    function checkList(list, mistakes) {
+        function wrong(text) { mistakes.push(list.name + ' ' + text); }
+        if (!/^tm[A-Z][A-Za-z0-9]{0,61}$/.test(list.name)) { wrong('is not an internal name that starts with tm and has letters and digits only.'); }
+        if (LISTS.filter(function (other) { return other.name === list.name || other.display === list.display; }).length > 1) { wrong('has the internal name or the display name of another list.'); }
+        if (list.membersRole && MEMBER_LEVELS.indexOf(list.membersRole) === -1) { wrong('names a level that List setup cannot give.'); }
+        if (list.library === true && list.title) { wrong('is a library, so it cannot have settings for the Title column.'); }
+        var all = columns(list.name);
+        var title = list.title || {};
+        var names = ['ID', 'Title'].concat(all.map(function (definition) { return definition.name; }));
+        var displays = [title.display || 'Title'].concat(all.map(function (definition) { return definition.display; }));
+        names.slice(1).forEach(function (name, index) {
+            if (names.indexOf(name) !== index + 1) { wrong('has the column ' + name + ' twice.'); }
+            // A new column has its internal name as its display name for a moment, and SharePoint
+            // refuses a display name that another column of the list has.
+            displays.forEach(function (display, place) {
+                if (place !== index && display.toLowerCase() === name.toLowerCase()) { wrong('has a column whose display name is the internal name of ' + name + '.'); }
             });
-            if (indexedCount > MAX_INDEXED_COLUMNS) { mistakes.push(listSpec.name + ' has more than ' + MAX_INDEXED_COLUMNS + ' indexed columns.'); }
-            if (lookupCount > MAX_LOOKUP_COLUMNS) { mistakes.push(listSpec.name + ' has more than ' + MAX_LOOKUP_COLUMNS + ' lookup and person columns.'); }
         });
-        return mistakes;
+        if (displays.some(function (display, index) { return displays.indexOf(display) !== index; })) { wrong('has two columns with one display name.'); }
+        all.forEach(function (definition) { checkColumn(list, definition, names, mistakes); });
+        var indexes = all.filter(hasIndex).length + (hasIndex(title) ? 1 : 0);
+        if (indexes > MAX_INDEXED_COLUMNS) { wrong('has more than ' + MAX_INDEXED_COLUMNS + ' columns with an index.'); }
+        var lookups = all.filter(function (definition) { return isLookup(definition) || definition.type === 'User'; }).length + OWN_PERSON_COLUMNS;
+        if (lookups > MAX_LOOKUP_COLUMNS) { wrong('has more than ' + MAX_LOOKUP_COLUMNS + ' lookup and person columns.'); }
     }
 
-    // ### Talk to SharePoint ###
-
-    function errorFromAnswer(status, bodyText) {
-        var message = '';
-        try {
-            var parsed = JSON.parse(bodyText);
-            var inner = parsed['odata.error'] || parsed.error || {};
-            message = (inner.message && (inner.message.value || inner.message)) || '';
-        } catch (e) { message = ''; }
-        if (!message) { message = String(bodyText || '').replace(/\s+/g, ' ').substring(0, 300); }
-        var error = new Error('SharePoint answered ' + status + (message ? ': ' + message : '.'));
-        error.status = status;
-        return error;
-    }
-
-    // SharePoint needs a fresh security token, called a request digest, with every change. One token lasts about
-    // 30 minutes, so the script keeps it until a minute before it runs out.
-    async function getRequestDigest(site) {
-        if (site.digest && Date.now() < site.digestExpiry) { return site.digest; }
-        var answer = await fetch(site.url + '/_api/contextinfo', {
-            method: 'POST',
-            headers: { 'Accept': 'application/json;odata=nometadata' },
-            credentials: 'include'
+    // Adds the mistakes in one starting row to the list of mistakes.
+    function checkStartingRow(row, mistakes) {
+        function wrong(text) { mistakes.push('The starting row ' + row.key + ' ' + text); }
+        var definitions = columns(row.list);
+        function has(listName, columnName) { return columns(listName).some(function (definition) { return definition.name === columnName; }); }
+        if (definitions.length === 0) { wrong('is for a list that is not in the table.'); return; }
+        if (STARTING_ROWS.filter(function (other) { return other.key === row.key; }).length > 1) { wrong('has the key of another row.'); }
+        Object.keys(row.values).forEach(function (name) {
+            if (name === 'Title') { return; }
+            var definition = definitions.filter(function (one) { return one.name === name; })[0];
+            if (!definition) { wrong('has a value for ' + name + ', which is not on the list.'); return; }
+            if (definition.choices && [].concat(row.values[name]).some(function (value) { return definition.choices.indexOf(value) === -1; })) {
+                wrong('has a value for ' + name + ' that is not one of its options.');
+            }
         });
-        if (!answer.ok) { throw errorFromAnswer(answer.status, await answer.text()); }
-        var data = await answer.json();
-        var lifetime = Number(data.FormDigestTimeoutSeconds) > 0 ? Number(data.FormDigestTimeoutSeconds) : 1800;
-        site.digest = data.FormDigestValue;
-        site.digestExpiry = Date.now() + Math.max(0, lifetime - 60) * 1000;
-        return site.digest;
-    }
-
-    function hasTypeInformation(body) {
-        return !!(body && (body.__metadata || (body.parameters && body.parameters.__metadata)));
+        ['DateColumn', 'ConditionColumn', 'RecipientColumn', 'ColumnName'].forEach(function (name) {
+            if (row.values[name] && !has(row.values.ListName, row.values[name])) { wrong('names the column ' + row.values[name] + ', which is not on ' + row.values.ListName + '.'); }
+        });
     }
 
     /**
-     * Sends one request to the SharePoint REST service of the site and returns the answer.
-     * Waits and tries again when SharePoint says it is too busy.
-     * @param {object} site The site, from connect().
-     * @param {string} method GET, POST, MERGE, or DELETE.
-     * @param {string} path The address after the site address, starting with /_api/.
-     * @param {object} [body] The JSON body of a change.
-     * @returns {Promise<object|null>} The parsed answer, or null when SharePoint sends no content.
+     * Checks the lists, their columns, and the starting rows against each other and against
+     * SharePoint's limits. List setup calls it before it changes anything on a site.
+     * @returns {Array<string>} One sentence for each mistake, for the developer. It is empty when
+     *     the table has none.
      */
-    async function request(site, method, path, body) {
-        var isChange = method !== 'GET';
-        var busyRetriesLeft = site.settings.maxBusyRetries;
-        var digestRetried = false;
-        while (true) {
-            var headers = { 'Accept': 'application/json;odata=nometadata' };
-            var payload;
-            if (isChange) {
-                headers['X-RequestDigest'] = await getRequestDigest(site);
-                if (method === 'MERGE' || method === 'DELETE') {
-                    headers['X-HTTP-Method'] = method;
-                    headers['IF-MATCH'] = '*';
-                }
-                if (body !== undefined && body !== null) {
-                    headers['Content-Type'] = hasTypeInformation(body) ? 'application/json;odata=verbose' : 'application/json;odata=nometadata';
-                    payload = JSON.stringify(body);
-                }
-            }
-            var answer = await fetch(site.url + path, {
-                method: isChange ? 'POST' : 'GET', headers: headers, credentials: 'include', body: payload
-            });
-            if ((answer.status === 429 || answer.status === 503) && busyRetriesLeft > 0) {
-                busyRetriesLeft--;
-                var retryAfter = parseInt(answer.headers.get('Retry-After') || '10', 10);
-                await waitSeconds(Math.max(isNaN(retryAfter) ? 10 : retryAfter, 2));
-                continue;
-            }
-            var bodyText = await answer.text();
-            if (!answer.ok) {
-                // SharePoint answers 403 "The security validation for this page is invalid" when a token ran out early.
-                if (answer.status === 403 && isChange && !digestRetried && /security validation/i.test(bodyText)) {
-                    digestRetried = true;
-                    site.digest = null;
-                    continue;
-                }
-                throw errorFromAnswer(answer.status, bodyText);
-            }
-            if (!bodyText) { return null; }
-            try { return JSON.parse(bodyText); } catch (e) { return null; }
-        }
-    }
-
-    function listPath(listId) { return '/_api/web/lists(guid\'' + listId + '\')'; }
-
-    function columnPath(listId, columnId) { return listPath(listId) + '/fields(guid\'' + columnId + '\')'; }
-
-    function findSiteUrl(settings) {
-        if (settings.siteUrl) { return stripSlash(settings.siteUrl); }
-        if (window._spPageContextInfo && window._spPageContextInfo.webAbsoluteUrl) {
-            return stripSlash(window._spPageContextInfo.webAbsoluteUrl);
-        }
-        var match = window.location.pathname.match(/^\/(sites|teams)\/[^\/]+/i);
-        return window.location.origin + (match ? match[0] : '');
-    }
-
-    /**
-     * Finds the site, checks that it answers, and checks that the signed-in person can manage lists on it.
-     * @param {object} settings The settings for this run.
-     * @returns {Promise<object>} The site: its address, its path, and the settings.
-     */
-    async function connect(settings) {
-        var address = findSiteUrl(settings);
-        if (address.toLowerCase().indexOf(window.location.origin.toLowerCase()) !== 0) {
-            throw new Error('This console belongs to ' + window.location.origin + ', so the script cannot reach ' + address +
-                '. Open a page of that site, then paste the script into its console.');
-        }
-        var site = { url: address, settings: settings, digest: null, digestExpiry: 0 };
-        var web = await request(site, 'GET', '/_api/web?$select=Title,Url,ServerRelativeUrl');
-        site.url = stripSlash(web.Url);
-        site.title = web.Title;
-        site.path = stripSlash(web.ServerRelativeUrl);
-        var permission = null;
-        try {
-            permission = await request(site, 'GET', '/_api/web/doesuserhavepermissions(@p)?@p=' + encodeURIComponent(MANAGE_LISTS_PERMISSION));
-        } catch (e) {
-            // The check itself failed. The script goes on, and SharePoint refuses the first change if the permission is missing.
-            permission = null;
-        }
-        if (permission && permission.value === false) {
-            throw new Error('You do not have permission to manage lists on ' + site.url + '. Ask a site owner to run this script.');
-        }
-        return site;
-    }
-
-    // What the script reads about each list and library.
-    var LIST_SELECT = '$select=Id,Title,ItemCount,BaseTemplate,EnableAttachments,EntityTypeName,' +
-        'ListItemEntityTypeFullName,RootFolder/ServerRelativeUrl&$expand=RootFolder';
-
-    // Reads every list and library of the site. Returns them by their address after the site's own address in
-    // lowercase, such as "lists/tmpeople" or "tmrecordfiles", and by their display name in lowercase.
-    async function readLists(site) {
-        var answer = await request(site, 'GET', '/_api/web/lists?' + LIST_SELECT + '&$top=5000');
-        var found = { byAddress: {}, byTitle: {} };
-        ((answer && answer.value) || []).forEach(function (list) {
-            var info = toListInfo(list);
-            found.byTitle[String(list.Title || '').toLowerCase()] = info;
-            var prefix = (site.path + '/').toLowerCase();
-            if (info.address.toLowerCase().indexOf(prefix) === 0) {
-                found.byAddress[info.address.substring(prefix.length).toLowerCase()] = info;
-            }
-        });
+    function mistakes() {
+        var found = [];
+        var plainLists = LISTS.filter(function (list) { return list.library !== true; }).map(function (list) { return list.name; });
+        if (!isSame(plainLists, TM_LIST_NAMES)) { found.push('The options that name the lists are not the names of the lists.'); }
+        LISTS.forEach(function (list) { checkList(list, found); });
+        STARTING_ROWS.forEach(function (row) { checkStartingRow(row, found); });
         return found;
     }
 
-    function toListInfo(list) {
-        var address = '';
-        try { address = decodeURIComponent((list.RootFolder && list.RootFolder.ServerRelativeUrl) || ''); }
-        catch (e) { address = (list.RootFolder && list.RootFolder.ServerRelativeUrl) || ''; }
-        return {
-            id: cleanGuid(list.Id), title: list.Title, itemCount: Number(list.ItemCount) || 0, address: address,
-            template: Number(list.BaseTemplate) || 0, attachments: list.EnableAttachments === true,
-            entityTypeName: list.EntityTypeName || '', itemType: list.ListItemEntityTypeFullName || ''
-        };
+    // Freezes a value and everything in it, so that no screen can change the table.
+    function frozen(value) {
+        if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+            Object.freeze(value);
+            Object.keys(value).forEach(function (key) { frozen(value[key]); });
+        }
+        return value;
     }
 
-    // Reads the columns of a list. Returns them by internal name.
-    async function readColumns(site, listId) {
-        var answer = await request(site, 'GET', listPath(listId) + '/fields');
-        var columns = {};
-        ((answer && answer.value) || []).forEach(function (field) { columns[field.InternalName] = field; });
-        return columns;
-    }
+    // Every list has this column, so it is made once.
+    var LEGACY_KEY = legacyKey();
 
-    // ### Build column definitions ###
-
-    function commonAttributes(columnSpec, type) {
-        var attributes = [
-            'Type="' + type + '"',
-            'Name="' + xmlEscape(columnSpec.name) + '"',
-            'StaticName="' + xmlEscape(columnSpec.name) + '"',
-            'DisplayName="' + xmlEscape(columnSpec.display) + '"',
-            'Required="' + (columnSpec.required ? 'TRUE' : 'FALSE') + '"'
-        ];
-        if (columnSpec.desc) { attributes.push('Description="' + xmlEscape(columnSpec.desc) + '"'); }
-        if (isIndexed(columnSpec)) { attributes.push('Indexed="TRUE"'); }
-        if (columnSpec.unique) { attributes.push('EnforceUniqueValues="TRUE"'); }
-        return attributes;
-    }
-
-    function choicesXml(columnSpec) {
-        return '<CHOICES>' + columnSpec.choices.map(function (option) {
-            return '<CHOICE>' + xmlEscape(option) + '</CHOICE>';
-        }).join('') + '</CHOICES>';
-    }
-
-    /**
-     * Builds the definition SharePoint needs to create one column.
-     * @param {object} columnSpec The column, from the list definitions.
-     * @param {string} [targetListId] For a lookup, the ID of the list it points to.
-     * @returns {string} The column definition as XML.
-     */
-    function buildColumnXml(columnSpec, targetListId) {
-        var attributes = commonAttributes(columnSpec, columnSpec.type);
-        var inner = '';
-        switch (columnSpec.type) {
-        case 'Text':
-            if (columnSpec.maxLength) { attributes.push('MaxLength="' + columnSpec.maxLength + '"'); }
-            break;
-        case 'Note':
-            attributes.push('NumLines="' + (columnSpec.lines || 6) + '"');
-            if (columnSpec.rich) { attributes.push('RichText="TRUE"', 'RichTextMode="FullHtml"', 'IsolateStyles="TRUE"'); }
-            else { attributes.push('RichText="FALSE"'); }
-            break;
-        case 'Choice':
-            attributes.push('Format="' + (columnSpec.radio ? 'RadioButtons' : 'Dropdown') + '"');
-            attributes.push('FillInChoice="' + (columnSpec.fillIn ? 'TRUE' : 'FALSE') + '"');
-            inner += choicesXml(columnSpec);
-            break;
-        case 'MultiChoice':
-            attributes.push('FillInChoice="FALSE"');
-            inner += choicesXml(columnSpec);
-            break;
-        case 'Number':
-        case 'Currency':
-            if (columnSpec.type === 'Currency') { attributes.push('LCID="1033"', 'Decimals="2"'); }
-            else if (columnSpec.decimals !== undefined) { attributes.push('Decimals="' + columnSpec.decimals + '"'); }
-            if (columnSpec.min !== undefined) { attributes.push('Min="' + columnSpec.min + '"'); }
-            if (columnSpec.max !== undefined) { attributes.push('Max="' + columnSpec.max + '"'); }
-            break;
-        case 'DateTime':
-            attributes.push('Format="' + (columnSpec.dateTime ? 'DateTime' : 'DateOnly') + '"', 'FriendlyDisplayFormat="Disabled"');
-            break;
-        case 'Boolean':
-            break;
-        case 'URL':
-            attributes.push('Format="Hyperlink"');
-            break;
-        case 'User':
-            attributes.push('List="UserInfo"', 'ShowField="NameWithPictureAndDetails"', 'UserSelectionMode="PeopleOnly"', 'UserSelectionScope="0"');
-            break;
-        case 'Lookup':
-            attributes.push('List="{' + targetListId + '}"', 'ShowField="Title"');
-            if (columnSpec.onDelete) { attributes.push('RelationshipDeleteBehavior="' + columnSpec.onDelete + '"'); }
-            break;
-        case 'LookupMulti':
-            attributes.push('List="{' + targetListId + '}"', 'ShowField="Title"', 'Mult="TRUE"');
-            break;
-        default:
-            throw new Error('The script cannot create a column of type ' + columnSpec.type + '.');
-        }
-        if (columnSpec.def !== undefined) { inner += '<Default>' + xmlEscape(columnSpec.def) + '</Default>'; }
-        if (columnSpec.defFormula) { inner += '<DefaultFormula>' + xmlEscape(columnSpec.defFormula) + '</DefaultFormula>'; }
-        return '<Field ' + attributes.join(' ') + (inner ? '>' + inner + '</Field>' : '/>');
-    }
-
-    // Builds the definition of a calculated column with internal names in its formula. The script uses this only
-    // when SharePoint refuses the first way of creating the column.
-    function buildCalculatedXml(columnSpec) {
-        var attributes = commonAttributes(columnSpec, 'Calculated');
-        attributes.push('ResultType="' + columnSpec.result + '"', 'ReadOnly="TRUE"', 'Format="DateOnly"', 'LCID="1033"');
-        if (columnSpec.result === 'Currency') { attributes.push('Decimals="2"'); }
-        var references = formulaColumnNames(columnSpec.formula).map(function (name) {
-            return '<FieldRef Name="' + xmlEscape(name) + '"/>';
-        }).join('');
-        return '<Field ' + attributes.join(' ') + '><Formula>' + xmlEscape(formulaWithInternalNames(columnSpec.formula)) +
-            '</Formula><FieldRefs>' + references + '</FieldRefs></Field>';
-    }
-
-    // ### Report ###
-
-    function newReport(site, settings) {
-        return {
-            siteUrl: site.url, dryRun: settings.dryRun, startedAt: new Date().toISOString(),
-            lists: {}, problems: [], notes: []
-        };
-    }
-
-    function listRow(report, listSpec) {
-        if (!report.lists[listSpec.name]) {
-            report.lists[listSpec.name] = {
-                name: listSpec.name, displayName: listSpec.display, kind: kindOf(listSpec), id: '', itemType: '', entityTypeName: '',
-                list: '', columnsAdded: 0, columnsToAdd: 0, columnsThere: 0, fixed: 0, problems: 0
-            };
-        }
-        return report.lists[listSpec.name];
-    }
-
-    function addProblem(report, listSpec, columnName, message) {
-        report.problems.push({ list: listSpec.name, column: columnName || '', message: message });
-        listRow(report, listSpec).problems++;
-    }
-
-    function addNote(report, message) { report.notes.push(message); }
-
-    function countWith(rows, status, kind) {
-        return rows.filter(function (row) { return row.list === status && (!kind || row.kind === kind); }).length;
-    }
-
-    // Says how many lists and libraries have a status, such as "42 lists and 1 document library".
-    function listsAndLibraries(rows, status) {
-        var libraries = countWith(rows, status, 'library');
-        var text = countOf(countWith(rows, status, 'list'), 'list', 'lists');
-        if (libraries > 0) { text += ' and ' + countOf(libraries, 'document library', 'document libraries'); }
-        return text;
-    }
-
-    function printReport(report) {
-        var rows = Object.keys(report.lists).map(function (name) {
-            var row = report.lists[name];
-            var printed = { List: row.name, 'Display name': row.displayName, Kind: row.kind, Status: row.list };
-            if (report.dryRun) { printed['Columns to add'] = row.columnsToAdd; } else { printed['Columns added'] = row.columnsAdded; }
-            printed['Columns already there'] = row.columnsThere;
-            printed.Problems = row.problems;
-            return printed;
-        });
-        if (console.table) { console.table(rows); }
-        report.notes.forEach(function (message) { say(message); });
-        report.problems.forEach(function (problem) {
-            console.warn(LOG_PREFIX + problem.list + (problem.column ? '.' + problem.column : '') + ': ' + problem.message);
-        });
-
-        var all = Object.keys(report.lists).map(function (name) { return report.lists[name]; });
-        var added = all.reduce(function (sum, row) { return sum + row.columnsAdded; }, 0);
-        var toAdd = all.reduce(function (sum, row) { return sum + row.columnsToAdd; }, 0);
-        if (report.dryRun) {
-            if (countWith(all, 'to create') === 0 && toAdd === 0) {
-                say('This was a check. Every list, library, and column is on ' + report.siteUrl + ' already.');
-            } else {
-                say('This was a check, so nothing changed on ' + report.siteUrl + '. The script would create ' +
-                    listsAndLibraries(all, 'to create') + ' and add ' + countOf(toAdd, 'column', 'columns') + '.');
-                say('To create them, type: TrackMasterLists.run({ dryRun: false })');
-            }
-        } else {
-            say('Created ' + listsAndLibraries(all, 'created') + ' and added ' + countOf(added, 'column', 'columns') +
-                ' on ' + report.siteUrl + '.');
-            say('To save the list IDs for the migration, type: TrackMasterLists.downloadListIds()');
-        }
-        if (report.problems.length > 0) {
-            console.warn(LOG_PREFIX + countOf(report.problems.length, 'problem needs', 'problems need') +
-                ' your attention. Each one is listed above. After you fix the cause, run the script again. It skips what is already there.');
-        } else {
-            say('No problems found.');
-        }
-    }
-
-    // ### Step 1: create the lists ###
-
-    async function ensureList(site, report, lists, listSpec) {
-        var row = listRow(report, listSpec);
-        var library = isLibrary(listSpec);
-        var template = library ? DOCUMENT_LIBRARY_TEMPLATE : GENERIC_LIST_TEMPLATE;
-        var existing = onSite(lists, listSpec);
-        var holder = lists.byTitle[listSpec.display.toLowerCase()];
-        var nameIsTaken = !!holder && (!existing || holder.id !== existing.id);
-        if (nameIsTaken) {
-            addProblem(report, listSpec, '', 'Another list on this site is already called "' + listSpec.display + '", at ' + holder.address +
-                '. This ' + kindOf(listSpec) + ' keeps the name "' + listSpec.name + '" for now. Rename the other list in its list settings, then run the script again.');
-        }
-        if (!existing && site.settings.dryRun) {
-            row.list = 'to create';
-            return;
-        }
-        if (existing) {
-            row.list = 'already there';
-            if (existing.template !== template) {
-                addProblem(report, listSpec, '', 'The site has a ' + (library ? 'list' : 'library') + ' at ' + existing.address + ', and the data model says a ' +
-                    kindOf(listSpec) + '. SharePoint cannot change it. Delete it in its settings. Then delete it from the site\'s recycle bin and from the second-stage recycle bin, and run the script again. Leave everything else in both recycle bins.');
-                return;
-            }
-        } else {
-            var created = await request(site, 'POST', '/_api/web/lists', {
-                __metadata: { type: 'SP.List' }, BaseTemplate: template, Title: listSpec.name, Description: listSpec.desc || ''
-            });
-            var listId = cleanGuid(created && created.Id);
-            var fresh = await request(site, 'GET', listPath(listId) + '?' + LIST_SELECT);
-            existing = toListInfo(fresh);
-            lists.byAddress[addressAfterSite(listSpec).toLowerCase()] = existing;
-            lists.byTitle[listSpec.name.toLowerCase()] = existing;
-            row.list = 'created';
-            var expectedAddress = site.path + '/' + addressAfterSite(listSpec);
-            if (existing.address.toLowerCase() !== expectedAddress.toLowerCase()) {
-                addProblem(report, listSpec, '', 'SharePoint created this ' + kindOf(listSpec) + ' at ' + existing.address + ' instead of ' + expectedAddress +
-                    '. A deleted one with that address may still be in the recycle bin. Delete the new one. Then delete the earlier one from the site\'s recycle bin and from the second-stage recycle bin, and run the script again. Leave everything else in both recycle bins.');
-            }
-        }
-        row.id = existing.id;
-        row.itemType = existing.itemType;
-        row.entityTypeName = existing.entityTypeName;
-
-        // The list is created with its internal name, so that its address ends in that name.
-        // Then it gets the name people see, and its settings.
-        var changes = {};
-        var planned = [];
-        if (existing.title !== listSpec.display && !nameIsTaken) {
-            changes.Title = listSpec.display;
-            planned.push('rename it from "' + existing.title + '" to "' + listSpec.display + '"');
-        }
-        // A library keeps the version and file settings SharePoint gives it. A list gets the ones in the settings.
-        if (row.list === 'created' && !library) {
-            changes.EnableVersioning = true;
-            changes.MajorVersionLimit = site.settings.majorVersionLimit;
-            changes.EnableAttachments = site.settings.listAttachments === true;
-        } else if (!library && existing.attachments && site.settings.listAttachments !== true) {
-            // Turning off attached files removes the files that rows already have, so the script only does it
-            // on a list that has no rows.
-            if (existing.itemCount === 0) {
-                changes.EnableAttachments = false;
-                planned.push('turn off attached files');
-            } else {
-                addNote(report, listSpec.name + ': rows on this list can still have attached files, and the list has rows, so the script left ' +
-                    'that setting alone. Turning it off removes the attached files. Move them to the Record Files library first, ' +
-                    'then turn it off in the list\'s advanced settings.');
-            }
-        }
-        if (Object.keys(changes).length === 0) { return; }
-        if (site.settings.dryRun) {
-            addNote(report, listSpec.name + ': the script would ' + planned.join(' and ') + '.');
-            return;
-        }
-        changes.__metadata = { type: 'SP.List' };
-        try {
-            await request(site, 'MERGE', listPath(existing.id), changes);
-            if (changes.Title) {
-                delete lists.byTitle[String(existing.title).toLowerCase()];
-                existing.title = changes.Title;
-                lists.byTitle[changes.Title.toLowerCase()] = existing;
-            }
-            if (changes.EnableAttachments !== undefined) { existing.attachments = changes.EnableAttachments; }
-            if (row.list !== 'created' && changes.EnableAttachments === false) {
-                addNote(report, listSpec.name + ': turned off attached files, because the files of a record are kept in the Record Files library.');
-            }
-        } catch (e) {
-            addProblem(report, listSpec, '', 'The script could not set the name and settings of this ' + kindOf(listSpec) + '. ' + e.message);
-        }
-    }
-
-    // ### Step 2: the columns that are not lookups or calculated ###
-
-    // The first columns of each list go into its All Items view. Long text, calculated, and system columns do not.
-    function columnsForView(listSpec, howMany) {
-        var chosen = {};
-        var count = 0;
-        columnsOf(listSpec).forEach(function (columnSpec) {
-            if (count >= howMany || columnSpec.view === false) { return; }
-            if (columnSpec.type === 'Note' || columnSpec.type === 'Calculated') { return; }
-            chosen[columnSpec.name] = true;
-            count++;
-        });
-        return chosen;
-    }
-
-    async function createColumnFromXml(site, listId, columnSpec, xml, addToView) {
-        var answer = await request(site, 'POST', listPath(listId) + '/fields/createfieldasxml', {
-            parameters: { SchemaXml: xml, Options: COLUMN_OPTION_KEEP_NAME + (addToView ? COLUMN_OPTION_ADD_TO_VIEW : 0) }
-        });
-        if (!answer || answer.InternalName !== columnSpec.name) {
-            throw new Error('SharePoint named the column ' + (answer && answer.InternalName) + ' instead of ' + columnSpec.name +
-                '. Delete that column in the list settings and run the script again.');
-        }
-        return answer;
-    }
-
-    // Adds the columns of one kind to one list. wanted(columnSpec) says whether a column belongs to this step.
-    async function ensureColumns(site, report, lists, listSpec, wanted, create) {
-        var row = listRow(report, listSpec);
-        var list = onSite(lists, listSpec);
-        var specs = columnsOf(listSpec).filter(wanted);
-        if (!list) {
-            row.columnsToAdd += specs.length;
-            return;
-        }
-        if (!list.columns) { list.columns = await readColumns(site, list.id); }
-        for (var i = 0; i < specs.length; i++) {
-            var columnSpec = specs[i];
-            if (list.columns[columnSpec.name]) { row.columnsThere++; continue; }
-            if (site.settings.dryRun) { row.columnsToAdd++; continue; }
-            try {
-                list.columns[columnSpec.name] = await create(list, columnSpec);
-                row.columnsAdded++;
-            } catch (e) {
-                addProblem(report, listSpec, columnSpec.name, 'The script could not add this column. ' + e.message);
-            }
-        }
-    }
-
-    async function addPlainColumns(site, report, lists, listSpec) {
-        var inView = columnsForView(listSpec, site.settings.columnsInDefaultView);
-        await ensureColumns(site, report, lists, listSpec,
-            function (columnSpec) { return !isLookup(columnSpec) && columnSpec.type !== 'Calculated'; },
-            function (targetList, columnSpec) {
-                return createColumnFromXml(site, targetList.id, columnSpec, buildColumnXml(columnSpec), inView[columnSpec.name]);
-            });
-    }
-
-    // ### Step 3: lookup columns ###
-
-    async function addLookupColumns(site, report, lists, listSpec) {
-        var inView = columnsForView(listSpec, site.settings.columnsInDefaultView);
-        await ensureColumns(site, report, lists, listSpec, isLookup, async function (targetList, columnSpec) {
-            var pointsTo = onSite(lists, findListSpec(columnSpec.to));
-            if (!pointsTo) { throw new Error('The list it points to, ' + columnSpec.to + ', is not on the site.'); }
-            return createColumnFromXml(site, targetList.id, columnSpec, buildColumnXml(columnSpec, pointsTo.id), inView[columnSpec.name]);
-        });
-    }
-
-    // ### Step 4: calculated columns ###
-
-    async function createCalculatedColumn(site, list, columnSpec) {
-        var listId = list.id;
-        var created;
-        try {
-            // SharePoint takes the internal name from the first title a column gets, so the column is created
-            // with its internal name as the title, and then renamed.
-            var body = {
-                __metadata: { type: 'SP.FieldCalculated' }, FieldTypeKind: CALCULATED_COLUMN_KIND, Title: columnSpec.name,
-                Formula: formulaWithDisplayNames(list.columns, columnSpec.formula), OutputType: CALCULATED_RESULT_KINDS[columnSpec.result]
-            };
-            if (columnSpec.result === 'DateTime') { body.DateFormat = 0; }
-            created = await request(site, 'POST', listPath(listId) + '/fields', body);
-        } catch (firstError) {
-            try {
-                var secondWay = await createColumnFromXml(site, listId, columnSpec, buildCalculatedXml(columnSpec), false);
-                secondWay.refusedFirstWay = firstError.message;
-                return secondWay;
-            } catch (secondError) {
-                throw new Error(firstError.message + ' The script then tried a second way. ' + secondError.message);
-            }
-        }
-        if (!created || created.InternalName !== columnSpec.name) {
-            throw new Error('SharePoint named the column ' + (created && created.InternalName) + ' instead of ' + columnSpec.name +
-                '. Delete that column in the list settings and run the script again.');
-        }
-        var changes = { __metadata: { type: 'SP.FieldCalculated' }, Title: columnSpec.display, Description: columnSpec.desc || '' };
-        if (columnSpec.result === 'Currency') { changes.CurrencyLocaleId = 1033; }
-        await request(site, 'MERGE', columnPath(listId, cleanGuid(created.Id)), changes);
-        created.Title = columnSpec.display;
-        return created;
-    }
-
-    async function addCalculatedColumns(site, report, lists, listSpec) {
-        await ensureColumns(site, report, lists, listSpec,
-            function (columnSpec) { return columnSpec.type === 'Calculated'; },
-            async function (targetList, columnSpec) {
-                var created = await createCalculatedColumn(site, targetList, columnSpec);
-                if (created.refusedFirstWay) {
-                    addNote(report, listSpec.name + '.' + columnSpec.name + ': SharePoint refused the first way of creating this calculated column, ' +
-                        'so the script created it the second way. Open the column in the list settings and check its formula. ' + created.refusedFirstWay);
-                }
-                return created;
-            });
-    }
-
-    // ### Step 5: the Title column ###
-
-    // The Title column gets its display name after the calculated columns exist. A formula that uses the title
-    // is then created while the column is still called "Title", which no other column is called.
-    async function setUpTitleColumn(site, report, lists, listSpec) {
-        // In a library the file name stands for the title, so its Title column is left as SharePoint made it.
-        if (isLibrary(listSpec)) { return; }
-        var list = onSite(lists, listSpec);
-        if (!list) { return; }
-        if (!list.columns) { list.columns = await readColumns(site, list.id); }
-        var current = list.columns.Title;
-        if (!current) { addProblem(report, listSpec, 'Title', 'The list has no Title column.'); return; }
-        var title = listSpec.title || {};
-        var wanted = {
-            Title: title.display || 'Title',
-            Required: title.required === true,
-            Indexed: title.unique === true || title.indexed === true,
-            EnforceUniqueValues: title.unique === true
-        };
-        if (title.desc) { wanted.Description = title.desc; }
-        if (title.def) { wanted.DefaultValue = title.def; }
-        var changes = {};
-        Object.keys(wanted).forEach(function (key) { if (current[key] !== wanted[key]) { changes[key] = wanted[key]; } });
-        // A default formula is set only when the column has none, because SharePoint can rewrite a formula it stores.
-        if (title.defFormula && !current.DefaultFormula) { changes.DefaultFormula = title.defFormula; }
-        if (Object.keys(changes).length === 0) { return; }
-        if (site.settings.dryRun) {
-            addNote(report, listSpec.name + ': the script would change the settings of the Title column.');
-            return;
-        }
-        changes.__metadata = { type: 'SP.FieldText' };
-        try {
-            await request(site, 'MERGE', columnPath(list.id, cleanGuid(current.Id)), changes);
-        } catch (e) {
-            addProblem(report, listSpec, 'Title', 'The script could not set up the Title column. ' + e.message);
-        }
-    }
-
-    // ### Step 6: check every column, and fix the settings that can be fixed ###
-
-    async function checkColumns(site, report, lists, listSpec) {
-        var row = listRow(report, listSpec);
-        var list = onSite(lists, listSpec);
-        if (!list) { return; }
-        var columns = await readColumns(site, list.id);
-        var specs = columnsOf(listSpec);
-        for (var i = 0; i < specs.length; i++) {
-            var columnSpec = specs[i];
-            var current = columns[columnSpec.name];
-            if (!current) {
-                if (!site.settings.dryRun) { addProblem(report, listSpec, columnSpec.name, 'This column is still missing.'); }
-                continue;
-            }
-            if (current.TypeAsString !== columnSpec.type) {
-                addProblem(report, listSpec, columnSpec.name, 'This column is of type ' + current.TypeAsString + ' on the site, and the data model says ' +
-                    columnSpec.type + '. SharePoint cannot change it. Delete the column in the list settings and run the script again.');
-                continue;
-            }
-            if (isLookup(columnSpec)) {
-                var pointsTo = onSite(lists, findListSpec(columnSpec.to));
-                if (pointsTo && cleanGuid(current.LookupList) !== pointsTo.id) {
-                    addProblem(report, listSpec, columnSpec.name, 'This lookup points to another list than ' + columnSpec.to +
-                        '. Delete the column in the list settings and run the script again.');
-                    continue;
-                }
-            }
-            var changes = {};
-            if (columnSpec.type !== 'Calculated' && current.Required !== (columnSpec.required === true)) { changes.Required = columnSpec.required === true; }
-            // An index or a unique setting is only added, never removed. SharePoint adds indexes of its own,
-            // and an administrator may have added one on purpose.
-            if (isIndexed(columnSpec) && !current.Indexed) { changes.Indexed = true; }
-            if (columnSpec.unique === true && !current.EnforceUniqueValues) { changes.EnforceUniqueValues = true; }
-            if (current.Title !== columnSpec.display) { changes.Title = columnSpec.display; }
-            var typeName = 'SP.Field';
-            if ((columnSpec.type === 'Choice' || columnSpec.type === 'MultiChoice') && !sameList(current.Choices || [], columnSpec.choices)) {
-                typeName = columnSpec.type === 'Choice' ? 'SP.FieldChoice' : 'SP.FieldMultiChoice';
-                changes.Choices = { __metadata: { type: 'Collection(Edm.String)' }, results: columnSpec.choices };
-            }
-            if (columnSpec.validation && !current.ValidationFormula) {
-                var onlyThisColumn = {};
-                onlyThisColumn[columnSpec.name] = current;
-                changes.ValidationFormula = formulaWithDisplayNames(onlyThisColumn, columnSpec.validation.formula);
-                changes.ValidationMessage = columnSpec.validation.message;
-            }
-            var names = Object.keys(changes).filter(function (name) { return name !== 'ValidationMessage'; });
-            if (names.length === 0) { continue; }
-            var labels = { Choices: 'choices', Title: 'display name', Required: 'required', Indexed: 'indexed',
-                EnforceUniqueValues: 'unique values', ValidationFormula: 'validation rule' };
-            var what = names.map(function (name) { return labels[name] || name; }).join(', ');
-            if (site.settings.dryRun) {
-                addNote(report, listSpec.name + '.' + columnSpec.name + ': the script would correct these settings: ' + what + '.');
-                continue;
-            }
-            // A unique column has to be indexed, so the two settings are sent together.
-            if (changes.EnforceUniqueValues === true) { changes.Indexed = true; }
-            changes.__metadata = { type: typeName };
-            try {
-                await request(site, 'MERGE', columnPath(list.id, cleanGuid(current.Id)), changes);
-                row.fixed++;
-                // A validation rule is always set in this step, so setting one on a new column is not worth a line.
-                if (what !== labels.ValidationFormula) {
-                    addNote(report, listSpec.name + '.' + columnSpec.name + ': corrected these settings: ' + what + '.');
-                }
-            } catch (e) {
-                addProblem(report, listSpec, columnSpec.name, 'The script could not correct these settings: ' + what + '. ' + e.message);
-            }
-        }
-    }
-
-    // ### Step 7: list permissions ###
-
-    async function setPermissions(site, report, lists) {
-        var special = LISTS.filter(function (listSpec) { return listSpec.membersRole || listSpec.onlyOwnRows; });
-        var members = null;
-        var roleIds = {};
-        for (var i = 0; i < special.length; i++) {
-            var listSpec = special[i];
-            var list = onSite(lists, listSpec);
-            var plan = 'site members get ' + listSpec.membersRole + (listSpec.onlyOwnRows ? ', and each person can change only the rows they added' : '');
-            if (!list) {
-                addNote(report, listSpec.name + ': the script would set its permissions, so that ' + plan + '.');
-                continue;
-            }
-            // The setting that lets each person change only their own rows is separate from who has access,
-            // so a problem with one does not stop the other.
-            if (listSpec.onlyOwnRows) {
-                try {
-                    var writeState = await request(site, 'GET', listPath(list.id) + '?$select=WriteSecurity');
-                    if (writeState.WriteSecurity !== OWN_ROWS_ONLY) {
-                        if (site.settings.dryRun) {
-                            addNote(report, listSpec.name + ': the script would let each person change only the rows they added.');
-                        } else {
-                            await request(site, 'MERGE', listPath(list.id), { __metadata: { type: 'SP.List' }, WriteSecurity: OWN_ROWS_ONLY });
-                        }
-                    }
-                } catch (e) {
-                    addProblem(report, listSpec, '', 'The script could not set who can change which rows. ' + e.message +
-                        ' In the list\'s advanced settings, choose "Create items and edit items that were created by the user".');
-                }
-            }
-            try {
-                var state = await request(site, 'GET', listPath(list.id) + '?$select=HasUniqueRoleAssignments');
-                // A list that already has its own permissions is left as it is, so a second run does not undo
-                // a change an administrator made by hand.
-                if (state.HasUniqueRoleAssignments) { continue; }
-                if (site.settings.dryRun) {
-                    addNote(report, listSpec.name + ': the script would set its permissions, so that ' + plan + '.');
-                    continue;
-                }
-                if (!members) { members = await request(site, 'GET', '/_api/web/AssociatedMemberGroup?$select=Id,Title'); }
-                if (!members || !members.Id) {
-                    addProblem(report, listSpec, '', 'This site has no members group, so the script did not set permissions. Set them by hand, so that ' + plan + '.');
-                    continue;
-                }
-                if (!roleIds[listSpec.membersRole]) {
-                    var role = await request(site, 'GET', '/_api/web/roledefinitions/getbytype(' + ROLE_KINDS[listSpec.membersRole] + ')?$select=Id');
-                    roleIds[listSpec.membersRole] = role.Id;
-                }
-                await request(site, 'POST', listPath(list.id) + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)');
-                try {
-                    await request(site, 'DELETE', listPath(list.id) + '/roleassignments/getbyprincipalid(' + members.Id + ')');
-                } catch (e) {
-                    // The members group had no permission of its own on the list, so there was nothing to remove.
-                    if (e.status !== 404 && e.status !== 400) { throw e; }
-                }
-                await request(site, 'POST', listPath(list.id) + '/roleassignments/addroleassignment(principalid=' + members.Id +
-                    ',roledefid=' + roleIds[listSpec.membersRole] + ')');
-                addNote(report, listSpec.name + ': set its permissions, so that ' + plan + '.');
-            } catch (e) {
-                addProblem(report, listSpec, '', 'The script could not set the permissions. ' + e.message + ' Set them by hand, so that ' + plan + '.');
-            }
-        }
-    }
-
-    // ### Run ###
-
-    function settingsFor(options) {
-        var settings = {};
-        Object.keys(SETTINGS).forEach(function (key) { settings[key] = SETTINGS[key]; });
-        Object.keys(options || {}).forEach(function (key) {
-            if (!(key in SETTINGS)) { throw new Error('"' + key + '" is not a setting. The settings are: ' + Object.keys(SETTINGS).join(', ') + '.'); }
-            settings[key] = options[key];
-        });
-        return settings;
-    }
-
-    /**
-     * Creates the TrackMaster lists, the document library, and their columns on the site, or reports what it would create.
-     * Lists and columns that are already there are left alone, so the script can be run again after a problem.
-     * Requires permission to manage lists. Setting list permissions requires a site owner.
-     * @param {object} [options] Settings that differ from SETTINGS, such as { dryRun: false }.
-     * @returns {Promise<object>} The report: one entry per list, the problems, and the notes.
-     */
-    async function run(options) {
-        var settings = settingsFor(options);
-        var mistakes = checkDefinitions();
-        if (mistakes.length > 0) {
-            throw new Error('The list definitions in this file have mistakes, so nothing was done. ' + mistakes.join(' '));
-        }
-        var site = await connect(settings);
-        var report = newReport(site, settings);
-        say((settings.dryRun ? 'Checking ' : 'Creating the lists on ') + site.url + ' ("' + site.title + '").');
-
-        var lists = await readLists(site);
-        var steps = [
-            { label: 'Step 1 of 7: lists', work: ensureList },
-            { label: 'Step 2 of 7: columns', work: addPlainColumns },
-            { label: 'Step 3 of 7: lookup columns', work: addLookupColumns },
-            { label: 'Step 4 of 7: calculated columns', work: addCalculatedColumns },
-            { label: 'Step 5 of 7: title columns', work: setUpTitleColumn },
-            { label: 'Step 6 of 7: checking every column', work: checkColumns }
-        ];
-        for (var s = 0; s < steps.length; s++) {
-            say(steps[s].label + '.');
-            for (var i = 0; i < LISTS.length; i++) {
-                try {
-                    await steps[s].work(site, report, lists, LISTS[i]);
-                } catch (e) {
-                    addProblem(report, LISTS[i], '', 'The script stopped working on this list during "' + steps[s].label + '". ' + e.message);
-                }
-            }
-        }
-        if (settings.setListPermissions) {
-            say('Step 7 of 7: list permissions.');
-            await setPermissions(site, report, lists);
-        }
-
-        report.finishedAt = new Date().toISOString();
-        api.lastReport = report;
-        printReport(report);
-        return report;
-    }
-
-    /**
-     * Saves a file named lists.json with the ID, address, and item type of every TrackMaster list and library on the site.
-     * The migration reads this file. Nothing on the site changes.
-     * @param {object} [options] Settings that differ from SETTINGS, such as { siteUrl: '...' }.
-     * @returns {Promise<object>} The content of the file.
-     */
-    async function downloadListIds(options) {
-        var site = await connect(settingsFor(options));
-        var lists = await readLists(site);
-        var content = { siteUrl: site.url, savedAt: new Date().toISOString(), lists: [] };
-        var missing = [];
-        LISTS.forEach(function (listSpec) {
-            var list = onSite(lists, listSpec);
-            if (!list) { missing.push(listSpec.name); return; }
-            content.lists.push({ name: listSpec.name, displayName: list.title, kind: kindOf(listSpec), address: list.address, id: list.id,
-                entityTypeName: list.entityTypeName, itemType: list.itemType });
-        });
-        var link = document.createElement('a');
-        link.href = URL.createObjectURL(new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' }));
-        link.download = 'lists.json';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(link.href);
-        say('Saved lists.json with ' + countOf(content.lists.length, 'list', 'lists') + '.');
-        if (missing.length > 0) {
-            console.warn(LOG_PREFIX + countOf(missing.length, 'list is', 'lists are') + ' not on the site yet, so the file leaves ' +
-                (missing.length === 1 ? 'it' : 'them') + ' out: ' + missing.join(', ') + '. Run TrackMasterLists.run({ dryRun: false }) first.');
-        }
-        return content;
-    }
-
-    /**
-     * Moves the TrackMaster lists that have no rows, and the library when it has no files or folders, to the site's
-     * recycle bin, to start over on a test site. A list that has rows is never touched. Requires permission to manage lists.
-     * @param {object} [options] Settings that differ from SETTINGS. With dryRun true, it only says what it would move.
-     * @returns {Promise<object>} The names of the lists it moved, would move, and left alone.
-     */
-    async function removeEmptyLists(options) {
-        var settings = settingsFor(options);
-        var site = await connect(settings);
-        var lists = await readLists(site);
-        var result = { moved: [], wouldMove: [], hasRows: [], failed: [] };
-        // Lists are removed in reverse order, so a list goes before the lists its lookups point to.
-        for (var i = LISTS.length - 1; i >= 0; i--) {
-            var name = LISTS[i].name;
-            var list = onSite(lists, LISTS[i]);
-            if (!list) { continue; }
-            if (list.itemCount > 0) { result.hasRows.push(name); continue; }
-            if (settings.dryRun) { result.wouldMove.push(name); continue; }
-            try {
-                await request(site, 'POST', listPath(list.id) + '/recycle()');
-                result.moved.push(name);
-            } catch (e) {
-                result.failed.push(name);
-                console.warn(LOG_PREFIX + name + ': the script could not move this list to the recycle bin. ' + e.message);
-            }
-        }
-        if (settings.dryRun) {
-            say('This was a check, so nothing changed. The script would move ' + countOf(result.wouldMove.length, 'empty list', 'empty lists') +
-                ' to the recycle bin of ' + site.url + '. To move them, type: TrackMasterLists.removeEmptyLists({ dryRun: false })');
-        } else {
-            say('Moved ' + countOf(result.moved.length, 'empty list', 'empty lists') + ' to the recycle bin of ' + site.url +
-                '. Before you create the lists again, delete these lists from the site\'s recycle bin and from the second-stage recycle bin, so the new lists get the same addresses. Leave everything else in both recycle bins.');
-        }
-        if (result.hasRows.length > 0) {
-            say('Left ' + countOf(result.hasRows.length, 'list', 'lists') + ' alone because ' + (result.hasRows.length === 1 ? 'it has' : 'they have') +
-                ' rows: ' + result.hasRows.join(', ') + '.');
-        }
-        return result;
-    }
-
-    // ### Start ###
-
-    var api = {
-        run: run,
-        downloadListIds: downloadListIds,
-        removeEmptyLists: removeEmptyLists,
-        checkDefinitions: checkDefinitions,
-        buildColumnXml: buildColumnXml,
-        buildCalculatedXml: buildCalculatedXml,
-        settings: SETTINGS,
-        lists: LISTS,
-        lastReport: null
+    TrackMaster.lists = {
+        all: frozen(LISTS),
+        startingRows: frozen(STARTING_ROWS),
+        find: find,
+        columns: columns,
+        address: address,
+        mistakes: mistakes
     };
-    window.TrackMasterLists = api;
-
-    // Pasting the file runs the check, which changes nothing.
-    api.ready = run().catch(function (error) {
-        console.error(LOG_PREFIX + error.message);
-        return null;
-    });
+    frozen(LEGACY_KEY);
 })();

@@ -36,6 +36,8 @@ of date.
   colors, full screen, and the keyboard.
 - [Build and install the app](app/how-to/build-and-install-the-app.md): putting
   the app on a site, updating it, building it, and updating Preact.
+- [Set up the lists](app/how-to/set-up-the-lists.md): creating TrackMaster's lists on
+  a site, bringing them up to date, and reading the report.
 - [Architecture](app/architecture.md): the files of the app, how it starts, and
   how it works with SharePoint.
 
@@ -56,8 +58,6 @@ of date.
 - [Data migration plan](migration-plan.md): step-by-step plan, field
   mappings, and SharePoint REST details for moving the existing data into the
   new lists without losing anything.
-- [Migration scripts](../migration/README.md): the script that creates the
-  new lists and columns on a SharePoint site, and how to run it.
 
 ### Plans for the TrackMaster app
 
@@ -72,7 +72,7 @@ which checkpoint is built.
 - [Shared SharePoint library](sharepoint-library.md): the description of
   `spdev.js`, one JavaScript file with the functions that an app
   on a SharePoint page needs to call SharePoint. The app's phases build it,
-  and other projects can use it. Its first four parts are built.
+  and other projects can use it. Its first five parts are built.
 - [App design mockups](app-mockups/README.md): the three design directions that
   the app's design was chosen from, with made-up people and schools.
 
