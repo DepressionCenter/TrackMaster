@@ -3,12 +3,12 @@ This file is part of TrackMaster
 src/app/parts/core.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: The parts of the app that every screen uses and that draw nothing. This file has
          TrackMaster.core.text, which turns any value into text before a screen shows it. It finds
          the site the app is open on, its title, and the signed-in person, sends the app's
-         requests to SharePoint, reads and changes the lists of a site, and keeps a person's own
-         choices in the browser.
+         requests to SharePoint and to Microsoft Graph, reads and changes the lists of a site, and
+         keeps a person's own choices in the browser.
 Notes: See README file for documentation and full license information.
        The build puts this file inside dist/SiteAssets/scripts/trackmaster.js.
        This is the one part of the app that calls SPDev, the shared SharePoint library in
@@ -40,7 +40,22 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // The kinds of failure that the shared SharePoint library names. The console line of a failed
     // request has one of these words, and never a word that came from anywhere else.
     var FAILURE_KINDS = ['not-sent', 'no-answer', 'time-limit', 'busy', 'signed-out', 'refused',
-        'not-found', 'changed', 'not-data', 'wrong-name', 'failed'];
+        'not-found', 'changed', 'not-data', 'not-available', 'wrong-name', 'failed'];
+    // The services that the library names in an error. The console line names one of these.
+    var SERVICES = ['SharePoint', 'Microsoft Graph'];
+    // The group ID that SharePoint gives for a site with no Microsoft 365 group, and the form of one.
+    var NO_GROUP = /^0{8}-0{4}-0{4}-0{4}-0{12}$/;
+    var GROUP_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+    // The start of a name in the browser's storage for the tab. Under it the app counts the visits to
+    // the page that ended while the page was waiting for Microsoft Graph.
+    var UNFINISHED_NAME = 'trackmaster:graph-unfinished:';
+    // After this many of those visits in a row, the app no longer asks for a token in this tab,
+    // because SharePoint reloads the page each time.
+    var UNFINISHED_LIMIT = 2;
+    // What a person reads then.
+    var RELOADS_MESSAGE = 'This page was reloaded each time TrackMaster waited for Microsoft Graph, so TrackMaster stopped asking. ' +
+        'SharePoint can do that while a request for a permission waits for an administrator. Ask a Microsoft 365 administrator to ' +
+        'approve or reject the waiting requests on the API access page of the SharePoint admin center. Then open TrackMaster in a new tab.';
     // What a person reads when a failure has no message of its own.
     var GENERAL_MESSAGE = 'TrackMaster could not finish a request to SharePoint. Reload this page. ' +
         'If this message shows again, contact your administrator.';
@@ -75,6 +90,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var usesMemory = false;
     // True once the console has been told that choices are kept until the page closes.
     var saidMemory = false;
+    // How many calls wait for Microsoft Graph now.
+    var graphCalls = 0;
+    // How many visits to this page in a row had ended while the page waited for Microsoft Graph,
+    // when this visit started, or null before the app has looked.
+    var unfinishedVisits = null;
     // The choices that are kept until the page closes, by the text of their key. A choice whose
     // value is REMOVED was removed in this page while the database still holds it.
     var keptUntilPageCloses = {};
@@ -197,7 +217,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         }
         var isKnown = error.name === 'SPDevError' && FAILURE_KINDS.indexOf(error.kind) !== -1;
         var hasStatus = isKnown && Number.isInteger(error.status) && error.status > 0;
-        console.error('TrackMaster: a request to SharePoint failed (' + (isKnown ? error.kind : 'unknown') +
+        var service = isKnown && SERVICES.indexOf(error.service) !== -1 ? error.service : SERVICES[0];
+        console.error('TrackMaster: a request to ' + service + ' failed (' + (isKnown ? error.kind : 'unknown') +
             (hasStatus ? ', HTTP ' + error.status : ', no HTTP status') + ').');
     }
 
@@ -452,6 +473,116 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         lists[name] = function (options) { return callPart('lists', name, options); };
     });
 
+    // ### The Directory ###
+
+    /**
+     * Says whether a text has the form of one person's account, such as pat@example.org. It is
+     * the shared SharePoint library's function.
+     * @param {*} value The text that a person typed, with no space around it.
+     * @returns {boolean} True for one address in the form of an email address.
+     */
+    function isAccount(value) {
+        return SPDev.people.isSignInName(value);
+    }
+
+    /**
+     * Reads one person's details from the organization's directory, through SharePoint. It
+     * changes nothing, and the app keeps nothing of it.
+     * @param {Object} options account, the person's account, such as pat@example.org.
+     * @returns {Promise<({account: string, name: string, email: string, jobTitle: string, department: string, phone: string, picture: string}|null)>}
+     *     The details, with '' for each one that the directory does not have, or null when it has
+     *     no such person. picture is the address of their picture on SharePoint's own picture
+     *     page, or '' for a person with none. Use it only as the address of an image.
+     * @throws {Error} As request does. Of the kind not-sent, when the account is not in that form.
+     */
+    function directoryPerson(options) {
+        return callPart('people', 'profile', options).then(function (found) {
+            if (!found) { return null; }
+            return {
+                account: found.signInName, name: found.name, email: found.email, jobTitle: found.jobTitle,
+                department: found.department, phone: found.phone,
+                picture: found.hasPicture ? SPDev.people.pictureAddress({ site: appSite, account: found.email || found.signInName }) : ''
+            };
+        });
+    }
+
+    // ### Microsoft Graph ###
+
+    /**
+     * Gives the ID of the Microsoft 365 group that the site is connected to. Its calendar is the
+     * group calendar.
+     * @returns {Promise<string>} The ID, or '' for a site with no group.
+     * @throws {Error} As request does.
+     */
+    function groupId() {
+        return start().then(function () {
+            return request({ path: '/_api/site?$select=GroupId' });
+        }).then(function (data) {
+            var id = text(data && data.GroupId);
+            return GROUP_ID.test(id) && !NO_GROUP.test(id) ? id.toLowerCase() : '';
+        });
+    }
+
+    // Reads or writes the count of unfinished visits in the browser's storage for the tab. Gives
+    // null when the browser refuses the storage.
+    function unfinished(count) {
+        var name = UNFINISHED_NAME + appSite;
+        try {
+            if (count === undefined) { return Number(window.sessionStorage.getItem(name)) || 0; }
+            if (count > 0) { window.sessionStorage.setItem(name, String(count)); } else { window.sessionStorage.removeItem(name); }
+            return count;
+        } catch (refused) {
+            return null;
+        }
+    }
+
+    // Calls one function of the library's Microsoft Graph part. While a call waits, the tab's
+    // storage has a count, which stays there when SharePoint reloads the page in the meantime. So
+    // the next visit knows about it. limit is the count at which this call is no longer made.
+    function callGraph(name, options, limit) {
+        return start().then(function () {
+            if (unfinishedVisits === null) { unfinishedVisits = unfinished() || 0; }
+            if (unfinishedVisits >= limit) {
+                var stopped = problem('not-available', RELOADS_MESSAGE);
+                stopped.service = SERVICES[1];
+                throw stopped;
+            }
+            graphCalls += 1;
+            unfinished(unfinishedVisits + 1);
+            function end() {
+                graphCalls -= 1;
+                if (graphCalls === 0) { unfinishedVisits = 0; unfinished(0); }
+            }
+            return withExplanation(SPDev.graph[name](options || {})).then(function (result) { end(); return result; }, function (error) { end(); throw error; });
+        });
+    }
+
+    /**
+     * Microsoft Graph, Microsoft's service for what is outside SharePoint, such as Outlook
+     * calendars: read, permissions, and picture. Each one is the function of the same name in the
+     * shared SharePoint library, with its options and its results, and each one only reads. A
+     * failure has userMessage, as request gives it. The kind not-available means that the page cannot
+     * get a token, and a screen then works without Microsoft Graph. A call can make SharePoint
+     * reload the page, so a screen calls it only when the person needs what it gives. After two visits in a row that
+     * ended that way, every call gives an error of the kind not-available until the tab closes.
+     */
+    var graph = {};
+    ['read', 'permissions', 'picture'].forEach(function (name) {
+        graph[name] = function (options) { return callGraph(name, options, UNFINISHED_LIMIT); };
+    });
+
+    /**
+     * Gives the signed-in person's picture from Microsoft Graph, for when the one from SharePoint
+     * does not load. The app calls it while it starts, so it asks for nothing when an earlier
+     * visit in this tab ended while the page waited for Microsoft Graph, or when the browser
+     * refuses the storage that would show that.
+     * @returns {Promise<string>} The picture as the address of an image, or '' when there is none.
+     * @throws {Error} As graph.picture does.
+     */
+    function otherPicture() {
+        return start().then(function () { return unfinished() === null ? '' : callGraph('picture', {}, 1); });
+    }
+
     // ### A Person's Own Choices ###
 
     // Tells the console once that choices are kept only until this page closes. The line names
@@ -646,6 +777,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     TrackMaster.core.listPath = listPath;
     TrackMaster.core.hasPermission = hasPermission;
     TrackMaster.core.lists = lists;
+    TrackMaster.core.isAccount = isAccount;
+    TrackMaster.core.directoryPerson = directoryPerson;
+    TrackMaster.core.groupId = groupId;
+    TrackMaster.core.graph = graph;
+    TrackMaster.core.otherPicture = otherPicture;
     TrackMaster.core.notSent = notSent;
     TrackMaster.core.problem = problem;
     TrackMaster.core.profile = profile;

@@ -558,6 +558,24 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 #trackmaster-app .tm-name-list { columns: 18rem; column-gap: 1.5rem; padding-left: 1.25rem; list-style: disc; }
 #trackmaster-app .tm-name-list li { break-inside: avoid; overflow-wrap: anywhere; }
 
+/* --- Site check --- */
+#trackmaster-app .tm-check-form { max-width: 40rem; }
+#trackmaster-app .tm-check-form > * + * { margin-top: 0.75rem; }
+/* Each thing that was checked: its name and the result, with the details next to them where there is room. */
+#trackmaster-app .tm-check-list { border-top: 1px solid var(--tm-field); }
+#trackmaster-app .tm-check-item { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; padding: 0.75rem 0; border-bottom: 1px solid var(--tm-rule); }
+#trackmaster-app .tm-check-name { flex: 1 1 14rem; max-width: 100%; min-width: 0; }
+#trackmaster-app .tm-check-details { flex: 3 1 24rem; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+#trackmaster-app .tm-check-details > p { max-width: 45rem; }
+#trackmaster-app .tm-check-details > * + * { margin-top: 0.5rem; }
+/* Names and values, each pair on a line of its own. */
+#trackmaster-app .tm-pairs > div { display: flex; flex-wrap: wrap; gap: 0 0.5rem; }
+#trackmaster-app .tm-pairs > div + div { margin-top: 0.25rem; }
+#trackmaster-app .tm-pairs dt { color: var(--tm-muted); }
+#trackmaster-app .tm-pairs dt::after { content: ":"; }
+#trackmaster-app .tm-pairs dd { min-width: 0; overflow-wrap: anywhere; }
+#trackmaster-app .tm-check-picture { display: block; width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; }
+
 /* --- The menu button --- */
 #trackmaster-app .tm-menu { position: relative; display: inline-block; min-width: 0; max-width: 100%; }
 #trackmaster-app .tm-menu-list {

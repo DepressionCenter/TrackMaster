@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/people.test.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-12
+Last Modified: 2026-12-17
 Summary: Checks of the people part of spdev.js, the shared SharePoint library: who is signed
          in, the sign-in name in a login name, and the address of a person's picture.
 Notes: See README file for documentation and full license information.
@@ -248,6 +248,79 @@ tools.PAGES.forEach(function (pageCase) {
         test('pictureAddress with no options throws an error of the library', async function () {
             const page = await tools.startedPage(pageCase);
             assert.strictEqual(tools.thrownBy(function () { return page.SPDev.people.pictureAddress(); }).kind, 'not-sent');
+        });
+    });
+});
+
+// ### One Person's Profile ###
+
+describe('The profile of a person in the directory', function () {
+    const SAM = {
+        AccountName: 'i:0#.f|membership|sam.o\'neil@example.org', DisplayName: 'Sam O\'Neil', Email: 'sam.o\'neil@example.org', Title: 'Research Coordinator',
+        PictureUrl: null,
+        UserProfileProperties: [{ Key: 'Department', Value: 'Example Department', ValueType: 'Edm.String' }, { Key: 'WorkPhone', Value: '734-555-0100', ValueType: 'Edm.String' },
+            { Key: 'PictureURL', Value: 'https://contoso-my.sharepoint.com/picture.jpg', ValueType: 'Edm.String' }, { Key: 'AboutMe', Value: 'Private words', ValueType: 'Edm.String' }]
+    };
+
+    async function profilePage(options) { return tools.startedPage(tools.PAGES[1], { standIn: createStandIn(Object.assign({ profiles: [SAM] }, options || {})) }); }
+
+    test('profile asks SharePoint\'s profile service and gives seven values', async function () {
+        const page = await profilePage();
+        assert.deepStrictEqual(tools.plain(await page.SPDev.people.profile({ account: 'sam.o\'neil@example.org' })), {
+            signInName: 'sam.o\'neil@example.org', name: 'Sam O\'Neil', email: 'sam.o\'neil@example.org', jobTitle: 'Research Coordinator',
+            department: 'Example Department', phone: '734-555-0100', hasPicture: true
+        });
+        const call = page.standIn.fetchCalls[page.standIn.fetchCalls.length - 1];
+        assert.strictEqual(call.method, 'GET');
+        assert.strictEqual(call.url, SITE_URL + '/_api/SP.UserProfiles.PeopleManager/GetPropertiesFor(accountName=@v)?@v=' +
+            '\'i%3A0%23.f%7Cmembership%7Csam.o\'\'neil%40example.org\'');
+    });
+
+    test('a value that the profile does not have is empty, and a value that is not text too', async function () {
+        const page = await profilePage({ profiles: [{ AccountName: 'i:0#.f|membership|pat@example.org', DisplayName: 'Pat Example', Title: 7, UserProfileProperties: [null, { Key: 'WorkPhone', Value: null }] }] });
+        assert.deepStrictEqual(tools.plain(await page.SPDev.people.profile({ account: 'pat@example.org' })), {
+            signInName: 'pat@example.org', name: 'Pat Example', email: '', jobTitle: '', department: '', phone: '', hasPicture: false
+        });
+        const bare = await profilePage({ profiles: [{ AccountName: 'i:0#.f|membership|pat@example.org', PictureUrl: 'https://contoso-my.sharepoint.com/a.jpg' }] });
+        assert.strictEqual((await bare.SPDev.people.profile({ account: 'pat@example.org' })).hasPicture, true);
+    });
+
+    ['null', 'empty', 'not-found'].forEach(function (how) {
+        test('an account with no profile gives null when SharePoint answers with ' + how, async function () {
+            const page = await profilePage({ noProfile: how });
+            assert.strictEqual(await page.SPDev.people.profile({ account: 'nobody@example.org' }), null);
+        });
+    });
+
+    test('isSignInName takes one address, with a dot or an apostrophe in it too', function () {
+        const people = loadLibrary().SPDev.people;
+        ['pat@example.org', 'sam.o\'neil@mail.example.org', 'PAT+1@example.org'].forEach(function (one) { assert.strictEqual(people.isSignInName(one), true, one); });
+    });
+
+    test('a refusal is an error, and never "no profile"', async function () {
+        const page = await profilePage();
+        page.standIn.failNext(403, 'Access denied for sam.o\'neil@example.org.');
+        const error = await tools.failureOf(page.SPDev.people.profile({ account: 'sam.o\'neil@example.org' }));
+        assert.strictEqual(error.kind, 'refused');
+        assert.doesNotMatch(error.message + error.detail, /@/);
+    });
+
+    test('an answer in another form is an error', async function () {
+        const page = await tools.startedPage(tools.PAGES[1], {
+            standIn: tools.withFetch(createStandIn(), function (url, init, sendOn) { return /PeopleManager/.test(url) ? tools.answerOf(200, '[]') : sendOn(); })
+        });
+        assert.strictEqual((await tools.failureOf(page.SPDev.people.profile({ account: 'pat@example.org' }))).kind, 'not-data');
+    });
+
+    [undefined, '', '  ', 'pat', 'pat@example', 'two words@example.org', 'i:0#.f|membership|pat@example.org', 'pat@example.org,sam@example.org', 7].forEach(function (wrong) {
+        test('profile refuses the account ' + JSON.stringify(wrong) + ' and sends nothing', async function () {
+            const page = await profilePage();
+            assert.strictEqual(page.SPDev.people.isSignInName(wrong), false);
+            const before = page.standIn.fetchCalls.length;
+            const error = await tools.failureOf(page.SPDev.people.profile({ account: wrong }));
+            assert.strictEqual(error.kind, 'not-sent');
+            assert.strictEqual(error.message.indexOf('@'), -1);
+            assert.strictEqual(page.standIn.fetchCalls.length, before);
         });
     });
 });

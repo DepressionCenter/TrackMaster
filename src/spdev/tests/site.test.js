@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/site.test.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-17
 Summary: Checks of the site part of spdev.js, the shared SharePoint library: where the guesses
          of the site address come from, the order they are tried in, what SharePoint has to
          confirm, how often start asks, and what a page gets when it loads the library twice.
@@ -412,9 +412,10 @@ describe('Loading the library', function () {
     test('adds one object to the page, SPDev, with the names that apps use', function () {
         const page = loadLibrary();
         assert.deepStrictEqual(Object.keys(page.window).sort(), ['SPDev', 'location']);
-        assert.deepStrictEqual(Object.keys(page.SPDev).sort(), ['findSite', 'idOf', 'listPath', 'lists', 'people', 'permissions',
+        assert.deepStrictEqual(Object.keys(page.SPDev).sort(), ['findSite', 'graph', 'idOf', 'listPath', 'lists', 'people', 'permissions',
             'quoted', 'readAll', 'request', 'send', 'site', 'start', 'version']);
-        assert.deepStrictEqual(Object.keys(page.SPDev.people).sort(), ['me', 'pictureAddress', 'signInName']);
+        assert.deepStrictEqual(Object.keys(page.SPDev.people).sort(), ['isSignInName', 'me', 'pictureAddress', 'profile', 'signInName']);
+        assert.deepStrictEqual(Object.keys(page.SPDev.graph).sort(), ['permissions', 'picture', 'read']);
         assert.deepStrictEqual(Object.keys(page.SPDev.permissions).sort(), ['has', 'isSiteOwner', 'kinds', 'read']);
         assert.deepStrictEqual(Object.keys(page.SPDev.lists).sort(), ['access', 'change', 'changeColumn', 'columns', 'create', 'createColumn',
             'read', 'recycle', 'recycleEmpty', 'setMemberLevel']);

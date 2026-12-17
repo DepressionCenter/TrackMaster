@@ -3,14 +3,17 @@ This file is part of TrackMaster
 src/app/parts/setup-screens.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-16
-Last Modified: 2026-12-16
-Summary: The List setup screen, as Preact components, and TrackMaster.ui.SiteNotice, the line that
-         Home shows when the site is missing some of TrackMaster's lists.
+Last Modified: 2026-12-17
+Summary: The List setup screen and the Site check screen, as Preact components, and
+         TrackMaster.ui.SiteNotice, the line that Home shows when the site is missing some of
+         TrackMaster's lists.
 Notes: See README file for documentation and full license information.
        The build puts this file inside dist/SiteAssets/scripts/trackmaster.js, after ui.js, setup.js,
-       and excel.js. setup.js does the work. This file shows it and asks the questions.
+       site-check.js, and excel.js. setup.js does the work of List setup, and site-check.js the work of
+       Site check. This file shows it and asks the questions.
        What List setup is doing is kept outside the components, so a run goes on when the person opens
-       another screen, and its result is there when they come back.
+       another screen, and its result is there when they come back. Site check is inside its
+       component, so the details of a colleague are gone when the person opens another screen.
 
 Copyright © 2026 The Regents of the University of Michigan
 
@@ -39,6 +42,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var core = TrackMaster.core;
     var screens = TrackMaster.screens;
     var setup = TrackMaster.setup;
+    var siteCheck = TrackMaster.siteCheck;
     var ui = TrackMaster.ui;
     var icon = ui.icon;
     var text = core.text;
@@ -46,6 +50,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // ### Load Configuration ###
 
     var ADDRESS = 'settings/list-setup';
+    var SITE_CHECK_ADDRESS = 'settings/site-check';
+    // The id of the box for a colleague's address, so that the focus can move to it.
+    var ACCOUNT_BOX_ID = 'tm-site-check-account';
     var CREATE_LABEL = 'Create or update lists';
     // The heading while each kind of work runs, and the one when it could not start or finish.
     var WORKING_TITLES = {
@@ -90,7 +97,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     function problemOf(error) {
         var isKnown = !!error && typeof error.userMessage === 'string' && error.userMessage !== '';
-        if (!isKnown) { console.error('TrackMaster: List setup stopped because of a mistake in the app.'); }
+        if (!isKnown) { console.error('TrackMaster: a tool for site owners stopped because of a mistake in the app.'); }
         return { text: isKnown ? error.userMessage : GENERAL_MESSAGE, detail: isKnown ? text(error.detail) : '' };
     }
 
@@ -196,10 +203,25 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate());
     }
 
+    // ### The Keyboard Focus ###
+
+    // Moves the focus to the heading of what just started or ended, unless the person has moved it
+    // out of this screen in the meantime. Says whether the focus was still in this screen.
+    function focusIfHere(areaRef, focusRef) {
+        var focused = document.activeElement;
+        // The shell puts the focus on the box around this screen when the person comes back to it.
+        var isHere = !focused || areaRef.current.contains(focused) || focused.contains(areaRef.current);
+        if (isHere && focusRef.current) { focusRef.current.focus(); }
+        return isHere;
+    }
+
     // ### The Report ###
 
     // The space keeps it apart from the sentence before it for a screen reader, and when a person copies it.
-    function ownText(detail) { return detail ? h(Fragment, null, ' ', h('span', { class: 'tm-line-detail' }, 'SharePoint\'s own text: ' + text(detail))) : null; }
+    // service is the service that sent it, when that is not SharePoint.
+    function ownText(detail, service) {
+        return detail ? h(Fragment, null, ' ', h('span', { class: 'tm-line-detail' }, (service || 'SharePoint') + '\'s own text: ' + text(detail))) : null;
+    }
 
     function Line(props) {
         var line = props.line;
@@ -375,15 +397,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             start();
         }, [question]);
 
-        // The focus goes to the heading of what just started or ended, unless the person has moved it
-        // out of this screen in the meantime.
         useLayoutEffect(function () {
             if (turnRef.current === shown.turn) { return; }
             turnRef.current = shown.turn;
-            var focused = document.activeElement;
-            // The shell puts the focus on the box around this screen when the person comes back to it.
-            var isHere = !focused || areaRef.current.contains(focused) || focused.contains(areaRef.current);
-            if (isHere && focusRef.current) { focusRef.current.focus(); }
+            var isHere = focusIfHere(areaRef, focusRef);
             setEnding(isHere || shown.working ? '' : 'List setup finished. The result is on this screen.');
         }, [shown.turn]);
 
@@ -445,6 +462,130 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 h('p', null, 'Do this on a test site only. On a site that people use, a list can be empty on purpose.'))));
     }
 
+    // ### Site Check ###
+
+    // A list of names and values, such as the details of a person.
+    function Pairs(props) {
+        return h('dl', { class: 'tm-pairs' }, props.items.map(function (item) {
+            return h('div', { key: item.label }, h('dt', null, text(item.label)), h('dd', null, item.value));
+        }));
+    }
+
+    // The picture of the colleague, or words when there is none or it does not load.
+    function ColleaguePicture(props) {
+        var loadsState = useState(true);
+        if (!props.person.picture) { return 'None'; }
+        if (!loadsState[0]) { return 'The directory has one, and SharePoint did not show it.'; }
+        return h('img', {
+            class: 'tm-check-picture', src: text(props.person.picture), width: 48, height: 48, alt: 'Picture of ' + (text(props.person.name) || 'this person'),
+            onError: function () { loadsState[1](false); }
+        });
+    }
+
+    function detailsOf(person) {
+        return [['Name', 'name'], ['Job title', 'jobTitle'], ['Department', 'department'], ['Phone', 'phone'], ['Email', 'email']].map(function (one) {
+            return { label: one[0], value: text(person[one[1]]) || h('span', { class: 'tm-none' }, 'Not in the directory') };
+        }).concat([{ label: 'Picture', value: h(ColleaguePicture, { person: person }) }]);
+    }
+
+    // One thing that was checked: its name and the result, and next to them, or under them in a
+    // narrow window, what was found. The details are sentences, which a table would make too narrow.
+    function CheckedThing(props) {
+        var row = props.row;
+        var words = siteCheck.statusWords(row);
+        return h('li', { class: 'tm-check-item' },
+            h('div', { class: 'tm-check-name' }, h('h3', null, row.name),
+                h('p', null, h('span', { class: 'tm-vh' }, 'Result: '), row.status === 'problem' ? h(ui.Badge, { label: words, strong: true }) : words)),
+            h('div', { class: 'tm-check-details' },
+                h('p', null, text(row.says), ownText(row.ownText, row.service)),
+                row.answers ? h(Pairs, { items: row.answers }) : null,
+                row.person ? h(Pairs, { items: detailsOf(row.person) }) : null,
+                row.without ? h('p', null, row.without) : null,
+                row.opensListSetup ? h('p', null, h('a', { href: screens.href(ADDRESS) }, 'Open List setup')) : null));
+    }
+
+    // What the check found, as one sentence over the list.
+    function CheckSummary(props) {
+        var count = siteCheck.countProblems(props.report);
+        if (count === 0) { return h('p', null, 'TrackMaster found no problem.'); }
+        return h(ui.Message, { kind: 'warning' }, count === 1 ? '1 thing does not work. The list says what to do.' : count + ' things do not work. The list says what to do.');
+    }
+
+    /**
+     * The Site check screen. It tries what TrackMaster needs from the site and from Microsoft 365,
+     * and shows what works, what to do about the rest, and what TrackMaster does without it. It
+     * changes nothing. The shell shows it to site owners only.
+     * @param {Object} props
+     * @param {Object} props.entry The entry of this screen, which has its title and its icon.
+     * @returns {Object} The description that Preact draws.
+     */
+    function SiteCheck(props) {
+        var accountState = useState('');
+        var account = accountState[0];
+        var errorState = useState('');
+        var accountError = errorState[0];
+        // What the check is doing: working, its report, the failure that stopped it, and turn, which
+        // counts each start and each end.
+        var checkState = useState({ working: false, report: null, problem: null, turn: 0 });
+        var shown = checkState[0];
+        var setShown = checkState[1];
+        var isOpenRef = useRef(true);
+        var areaRef = useRef(null);
+        var focusRef = useRef(null);
+
+        useEffect(function () { return function () { isOpenRef.current = false; }; }, []);
+        useLayoutEffect(function () { if (shown.turn > 0) { focusIfHere(areaRef, focusRef); } }, [shown.turn]);
+
+        function end(changes) {
+            if (!isOpenRef.current) { return; }
+            setShown(function (before) { return Object.assign({ working: false, report: null, problem: null, turn: before.turn + 1 }, changes); });
+        }
+
+        function start(event) {
+            // The browser would otherwise send the form and leave the page.
+            event.preventDefault();
+            if (shown.working) { return; }
+            var typed = account.trim();
+            if (typed && !core.isAccount(typed)) {
+                errorState[1]('This is not an email address. Type one address, such as pat@example.org, or leave the box empty.');
+                document.getElementById(ACCOUNT_BOX_ID).focus();
+                return;
+            }
+            errorState[1]('');
+            setShown({ working: true, report: null, problem: null, turn: shown.turn + 1 });
+            siteCheck.run({ account: typed }).then(function (report) { end({ report: report }); }, function (error) { end({ problem: problemOf(error) }); });
+        }
+
+        function result() {
+            if (shown.working) {
+                return h(Fragment, null, h('h2', { tabindex: -1, ref: focusRef }, 'Checking this site'),
+                    h('p', { role: 'status' }, 'This can take half a minute.'));
+            }
+            if (shown.problem) {
+                return h(Fragment, null, h('h2', { tabindex: -1, ref: focusRef }, FAILED_TITLES.check),
+                    h(ui.Message, { kind: 'error' }, shown.problem.text, ownText(shown.problem.detail)));
+            }
+            if (!shown.report) { return null; }
+            return h(Fragment, null, h('h2', { tabindex: -1, ref: focusRef }, 'Result of the check'),
+                h(CheckSummary, { report: shown.report }),
+                h('ul', { class: 'tm-check-list' }, shown.report.rows.map(function (row) { return h(CheckedThing, { key: row.id, row: row }); })));
+        }
+
+        return h(Fragment, null,
+            h(ui.Header, { title: props.entry.title, icon: props.entry.icon, about: 'See what works on this site, and what TrackMaster does without the rest.' }),
+            h('div', { class: 'tm-setup', ref: areaRef },
+                h('p', null, 'This site: ', h('strong', null, core.site())),
+                h('form', { class: 'tm-check-form', noValidate: true, onSubmit: start },
+                    h(ui.Field, {
+                        id: ACCOUNT_BOX_ID, label: 'Email address of a colleague', type: 'email', value: account, error: accountError, autocomplete: 'off', disabled: shown.working,
+                        hint: 'TrackMaster looks this person up in the directory and shows you their details. It does not keep them.',
+                        onInput: function (event) { accountState[1](event.target.value); }
+                    }),
+                    h('div', { class: 'tm-actions' }, h('button', { type: 'submit', class: 'tm-btn tm-btn-primary', disabled: shown.working }, icon('check2-square'), 'Check')),
+                    h('p', { class: 'tm-hint' }, 'Site check only reads. It changes nothing.')),
+                result()));
+    }
+
     // ### Home on a Site That Is Missing Lists ###
 
     /**
@@ -495,6 +636,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // ### Add the Screens ###
 
     screens.add(Object.assign({}, screens.find(ADDRESS), { view: ListSetup, phase: undefined }));
+    screens.add(Object.assign({}, screens.find(SITE_CHECK_ADDRESS), { view: SiteCheck, phase: undefined }));
     screens.add(Object.assign({}, screens.find(screens.home), { view: Home }));
 
     TrackMaster.ui.SiteNotice = SiteNotice;

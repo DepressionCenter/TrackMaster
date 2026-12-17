@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/load-library.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: Joins the parts of spdev.js the way the build does, and runs the library in Node.js on
          a made-up page, so that its checks need no browser, no build, and no package.
 Notes: See README file for documentation and full license information.
@@ -197,11 +197,17 @@ function loadLibrary(options) {
         location: { origin: pageAddress.origin, pathname: pageAddress.pathname, href: pageAddress.href }
     };
     if (opts.pageObject) { window._spPageContextInfo = opts.pageObject; }
+    // What SharePoint's own scripts put on a page, through which a script can ask for a token.
+    const pageLoader = standIn.pageLoader ? standIn.pageLoader() : undefined;
+    if (pageLoader) { window.moduleLoaderPromise = pageLoader; }
     const page = {
         window: window,
         document: { currentScript: scriptAddress ? { src: scriptAddress } : null },
         fetch: standIn.fetch,
         URL: URL,
+        atob: atob,
+        btoa: btoa,
+        Uint8Array: Uint8Array,
         AbortController: AbortController,
         Date: PageDate,
         console: console,
