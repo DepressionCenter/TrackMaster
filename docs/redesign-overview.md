@@ -1007,7 +1007,7 @@ The TrackMaster administrator confirmed these on 2026-12-16:
 The TrackMaster administrator confirmed these on 2026-12-17:
 
 201. More has a link to the site's recycle bin, which opens SharePoint's own page
-     in a new tab. A screen in TrackMaster takes its place in a later phase.
+     in a new tab. A screen in TrackMaster takes its place in phase 3.
 202. The text of the app is 12.5% larger. This size is called Medium.
 203. Each person chooses their text size in Profile settings, with a slider that
      has three notches on each side of Medium.

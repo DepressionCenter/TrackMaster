@@ -343,7 +343,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         { address: 'add-people', title: 'Add people in bulk', about: 'Paste a list of names or email addresses', group: 'Bulk entry', icon: 'person-plus', place: 'more', order: 70, phase: 6 },
         { address: 'import', title: 'Import', about: 'Add rows from a spreadsheet', group: 'Bulk entry', icon: 'box-arrow-in-down', place: 'more', order: 80, phase: 6 },
         { address: 'grid-entry', title: 'Grid entry', about: 'Type several rows at once', group: 'Bulk entry', icon: 'grid-3x3', place: 'more', order: 90, phase: 6 },
-        { address: 'recycle-bin', title: 'Recycle bin', about: 'Restore something that was deleted', group: 'This site', icon: 'trash', place: 'more', order: 100, sitePage: '/_layouts/15/RecycleBin.aspx?view=5', phase: 8 },
+        { address: 'recycle-bin', title: 'Recycle bin', about: 'Restore something that was deleted', group: 'This site', icon: 'trash', place: 'more', order: 100, sitePage: '/_layouts/15/RecycleBin.aspx?view=5', phase: 3 },
         { address: 'settings/list-setup', title: 'List setup', about: 'Create the lists on this site, or add what is missing', icon: 'list-check', place: 'settings', order: 10, siteOwnersOnly: true, phase: 2 },
         { address: 'settings/site-check', title: 'Site check', about: 'See what works on this site', icon: 'check2-square', place: 'settings', order: 20, siteOwnersOnly: true, phase: 2 },
         { address: 'settings/migration', title: 'Migration from TrackMaster 1.0', about: 'Copy the rows of the old lists to the new lists', icon: 'box-arrow-in-right', place: 'settings', order: 30, siteOwnersOnly: true, phase: 2 },

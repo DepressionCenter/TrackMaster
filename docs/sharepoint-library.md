@@ -117,7 +117,7 @@ uses it. The names of the other parts are planned names.
 | Microsoft Graph | Tries to get a token for Microsoft Graph and sends a read request with it. It answers "not available" when no token comes back, so the app can keep working without it. | `graph.read()` | 2.2 |
 | Files | Downloads and uploads a file, makes a folder, and moves a file or folder to the recycle bin. It never replaces a file unless the caller says so. | `files.download()`, `files.upload()`, `files.addFolder()`, `files.recycle()` | 2.7 |
 | Term store | Reads term sets and their terms, and reads the term values on a row in each shape SharePoint uses | `termStore.sets()`, `termStore.terms()`, `termStore.valuesOf()` | 2.8 |
-| Recycle bin | Reads what is in the site's recycle bin and restores it | `recycleBin.read()`, `recycleBin.restore()` | 8.5 |
+| Recycle bin | Reads what is in the site's recycle bin and restores it | `recycleBin.read()`, `recycleBin.restore()` | 3.7 |
 | Many requests | Sends several requests with a limit on how many run at once | `requestMany()` | The first phase that needs it |
 
 Three things are left out on purpose:
@@ -345,8 +345,8 @@ says what the test site showed, or "To try" when nobody has seen it yet.
 | A file on another person's OneDrive: one that is shared with the signed-in person, the list of a folder, saving a file, and a file name with `%` or `#` in it | 2.7 | To try |
 | The name of a file for the shares route, from an address with a space and from the same address with `%20` | The first phase that needs it | To try |
 | Term values on a row, with one term and with several | 2.8 | To try |
-| Reading the site's recycle bin, which rows a site member finds there, and restoring a row and a folder | 8.5 | To try |
 | The answer to a search for people, in the small answer shape | 3.3 | To try |
+| Reading the site's recycle bin, which rows a site member finds there, and restoring a row and a folder | 3.7 | To try |
 | The answer to a CAML query, in the small answer shape | The first phase that needs it | To try |
 | Saving a term on a row | The first phase that needs it | To try |
 
