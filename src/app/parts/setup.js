@@ -1300,7 +1300,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             }
         });
         // ours gets shorter as lists move. everyone keeps all of them.
-        var plan = { site: site, ours: ours, everyone: ours.slice(), columns: {} };
+        // toCheck has the sentences about a delete rule that could not be put back before the work stopped.
+        var plan = { site: site, ours: ours, everyone: ours.slice(), columns: {}, toCheck: '' };
         var staying = lists.filter(function (list) {
             var own = ours.filter(function (one) { return one.list === list; })[0];
             return !own || own.reason !== '';
@@ -1428,9 +1429,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     /**
      * Moves empty TrackMaster lists to the site's recycle bin. It reads the site again first, and
      * asks for the number of rows of each list right before it moves it. It never moves a list
-     * that is not in names, that has rows, or that a list that stays points to. When SharePoint
-     * refuses to move a list after one that it points to, the result says which list to restore.
-     * The person needs
+     * that is not in names, that has rows, or that a list that stays points to. It takes the
+     * delete rule away from the columns of a list before the move, because SharePoint refuses the
+     * move otherwise, and puts the rule back when the list stays. When SharePoint refuses to move a
+     * list after one that it points to, the result says which list to restore. The person needs
      * permission to manage lists (the ManageLists permission).
      * @param {Object} options
      * @param {Array<string>} options.names The internal names of the lists that the person
@@ -1440,8 +1442,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * @param {Function} [options.onStep] As for check.
      * @returns {Promise<{site: string, moved: Array<Object>, kept: Array<Object>, failed: Array<Object>, restore: Array<Object>, stopped: string}>}
      *     The lists that went to the recycle bin; the confirmed lists that stayed, with the
-     *     reason; the ones that SharePoint refused to move, with the reason and SharePoint's own
-     *     text in detail; the ones of moved that a list that stayed needs, with the reason to
+     *     reason; the ones that SharePoint refused to move, or whose delete rule could not be put
+     *     back, with the reason and SharePoint's own text in detail; the ones of moved that a list that stayed needs, with the reason to
      *     restore them; and why the work ended early, or ''.
      * @throws {Error} As run does, and before anything is moved only.
      */
@@ -1476,7 +1478,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 steps.finish();
             } catch (error) {
                 steps.fail();
-                result.stopped = messageOf(error) + ' You can start again. The lists that are already in the recycle bin stay there.';
+                result.stopped = messageOf(error) + plan.toCheck + ' You can start again. The lists that are already in the recycle bin stay there.';
             }
             result.kept = confirmed.filter(function (one) { return one.reason !== '' && !one.isFailed; }).map(shortForm);
             result.restore = listsToRestore(plan, result.moved);
@@ -1484,21 +1486,78 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         });
     }
 
+    // Takes the delete rule away from each column of a list that has one. While a lookup has a
+    // delete rule, SharePoint moves neither its own list nor the list that it points to. Each
+    // column whose rule is gone, or may be gone, is added to changed.
+    async function takeRulesAway(plan, one, columns, changed) {
+        for (var i = 0; i < columns.length; i++) {
+            changed.push(columns[i]);
+            try {
+                await core.lists.changeColumn({ site: plan.site, id: one.list.id, column: columns[i], changes: { onDelete: 'None' } });
+            } catch (error) {
+                // After any other error nobody knows whether SharePoint made the change.
+                if (error && (error.kind === 'refused' || error.kind === 'not-sent')) { changed.pop(); }
+                throw error;
+            }
+        }
+    }
+
+    // Gives the columns of a list that stays their delete rule again. Returns the sentences about
+    // the columns that did not get it, or ''.
+    async function putRulesBack(plan, one, changed) {
+        var sentences = '';
+        for (var i = 0; i < changed.length; i++) {
+            try {
+                await core.lists.changeColumn({ site: plan.site, id: one.list.id, column: changed[i], changes: { onDelete: changed[i].onDelete } });
+            } catch (error) {
+                // The list is gone, so it moved although no answer said so.
+                if (error && error.kind === 'not-found') { return ''; }
+                sentences += ' List setup turns off the delete rule of the column ' + changed[i].display + ' in ' + one.display + ' before it moves the list, and it could not make ' +
+                    'sure that the rule is on again. In SharePoint, open the settings of ' + one.display + ', then the column ' + changed[i].display +
+                    '. Turn on "Enforce relationship behavior" with "' + changed[i].onDelete + ' delete" if it is off.';
+            }
+        }
+        return sentences;
+    }
+
+    // Moves one list when it has no rows. Returns false when it has rows.
+    async function moveIfEmpty(plan, one, changed) {
+        var columns = (await columnsOf(plan, one.list)).filter(function (column) { return column.onDelete === 'Restrict' || column.onDelete === 'Cascade'; });
+        if (columns.length > 0) {
+            if (await rowsNow(plan.site, one) > 0) { return false; }
+            await takeRulesAway(plan, one, columns, changed);
+        }
+        return core.lists.recycleEmpty({ site: plan.site, id: one.list.id });
+    }
+
+    // Adds a list that stays to the ones that need somebody. detail is SharePoint's own text, or ''.
+    function addFailed(one, result, detail) {
+        one.isFailed = true;
+        var failed = shortForm(one);
+        failed.detail = detail;
+        result.failed.push(failed);
+    }
+
     async function removeOne(plan, one, result) {
+        var changed = [];
         try {
-            if (await core.lists.recycleEmpty({ site: plan.site, id: one.list.id })) {
+            if (await moveIfEmpty(plan, one, changed)) {
                 result.moved.push(shortForm(one));
                 plan.ours = plan.ours.filter(function (other) { return other !== one; });
                 return;
             }
-            one.reason = 'Somebody added a row to it.';
+            var left = await putRulesBack(plan, one, changed);
+            one.reason = 'Somebody added a row to it.' + left;
+            // A rule that is still off needs somebody, so the list then counts as a problem.
+            if (left) { addFailed(one, result, ''); }
         } catch (error) {
-            if (stopsTheRun(error)) { throw error; }
-            one.reason = messageOf(error);
-            one.isFailed = true;
-            var failed = shortForm(one);
-            failed.detail = error.detail || '';
-            result.failed.push(failed);
+            var toCheck = await putRulesBack(plan, one, changed);
+            if (stopsTheRun(error)) {
+                plan.toCheck = toCheck;
+                throw error;
+            }
+            one.reason = messageOf(error) + toCheck;
+            addFailed(one, result, error.detail || '');
         }
         // The list stays, so the lists that it points to stay too.
         await keepTargets(plan, [one.list]);

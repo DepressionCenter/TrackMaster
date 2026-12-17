@@ -930,6 +930,155 @@ test.describe('Remove empty lists', function () {
         expect(result.moved.length).toBeGreaterThan(20);
     });
 
+    // The delete rules of the columns Term and Tag: 2 refuses the delete of a row that is in use, 0
+    // is no rule, and 'moved' says that the list of the column is in the recycle bin.
+    function rulesOf(standIn) {
+        return ['/Lists/tmTaxonomyLinks.Term', '/Lists/tmTagLinks.Tag'].map(function (name) {
+            const parts = name.split('.');
+            return standIn.listAt(parts[0]) ? fieldOf(standIn, parts[0], parts[1]).RelationshipDeleteBehavior : 'moved';
+        });
+    }
+
+    function isRuleChange(request, value) { return request.method !== 'GET' && request.body.indexOf('"RelationshipDeleteBehavior":' + value) !== -1; }
+
+    test('puts the delete rule back when a list stays after all', async function () {
+        const cases = {
+            'a row came after the rule was gone': function (standIn) {
+                return function (request) {
+                    if (isRuleChange(request, 0) && standIn.listAt('/Lists/tmTaxonomyLinks').rows.length === 0) { standIn.addRow('/Lists/tmTaxonomyLinks', { Title: 'Made up' }); }
+                    return null;
+                };
+            },
+            'SharePoint refused the move': function (standIn) {
+                const id = standIn.listAt('/Lists/tmTaxonomyLinks').id;
+                return function (request) { return request.path.indexOf(id) !== -1 && /recycle\(\)$/.test(request.path) ? { status: 500, text: 'Made up.' } : null; };
+            }
+        };
+        for (const name of Object.keys(cases)) {
+            const standIn = await finishedSite();
+            const app = loadApp(standIn);
+            const names = plain(await app.TrackMaster.setup.emptyLists()).remove.map(function (list) { return list.name; });
+            standIn.failWhen(cases[name](standIn));
+            const result = plain(await app.TrackMaster.setup.removeEmptyLists({ names: names }));
+            expect(rulesOf(standIn), name).toEqual([2, 'moved']);
+            expect(standIn.listAt('/Lists/tmTaxonomy'), name).toBeTruthy();
+            expect(result.moved, name).toHaveLength(LISTS - 1);
+            const stayed = result.kept.concat(result.failed).filter(function (list) { return list.name === 'tmTaxonomyLinks'; });
+            expect(stayed, name).toHaveLength(1);
+            expect(stayed[0].reason, name).not.toContain('Enforce relationship behavior');
+            standIn.failWhen(null);
+            expect(linesOf(await check(standIn), 'tmTaxonomyLinks', 'change'), name).toEqual([]);
+        }
+    });
+
+    test('does not touch the delete rule of a list that has rows by now', async function () {
+        const standIn = await finishedSite();
+        const app = loadApp(standIn);
+        const names = plain(await app.TrackMaster.setup.emptyLists()).remove.map(function (list) { return list.name; });
+        const id = standIn.listAt('/Lists/tmTaxonomyLinks').id;
+        let changes = 0;
+        standIn.failWhen(function (request) {
+            if (/recycle\(\)$/.test(request.path) && standIn.listAt('/Lists/tmTaxonomyLinks').rows.length === 0) { standIn.addRow('/Lists/tmTaxonomyLinks', { Title: 'Made up' }); }
+            if (request.path.indexOf(id) !== -1 && request.method !== 'GET') { changes += 1; }
+            return null;
+        });
+        await app.TrackMaster.setup.removeEmptyLists({ names: names });
+        expect(changes).toBe(0);
+        expect(rulesOf(standIn)).toEqual([2, 'moved']);
+    });
+
+    test('says which column to check when it cannot put the delete rule back', async function () {
+        const says = ' List setup turns off the delete rule of the column Term in Taxonomy Links before it moves the list, and it could not make sure that the rule is on again. ' +
+            'In SharePoint, open the settings of Taxonomy Links, then the column Term. Turn on "Enforce relationship behavior" with "Restrict delete" if it is off.';
+        for (const status of [500, 401]) {
+            const standIn = await finishedSite();
+            const app = loadApp(standIn);
+            const names = plain(await app.TrackMaster.setup.emptyLists()).remove.map(function (list) { return list.name; });
+            const id = standIn.listAt('/Lists/tmTaxonomyLinks').id;
+            standIn.failWhen(function (request) {
+                const isMove = request.path.indexOf(id) !== -1 && /recycle\(\)$/.test(request.path);
+                return isMove || isRuleChange(request, 2) ? { status: status, text: 'Made up.' } : null;
+            });
+            const result = plain(await app.TrackMaster.setup.removeEmptyLists({ names: names }));
+            expect(rulesOf(standIn)[0]).toBe(0);
+            // A sign-in that ended stops the work, and the message about that has the sentence then.
+            if (status === 401) {
+                expect(result.stopped).toContain(says + ' You can start again.');
+            } else {
+                expect(result.failed[0].reason.endsWith(says)).toBe(true);
+                expect(result.stopped).toBe('');
+            }
+        }
+    });
+
+    test('counts a list as a problem when a row came and the delete rule could not be put back', async function () {
+        const standIn = await finishedSite();
+        const app = loadApp(standIn);
+        const names = plain(await app.TrackMaster.setup.emptyLists()).remove.map(function (list) { return list.name; });
+        standIn.failWhen(function (request) {
+            if (isRuleChange(request, 0) && standIn.listAt('/Lists/tmTaxonomyLinks').rows.length === 0) { standIn.addRow('/Lists/tmTaxonomyLinks', { Title: 'Made up' }); }
+            return isRuleChange(request, 2) ? { status: 500, text: 'Made up.' } : null;
+        });
+        const result = plain(await app.TrackMaster.setup.removeEmptyLists({ names: names }));
+        expect(result.failed.map(function (list) { return list.name; })).toEqual(['tmTaxonomyLinks']);
+        expect(result.failed[0].reason).toMatch(/^Somebody added a row to it\. List setup turns off the delete rule of the column Term in Taxonomy Links /);
+        expect(result.kept.map(function (list) { return list.name; })).toEqual(['tmTaxonomy']);
+    });
+
+    test('puts every delete rule of a list back when SharePoint took one away and the answer got lost', async function () {
+        // A second lookup of the same list, with the rule that deletes the rows that point to a deleted row.
+        for (const status of [null, 504, 401, 403]) {
+            const standIn = await finishedSite();
+            standIn.addField('/Lists/tmTaxonomyLinks', {
+                InternalName: 'Second', Title: 'Second', TypeAsString: 'Lookup', LookupList: '{' + standIn.listAt('/Lists/tmTags').id + '}', Indexed: true, RelationshipDeleteBehavior: 1
+            });
+            const second = fieldOf(standIn, '/Lists/tmTaxonomyLinks', 'Second');
+            const app = loadApp(standIn);
+            const names = plain(await app.TrackMaster.setup.emptyLists()).remove.map(function (list) { return list.name; });
+            standIn.failWhen(function (request) {
+                if (status === null || !isRuleChange(request, 0) || request.path.indexOf(second.Id) === -1) { return null; }
+                if (status !== 403) { second.RelationshipDeleteBehavior = 0; }
+                return { status: status, text: 'Made up.' };
+            });
+            const result = plain(await app.TrackMaster.setup.removeEmptyLists({ names: names }));
+            if (status === null) {
+                expect(result.moved).toHaveLength(LISTS + 1);
+                continue;
+            }
+            expect([fieldOf(standIn, '/Lists/tmTaxonomyLinks', 'Term').RelationshipDeleteBehavior, second.RelationshipDeleteBehavior], String(status)).toEqual([2, 1]);
+            expect(JSON.stringify(result), String(status)).not.toContain('Enforce relationship behavior');
+        }
+    });
+
+    test('says nothing about the delete rule when SharePoint does not allow the change', async function () {
+        const standIn = await finishedSite();
+        const app = loadApp(standIn);
+        const names = plain(await app.TrackMaster.setup.emptyLists()).remove.map(function (list) { return list.name; });
+        standIn.failWhen(function (request) { return isRuleChange(request, '') ? { status: 403, text: 'Made up.' } : null; });
+        const result = plain(await app.TrackMaster.setup.removeEmptyLists({ names: names }));
+        expect(rulesOf(standIn)).toEqual([2, 2]);
+        expect(result.failed.map(function (list) { return list.name; })).toEqual(['tmTaxonomyLinks', 'tmTagLinks']);
+        expect(JSON.stringify(result)).not.toContain('Enforce relationship behavior');
+    });
+
+    test('says nothing about the delete rule when the list moved and the answer got lost', async function () {
+        const standIn = await finishedSite();
+        const app = loadApp(standIn);
+        const names = plain(await app.TrackMaster.setup.emptyLists()).remove.map(function (list) { return list.name; });
+        const id = standIn.listAt('/Lists/tmTaxonomyLinks').id;
+        let isGone = false;
+        standIn.failWhen(function (request) {
+            if (request.path.indexOf(id) === -1) { return null; }
+            if (isGone) { return { status: 404, text: 'Made up.' }; }
+            isGone = /recycle\(\)$/.test(request.path);
+            return isGone ? { status: 401, text: 'Made up.' } : null;
+        });
+        const result = plain(await app.TrackMaster.setup.removeEmptyLists({ names: names }));
+        expect(isGone).toBe(true);
+        expect(result.stopped).toMatch(/^SharePoint did not accept your sign-in/);
+        expect(result.stopped).not.toContain('Enforce relationship behavior');
+    });
+
     test('names the lists to restore when SharePoint refuses to move a list after one that it points to', async function () {
         let withRestore = 0;
         for (const refused of ['/Lists/tmTeams', '/Lists/tmPeople', '/Lists/tmProgramCycles']) {

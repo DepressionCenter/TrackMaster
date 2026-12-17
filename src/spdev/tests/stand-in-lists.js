@@ -396,16 +396,19 @@ function createListAnswers(tools) {
         return jsonAnswer(204, null);
     }
 
-    // Moves a list to the recycle bin. SharePoint refuses it while the lookup of another list
-    // protects the rows of this one.
+    // Moves a list to the recycle bin. While a lookup between two lists has a delete rule,
+    // SharePoint refuses both: the list that has the lookup, and the list that it points to.
     function recycleList(site, list) {
         if (!tools.hasPermission(site, list, 'ManageLists')) { return refused(); }
-        const isProtected = listsOf(site).some(function (other) {
-            return other !== list && other.fields.some(function (field) {
-                return field.LookupList === '{' + list.id + '}' && field.RelationshipDeleteBehavior === DELETE_RULES.Restrict;
+        const isRelated = listsOf(site).some(function (other) {
+            return other.fields.some(function (field) {
+                return field.RelationshipDeleteBehavior > DELETE_RULES.None && (other === list || field.LookupList === '{' + list.id + '}');
             });
         });
-        if (isProtected) { return failed('This list cannot be deleted because one or more lookup fields enforce relationship behavior on it.'); }
+        if (isRelated) {
+            return failed('This list cannot be deleted because one or more lists are related to it. A relationship between two lists occurs when one of the ' +
+                'lists contains a lookup column enforcing a relationship behavior on the other list.');
+        }
         delete site.lists[list.address];
         state.recycledLists.push(list.address);
         return jsonAnswer(200, { value: 'f1000000-0000-4000-8000-' + String(state.recycledLists.length).padStart(12, '0') });

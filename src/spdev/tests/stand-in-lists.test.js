@@ -353,14 +353,22 @@ describe('The stand-in: columns', function () {
         assert.strictEqual(changeRule(made[0], 'SP.FieldLookup', { Indexed: false }), 500);
     });
 
-    test('a list that another list\'s lookup protects cannot go to the recycle bin', function () {
-        const standIn = ownerStandIn();
-        const target = createList(standIn, 'Tags');
-        const id = createList(standIn, 'TagLinks');
-        createColumn(standIn, id, '<Field Type="Lookup" Name="Tag" DisplayName="Tag" List="{' + target + '}" Indexed="TRUE" RelationshipDeleteBehavior="Restrict" />');
-        assert.strictEqual(change(standIn, 'POST', listPath(target) + '/recycle()').status, 500);
-        assert.strictEqual(change(standIn, 'POST', listPath(id) + '/recycle()').status, 200);
-        assert.strictEqual(change(standIn, 'POST', listPath(target) + '/recycle()').status, 200);
+    test('neither of two lists can go to the recycle bin while a lookup between them has a delete rule', function () {
+        ['Restrict', 'Cascade'].forEach(function (rule) {
+            const standIn = ownerStandIn();
+            const target = createList(standIn, 'Tags');
+            const id = createList(standIn, 'TagLinks');
+            const column = dataOf(createColumn(standIn, id, '<Field Type="Lookup" Name="Tag" DisplayName="Tag" List="{' + target + '}" Indexed="TRUE" RelationshipDeleteBehavior="' + rule + '" />'));
+            [target, id].forEach(function (list) {
+                const answer = change(standIn, 'POST', listPath(list) + '/recycle()');
+                assert.strictEqual(answer.status, 500);
+                assert.match(JSON.stringify(answer), /This list cannot be deleted because one or more lists are related to it\./);
+            });
+            const path = listPath(id) + '/fields(guid\'' + column.Id + '\')';
+            assert.strictEqual(change(standIn, 'MERGE', path, { __metadata: { type: 'SP.FieldLookup' }, RelationshipDeleteBehavior: 0 }).status, 204);
+            assert.strictEqual(change(standIn, 'POST', listPath(id) + '/recycle()').status, 200);
+            assert.strictEqual(change(standIn, 'POST', listPath(target) + '/recycle()').status, 200);
+        });
     });
 });
 

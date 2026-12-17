@@ -261,7 +261,9 @@ file.
 - **Nothing lost without a question.** List setup deletes no list, column, or row.
   Moving empty lists to the recycle bin needs a second confirmation, and the app
   asks SharePoint for the number of rows again right before each move. A list moves
-  before the lists that it points to. If SharePoint refuses one in the middle, the
+  before the lists that it points to. SharePoint moves neither of two lists while a
+  lookup between them has a delete rule, so the app takes the rule away right before
+  the move and puts it back when the list stays. If SharePoint refuses one in the middle, the
   result names the lists to restore. If SharePoint does not show the columns of any
   list on the site, a hidden one too, the app moves nothing, because that list can
   need one of the empty lists.

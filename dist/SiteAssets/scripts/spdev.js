@@ -1566,8 +1566,9 @@ async function changeList(options) {
  * it. The person needs permission to manage lists (the ManageLists permission).
  * @param {Object} options id, the ID of the list, and site and timeoutSeconds as for read.
  * @returns {Promise<undefined>} Resolves when the list is in the recycle bin.
- * @throws {Error} As send does. SharePoint refuses a list whose rows the lookup of another list
- *     protects, with the kind failed.
+ * @throws {Error} As send does. Of the kind failed, when a lookup with a delete rule connects the
+ *     list to another one. SharePoint then refuses both lists. Take the rule away first, with
+ *     changeColumn and the change onDelete: 'None'.
  */
 async function recycleList(options) {
     var opts = options || {};
