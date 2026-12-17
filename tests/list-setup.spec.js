@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/list-setup.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-16
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: Checks of the table of lists and of the work of List setup: what Check reports, what a run
          creates and corrects, the starting rows, and removing empty lists. They run in Node.js
          against the stand-in for SharePoint. tests/list-setup-screen.spec.js checks the screen.
@@ -27,6 +27,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
 const { test, expect } = require('@playwright/test');
 const { MASKS, SITE_URL, SUBSITE_URL, SUBSITE_PATH } = require('../src/spdev/tests/sharepoint-stand-in.js');
+const { withFetch } = require('../src/spdev/tests/check-tools.js');
 const { loadApp, ownerStandIn, finishedSite, earlierSite, fieldOf, removeColumn, changesSent, plain } = require('./setup-tools');
 
 // ### Load Configuration ###
@@ -1077,6 +1078,51 @@ test.describe('Remove empty lists', function () {
         expect(isGone).toBe(true);
         expect(result.stopped).toMatch(/^SharePoint did not accept your sign-in/);
         expect(result.stopped).not.toContain('Enforce relationship behavior');
+    });
+
+    // Saved Views and Email Address Endings point to each other on a finished site. The first of them that List setup
+    // moves goes to the recycle bin, and its answer gets lost. after is 'works' when the connection is back at once,
+    // and 'nothing' when no later request gets an answer.
+    async function removeWithLostAnswer(after) {
+        const standIn = await finishedSite();
+        const pair = ['/Lists/tmSavedViews', '/Lists/tmEmailDomains'];
+        pair.forEach(function (address, index) {
+            standIn.addField(address, { InternalName: 'Next', Title: 'Next', TypeAsString: 'Lookup', LookupList: '{' + standIn.listAt(pair[1 - index]).id + '}' });
+        });
+        const ids = pair.map(function (address) { return standIn.listAt(address).id; });
+        let lost = '';
+        const app = loadApp(withFetch(standIn, async function (url, init, sendOn) {
+            if (lost && after === 'nothing') { throw new TypeError('Failed to fetch'); }
+            const answer = await sendOn();
+            const isMove = /recycle\(\)$/.test(url) && ids.some(function (id) { return url.indexOf(id) !== -1; });
+            if (lost || !isMove) { return answer; }
+            lost = pair.filter(function (address) { return !standIn.listAt(address); })[0];
+            throw new TypeError('Failed to fetch');
+        }));
+        const names = plain(await app.TrackMaster.setup.emptyLists()).remove.map(function (list) { return list.name; });
+        const result = plain(await app.TrackMaster.setup.removeEmptyLists({ names: names }));
+        expect(pair).toContain(lost);
+        return { standIn: standIn, result: result, lost: lost };
+    }
+
+    test('counts a list as moved when it is gone and only the answer got lost', async function () {
+        const run = await removeWithLostAnswer('works');
+        expect(run.result.moved.map(function (list) { return list.address; })).toContain(run.lost);
+        expect(run.result.failed).toEqual([]);
+        expect(run.result.stopped).toBe('');
+        // The work went on, so no list stays with a column that points to a list that is gone.
+        expect(run.result.moved).toHaveLength(LISTS + 1);
+        expect(run.standIn.allLists()).toEqual([]);
+    });
+
+    test('says which list may be in the recycle bin when SharePoint does not say whether it moved', async function () {
+        const run = await removeWithLostAnswer('nothing');
+        const name = run.lost === '/Lists/tmSavedViews' ? 'Saved Views' : 'Email Address Endings';
+        const sentence = 'SharePoint did not say whether it moved ' + name + '. Look for it in the recycle bin of this site. If it is there, restore it before you start again.';
+        expect(run.result.moved.map(function (list) { return list.address; })).not.toContain(run.lost);
+        expect(run.result.stopped).toContain(sentence);
+        // Saved Views and Email Address Endings have no delete rule, so nothing is said about one.
+        expect(run.result.stopped).not.toContain('Enforce relationship behavior');
     });
 
     test('names the lists to restore when SharePoint refuses to move a list after one that it points to', async function () {

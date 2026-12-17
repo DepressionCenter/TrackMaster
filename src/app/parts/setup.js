@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/app/parts/setup.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-16
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: The work of List setup, with no screen. It compares the lists of a site with the table
          of lists, says what is missing or differs, creates and corrects it, adds the starting
          rows, and moves empty lists to the recycle bin on a test site.
@@ -1431,7 +1431,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      * asks for the number of rows of each list right before it moves it. It never moves a list
      * that is not in names, that has rows, or that a list that stays points to. It takes the
      * delete rule away from the columns of a list before the move, because SharePoint refuses the
-     * move otherwise, and puts the rule back when the list stays. When SharePoint refuses to move a
+     * move otherwise, and puts the rule back when the list stays. When the answer to a move gets
+     * lost, it asks SharePoint whether the list is still there. When SharePoint refuses to move a
      * list after one that it points to, the result says which list to restore. The person needs
      * permission to manage lists (the ManageLists permission).
      * @param {Object} options
@@ -1530,6 +1531,23 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return core.lists.recycleEmpty({ site: plan.site, id: one.list.id });
     }
 
+    // Says whether a list left the site, after an error on its move. The answer can get lost after
+    // SharePoint moved the list. Returns true, false, or null when SharePoint does not say.
+    async function isGone(plan, one, error) {
+        if (error && (error.kind === 'refused' || error.kind === 'not-sent' || error.kind === 'signed-out')) { return false; }
+        try {
+            var lists = await core.lists.read({ site: plan.site });
+            return !lists.some(function (list) { return list.id === one.list.id; });
+        } catch (noAnswer) {
+            return null;
+        }
+    }
+
+    function addMoved(plan, one, result) {
+        result.moved.push(shortForm(one));
+        plan.ours = plan.ours.filter(function (other) { return other !== one; });
+    }
+
     // Adds a list that stays to the ones that need somebody. detail is SharePoint's own text, or ''.
     function addFailed(one, result, detail) {
         one.isFailed = true;
@@ -1542,8 +1560,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         var changed = [];
         try {
             if (await moveIfEmpty(plan, one, changed)) {
-                result.moved.push(shortForm(one));
-                plan.ours = plan.ours.filter(function (other) { return other !== one; });
+                addMoved(plan, one, result);
                 return;
             }
             var left = await putRulesBack(plan, one, changed);
@@ -1551,7 +1568,16 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             // A rule that is still off needs somebody, so the list then counts as a problem.
             if (left) { addFailed(one, result, ''); }
         } catch (error) {
+            var gone = await isGone(plan, one, error);
+            if (gone) {
+                addMoved(plan, one, result);
+                return;
+            }
             var toCheck = await putRulesBack(plan, one, changed);
+            if (gone === null) {
+                toCheck = ' SharePoint did not say whether it moved ' + one.display + '. Look for it in the recycle bin of this site. ' +
+                    'If it is there, restore it before you start again.' + toCheck;
+            }
             if (stopsTheRun(error)) {
                 plan.toCheck = toCheck;
                 throw error;
