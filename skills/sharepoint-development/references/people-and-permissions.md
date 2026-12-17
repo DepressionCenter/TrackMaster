@@ -91,8 +91,9 @@ async function readProfile(site, signInName) {
   `WorkPhone`.
 - **Constraint (Microsoft Learn).** In an education subscription, a new person has no
   profile until they first open SharePoint.
-- **Not tested.** What SharePoint answers for an account that it does not know.
-  Microsoft Learn does not say. Treat HTTP 404, `odata.null`, and an answer with no
+- **Observation (2026-12, one test site).** For an account that it does not know,
+  SharePoint gave no error, and the function above found no profile. Microsoft Learn
+  does not document this answer. Treat HTTP 404, `odata.null`, and an answer with no
   `AccountName` as "no profile". Show the status of any other failure.
 - **Default.** The answer is the whole profile. Take the values you need and drop the
   rest. Do not use `ensureuser` to look a person up, because it adds them to the site.

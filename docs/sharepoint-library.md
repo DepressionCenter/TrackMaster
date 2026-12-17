@@ -30,7 +30,7 @@ are built. The site address, requests, the signed-in person, and permissions cam
 at checkpoint 1.2 of the [implementation plan](implementation-plan.md), and the
 administrator first ran them on the test site on 2026-12-12. Lists and columns came
 at checkpoint 2.1, and the administrator ran them there on 2026-12-16. Microsoft
-Graph came at checkpoint 2.2, and nobody has tried it on the test site yet. See
+Graph came at checkpoint 2.2, and the administrator ran it there on 2026-12-17. See
 [things to try on the test site](#things-to-try-on-the-test-site).
 
 ### Status
@@ -383,9 +383,9 @@ says what the test site showed, or "To try" when nobody has seen it yet.
 | Moving two lists to the recycle bin when a lookup with a delete rule connects them | 2.1 | Refused on 2026-12-16, for both lists, with HTTP 500. Taking the rule away first worked on 2026-12-17. |
 | Adding a row with several options of a choice column in the small body form | 2.1 | Worked on 2026-12-16. The read gave the same options back. |
 | Giving the members of a site one level on a list, and letting each person change only their own rows | 2.1 | SharePoint kept both settings on 2026-12-16. Nobody has signed in as a member to see what they allow. |
-| A token for Microsoft Graph, and what it may read | 2.2 | To try with the library. On 2026-12-09 and 2026-12-10 a short script in the browser console got one on a site of the same tenant, and read a group calendar and the person's own calendar with it. |
-| Reading the profile of another person, and what SharePoint answers for an address that does not exist | 2.2 | To try |
-| The signed-in person's picture from Microsoft Graph | 2.2 | To try |
+| A token for Microsoft Graph, and what it may read | 2.2 | Worked with the library on 2026-12-17. The token had `Group.Read.All`, `Calendars.Read`, and `User.Read`, and it read the group calendar and the person's own calendar. On 2026-12-09 and 2026-12-10 a short script in the browser console had done the same on a site of the same tenant. |
+| Reading the profile of another person, and what SharePoint answers for an address that does not exist | 2.2 | Worked on 2026-12-17 for one colleague. For an address that does not exist, SharePoint gave no error, and the library found no profile. |
+| The signed-in person's picture from Microsoft Graph | 2.2 | Worked on 2026-12-17 |
 | Adding a person to a site with the small body form | 2.4 | To try |
 | Finding a person on another site collection without adding them there | 2.4 | To try |
 | Uploading a large file in parts | 2.7 | To try |
