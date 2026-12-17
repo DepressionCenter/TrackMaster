@@ -55,7 +55,6 @@ person who is signed in.
 - `src/integrations/` has the code and instructions that connect other products,
   such as Qualtrics, to TrackMaster.
 - `scripts/` has the PowerShell scripts.
-- `migration/` has the scripts that move TrackMaster to the new lists.
 - `docs/` has the design and planning pages. Start at [docs/README.md](../../docs/README.md).
 - `docs/app/` has the documentation of the TrackMaster app, the new interface.
 - `images/` has the two placeholder preview images from the template.
@@ -70,7 +69,7 @@ are not in this repository's `src/` folder. Use the header text in section 3 of
 ### Setup and verification
 
 The TrackMaster app has a build step and automated checks. The older scripts in
-`src/site-assets/` and `migration/` have neither.
+`src/site-assets/` have neither.
 
 Build the app after every change to `src/app/`, `src/spdev/`, or `src/lib/`:
 
@@ -119,8 +118,10 @@ Before calling a change to a browser script done, search the markup and the
 scripts for what the rules below forbid, such as `<script>` tags with code in
 them, `onclick="..."`, `javascript:` links, and `document.write(`.
 
-[migration/README.md](../../migration/README.md) says how to run the migration
-scripts and what has been tested.
+[Set up the lists](../../docs/app/how-to/set-up-the-lists.md) says how to create
+TrackMaster's lists on a site. The table of
+[things to try on the test site](../../docs/sharepoint-library.md#things-to-try-on-the-test-site)
+says what has been tested there.
 
 Make every change on another branch and open a pull request for it. Do not
 commit or push to `main`.

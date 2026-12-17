@@ -26,15 +26,16 @@ checkpoint is a place where the work can stop, and the app can be built,
 uploaded, and tried. The page is written for the TrackMaster
 administrator, who approves it, and for the developer who builds each
 phase. Phase 1 is merged. Phase 2 starts with checkpoint 2.1, List setup,
-which is built and waits for its first try on the test site.
+which is built. It created the lists on the test site on 2026-12-16, and
+some of its [tries](#tries-of-checkpoint-21) are still to come.
 
 ### Status
 
 | Item | State |
 |---|---|
-| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 198 too. |
-| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 192 add the themes, the color palettes, and full screen, and decision 193 confirms their choices. Decision 194 gives the documentation of the app its own folder. Decision 195 confirms the choices of checkpoint 1.5, and decision 196 adds system notes. Decision 197 says how phase 2 is split into pull requests, and decision 198 confirms the choices of checkpoint 2.1. |
-| Code | Phase 1 is merged, and phase 2 is planned. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 were merged with pull request 16 on 2026-12-15: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) on 2026-12-14 (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The [look and full screen](#look-and-full-screen) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5 was merged with pull request 18 on 2026-12-16. It changed pages only. Checkpoint 2.1 is on the branch `feature/app-checkpoint-2-1-list-setup` and is not built yet. The script that creates the lists, [create-lists.js](../migration/README.md), stays in the repository until List setup works. |
+| This page | Merged on 2026-12-11. Pull request 13, merged the same day, added its changes for decisions 141 to 145. It now has decisions 146 to 200 too. |
+| The design | In the [app plan](app-plan.md), which was merged on 2026-12-11. This page added decisions 126 to 140. Decisions 141 to 145 came the same day, with Preact and the shared SharePoint library. Decisions 146 to 171 confirm the choices that came with them and answer the questions of phase 1. Decision 172 says which branches phase 1 uses. Decisions 173 to 182 answer the choices, tries, and reviews of checkpoint 1.2, and say how later phases are split. Decision 183 confirms the choices of checkpoints 1.3 and 1.4, and decision 184 names the button that makes the sidebar narrow. Decisions 185 to 192 add the themes, the color palettes, and full screen, and decision 193 confirms their choices. Decision 194 gives the documentation of the app its own folder. Decision 195 confirms the choices of checkpoint 1.5, and decision 196 adds system notes. Decision 197 says how phase 2 is split into pull requests, and decisions 198 and 199 confirm the choices of checkpoint 2.1. Decision 200 says when "Remove empty lists" is taken out. |
+| Code | Phase 1 is merged, and phase 2 is being built. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11. The administrator had opened it on the test site in Edge, and the page showed the name TrackMaster, the version, and the build code. The page showed the same with `?csp=enforce` at the end of its address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`: the first four parts of the shared SharePoint library, its checks, the build step that writes `spdev.js`, and `core.js` and `data.js` in the app. On 2026-12-12 the administrator opened it on the test site. The page showed the administrator's picture and name and the site owner line, with and without `?csp=enforce` at the end of its address. The page also showed the app once after it was edited and saved again. The administrator then ran the console script of decision 161, and on 2026-12-14 ran it again. Most rules held, and the skill records each result. A delete removed rows for good, and `recycle()` ignored the row version, so `TrackMaster.data.recycle` now checks the version and then moves the row to the recycle bin (decision 174). A site admin's permissions lacked only Add and Customize Pages, so the library's test for Full Control allows that one to be missing (decision 175). The administrator answered every choice of checkpoint 1.2 on 2026-12-14 (decisions 173 to 177), opened its final build on the test site the same day, with and without `?csp=enforce`, and merged pull request 15. Checkpoints 1.3 and 1.4 were merged with pull request 16 on 2026-12-15: the table of screens, the table of icons, the shell with the sidebar and the top bar, the eight shared parts, and the parts page of the local test page. The administrator confirmed the [choices of checkpoints 1.3 and 1.4](#choices-of-checkpoints-13-and-14) on 2026-12-14 (decision 183). On 2026-12-15 the administrator opened the page on the test site: the sidebar with the site's title, the picture and the name in the top bar, the Home screen, and the version line showed. The other tries of checkpoint 1.3 are to come. The [look and full screen](#look-and-full-screen) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5 was merged with pull request 18 on 2026-12-16. It changed pages only. Checkpoint 2.1 is built on the branch `feature/app-checkpoint-2-1-list-setup`. On 2026-12-16 the administrator ran List setup on the test site, and it created the 42 lists and the document library. The [tries of checkpoint 2.1](#tries-of-checkpoint-21) have the results. The script that created the lists before, `create-lists.js`, is removed (decision 130). |
 
 ### Changes from the app plan
 
@@ -42,7 +43,7 @@ The administrator decided these from 2026-12-11 to 2026-12-16. They are
 decisions 126 to 172 ([2026-12-11](app-plan.md#decisions-confirmed-on-2026-12-11)),
 173 to 184 ([2026-12-14](app-plan.md#decisions-confirmed-on-2026-12-14)),
 185 to 192 ([2026-12-15](app-plan.md#decisions-confirmed-on-2026-12-15)),
-and 193 to 198 ([2026-12-16](app-plan.md#decisions-confirmed-on-2026-12-16))
+and 193 to 200 ([2026-12-16](app-plan.md#decisions-confirmed-on-2026-12-16))
 in the app plan.
 
 | Decision | The change | What it replaces |
@@ -120,6 +121,8 @@ in the app plan.
 | 196 | Flow 273 adds a [system note](app-plan.md#system-notes), a type of interaction that only flows add. It can be about any record, such as a consultation or an event. No one can pin it, and the cleanup removes it after 2 years. | Flow 273 added a comment to a row, and the new lists have no comments |
 | 197 | Phase 2 has six branches and six pull requests: one for checkpoint 2.1, one for checkpoint 2.2, one for checkpoints 2.3 and 2.4, one for checkpoint 2.5, one for checkpoints 2.6 and 2.7, and one for checkpoints 2.8 and 2.9. When two checkpoints do not work well in one pull request, each gets its own. | One branch and one pull request for the phase (decision 129) |
 | 198 | The sixteen [choices of checkpoint 2.1](#choices-of-checkpoint-21) are confirmed before the checkpoint is built. List setup turns comments off at checkpoint 2.1, its checks are written new, and a new list keeps its internal name as its display name while an old list has the name. | Turning comments off at checkpoint 2.7, checks carried over from `create-lists.js`, and an old list and a new list with the same display name |
+| 199 | Choices 17 to 25 of [checkpoint 2.1](#choices-of-checkpoint-21) stay as they were built. | Nothing. It confirms what the developer chose while building the checkpoint. |
+| 200 | "Remove empty lists" is taken out of List setup when phase 3 or phase 4 is built. | The open point of checkpoint 2.1, with the proposed answer to take it out before List setup runs on the current site |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -752,9 +755,9 @@ administrator confirmed them on 2026-12-16 (decision 195):
 
 One question came up. Comments are turned off on the new lists, and flow 273
 adds comments. Decision 196 answers it: the flow adds a
-[system note](app-plan.md#system-notes) instead. `create-lists.js` has the new
+[system note](app-plan.md#system-notes) instead. The list definitions have the new
 interaction type System note and the new source Flow, and no longer requires
-Logged By. List setup in checkpoint 2.1 uses the same list definitions.
+Logged By.
 
 ### Phase 2: Home and Settings
 
@@ -776,8 +779,8 @@ tried with it.
 
 #### List setup
 
-List setup is the first screen in Settings. It does what
-`create-lists.js` does today, with the same list definitions.
+List setup is the first screen in Settings. It does what the script
+`create-lists.js` did, with the same list definitions.
 
 | Part of the screen | What it does |
 |---|---|
@@ -785,9 +788,9 @@ List setup is the first screen in Settings. It does what
 | Create or update lists | Available after a check. It asks the person to confirm, and the question names the site's address. It creates what is missing and corrects a column whose display name, required setting, description, or choices differ. It adds a missing index, unique setting, or validation rule and never removes one. The Title column follows the same rules. It also turns comments off on each list. |
 | Add the starting rows | A check box that is off to start with (decision 133). When it is checked, the run also adds the starting rows: the shared "Inquired" step, the four reminder rules, the five field settings for projects, and the two cleanup rules. It adds only the ones that are missing, and it never changes one that is already there. |
 | Report | One row for each list: Created, Up to date, Changed, or Problem. Each problem says what to do. The report can be downloaded as an Excel file. |
-| Remove empty lists | For starting over on a test site. It first shows the lists it would move and changes nothing. It then asks the person to confirm, and the question names the site's address and the number of lists. It moves the TrackMaster lists that have no rows to the recycle bin. It never touches a list that has rows, or a list that a kept list points to. |
+| Remove empty lists | For starting over on a test site. It first shows the lists it would move and changes nothing. It then asks the person to confirm, and the question names the site's address and the number of lists. It moves the TrackMaster lists that have no rows to the recycle bin. It never touches a list that has rows, or a list that a kept list points to. It is taken out when phase 3 or phase 4 is built (decision 200). |
 
-- **One set of list definitions.** The definitions move from
+- **One set of list definitions.** The definitions moved from
   `create-lists.js` to `lists.js` without a change: 42 lists, 1 document
   library, and 504 columns. List setup, the forms, and the migration all
   read them from there.
@@ -795,10 +798,9 @@ List setup is the first screen in Settings. It does what
   list and each column under its internal name, such as `FollowUpDate`,
   and then gives it its display name, such as "Follow Up Date"
   (decision 131). It reads the column back and reports a problem when
-  SharePoint gave it any other internal name. `create-lists.js` already
-  does this for lists and calculated columns. For the other columns it
-  sends both names in one request, and List setup changes those to the
-  same two steps. The lists and columns part of the shared SharePoint
+  SharePoint gave it any other internal name. `create-lists.js` did
+  this for lists and calculated columns only. For the other columns it
+  sent both names in one request. The lists and columns part of the shared SharePoint
   library does the two steps and the check, so the migration and every
   later screen create a list or a column the same way. Reports and
   Power Automate flows then use names such as `FollowUpDate`.
@@ -820,18 +822,17 @@ List setup is the first screen in Settings. It does what
   this site yet." and a button that opens List setup. Anyone else sees
   "TrackMaster is not set up on this site yet. Ask a site owner to
   finish the setup."
-- **The console script.** The last commit of checkpoint 2.1 removes
-  `migration/create-lists.js` (decision 130), after the administrator
-  has tried List setup on the test site. Its instructions move to a
-  how-to page in `docs/app/how-to/`. Choice 15 below says where the
-  rest of its page goes.
+- **The console script.** Checkpoint 2.1 removed
+  `migration/create-lists.js` (decision 130), after List setup had
+  created the lists on the test site. Its instructions are now in
+  [Set up the lists](app/how-to/set-up-the-lists.md). Choice 15 below
+  says where the rest of its page went.
 - **Checks written new.** The checks that `create-lists.js` passed
-  against a stand-in were never in the repository. Checkpoint 2.1 writes
-  the checks of List setup new, from the list on the
-  [migration scripts page](../migration/README.md#what-has-been-tested).
-  That page also lists six things nobody has checked on a real site yet.
+  against a stand-in were never in the repository. Checkpoint 2.1 wrote
+  the checks of List setup new, from the list on the page of that script.
+  The page also had six things nobody had checked on a real site yet.
   The [tries of checkpoint 2.1](#tries-of-checkpoint-21) have those six
-  and five more.
+  and more.
 
 #### Choices of checkpoint 2.1
 
@@ -936,7 +937,8 @@ further choice in the pull request of the checkpoint.
     replaces the List setup entry with the real screen and adds nothing
     else to Settings.
 
-The developer made these further choices while building the checkpoint:
+The developer made these further choices while building the checkpoint. The
+administrator confirmed them on 2026-12-16 (decision 199):
 
 17. **The work and the screen are two files.** `setup.js` does the work and
     `setup-screens.js` shows it, so the migration can use the first one
@@ -964,7 +966,10 @@ The developer made these further choices while building the checkpoint:
     before the lists that it points to.
     People and Teams point to each other, so it asks for the rows of both
     before it moves one. If SharePoint then refuses the other one, the
-    result names the list to restore.
+    result names the list to restore. SharePoint refuses to move both lists
+    of a lookup that has a delete rule, such as Tag Links and Tags. So the
+    removal takes the rule away right before the move, and puts it back when
+    the list stays.
 23. **Home asks for the lists.** The app reads the addresses of the lists
     when Home first shows, once for each time the page is loaded, and again
     after a run. It sends no such request for a person who opens another
@@ -980,34 +985,33 @@ The developer made these further choices while building the checkpoint:
     a column with a name that TrackMaster needs, the report says to rename
     that column.
 
-One point of checkpoint 2.1 is open: whether "Remove empty lists" stays
-in the app after go-live, when several lists are empty on purpose. See
-[open questions](#open-questions).
+No point of checkpoint 2.1 is open. "Remove empty lists" stays while the app
+is tried on the test site, and is taken out when phase 3 or phase 4 is built
+(decision 200). After go-live, several lists are empty on purpose.
 
 #### Tries of checkpoint 2.1
 
-The administrator does these on the test site, which has none of
-TrackMaster's lists before the first run. The checkpoint report says
-which ones need a look in the list settings.
+The administrator does these on the test site, which had none of
+TrackMaster's lists before the first run. A run reads the site again at its
+end and compares it with the table of lists. So a report with no problem
+also says that the settings it compares are on the site.
 
-1. Check, then Create, then a second Check that reports nothing to do.
-2. The six things the
-   [migration scripts page](../migration/README.md#what-has-been-tested)
-   lists as unchecked: the address of the Record Files library, attached
-   files turned off, Interaction Date on a new row, the formulas of the
-   18 calculated columns, the permissions of Taxonomy, Tags, and Cleanup
-   Rules, and a changed column that a second run corrects.
-3. The internal name and the display name of one column of each kind,
-   created in two steps. The script `try-lists-on-a-site.js` does this and
-   the next one on a made-up list, before the first run.
-4. Comments turned off on one made-up list, and then on the new lists. The
-   same script adds a delete rule to a lookup column and reads it back.
-5. "Add the starting rows" checked: the 12 rows are added once, and a
-   second run adds none.
-6. A column added by hand with the name "Favorite Color": Check reports
-   it.
-7. "Remove empty lists", the deletes from both recycle bins, and Create
-   again: the lists have the same addresses as before.
+| Try | Result |
+|---|---|
+| Check on a site with none of the lists | Worked on 2026-12-16. Every list and the library showed as "To create". |
+| Create | Worked on 2026-12-16, in a little over 3 minutes. The report has the 42 lists and the library as "Created", and no problem and no note. |
+| The Record Files library is at `/tmRecordFiles`. Attached files and comments are off on the lists. Taxonomy, Tags, and Cleanup Rules have their permissions. | The comparison at the end of that run found no difference. |
+| The names of one column of each kind, created in two steps, with `try-lists-on-a-site.js` | Worked on 2026-12-16, for all 13 kinds |
+| Comments turned off, and a delete rule added and taken away, on the made-up list of the same script | Worked on 2026-12-16 |
+| A second Check that reports nothing to do | To try |
+| Interaction Date on a new row | To try. On the made-up list, a date column of the same kind started as the current date. |
+| The formulas of the 18 calculated columns, compared in the list settings with `src/app/parts/lists.js` | To try. The run created all 18 in the first of its two ways. |
+| A changed column, which a second run corrects | To try |
+| "Add the starting rows": the 12 rows are added once, and a second run adds none | To try |
+| A column added by hand with the name "Favorite Color", which Check reports | To try |
+| "Remove empty lists" | On 2026-12-16 it moved 38 lists and the library. SharePoint refused Taxonomy Links and Tag Links, because each has a lookup with a delete rule, so Taxonomy and Tags stayed too. The app now takes the rule away right before the move. The new way is to try. |
+| The deletes from both recycle bins, and Create again: the lists have the same addresses as before | To try |
+| The report as an Excel file | Worked on 2026-12-16 |
 
 #### Site check
 
@@ -1206,7 +1210,7 @@ Checkpoint 2.5 adds Home as the app plan
 Automated checks added in this phase:
 
 - List setup on an empty site, on a site with the 37 earlier lists, and
-  on a complete site, with the results the migration scripts page lists.
+  on a complete site.
 - A wrong column type and a wrong lookup target are reported and left
   alone.
 - A definition whose internal name has a space or a symbol stops List
@@ -1259,6 +1263,9 @@ Automated checks added in this phase:
 The People list is the first list screen. It is a long list that
 people sort and filter, so it uses Tabulator (decision 136), with what
 the check at checkpoint 1.4 found corrected first.
+
+"Remove empty lists" is taken out of [List setup](#list-setup) in this phase
+or in phase 4 (decision 200).
 
 | Checkpoint | What it adds | Try it |
 |---|---|---|
@@ -1453,8 +1460,9 @@ phase's pull request. The [shared SharePoint library](sharepoint-library.md#choi
 page lists the choices the developer made while building checkpoint
 1.2. The administrator answered them on 2026-12-14 (decisions 173 to
 177). Decisions 195 and 196 answer the questions of checkpoint 1.5.
-Decision 197 says which branches phase 2 uses, and decision 198 confirms
-the [choices of checkpoint 2.1](#choices-of-checkpoint-21).
+Decision 197 says which branches phase 2 uses, and decisions 198 to 200
+answer the questions of
+[checkpoint 2.1](#choices-of-checkpoint-21).
 
 #### Open points of phase 2
 
@@ -1468,7 +1476,6 @@ as a decision in that checkpoint's pull request.
 
 | Checkpoint | Open point | Proposed answer |
 |---|---|---|
-| 2.1 | Whether "Remove empty lists" stays in the app after go-live, when several lists are empty on purpose | Take it out before List setup runs on the current site at checkpoint 12.2 |
 | 2.2 | Site check is to read a flow's run from Power Automate. That needs a token for a second service and a request to a third host, which the shared library and the security section of the app plan do not allow. No flow runs on the test site. | Leave the row out until phase 11, where the Automation requests screen shows the status of a request and a link to its run |
 | 2.2 | The rows of Site check are not listed, and no page says whether the test site is connected to a Microsoft 365 group | Rows for the lists and the library, the directory lookup, a Microsoft Graph token, the permissions on it, whether the site has a group, the group calendar, and the person's own calendar. A site with no group is not a problem. The administrator says whether the test site has a group. |
 | 2.2 | The directory test does not say whose profile it reads or which request it sends | A box for a colleague's email address. The app asks SharePoint's own profile service and shows yes or no for each detail, never a value. |
@@ -1514,7 +1521,7 @@ app able to set up a site and fill it with the center's data, and then
 adds the screens in the order of the app plan. The choices that came
 with decisions 141 to 145 are confirmed. Phase 1 is merged. Phase 2 has
 six pull requests (decision 197), and it starts with checkpoint 2.1, whose
-choices are confirmed (decision 198). The
+choices are confirmed (decisions 198 and 199). The
 [open points of phase 2](#open-points-of-phase-2) list what the later
 checkpoints still need an answer for. Read the [app plan](app-plan.md) for
 what each screen does, and the [data migration plan](migration-plan.md) for the rule of every
@@ -1530,7 +1537,7 @@ column.
 - [Target data model](data-model.md)
 - [Redesign overview](redesign-overview.md)
 - [Power Automate flow impact](flow-impact.md)
-- [Migration scripts](../migration/README.md)
+- [Set up the lists](app/how-to/set-up-the-lists.md)
 - [Project instructions](../AGENTS.md)
 - [Project preferences](../skills/project-preferences/SKILL.md)
 - [Bootstrap Icons](https://icons.getbootstrap.com/)

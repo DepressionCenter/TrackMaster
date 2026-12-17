@@ -29,14 +29,14 @@ library and for developers of other apps who may use it. Its first five parts
 are built. The site address, requests, the signed-in person, and permissions came
 at checkpoint 1.2 of the [implementation plan](implementation-plan.md), and the
 administrator first ran them on the test site on 2026-12-12. Lists and columns came
-at checkpoint 2.1, and nobody has run that part on a real site yet. See
+at checkpoint 2.1, and the administrator ran them there on 2026-12-16. See
 [things to try on the test site](#things-to-try-on-the-test-site).
 
 ### Status
 
 | Item | State |
 |---|---|
-| The library | Its first four parts are built, at checkpoint 1.2: the site address, requests, the signed-in person, and permissions (decision 150 of the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11)). Their checks pass against the stand-in for SharePoint. On 2026-12-12 the administrator opened the app on the test site, and the library found the site, the signed-in person, and their picture, with and without `?csp=enforce`. The administrator ran the console script on 2026-12-12 and again on 2026-12-14, and most rules held. Four did not: a delete removes a row for good, `recycle()` ignores the row version, a row version is not a plain number, and on a site that does not allow custom scripts Full Control lacks one permission. The library and the app changed to match (decisions 174 and 175 of the app plan). The fifth part, lists and columns, is built at checkpoint 2.1. Its checks pass against the stand-in, and it waits for its first try on the test site. See [things to try on the test site](#things-to-try-on-the-test-site). The other parts are planned. |
+| The library | Its first four parts are built, at checkpoint 1.2: the site address, requests, the signed-in person, and permissions (decision 150 of the [app plan](app-plan.md#decisions-confirmed-on-2026-12-11)). Their checks pass against the stand-in for SharePoint. On 2026-12-12 the administrator opened the app on the test site, and the library found the site, the signed-in person, and their picture, with and without `?csp=enforce`. The administrator ran the console script on 2026-12-12 and again on 2026-12-14, and most rules held. Four did not: a delete removes a row for good, `recycle()` ignores the row version, a row version is not a plain number, and on a site that does not allow custom scripts Full Control lacks one permission. The library and the app changed to match (decisions 174 and 175 of the app plan). The fifth part, lists and columns, is built at checkpoint 2.1. Its checks pass against the stand-in. On 2026-12-16 the administrator ran its console script on the test site, and every step worked. See [things to try on the test site](#things-to-try-on-the-test-site). The other parts are planned. |
 | Where its code is | In this repository, in `src/spdev/`. It can move once the administrator creates a project for it (decision 147). |
 | Its version | Set by hand in one place, `src/spdev/version.txt`. It starts at 0.1.0, and only the administrator changes it (decision 149). |
 | Its rules | The [SharePoint development skill](../skills/sharepoint-development/SKILL.md), which was added with this page |
@@ -329,11 +329,13 @@ says what the test site showed, or "To try" when nobody has seen it yet.
 | The three checks for a site owner, each on its own | 1.2 | On 2026-12-12, for a site admin who is not in the owners group: the first check said yes, the second and third said no. On 2026-12-14 the second said no because the site does not allow custom scripts, which takes Add and Customize Pages away from everyone. The test for Full Control now allows that one to be missing (decision 175). |
 | A filter with a date and time that has milliseconds, a filter on a Yes/No column written as 0, and a filter with `null` | 1.2 | SharePoint accepted all three with HTTP 200 on 2026-12-12. Each filter kept every row of the try, so none of them showed that it leaves a row out. |
 | What SharePoint answers after the sign-in ended: HTTP 401, a sign-in page, or something else (decision 158) | None (decision 178) | Not tried. Signing out of Microsoft 365 also ends access to the page (decision 178). |
-| Creating each kind of column in two steps, and the internal name of each | 2.1 | To try |
-| Turning comments off on one list with the list's `DisableCommenting` setting, and reading the setting back | 2.1 | To try |
-| Adding a delete rule to a lookup column that already exists, and reading it back | 2.1 | To try |
-| Adding a row with several options of a choice column in the small body form | 2.1 | To try |
-| Giving the members of a site one level on a list, and letting each person change only their own rows | 2.1 | To try |
+| Creating each kind of column in two steps, and the internal name of each | 2.1 | Worked on 2026-12-16, for all 13 kinds |
+| Creating all of TrackMaster's lists and columns on a new site | 2.1 | Worked on 2026-12-16: 42 lists, 1 document library, and 504 columns, with no problem in the report. On 2026-12-08 an earlier script created 37 lists on another new site. |
+| Turning comments off on one list with the list's `DisableCommenting` setting, and reading the setting back | 2.1 | Worked on 2026-12-16. The setting was off before and on afterward. |
+| Adding a delete rule to a lookup column that already exists, reading it back, and taking it away | 2.1 | Worked on 2026-12-16 |
+| Moving two lists to the recycle bin when a lookup with a delete rule connects them | 2.1 | Refused on 2026-12-16, for both lists, with HTTP 500. Taking the rule away first is to try. |
+| Adding a row with several options of a choice column in the small body form | 2.1 | Worked on 2026-12-16. The read gave the same options back. |
+| Giving the members of a site one level on a list, and letting each person change only their own rows | 2.1 | SharePoint kept both settings on 2026-12-16. Nobody has signed in as a member to see what they allow. |
 | A token for Microsoft Graph, and what it may read | 2.2 | To try |
 | Adding a person to a site with the small body form | 2.4 | To try |
 | Finding a person on another site collection without adding them there | 2.4 | To try |

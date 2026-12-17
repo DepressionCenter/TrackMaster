@@ -198,14 +198,24 @@ what differs.
   itself, `SP.FieldChoice` or `SP.FieldMultiChoice`, and a body in the verbose form.
   The type `SP.Field` has no `Choices`. Rows keep an option that was removed, so
   count the rows that have it first.
-- **Not tested.** Change the delete rule of a lookup column that exists with
-  `RelationshipDeleteBehavior` and the type `SP.FieldLookup`: 0 for no rule, 1 to
-  delete the rows that point to a deleted row, and 2 to refuse the delete. Give the
-  column an index in an earlier request. A lookup with several values cannot have a
-  delete rule.
+- **Observation (2026-12, one test site).** A MERGE with the type `SP.FieldLookup`
+  changes the delete rule of a lookup column that exists. `RelationshipDeleteBehavior`
+  2 refuses the delete of a row that is in use, and 0 takes the rule away. Give the
+  column an index in an earlier request.
+- **Not tested.** The value 1 deletes the rows that point to a deleted row. A lookup
+  with several values cannot have a delete rule.
+- **Observation (2026-12, one test site).** While a lookup with a delete rule connects
+  two lists, SharePoint deletes neither one, also when both are empty. The list that
+  has the lookup is refused too. `recycle()` answers with HTTP 500 and "This list
+  cannot be deleted because one or more lists are related to it."
+- **Default.** Before you move a list that has such a lookup, read its `ItemCount`,
+  then set the rule to 0. Put the rule back when the list stays, also after an answer
+  such as HTTP 504, which does not say whether the change was made. A list that is
+  restored from the recycle bin later has no rule, so compare it again.
 - **Default.** Set `EnableAttachments` to false only on a list with no rows. Treat it
   as a change that removes the files that rows already have.
-- **Not tested.** The list property `DisableCommenting` turns off comments on a list.
+- **Observation (2026-12, one test site).** The list property `DisableCommenting`
+  turns off comments on a list. A MERGE of the list sets it, and a read returns it.
   Microsoft Learn does not document it. Read it back after the change, and treat a
   site that does not know it as "unknown", never as "comments are off".
 - **Default.** When one list has the display name that another one needs, give it its
@@ -237,7 +247,7 @@ what differs.
 - **Constraint (Microsoft Learn).** `WriteSecurity` on a list is 1 when everyone who
   can edit can change every row, 2 when each person can change only the rows they
   added, and 4 when nobody can change a row.
-- **Not tested.** Setting `WriteSecurity` with a MERGE of the list.
+- **Observation (2026-12, one test site).** A MERGE of the list sets `WriteSecurity`.
 
 ### Additional resources
 

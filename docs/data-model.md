@@ -26,8 +26,10 @@ the [migration plan](migration-plan.md). Read the
 [redesign overview](redesign-overview.md) first for the reasons behind the
 structure.
 
-The lists and columns on this page are current, and
-[create-lists.js](../migration/create-lists.js) creates exactly these.
+The lists and columns on this page are current, and the
+[List setup](app/how-to/set-up-the-lists.md) screen of the app creates
+exactly these. Their definitions are in
+[lists.js](../src/app/parts/lists.js).
 The rules on this page include the decisions through 2026-12-16 in the
 [redesign overview](redesign-overview.md#confirmed-decisions), with one
 exception. Checkpoint 8.4 of the
@@ -1487,7 +1489,7 @@ The choices of Automation Type:
 The app's own import screens replace the seven import requests. Phase 6
 of the [app plan](app-plan.md#phases) then lists the choices and columns
 that nothing uses any longer, the administrator confirms the list, and
-`create-lists.js` leaves them out. Until then the list keeps them.
+`lists.js` leaves them out. Until then the list keeps them.
 
 A site member can add a row to this list directly in SharePoint, because
 the list has the site's permissions. So a flow that should run only for
@@ -1958,6 +1960,48 @@ the app's Files screen.
 | tmGroups | `Title`, `McommunityGroup` | `LegacyKey` |
 | tmTeams, tmPrograms, tmConsultationTypes, tmUmSchools | `Title` | `LegacyKey` |
 | all other lists | | `LegacyKey` |
+
+### Choices in the list definitions
+
+The tables above do not say these things. Most of them are choices in
+[lists.js](../src/app/parts/lists.js), where they can be changed.
+
+- **Deleting a row that a lookup points to.** Only the Term and Tag
+  lookups on the two link lists refuse the delete. On the current lists,
+  13 of the lookups that the new lists keep have a rule: 10 refuse the
+  delete, and 3 delete the rows that point to the deleted row. The new
+  lists do not copy those rules. To add one, put `onDelete: 'Restrict'`
+  or `onDelete: 'Cascade'` on the lookup.
+- **Indexes.** A column is indexed when its own row or the indexes table
+  says so.
+- **Saved Views.** View Name, List, Owner, and Shared With are required,
+  because the app cannot show a view without them.
+- **Email Address Endings.** State/Province and Country/Region are plain
+  text, because the imported file has values such as `MI`. Source is a
+  multi-line text column, so a long page address fits.
+- **Interaction Date** starts as the current date and time.
+- **The Record Files library** keeps the version settings that SharePoint
+  gives a library. `src/app/parts/setup.js` decides this.
+- **Required columns.** The definitions follow the Required column of
+  each table. Where a table has none, a column is required when it is
+  today. Date Sent, From, and Team on Email Tracker are not, so that a
+  person can save a draft with only a subject.
+- **Choice options that stay the same** are copied from the current
+  lists. "Choice 20" in Honorific is left out, because no person uses it.
+- **Formulas** are the ones that the current lists have, with the new
+  column names. Three differ:
+  - The validation rule of MCommunity Group on Groups contains an error
+    today (`#NAME?`). The new list has the corrected rule.
+  - Display Name on Email Tracker leaves out the date when Date Sent is
+    empty, because a draft has no date.
+  - Display Name and Contact Name on People no longer name the dropped
+    Company and School Affiliation columns.
+- **Notes columns** keep formatted text on the lists where they have it
+  today, and are plain text on the new lists.
+- **Lookups** show the Title of the row they point to. The shared library
+  decides this, in `src/spdev/parts/lists.js`.
+- **System Version and System Flow** start at 1 and "NA" on every list
+  that has them.
 
 ### Conclusion
 

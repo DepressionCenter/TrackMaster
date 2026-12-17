@@ -10,7 +10,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/SKILL.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-15
+Last Modified: 2026-12-16
 Summary: Rules and tested patterns for browser scripts that call SharePoint Online as the signed-in person.
 Notes: See README file for documentation and full license information.
 
@@ -417,7 +417,8 @@ the meaning of an address.
 - **Observation (2026-12, one test site).** SharePoint also saves a
   new row or a MERGE with no `__metadata`, sent with
   `Content-Type: application/json;odata=nometadata`. The shared library sends this
-  form.
+  form. Several options of a choice column are then a plain list, such as
+  `["Email", "Phone"]`.
 - **Constraint (Microsoft Learn). Observation (2026-12, one test site).** A delete
   through REST or the client object model removes a row for good, and nothing
   of it is in the site's recycle bin. A recycle puts the row in the recycle bin.

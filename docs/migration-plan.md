@@ -103,17 +103,16 @@ field-by-field transforms, verification, cutover, and rollback.
 
 ### Phase 1: create the lists
 
-The script [create-lists.js](../migration/create-lists.js) does this phase,
-except step 6. It also sets the two list permissions in step 4, so the
-administrator does not set them by hand. For step 7, it saves `lists.json`
-on the computer of the person who runs it. The
-[migration scripts page](../migration/README.md) says how to run it. The
-steps below describe what the script does.
+The List setup screen of the app does this phase, except steps 6 and 7.
+[Set up the lists](app/how-to/set-up-the-lists.md) says how to run it. It
+also sets the two list permissions in step 4, so the administrator does not
+set them by hand. It saves no `lists.json` for step 7, because the app finds
+each list by its address. The steps below describe how the lists are created.
 
-Since 2026-12-11 the script does three more things that the steps below
-do not describe yet. It creates the
-[Record Files library](data-model.md#record-files), it turns off attached
-files on the new lists, and it gives staff Read on `tmCleanupRules`. The
+List setup does four more things that the steps below do not describe. It
+creates the [Record Files library](data-model.md#record-files), it turns off
+attached files and comments on the new lists, and it gives staff Read on
+`tmCleanupRules`. The
 attachment steps later on this page still copy each file to the new row.
 Phase 2 of the [app plan](app-plan.md#phases) changes them to copy each
 file into the record's folder in that library.
@@ -132,9 +131,10 @@ start empty.
    `{"__metadata":{"type":"SP.List"},"Title":"Organizations"}`.
 2. Create non-lookup columns with
    `POST /_api/web/lists/getbytitle('<display name>')/fields/createfieldasxml`,
-   passing the field schema XML with both `Name` (internal) and
-   `DisplayName`. This sets the internal name directly instead of letting
-   SharePoint derive it from the display name. Copy calculated formulas,
+   passing the field schema XML with the internal name as `Name`,
+   `StaticName`, and `DisplayName`. Check the internal name in the answer.
+   Then give the column its display name with a second request that changes
+   its `Title` (decision 131). Copy calculated formulas,
    validation formulas, defaults, and choice options from
    `src/lists/<List>/schema.xml` and `fields.csv`, changing column
    references to the new internal names.
@@ -699,8 +699,9 @@ Creating or updating a target row:
 - Find an existing row with
   `GET .../items?$filter=LegacyKey eq '<key>'&$select=Id`. Update it with
   `POST .../items(<id>)` and `X-HTTP-Method: MERGE`, or create with
-  `POST .../items`. The body uses the entity type from `lists.json`, for
-  example `{"__metadata":{"type":"SP.Data.TmPeopleListItem"}, ...}`.
+  `POST .../items`. The body uses the entity type of the new list, which a
+  read of the list gives as `ListItemEntityTypeFullName`, for example
+  `{"__metadata":{"type":"SP.Data.TmPeopleListItem"}, ...}`.
 - Single lookup: `"OrganizationId": 12`. Multi-value lookup:
   `"AttendeesId": {"__metadata":{"type":"Collection(Edm.Int32)"},"results":[3,7]}`.
 - Person columns: the new lists have none. An old Person value becomes a

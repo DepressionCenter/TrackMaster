@@ -58,8 +58,6 @@ of date.
 - [Data migration plan](migration-plan.md): step-by-step plan, field
   mappings, and SharePoint REST details for moving the existing data into the
   new lists without losing anything.
-- [Migration scripts](../migration/README.md): the script that creates the
-  new lists and columns on a SharePoint site, and how to run it.
 
 ### Plans for the TrackMaster app
 

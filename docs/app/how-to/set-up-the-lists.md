@@ -24,7 +24,7 @@ who puts TrackMaster on a site. It says how to create the lists, how to bring
 them up to date after an update of the app, and what to do when the report names
 a problem. You do all of it in the app, on the **List setup** screen.
 
-List setup is new. Nobody has run it on a real site yet. Use it on a test site,
+List setup is new, and it has run on one test site so far. Use it on a test site,
 and not on the site that your center uses every day.
 
 ### Before you start
@@ -50,7 +50,8 @@ and not on the site that your center uses every day.
    you will copy the data of the earlier TrackMaster to this site, leave it off.
 5. Select **Create or update lists**. Read the question, which names the site,
    then select **Create or update lists** again.
-6. Keep the page open until it finishes. The first time can take several minutes.
+6. Keep the page open until it finishes. The first time takes about 3 to 4
+   minutes.
    You can open other screens of TrackMaster in the meantime. If you try to close
    the page, your browser asks first.
 7. Read the report. Then select **Check** again. It says "Every list, library, and
@@ -67,6 +68,12 @@ why. Start again with **Check**. List setup leaves what is already there.
 | Record Files | A document library for the files of records |
 | Settings of each list | Attached files are off, because files go to Record Files. Comments are off. SharePoint keeps the last 50 versions of each row. |
 | Permissions of three lists | Members of the site can read Taxonomy and Cleanup Rules, and only owners can change them. Members can add tags, and each person can change only the tags they added. |
+
+List setup does not create the Events calendar, or any document library other than
+Record Files. On a new site, ask your administrator to create the ones you need with
+the export and import tools in [src/site-assets](../../../src/site-assets). List setup
+also adds no list views and no column formatting, and it changes no Power Automate
+flow. The standard view of each list shows up to 12 of its columns.
 
 ### Read the report
 
@@ -188,6 +195,25 @@ List setup never moves a list that has rows, or a list that another list on the
 site points to. It has to read the columns of every list on the site to know that.
 If SharePoint refuses to show one of them, List setup moves nothing and names the
 list. Ask a site owner to check who can open that list, then try again.
+
+Tag Links and Taxonomy Links each have a column with a delete rule, which keeps
+people from deleting a tag or a term that is in use. While the rule is on, SharePoint
+deletes neither the list with the column nor the list that the column points to. So
+List setup turns the rule off right before it moves Tag Links or Taxonomy Links, and
+turns it on again when the list stays. If it cannot turn the rule on again, the
+result names the column and says how to do it.
+
+To delete one of these lists by hand, turn the rule off first:
+
+1. Open the settings of Taxonomy Links and select the column **Term**. On Tag Links,
+   select **Tag**.
+2. Clear **Enforce relationship behavior**, which is SharePoint's name for the rule.
+   Then select **OK**.
+3. Delete Taxonomy Links, then Taxonomy. For tags, delete Tag Links, then Tags.
+
+When somebody restores Taxonomy Links or Tag Links from the recycle bin later, the
+rule is still off. Select **Check**, then **Create or update lists**, and List setup
+turns it on.
 
 ### Delete lists from the recycle bins
 

@@ -34,9 +34,9 @@ phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 192 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. Decisions 193 to 196 came on 2026-12-16. They confirm the choices of the look, full screen, and checkpoint 1.5, say where the documentation of the app is, and add system notes. Decisions 197 and 198 came the same day, before phase 2 started. They say how phase 2 is split into pull requests and confirm the choices of checkpoint 2.1. Some points about the later checkpoints of phase 2 are open. See [open questions](#open-questions). |
-| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 198 too. See the [implementation plan](implementation-plan.md). |
-| Code | Phase 1 is merged, and phase 2 is planned. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, were merged with pull request 16 on 2026-12-15, with their choices confirmed (decision 183). The same day the administrator opened the page on the test site and saw the sidebar with the site's title, the picture and the name, the Home screen, and the version line. The other tries are to come. The themes, the color palettes, Profile settings, and full screen (decisions 185 to 189) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5, the documentation, was merged with pull request 18 on 2026-12-16 and changed no code. Checkpoint 2.1, List setup, is on the branch `feature/app-checkpoint-2-1-list-setup` and is not built yet. The script that creates the lists, [create-lists.js](../migration/README.md), has the lists and columns of decisions 60 to 125. Nobody has run that version on a real site yet. |
+| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 192 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. Decisions 193 to 196 came on 2026-12-16. They confirm the choices of the look, full screen, and checkpoint 1.5, say where the documentation of the app is, and add system notes. Decisions 197 and 198 came the same day, before phase 2 started. They say how phase 2 is split into pull requests and confirm the choices of checkpoint 2.1. Decisions 199 and 200 came after the first run of List setup on the test site. Some points about the later checkpoints of phase 2 are open. See [open questions](#open-questions). |
+| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 200 too. See the [implementation plan](implementation-plan.md). |
+| Code | Phase 1 is merged, and phase 2 is being built. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, were merged with pull request 16 on 2026-12-15, with their choices confirmed (decision 183). The same day the administrator opened the page on the test site and saw the sidebar with the site's title, the picture and the name, the Home screen, and the version line. The other tries are to come. The themes, the color palettes, Profile settings, and full screen (decisions 185 to 189) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5, the documentation, was merged with pull request 18 on 2026-12-16 and changed no code. Checkpoint 2.1, List setup, is built on the branch `feature/app-checkpoint-2-1-list-setup`. On 2026-12-16 the administrator ran it on the test site, and it created the 42 lists and the document library. The [implementation plan](implementation-plan.md#tries-of-checkpoint-21) has the results. It replaced the script `create-lists.js`, which is removed (decision 130). |
 
 The [implementation plan](implementation-plan.md) says how the work is
 split into branches, commits, and pull requests.
@@ -709,7 +709,8 @@ The administrator decided 193 and 194 after trying the look and full screen on
 the test site and merging pull request 17. They decided 195 and 196 after
 reading the choices of checkpoint 1.5. They decided 197 and 198 before phase
 2 started, after reading the developer's proposal for its pull requests and
-the open points of checkpoint 2.1.
+the open points of checkpoint 2.1. They decided 199 and 200 after running List
+setup on the test site.
 
 193. The fifteen choices that the developer made while building the look and
      full screen, listed in the
@@ -747,6 +748,12 @@ the open points of checkpoint 2.1.
      new list keeps its internal name as its display name while an old list
      has the name. The test site has none of TrackMaster's lists, so the first
      try of List setup creates all of them.
+199. Choices 17 to 25 of checkpoint 2.1, which the developer made while
+     building List setup, stay as they were built. They are in the
+     [implementation plan](implementation-plan.md#choices-of-checkpoint-21).
+200. "Remove empty lists" stays in List setup while the app is tried on the test
+     site. It is taken out when phase 3 or phase 4 is built, because after
+     go-live several lists are empty on purpose.
 
 ### Findings that change the request
 
@@ -858,9 +865,9 @@ how part of the request is built.
   file in a browser under a policy that allows scripts from the page's
   own host only, and it worked. The web part itself is tried at
   checkpoint 1.1. See [Preact](#preact).
-- **Calling SharePoint.** Sitenalyzer, DataLaVista, `create-lists.js`,
-  and the apps of Jeremy Gluskin and Shelley Boa each have their own
-  code for calling SharePoint, and each one handles a problem the
+- **Calling SharePoint.** Sitenalyzer, DataLaVista, the script that
+  created the lists before List setup did (`create-lists.js`), and the
+  apps of Jeremy Gluskin and Shelley Boa each have their own code for calling SharePoint, and each one handles a problem the
   others do not. One of those apps found a modern page with no
   `_spPageContextInfo`, the object that the other three read the site
   address from. This plan had one shared function for requests inside
@@ -1415,7 +1422,7 @@ Each form starts from the sections of the current SharePoint form
 (decision 117). The administrator supplied the layouts of five forms on
 2026-12-11: People, Consultations, Event Summary, Program Cycle Summary,
 and Program Participant Tracking. A check that day compared their 222
-fields with `create-lists.js`. No field is missing.
+fields with the new lists. No field is missing.
 
 | What happens to a field | Fields | Examples |
 |---|---|---|
@@ -1522,7 +1529,7 @@ There are two ways to add a process:
 | Way | When it fits | What it needs |
 |---|---|---|
 | A new program type | The record is about a person or an organization, and the seven statuses of an application fit | No new list. One more Program Type option, the program's steps in Program Steps, rows in Field settings for its labels and columns, and one entry in the app's table of program types. Projects were added to the data model this way. |
-| Its own lists | The record is about something else, such as a study, or it needs statuses of its own | New lists in `create-lists.js`, and one new source file with its screens. The shared parts do the rest. |
+| Its own lists | The record is about something else, such as a study, or it needs statuses of its own | New lists in `src/app/parts/lists.js`, and one new source file with its screens. The shared parts do the rest. |
 
 The shared parts follow these rules, so that both ways stay open:
 
@@ -1539,8 +1546,8 @@ The shared parts follow these rules, so that both ways stay open:
    terms, files, and interactions already name a record this way. They
    work for a record in a new list as soon as the list is in the table.
    Field settings, reminder rules, and cleanup rules take the list from
-   a choice column, and `create-lists.js` adds the new list's name to
-   those choices.
+   a choice column, and `src/app/parts/lists.js` adds the new list's name
+   to those choices.
 4. **The steps are a shared part.** The checklist has an order, optional
    steps, due and completed dates, a number, an amount spent, and a
    status that a step can set. Program tracking tells it which two lists
@@ -1851,7 +1858,7 @@ flow checks that a site owner created the row before it works on a whole
 contact type.
 
 **What the list and the flows need.** The list changes are in
-`create-lists.js` and in the
+`src/app/parts/lists.js` and in the
 [data model](data-model.md#tmautomationrequests-automation-requests).
 The [flow impact page](flow-impact.md#flows-that-need-logic-changes) has the
 flow changes.
@@ -1967,7 +1974,7 @@ lookup to `tmOrganizations`. It is empty until a person accepts a
 suggestion that adds the organization, so the next suggestion for that
 ending points at the same row. In the list, `StateProvince` and
 `CountryRegion` are plain text, so a value from the file such as `MI` is
-kept as it is. The list is in `create-lists.js` and in the
+kept as it is. The list is in `src/app/parts/lists.js` and in the
 [data model](data-model.md#tmemaildomains-email-address-endings).
 
 The administrator can change rows in the app or in SharePoint. The import
@@ -2100,7 +2107,7 @@ the rows and confirms, and the grid never opens rows that already exist.
 #### Saved views
 
 `tmSavedViews` has one row for each saved view. The list is in
-`create-lists.js` and in the [data model](data-model.md#tmsavedviews-saved-views).
+`src/app/parts/lists.js` and in the [data model](data-model.md#tmsavedviews-saved-views).
 
 | Display name | Internal name | Type | Notes |
 |---|---|---|---|
@@ -2273,7 +2280,7 @@ team of a person who is on a team.
   [current team](#current-team-and-remembered-filters) starts from
   their Primary Team, but changing one never changes the other.
 
-The column is in `create-lists.js` and in the
+The column is in `src/app/parts/lists.js` and in the
 [data model](data-model.md). The
 [migration plan](migration-plan.md#phase-3-migrate-people) says how it is
 filled, and the [flow impact page](flow-impact.md) says what flows 260 and
@@ -2321,13 +2328,13 @@ record's folder.
 - **Merging people.** The files of the person who is removed move to the
   folder of the person who is kept. When both have a file with the same
   name, the moved file gets a number added to its name.
-- **Lists have no attached files.** `create-lists.js` turns that setting
+- **Lists have no attached files.** List setup turns that setting
   off on the new lists, so nobody adds a file in a SharePoint form where
   the app would not show it.
 - **Migration.** The migration copies each file that is attached to a
   row today into the new record's folder.
 
-`create-lists.js` creates the library. See
+List setup creates the library. See
 [record files](data-model.md#record-files) in the data model.
 
 #### Files screen
@@ -2448,7 +2455,7 @@ details, the people, the Tags box, a follow-up date, and a Files section.
 
 ##### The two lists
 
-Both lists are in `create-lists.js` and in the
+Both lists are in `src/app/parts/lists.js` and in the
 [data model](data-model.md#tminteractions-interactions).
 
 `tmInteractions` has one row for each interaction:
@@ -2826,7 +2833,7 @@ people at once.
 - **How the app finds it.** To find the people contacted since a date, the
   app reads `tmInteractionPeople` on `ContactDate`, `tmConsultations` on
   `ConsultationDate`, and the participants of the events since that date.
-  Each is one filter on an indexed column. `create-lists.js` indexes
+  Each is one filter on an indexed column. List setup indexes
   `ConsultationDate` and `EventDate` for this.
 - **Nothing stored on the person.** The app does not save a last contact
   date on `tmPeople`. Saving one there would start the flows that run when
@@ -2885,7 +2892,7 @@ phase 8 describes that on the [flow impact page](flow-impact.md).
 
 The cleanup removes rows that are older than a set number of months
 (decision 91). A new list, `tmCleanupRules`, has one row for each rule.
-It is in `create-lists.js` and in the
+It is in `src/app/parts/lists.js` and in the
 [data model](data-model.md#tmcleanuprules-cleanup-rules). Site members
 can read the list and only site owners can change it, so SharePoint
 itself refuses a rule from anyone else.
@@ -3029,7 +3036,7 @@ nothing.
 
 | Screen | Purpose |
 |---|---|
-| List setup | Creates TrackMaster's lists and the Record Files library on the site, and corrects a list that differs from the data model. It adds the starting rows only when the site owner checks "Add the starting rows", which is off to start with (decision 133). It replaces pasting `create-lists.js` into the browser console. |
+| List setup | Creates TrackMaster's lists and the Record Files library on the site, and corrects a list that differs from the data model. It adds the starting rows only when the site owner checks "Add the starting rows", which is off to start with (decision 133). It replaced the script `create-lists.js`, which a person pasted into the browser console. |
 | Migration from TrackMaster 1.0 | Reads the current lists on the source site and fills the new lists on the destination site by the rules in the [migration plan](migration-plan.md) |
 
 - The migration screen takes two addresses. The source starts with the
@@ -3079,12 +3086,11 @@ nothing.
 The [implementation plan](implementation-plan.md#migration-from-trackmaster-10)
 has the parts of both screens and the order of the migration's steps.
 
-List setup is built at checkpoint 2.1. Until it has created the lists on
-the test site, `create-lists.js` stays in the repository, and then it is
-removed (decision 130). It was updated on
-2026-12-11 for decisions 60 to 125. It now creates 42 lists and the
-Record Files library. Since the version the administrator ran on
-2026-12-08, it adds:
+List setup was built at checkpoint 2.1. It created the lists on the test
+site on 2026-12-16, so the script `create-lists.js` is removed (decision
+130). List setup creates 42 lists and the Record Files library. An
+earlier version of the script, which the administrator ran on
+2026-12-08, created 37 lists. Since that version, these are new:
 
 | What | Why |
 |---|---|
@@ -3098,9 +3104,11 @@ Record Files library. Since the version the administrator ran on
 | Indexes on `ConsultationDate` and `EventDate` | Decision 87 |
 | Person and Result on `tmAutomationRequests`, with two more request types and the status Failed | Decisions 119 and 120 |
 
-Run on a site that has the earlier lists, it adds only what is missing.
-The [migration scripts page](../migration/README.md) says how, and what
-is still unchecked on a real site.
+Run on a site that has the earlier lists, List setup adds only what is
+missing. [Set up the lists](app/how-to/set-up-the-lists.md) says how to
+run it. The
+[tries of checkpoint 2.1](implementation-plan.md#tries-of-checkpoint-21)
+say what is still unchecked on a real site.
 
 ### Phases
 
@@ -3113,7 +3121,7 @@ added.
 |---|---|---|---|
 | 0 | Plan and mockups | This page and the three mockups | A direction is chosen and the plan is approved |
 | 1 | App shell and build | The build scripts, the file with TrackMaster's version (decision 149), the tool that builds the Preact file, and Preact, SheetJS, and Tabulator with their checksums and license texts, `THIRD-PARTY-NOTICES.md`, their credit lines in `README.md`, and the build and test steps in the project preferences. The entry point, the style sheet in direction A, the first parts of the shared SharePoint library, with the site address, requests to SharePoint, and the signed-in person, the sidebar and top bar with their icons from Bootstrap Icons, the table of screens by the rules under [adding another process later](#adding-another-process-later), and the first shared parts, including the side panel. The two themes, the eight color palettes, the menu under the person's name with Profile settings, and full screen (decisions 185 to 189). A local test page, the automated checks, and the GitHub Actions workflows that run them (decision 151). The decisions from 60 on in the redesign overview, in a short form, with the rules they change in the data model, the diagrams, and the flow impact page. The daily summary's rule and the monthly cleanup flow are the exception, and phase 8 describes them. The [documentation of the app](app/README.md) in its own folder, with a short architecture page, a page for the people who use it, and a how-to page for building and installing it (decision 194). | The app opens on the test site, every sidebar button opens its screen, and both builds write the same files |
-| 2 | Home and Settings | Settings, with List setup, which does what `create-lists.js` does, and the table of lists. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, reading the person's own calendar, and reading a flow run from Power Automate work. The migration from TrackMaster 1.0, with the updated migration plan, attached files copied into the Record Files library, Primary Team for each person on a team, the counts that prove nothing was lost, and an optional copy of the events of the Events calendar. The Home screen, the search box, the saved data in the browser, the current team in the menu under the person's picture, and "Clear saved data" in Profile settings. | The test site has the migrated data, the counts match, and Home finds a migrated person by typing |
+| 2 | Home and Settings | Settings, with List setup, which creates the lists and brings them up to date, and the table of lists. A site check screen that reports which lists exist and whether directory lookups, the Record Files library, reading the group calendar, reading the person's own calendar, and reading a flow run from Power Automate work. The migration from TrackMaster 1.0, with the updated migration plan, attached files copied into the Record Files library, Primary Team for each person on a team, the counts that prove nothing was lost, and an optional copy of the events of the Events calendar. The Home screen, the search box, the saved data in the browser, the current team in the menu under the person's picture, and "Clear saved data" in Profile settings. | The test site has the migrated data, the counts match, and Home finds a migrated person by typing |
 | 3 | People and organizations | The parts of a list screen, with the split view and remembered filters. The People list with its nine starting columns, filters, and saved views. The person menu, with "Update now". The person screen with history, the person form in its starting sections, adding and editing a person with directory details and suggestions, and the organization directory with contacts by role. | A person can be found, read, added, and edited, and "Update now" adds its request row |
 | 4 | Consultations, interactions, and events | Their lists, and their forms in the starting sections, with the preview of an event recording. The "Add interaction" button with its eight types, referrals that close themselves and add a to-do, people on an interaction, the Calendar button on meetings and consultations, the My meetings screen with meeting briefs, pinned notes, last contact on the person screen, "Add a person" in every person picker, starting a project from a consultation, event participants, and the files of every record in the Record Files library | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
 | 5 | Programs and Peer-to-Peer | Program tracking, steps, money, contacts by role, the Peer-to-Peer schools screen and school year screen, adding an application from a person and a school year from a school, and program setup. The steps as a shared part, and the table of program types. | The Peer-to-Peer team can run a school year in the app. A made-up program type with its own steps, labels, and sidebar button works with no change to the shared files. |
@@ -3388,8 +3396,9 @@ to 193 say how the app looks, how it fills the window, and which patterns
 the SharePoint skill has. Decision 194 says where the documentation of the
 app is. Decision 195 confirms the choices of checkpoint 1.5, and decision 196
 says what flow 273 does now that the new lists have no comments. Decision 197
-says which branches phase 2 uses, and decision 198 confirms the choices of
-checkpoint 2.1.
+says which branches phase 2 uses, and decisions 198 and 199 confirm the
+choices of checkpoint 2.1. Decision 200 says when "Remove empty lists" is
+taken out of the app.
 
 ### Conclusion
 
@@ -3400,9 +3409,8 @@ The screens are built with Preact, and the app calls SharePoint through
 a shared library that this project builds. The administrator confirmed
 the choices that came with Preact and the library (decisions 146 and
 147), and no question about the app is open. The [status](#status) table
-says what is merged and what waits for review. The administrator can also
-run the updated
-`create-lists.js` on the test site. Read the implementation plan next.
+says what is merged and what waits for review. Read the implementation
+plan next.
 
 ### Additional resources
 
@@ -3414,7 +3422,7 @@ run the updated
 - [Redesign overview](redesign-overview.md)
 - [Target data model](data-model.md)
 - [Data migration plan](migration-plan.md)
-- [Migration scripts](../migration/README.md)
+- [Set up the lists](app/how-to/set-up-the-lists.md)
 - [Power Automate flow impact](flow-impact.md)
 - [WCAG 2.2 quick reference](https://www.w3.org/WAI/WCAG22/quickref/)
 - [Column formatting: a button that starts a flow](https://learn.microsoft.com/sharepoint/dev/declarative-customization/formatting-advanced#create-a-button-to-launch-a-flow)
