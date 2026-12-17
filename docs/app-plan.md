@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/app-plan.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-08
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: Plan for the TrackMaster app and the migration of the current data, with the decisions, the design, the phases, the risks, and the open questions.
 Notes: See README file for documentation and full license information.
 
@@ -34,8 +34,8 @@ phases and checkpoints.
 | Item | State |
 |---|---|
 | Design direction | Chosen: direction A, Workspace, with the split view of direction C, the Home screen of direction B, and the other changes in decisions 99 to 103. See [design direction](#design-directions). |
-| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 192 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. Decisions 193 to 196 came on 2026-12-16. They confirm the choices of the look, full screen, and checkpoint 1.5, say where the documentation of the app is, and add system notes. Decisions 197 and 198 came the same day, before phase 2 started. They say how phase 2 is split into pull requests and confirm the choices of checkpoint 2.1. Decisions 199 and 200 came after the first run of List setup on the test site. Some points about the later checkpoints of phase 2 are open. See [open questions](#open-questions). |
-| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 200 too. See the [implementation plan](implementation-plan.md). |
+| This plan | Merged on 2026-12-11 with decisions 60 to 140. Pull request 13, merged the same day, added decisions 141 to 145, with Preact and the shared SharePoint library. Decisions 146 to 172 came after it. They confirm the choices that came with decisions 141 to 145, answer the questions of phase 1, and say which branches phase 1 uses. Decisions 173 to 184 came on 2026-12-14 and 2026-12-15, after the tries and the reviews of checkpoint 1.2 and the build of checkpoints 1.3 and 1.4. Decisions 185 to 192 came on 2026-12-15, about the look of the app, full screen, and the patterns in the SharePoint skill. Decisions 193 to 196 came on 2026-12-16. They confirm the choices of the look, full screen, and checkpoint 1.5, say where the documentation of the app is, and add system notes. Decisions 197 and 198 came the same day, before phase 2 started. They say how phase 2 is split into pull requests and confirm the choices of checkpoint 2.1. Decisions 199 to 201 came after the first runs of List setup on the test site. Some points about the later checkpoints of phase 2 are open. See [open questions](#open-questions). |
+| Implementation plan | Merged on 2026-12-11, with its changes for decisions 141 to 145. It has decisions 146 to 201 too. See the [implementation plan](implementation-plan.md). |
 | Code | Phase 1 is merged, and phase 2 is being built. Checkpoint 1.1 was merged with pull request 14 on 2026-12-11, after the administrator opened it on the test site in Edge, with and without `?csp=enforce` at the end of the page address. The try with the page saved again became one of the tries of checkpoint 1.2. Checkpoint 1.2 is built on the branch `feature/app-checkpoint-1-2-sharepoint-library`, with the first four parts of the shared SharePoint library. On 2026-12-12 and 2026-12-14 the administrator opened it on the test site, saved the page again, and ran the console script twice. The [implementation plan](implementation-plan.md) has the results. Decisions 173 to 178 came from them, and decisions 179 and 180 came the same day. The administrator then opened the final build of checkpoint 1.2 on the test site, with and without `?csp=enforce`, and merged pull request 15 on 2026-12-14. Checkpoints 1.3 and 1.4, the shell and the first shared parts, were merged with pull request 16 on 2026-12-15, with their choices confirmed (decision 183). The same day the administrator opened the page on the test site and saw the sidebar with the site's title, the picture and the name, the Home screen, and the version line. The other tries are to come. The themes, the color palettes, Profile settings, and full screen (decisions 185 to 189) were merged with pull request 17 on 2026-12-16. On 2026-12-15 the administrator tried them on the test site. The administrator reported that everything looked and worked well, with one exception: SharePoint's Copilot button showed above the app and could not be selected. Decision 192 came from that. The administrator then tried the correction on the test site and reported that it works. Checkpoint 1.5, the documentation, was merged with pull request 18 on 2026-12-16 and changed no code. Checkpoint 2.1, List setup, is built on the branch `feature/app-checkpoint-2-1-list-setup`. On 2026-12-16 the administrator ran it on the test site, and it created the 42 lists and the document library. The [implementation plan](implementation-plan.md#tries-of-checkpoint-21) has the results. It replaced the script `create-lists.js`, which is removed (decision 130). |
 
 The [implementation plan](implementation-plan.md) says how the work is
@@ -755,6 +755,14 @@ setup on the test site.
      site. It is taken out when phase 3 or phase 4 is built, because after
      go-live several lists are empty on purpose.
 
+### Decisions confirmed on 2026-12-17
+
+201. More has a link to the site's recycle bin. It opens SharePoint's own page
+     in a new tab, so TrackMaster stays open. A later phase builds a screen for
+     it in TrackMaster, which then takes the place of the link. The
+     [implementation plan](implementation-plan.md#phase-8-to-dos-reminders-and-cleanup)
+     has it as checkpoint 8.5.
+
 ### Findings that change the request
 
 These came up while reading the current code and flows. Each one changes
@@ -987,7 +995,7 @@ look through menus for it (decision 100).
 | Top of every screen | The search box, an "Add" button, To-dos with the number that are open, My meetings, and at the right the person's picture, their name, and the name of their current team |
 | Menu under the person's picture | Current team, which opens the list of the person's teams, Profile settings, and, for site owners, "Edit this page" (decision 189) |
 | "Add" button | A person, an interaction, an event, or people in bulk |
-| More | Records: Organizations, Referrals, Publications, Email tracker, Form review, and Groups and communities. Bulk entry: Add people in bulk, Import, and Grid entry. |
+| More | Records: Organizations, Referrals, Publications, Email tracker, Form review, and Groups and communities. Bulk entry: Add people in bulk, Import, and Grid entry. This site: Recycle bin (decision 201). |
 | Settings | List setup, Site check, Migration from TrackMaster 1.0, Teams, Field settings, Reminder rules, Cleanup, Research terms and tags, Email address endings, and Automation requests |
 | Profile settings | Theme, colors, and "Use dark colors when this computer does" (decisions 185 to 188). Phase 2 adds "Clear saved data", and phase 3 adds split view or full width. |
 
@@ -2886,6 +2894,14 @@ phase 8 describes that on the [flow impact page](flow-impact.md).
   that belong only to it, such as the people on an interaction and the
   row's tags, research terms, and system notes, and the record's folder in
   the Record Files library. Restore them together.
+- **Recycle bin.** More has a link that opens SharePoint's own recycle bin
+  in a new tab (decision 201). Phase 8 replaces the link with a screen. It
+  lists what was deleted from TrackMaster's lists and from Record Files,
+  with who deleted it and when. What was deleted at the same time is
+  together, so a person can restore a record with its rows and files. The
+  screen never deletes anything for good. A link on it opens SharePoint's
+  own page for everything else. SharePoint decides what each person sees
+  and can restore.
 - **Removal requests.** When a person asks to be removed, TrackMaster keeps
   their data (decision 93). Do not contact keeps them out of mailing
   lists.
@@ -3127,7 +3143,7 @@ added.
 | 5 | Programs and Peer-to-Peer | Program tracking, steps, money, contacts by role, the Peer-to-Peer schools screen and school year screen, adding an application from a person and a school year from a school, and program setup. The steps as a shared part, and the table of program types. | The Peer-to-Peer team can run a school year in the app. A made-up program type with its own steps, labels, and sidebar button works with no change to the shared files. |
 | 6 | Bulk entry, imports, and dropped files | Adding people in bulk, and the import screen for pasted rows, CSV files, and Excel files. These replace the flows that import people, events, and consultations (decision 121), and the Automation Requests columns that only those flows used leave the list definitions. Zoom reports, grid entry, the list of email address endings, and dropping emails, calendar items, documents, and chats into an interaction, with the libraries this needs | A pasted list, an Excel file, and a Zoom report are added with no duplicates, and a dropped email becomes an interaction with the right people |
 | 7 | Lists, groups, mailing lists, and merging | List screens for the remaining lists, groups and communities, tags and research terms, mailing lists, the last contact filters, searching notes, and merging people | A mailing list can be built from a group, a tag, and a filter, and two made-up duplicates are merged with every row moved |
-| 8 | To-dos, reminders, and cleanup | The to-do count and screen, to-dos built from rules, the reminder rules screen, the Interaction follow-up rule, mentions that make to-dos, "Message in Teams", form review, the Cleanup screen, the monthly cleanup flow's description, and the daily summary's rule for team to-dos (decision 113) | A follow-up date produces a to-do for the right person, and the cleanup puts old rows in the recycle bin |
+| 8 | To-dos, reminders, and cleanup | The to-do count and screen, to-dos built from rules, the reminder rules screen, the Interaction follow-up rule, mentions that make to-dos, "Message in Teams", form review, the Cleanup screen, the Recycle bin screen, the monthly cleanup flow's description, and the daily summary's rule for team to-dos (decision 113) | A follow-up date produces a to-do for the right person, and the cleanup puts old rows in the recycle bin |
 | 9 | Reports | Apache ECharts, the reports listed above, and the Reports menu | Each report matches a hand count on the test site |
 | 10 | Calendar and files | The calendar with events from the Events list and, where the site has one, the group calendar, and the "Connect to Outlook" button. The Files screen, with the Share dialog and the Sync button. | The month, week, and year views match the Events list and the group calendar in Outlook, and a site with no group calendar shows its Events list only. A file is uploaded, renamed, shared, deleted, and restored, and the library syncs to a computer. |
 | 11 | Remaining screens and review | The email tracker, teams with Primary Team set for new members, the Field settings screen, "Refresh publications" for a contact type, the Automation requests screen, the rest of the usage page and of the architecture page that phase 1 starts, a full accessibility review, and removing the old People search pages | Every screen in the redesign overview exists and the review is clean |
@@ -3398,7 +3414,7 @@ app is. Decision 195 confirms the choices of checkpoint 1.5, and decision 196
 says what flow 273 does now that the new lists have no comments. Decision 197
 says which branches phase 2 uses, and decisions 198 and 199 confirm the
 choices of checkpoint 2.1. Decision 200 says when "Remove empty lists" is
-taken out of the app.
+taken out of the app, and decision 201 adds a link to the site's recycle bin.
 
 ### Conclusion
 

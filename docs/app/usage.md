@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/app/usage.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-16
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: How to use the parts of the TrackMaster app that work today.
 Notes: See README file for documentation and full license information.
 
@@ -48,7 +48,8 @@ The window has three parts:
 Select a button in the sidebar to open its screen.
 
 - **More** has the screens you open less often, such as Organizations and
-  Referrals.
+  Referrals. It also has a link to the
+  [recycle bin](#restore-something-that-was-deleted).
 - **Settings** has the tools for site owners. You see it only if you are a site
   owner.
 - **Your browser's Back button** returns to the screen before.
@@ -75,6 +76,20 @@ creates TrackMaster's lists on the site, or adds what is missing.
 
 [Set up the lists](how-to/set-up-the-lists.md) has every step, and says what to do
 about each problem in the report.
+
+### Restore something that was deleted
+
+What people delete on your site goes to the site's recycle bin. It stays there for
+93 days, unless somebody deletes it from the recycle bin too.
+
+1. Select **More**, then **Recycle bin**. SharePoint's recycle bin opens in a new
+   tab, and TrackMaster stays open in its own tab.
+2. Select what you want back, then **Restore**. SharePoint puts it back where it
+   was.
+3. Go back to the tab with TrackMaster, and reload the page.
+
+SharePoint decides what you see in the recycle bin. If you cannot find something,
+ask a site owner to look for it.
 
 ### Choose a theme and colors
 

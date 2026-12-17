@@ -3,7 +3,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/references/lists-and-columns.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: Functions and observations for creating SharePoint lists and columns under their internal names from a browser script.
 Notes: See README file for documentation and full license information.
 
@@ -87,6 +87,9 @@ async function createList(site, sitePath, internalName, displayName) {
   ask for, such as `/Lists/MemberEvents1`, a deleted list of that address may
   still be in a recycle bin. Stop, and say so. Do not go on with the wrong
   address.
+- **Constraint (Microsoft Learn).** The page of a site's recycle bin is
+  `<site>/_layouts/15/RecycleBin.aspx?view=5`. A link at its end opens the
+  second-stage recycle bin.
 - **Constraint (Microsoft Learn).** Deleting from the second-stage recycle bin is
   permanent. So tell the person to delete only the earlier list of that address
   from the two recycle bins. Never tell them to empty a recycle bin: it also
@@ -259,4 +262,5 @@ what differs.
 - [AddFieldOptions, the numbers for `Options`](https://learn.microsoft.com/dotnet/api/microsoft.sharepoint.client.addfieldoptions?view=sharepoint-csom)
 - [The values of `WriteSecurity`](https://learn.microsoft.com/sharepoint/dev/schema/security-element)
 - [Set custom permissions on a list with REST](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/set-custom-permissions-on-a-list-by-using-the-rest-interface)
+- [The address of a site's recycle bin](https://learn.microsoft.com/troubleshoot/sharepoint/administration/error-404-onedrive-sharepoint#actions-for-administrators)
 - [Delete items from the site collection recycle bin](https://support.microsoft.com/en-us/sharepoint/admin/delete-items-from-the-site-collection-recycle-bin)

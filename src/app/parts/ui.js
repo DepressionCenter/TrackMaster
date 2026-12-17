@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/app/parts/ui.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: The shell of the app and its shared parts, as Preact components. The shell is
          TrackMaster.ui.App, which the entry point shows: the sidebar with a button for each main
          screen, the top bar with the signed-in person and their menu, and the screen that the
@@ -96,6 +96,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         failed: { icon: 'x-circle', word: 'Failed' },
         skipped: { icon: 'dash-circle', word: 'Skipped' }
     };
+    // What a link needs to open a page in a new tab. SharePoint handles a click on a link itself and
+    // opens the page in the same tab, whatever the target says, unless data-interception is off.
+    var NEW_TAB = { target: '_blank', rel: 'noopener', 'data-interception': 'off' };
     // The kinds of box that Field draws. Any other kind is drawn as a text box.
     var FIELD_TYPES = ['text', 'email', 'url', 'tel', 'number', 'date', 'search', 'password', 'select', 'textarea', 'checkbox'];
 
@@ -290,7 +293,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     /**
      * A screen that lists the entries of one place as links, such as More and Settings. Each
      * link has the entry's icon, its title, and what it is for. Entries with a group are under
-     * the group's heading. An entry for site owners only is left out for everyone else.
+     * the group's heading. An entry for site owners only is left out for everyone else. An entry
+     * with a page of SharePoint links to that page in a new tab, and its text says so.
      * @param {Object} props
      * @param {Object} props.entry The entry of this screen, which has its title and its icon.
      * @param {string} props.about One sentence about the screen.
@@ -304,12 +308,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         });
         function links(entries) {
             return h('ul', { class: 'tm-links' }, entries.map(function (entry) {
+                var link = entry.sitePage ? Object.assign({ href: core.site() + entry.sitePage }, NEW_TAB) : { href: screens.href(entry.address) };
+                var about = [text(entry.about), entry.sitePage ? '(opens in a new tab)' : ''].filter(function (part) { return !!part; }).join(' ');
                 return h('li', { key: entry.address },
-                    h('a', { href: screens.href(entry.address) },
+                    h('a', link,
                         entry.icon ? h('span', { class: 'tm-link-icon' }, icon(entry.icon)) : null,
                         h('span', { class: 'tm-link-text' },
                             h('span', { class: 'tm-link-title' }, text(entry.title)),
-                            entry.about ? h('span', { class: 'tm-link-about' }, text(entry.about)) : null)));
+                            about ? h('span', { class: 'tm-link-about' }, about) : null)));
             }));
         }
         return h(Fragment, null,
@@ -323,7 +329,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     }
 
     function MoreScreen(props) {
-        return h(LinkList, { entry: props.entry, about: 'Records you open less often, and ways to add many at once.', place: 'more', person: props.person });
+        return h(LinkList, { entry: props.entry, about: 'Records you open less often, ways to add many at once, and the recycle bin.', place: 'more', person: props.person });
     }
 
     function SettingsScreen(props) {

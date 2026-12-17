@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/app/architecture.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-16
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: The structure of the TrackMaster app: its files, how it starts, how it works with SharePoint, what it keeps in the browser, and the reasons for the main choices.
 Notes: See README file for documentation and full license information.
 
@@ -155,6 +155,12 @@ TrackMaster.screens.add({
 
 A screen that is not built yet has the number of its phase in place of `view`, and
 the app says that it is planned.
+
+An entry of More or Settings can also have `sitePage`, the address of one of
+SharePoint's own pages. Its link then opens that page in a new tab. Recycle bin
+works this way, with `/_layouts/15/RecycleBin.aspx?view=5`. The link has the
+attribute `data-interception="off"`, because SharePoint otherwise opens the page in
+the same tab, and TrackMaster closes.
 
 ### Reading and saving in SharePoint
 

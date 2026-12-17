@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/sharepoint-library.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: The plan for spdev.js, a shared JavaScript library for apps that call SharePoint Online from a page as the signed-in person.
 Notes: See README file for documentation and full license information.
 
@@ -117,6 +117,7 @@ uses it. The names of the other parts are planned names.
 | Microsoft Graph | Tries to get a token for Microsoft Graph and sends a read request with it. It answers "not available" when no token comes back, so the app can keep working without it. | `graph.read()` | 2.2 |
 | Files | Downloads and uploads a file, makes a folder, and moves a file or folder to the recycle bin. It never replaces a file unless the caller says so. | `files.download()`, `files.upload()`, `files.addFolder()`, `files.recycle()` | 2.7 |
 | Term store | Reads term sets and their terms, and reads the term values on a row in each shape SharePoint uses | `termStore.sets()`, `termStore.terms()`, `termStore.valuesOf()` | 2.8 |
+| Recycle bin | Reads what is in the site's recycle bin and restores it | `recycleBin.read()`, `recycleBin.restore()` | 8.5 |
 | Many requests | Sends several requests with a limit on how many run at once | `requestMany()` | The first phase that needs it |
 
 Three things are left out on purpose:
@@ -333,7 +334,7 @@ says what the test site showed, or "To try" when nobody has seen it yet.
 | Creating all of TrackMaster's lists and columns on a new site | 2.1 | Worked on 2026-12-16: 42 lists, 1 document library, and 504 columns, with no problem in the report. On 2026-12-08 an earlier script created 37 lists on another new site. |
 | Turning comments off on one list with the list's `DisableCommenting` setting, and reading the setting back | 2.1 | Worked on 2026-12-16. The setting was off before and on afterward. |
 | Adding a delete rule to a lookup column that already exists, reading it back, and taking it away | 2.1 | Worked on 2026-12-16 |
-| Moving two lists to the recycle bin when a lookup with a delete rule connects them | 2.1 | Refused on 2026-12-16, for both lists, with HTTP 500. Taking the rule away first is to try. |
+| Moving two lists to the recycle bin when a lookup with a delete rule connects them | 2.1 | Refused on 2026-12-16, for both lists, with HTTP 500. Taking the rule away first worked on 2026-12-17. |
 | Adding a row with several options of a choice column in the small body form | 2.1 | Worked on 2026-12-16. The read gave the same options back. |
 | Giving the members of a site one level on a list, and letting each person change only their own rows | 2.1 | SharePoint kept both settings on 2026-12-16. Nobody has signed in as a member to see what they allow. |
 | A token for Microsoft Graph, and what it may read | 2.2 | To try |
@@ -344,6 +345,7 @@ says what the test site showed, or "To try" when nobody has seen it yet.
 | A file on another person's OneDrive: one that is shared with the signed-in person, the list of a folder, saving a file, and a file name with `%` or `#` in it | 2.7 | To try |
 | The name of a file for the shares route, from an address with a space and from the same address with `%20` | The first phase that needs it | To try |
 | Term values on a row, with one term and with several | 2.8 | To try |
+| Reading the site's recycle bin, which rows a site member finds there, and restoring a row and a folder | 8.5 | To try |
 | The answer to a search for people, in the small answer shape | 3.3 | To try |
 | The answer to a CAML query, in the small answer shape | The first phase that needs it | To try |
 | Saving a term on a row | The first phase that needs it | To try |

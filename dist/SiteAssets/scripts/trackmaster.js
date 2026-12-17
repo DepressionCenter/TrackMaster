@@ -49,7 +49,7 @@ var TM_VERSION = '2.0-beta1';
 // The build code: a short checksum of every file the build read. The build replaces the next line,
 // so keep it exactly as written. The app adds the code to the address of each file it loads, as ?v=,
 // so a browser never pairs this file with an older copy of a style sheet or a library that it kept.
-var TM_BUILD = '28aeeca03b60';
+var TM_BUILD = 'e5e511a60ab9';
 
 // Id of the <div> in dist/SitePages/trackmaster.html.txt that holds the app.
 var TM_MOUNT_ID = 'trackmaster-app';
@@ -1696,7 +1696,7 @@ This file is part of TrackMaster
 src/app/parts/screens.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-14
-Last Modified: 2026-12-15
+Last Modified: 2026-12-17
 Summary: The table of screens, the address of each screen, and the browser's Back button. A source
          file adds its screens with TrackMaster.screens.add, and the shell builds the sidebar, the
          More and Settings screens, and the addresses from the table. The browser's address shows
@@ -1740,6 +1740,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // Where a screen's button or link goes: the sidebar, the More screen, the Settings screen,
     // or nowhere, for a screen that is opened only from another screen.
     var PLACES = ['sidebar', 'more', 'settings', 'none'];
+    // The places whose screen lists its entries as links. Only these can link to a page of SharePoint.
+    var LINK_PLACES = ['more', 'settings'];
+    // The address of a page of SharePoint itself, after the site address, such as
+    // /_layouts/15/RecycleBin.aspx?view=5. It names no other site and leaves no folder.
+    var SITE_PAGE = /^\/_layouts\/15\/[A-Za-z]+\.aspx(?:\?[A-Za-z0-9=&]+)?$/;
     // The name of a file in TrackMaster.loadFile, such as trackmaster-migration.js.
     var FILE_NAME = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.js$/;
     // The phases of the implementation plan, for a screen that is not built yet.
@@ -1784,6 +1789,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         if (screen.file !== undefined && (typeof screen.file !== 'string' || !FILE_NAME.test(screen.file))) {
             throw wrongEntry('the file must be the name of a file in the scripts folder, such as trackmaster-migration.js.');
         }
+        if (screen.sitePage !== undefined) {
+            if (typeof screen.sitePage !== 'string' || !SITE_PAGE.test(screen.sitePage)) {
+                throw wrongEntry('the site page must be the address of a page of SharePoint after the site address, ' +
+                    'such as /_layouts/15/RecycleBin.aspx?view=5.');
+            }
+            if (LINK_PLACES.indexOf(place) === -1) { throw wrongEntry('only a screen in more or settings can have a site page.'); }
+        }
         var hasView = typeof screen.view === 'function';
         var hasPhase = screen.phase !== undefined;
         if (hasPhase && (!Number.isInteger(screen.phase) || screen.phase < PHASE_MIN || screen.phase > PHASE_MAX)) {
@@ -1801,6 +1813,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             order: order,
             siteOwnersOnly: screen.siteOwnersOnly === true,
             file: screen.file,
+            // Once the screen is built, its link opens the screen.
+            sitePage: hasView ? undefined : screen.sitePage,
             view: hasView ? screen.view : null,
             phase: hasPhase ? screen.phase : null
         });
@@ -1840,6 +1854,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      *     types its address. SharePoint permissions still decide what a person can change.
      * @param {string} [screen.file] A file that TrackMaster.loadFile loads before the screen
      *     shows, such as trackmaster-migration.js.
+     * @param {string} [screen.sitePage] A page of SharePoint itself that does the work of the
+     *     screen, as its address after the site address, such as /_layouts/15/RecycleBin.aspx?view=5.
+     *     More or Settings then links to that page, in a new tab, until the screen has a view.
      * @param {Function} [screen.view] The Preact component that shows the screen. It gets four
      *     properties: address, the full address that was opened; parts, the parts after the
      *     entry's address; person, the signed-in person as TrackMaster.core.me gives them; and
@@ -2019,6 +2036,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         { address: 'add-people', title: 'Add people in bulk', about: 'Paste a list of names or email addresses', group: 'Bulk entry', icon: 'person-plus', place: 'more', order: 70, phase: 6 },
         { address: 'import', title: 'Import', about: 'Add rows from a spreadsheet', group: 'Bulk entry', icon: 'box-arrow-in-down', place: 'more', order: 80, phase: 6 },
         { address: 'grid-entry', title: 'Grid entry', about: 'Type several rows at once', group: 'Bulk entry', icon: 'grid-3x3', place: 'more', order: 90, phase: 6 },
+        { address: 'recycle-bin', title: 'Recycle bin', about: 'Restore something that was deleted', group: 'This site', icon: 'trash', place: 'more', order: 100, sitePage: '/_layouts/15/RecycleBin.aspx?view=5', phase: 8 },
         { address: 'settings/list-setup', title: 'List setup', about: 'Create the lists on this site, or add what is missing', icon: 'list-check', place: 'settings', order: 10, siteOwnersOnly: true, phase: 2 },
         { address: 'settings/site-check', title: 'Site check', about: 'See what works on this site', icon: 'check2-square', place: 'settings', order: 20, siteOwnersOnly: true, phase: 2 },
         { address: 'settings/migration', title: 'Migration from TrackMaster 1.0', about: 'Copy the rows of the old lists to the new lists', icon: 'box-arrow-in-right', place: 'settings', order: 30, siteOwnersOnly: true, phase: 2 },
@@ -2873,7 +2891,7 @@ This file is part of TrackMaster
 src/app/parts/ui.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: The shell of the app and its shared parts, as Preact components. The shell is
          TrackMaster.ui.App, which the entry point shows: the sidebar with a button for each main
          screen, the top bar with the signed-in person and their menu, and the screen that the
@@ -2966,6 +2984,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         failed: { icon: 'x-circle', word: 'Failed' },
         skipped: { icon: 'dash-circle', word: 'Skipped' }
     };
+    // What a link needs to open a page in a new tab. SharePoint handles a click on a link itself and
+    // opens the page in the same tab, whatever the target says, unless data-interception is off.
+    var NEW_TAB = { target: '_blank', rel: 'noopener', 'data-interception': 'off' };
     // The kinds of box that Field draws. Any other kind is drawn as a text box.
     var FIELD_TYPES = ['text', 'email', 'url', 'tel', 'number', 'date', 'search', 'password', 'select', 'textarea', 'checkbox'];
 
@@ -3160,7 +3181,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     /**
      * A screen that lists the entries of one place as links, such as More and Settings. Each
      * link has the entry's icon, its title, and what it is for. Entries with a group are under
-     * the group's heading. An entry for site owners only is left out for everyone else.
+     * the group's heading. An entry for site owners only is left out for everyone else. An entry
+     * with a page of SharePoint links to that page in a new tab, and its text says so.
      * @param {Object} props
      * @param {Object} props.entry The entry of this screen, which has its title and its icon.
      * @param {string} props.about One sentence about the screen.
@@ -3174,12 +3196,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         });
         function links(entries) {
             return h('ul', { class: 'tm-links' }, entries.map(function (entry) {
+                var link = entry.sitePage ? Object.assign({ href: core.site() + entry.sitePage }, NEW_TAB) : { href: screens.href(entry.address) };
+                var about = [text(entry.about), entry.sitePage ? '(opens in a new tab)' : ''].filter(function (part) { return !!part; }).join(' ');
                 return h('li', { key: entry.address },
-                    h('a', { href: screens.href(entry.address) },
+                    h('a', link,
                         entry.icon ? h('span', { class: 'tm-link-icon' }, icon(entry.icon)) : null,
                         h('span', { class: 'tm-link-text' },
                             h('span', { class: 'tm-link-title' }, text(entry.title)),
-                            entry.about ? h('span', { class: 'tm-link-about' }, text(entry.about)) : null)));
+                            about ? h('span', { class: 'tm-link-about' }, about) : null)));
             }));
         }
         return h(Fragment, null,
@@ -3193,7 +3217,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     }
 
     function MoreScreen(props) {
-        return h(LinkList, { entry: props.entry, about: 'Records you open less often, and ways to add many at once.', place: 'more', person: props.person });
+        return h(LinkList, { entry: props.entry, about: 'Records you open less often, ways to add many at once, and the recycle bin.', place: 'more', person: props.person });
     }
 
     function SettingsScreen(props) {

@@ -3,7 +3,7 @@ This file is part of TrackMaster
 docs/app/how-to/set-up-the-lists.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-16
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: Steps for a site owner to create TrackMaster's lists on a SharePoint site, bring them up to date, read the report, and start over on a test site.
 Notes: See README file for documentation and full license information.
 
@@ -139,7 +139,7 @@ never changes a row that is there.
 | The report says | What to do |
 |---|---|
 | A column is of another type than TrackMaster needs, or points to another list | Open the settings of the list and delete the column. This also deletes the column's values. Then start again with **Check**. |
-| Columns of other lists point to an earlier copy of a list, or to a copy that is no longer on the site | Somebody deleted that list. Open **Site contents**, then **Recycle bin**, select the list, and select **Restore**. Then start again with **Check**. A new list in its place would lose every link to it. |
+| Columns of other lists point to an earlier copy of a list, or to a copy that is no longer on the site | Somebody deleted that list. In TrackMaster, select **More**, then **Recycle bin**. Select the list, and select **Restore**. Then start again with **Check**. A new list in its place would lose every link to it. |
 | Somebody added a column with a display name that TrackMaster needs | Open the settings of the list and rename the column that somebody added. Then start again with **Check**. |
 | SharePoint created a list at another address | An earlier list of that address is in a recycle bin. Delete the new list. Then [delete both from the recycle bins](#delete-lists-from-the-recycle-bins), and start again with **Check**. |
 | Comments are still on, or SharePoint does not say whether they are on | Open the settings of the list, then **Advanced settings**. Turn comments off there. |
@@ -217,7 +217,9 @@ turns it on.
 
 ### Delete lists from the recycle bins
 
-1. On your site, open **Site contents**, then **Recycle bin**.
+1. In TrackMaster, select **More**, then **Recycle bin**. It opens in a new tab.
+   To see which names are TrackMaster's, go back to the first tab, open List setup,
+   and select **Check**. Its report names every TrackMaster list.
 2. Select only the TrackMaster lists, then **Delete**.
 3. At the bottom of the page, open the **second-stage recycle bin**.
 4. Select only the same lists there, then **Delete**. This is permanent.
