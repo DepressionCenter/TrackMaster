@@ -103,7 +103,8 @@ earlier style sheet. Upload `dist/SiteAssets/styles/trackmaster.css` again. Then
 clear the browser's saved files for the site and reload the page.
 
 An update can need a new list or a new column. After each update,
-[run Check in List setup](set-up-the-lists.md#bring-the-lists-up-to-date).
+[run Check in List setup](set-up-the-lists.md#bring-the-lists-up-to-date). To see
+what else works on your site, [run Site check](../usage.md#check-what-works-on-your-site).
 
 ### Edit the page later
 

@@ -3,10 +3,10 @@ This file is part of TrackMaster
 src/spdev/parts/people.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-17
 Summary: The people part of spdev.js, the shared SharePoint library. It asks SharePoint who is
-         signed in, gives the sign-in name in a login name, and gives the address of a
-         person's picture.
+         signed in, gives the sign-in name in a login name, gives the address of a person's
+         picture, and reads one person's profile from the directory.
 Notes: See README file for documentation and full license information.
        The build puts this file inside src/spdev/spdev.js, after parts/site.js, so it can use
        the functions of the parts before it.
@@ -30,6 +30,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
 // The sizes of picture that SharePoint's own picture page gives: small, medium, and large.
 var PICTURE_SIZES = ['S', 'M', 'L'];
+
+// What SharePoint puts before a person's sign-in name to make their login name.
+var LOGIN_NAME_START = 'i:0#.f|membership|';
+// A sign-in name: one address, with nothing around it.
+var SIGN_IN_NAME = /^[^\s@|,;<>"]+@[^\s@|,;<>"]+\.[^\s@|,;<>"]+$/;
 
 // One promise for each site whose signed-in person is being read or has been read.
 var meLoads = {};
@@ -121,8 +126,80 @@ function pictureAddress(options) {
     return siteOf(opts) + '/_layouts/15/userphoto.aspx?size=' + size + '&accountname=' + encodeURIComponent(opts.account);
 }
 
+// ### One Person's Profile ###
+
+/**
+ * Says whether a text has the form of one person's sign-in name, such as pat@example.org. It does
+ * not say whether the person exists.
+ * @param {*} value The text, such as one that a person typed.
+ * @returns {boolean} True for one address in the form of an email address, with nothing around it.
+ */
+function isSignInName(value) {
+    return typeof value === 'string' && SIGN_IN_NAME.test(value);
+}
+
+// Returns one value of a profile as text. SharePoint gives most of them in a list of keys and
+// values. A value that nobody filled in, and one that the person keeps private, gives ''.
+function profileValue(answer, key) {
+    var all = Array.isArray(answer.UserProfileProperties) ? answer.UserProfileProperties : [];
+    var found = all.filter(function (one) { return !!one && one.Key === key; })[0];
+    return found && typeof found.Value === 'string' ? found.Value : '';
+}
+
+/**
+ * Reads one person's profile from the organization's directory, through SharePoint's own profile
+ * service. It only reads, and it does not add the person to the site. SharePoint answers with the
+ * whole profile, and this function gives only the seven values below.
+ * @param {Object} options
+ * @param {string} options.account The person's sign-in name, such as pat@example.org. It is often
+ *     the same as their email address.
+ * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
+ * @param {number} [options.timeoutSeconds] The time limit. The default is 90 seconds.
+ * @returns {Promise<({signInName: string, name: string, email: string, jobTitle: string, department: string, phone: string, hasPicture: boolean}|null)>}
+ *     The profile, with '' for each value that it does not have, or null when the directory has no
+ *     profile for the account. A person can be without a profile until they first open SharePoint.
+ *     pictureAddress gives the address of the picture.
+ * @throws {Error} Of the kind not-sent, when the account is not in that form. Of the kind
+ *     not-data, when the answer is in a form the library does not know. Otherwise as send does.
+ */
+async function profile(options) {
+    var opts = options || {};
+    var siteAddress = siteOf(opts);
+    if (!isSignInName(opts.account)) {
+        throw notSent('a profile needs the sign-in name of one person, in the form of an email address.');
+    }
+    var answer;
+    try {
+        answer = await request({
+            site: siteAddress,
+            path: '/_api/SP.UserProfiles.PeopleManager/GetPropertiesFor(accountName=@v)?@v=' + quoted(LOGIN_NAME_START + opts.account),
+            timeoutSeconds: opts.timeoutSeconds
+        });
+    } catch (error) {
+        if (error && error.kind === 'not-found') { return null; }
+        throw error;
+    }
+    if (Array.isArray(answer) || (answer !== null && typeof answer !== 'object')) {
+        throw problem('not-data', 200, 'SharePoint gave a profile in a form that this page does not know. Reload this page, then try again.');
+    }
+    // SharePoint has more than one way to say that an account has no profile. Each one names no account.
+    if (answer === null || typeof answer.AccountName !== 'string' || answer.AccountName === '') { return null; }
+    return {
+        signInName: signInName(answer.AccountName),
+        name: typeof answer.DisplayName === 'string' ? answer.DisplayName : '',
+        email: typeof answer.Email === 'string' ? answer.Email : '',
+        jobTitle: typeof answer.Title === 'string' ? answer.Title : '',
+        department: profileValue(answer, 'Department'),
+        phone: profileValue(answer, 'WorkPhone'),
+        // One of the two can be empty while the other has the address.
+        hasPicture: !!answer.PictureUrl || profileValue(answer, 'PictureURL') !== ''
+    };
+}
+
 SPDev.people = {
     me: me,
     signInName: signInName,
-    pictureAddress: pictureAddress
+    isSignInName: isSignInName,
+    pictureAddress: pictureAddress,
+    profile: profile
 };

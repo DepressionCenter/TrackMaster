@@ -2,7 +2,7 @@
 # src/app/build-files.txt
 # Author(s): Gabriel Mongefranco.
 # Created: 2026-12-11
-# Last Modified: 2026-12-16
+# Last Modified: 2026-12-17
 # Summary: The source files that the build joins, in the order it joins them, and the file each one
 #          goes into. build.ps1 and build.sh both read this list, so the order is written once.
 # Notes: See README file for documentation and full license information.
@@ -35,5 +35,6 @@ trackmaster.js parts/full-screen.js
 trackmaster.js parts/ui.js
 trackmaster.js parts/lists.js
 trackmaster.js parts/setup.js
+trackmaster.js parts/site-check.js
 trackmaster.js parts/excel.js
 trackmaster.js parts/setup-screens.js

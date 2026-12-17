@@ -59,7 +59,7 @@ This file is part of TrackMaster
 src/spdev/parts/requests.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-17
 Summary: The requests part of spdev.js, the shared SharePoint library. It sends one request to
          SharePoint as the signed-in person, checks the address first, gets the request digest,
          waits while SharePoint is busy, stops after a time limit, and turns a failure into an error.
@@ -88,14 +88,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 var JSON_PLAIN = 'application/json;odata=nometadata';
 // The shape of a body that names a type with __metadata.
 var JSON_VERBOSE = 'application/json;odata=verbose';
-// How many times a request is sent again after SharePoint says it is busy (HTTP 429 or 503).
+// How many times a request is sent again after the service says it is busy (HTTP 429 or 503).
 var BUSY_TRIES = 5;
-// SharePoint says how long to wait in the Retry-After header. The library waits at least this long.
+// The service says how long to wait in the Retry-After header. The library waits at least this long.
 var BUSY_WAIT_MIN_SECONDS = 2;
-// The wait when SharePoint sends no Retry-After header.
+// The wait when an answer has no Retry-After header.
 var BUSY_WAIT_DEFAULT_SECONDS = 10;
 // The longest wait the library accepts. A longer one ends the request with an error that says
-// SharePoint is busy, because nobody should watch a page that waits longer than this.
+// the service is busy, because nobody should watch a page that waits longer than this.
 var BUSY_WAIT_MAX_SECONDS = 600;
 // How long a request digest is good for when SharePoint does not say.
 var DIGEST_DEFAULT_SECONDS = 1800;
@@ -103,7 +103,7 @@ var DIGEST_DEFAULT_SECONDS = 1800;
 var DIGEST_EARLY_SECONDS = 60;
 // The time limit for one request, in seconds. A caller can give another with timeoutSeconds.
 var TIME_LIMIT_SECONDS = 90;
-// The longest text of SharePoint's own that an error keeps as its detail.
+// The longest text of a service's own that an error keeps as its detail.
 var DETAIL_MAX_LENGTH = 500;
 // The longest time a browser timer holds, in milliseconds. A browser ends a longer timer at once.
 var TIMER_MAX_MILLISECONDS = 2147483647;
@@ -127,9 +127,16 @@ var digests = {};
 // One promise for each site whose digest is being asked for, so that requests that start
 // together ask once.
 var digestLoads = {};
-// A promise while SharePoint has asked the page to wait, and null otherwise. Every request waits
-// for it, so that the page sends nothing else while SharePoint is busy.
-var busyGate = null;
+// A service that the library sends requests to. name is its name in a message, and the next two
+// say what the person can do after no answer came. gate is a promise while the service has asked
+// the page to wait, and null otherwise. Every request to that service waits for it, so that the
+// page sends nothing else to a busy service. Microsoft Graph, in graph.js, is the other one.
+var SHAREPOINT = {
+    name: 'SharePoint',
+    afterTimeLimit: 'If you were saving, check whether the change was saved before you try again.',
+    afterNoAnswer: 'Check your connection. If you have been away for a while, sign in to SharePoint again, then reload this page.',
+    gate: null
+};
 
 // ### Small Functions ###
 
@@ -162,16 +169,18 @@ function hideAccounts(text) {
  * @param {string} kind What happened, as one of these words: not-sent (the library refused to
  *     send the request), no-answer (the request did not reach SharePoint), time-limit, busy,
  *     signed-out (HTTP 401), refused (HTTP 403), not-found (HTTP 404), changed (HTTP 412, someone
- *     else saved first), not-data (the answer was not in the form the library reads), and failed
- *     (any other status).
+ *     else saved first), not-data (the answer was not in the form the library reads),
+ *     not-available (the page could not get a token for Microsoft Graph), and failed (any other status).
  * @param {number} status The HTTP status, or 0 when no answer arrived.
  * @param {string} message What happened and what to do next. It has the status and no text of
  *     SharePoint's own, so it names no person and no account.
  * @param {Object} [more] code, SharePoint's own code for the error, and detail, SharePoint's own
  *     text with accounts removed. detail can still hold a person's display name or a value
  *     from a row, so a screen shows it only to the signed-in person, and never stores it or
- *     writes it to the browser console.
- * @returns {Error} The error, with name, kind, status, code, and detail.
+ *     writes it to the browser console. service is the name of the service that the request was
+ *     for, when that is not SharePoint.
+ * @returns {Error} The error, with name, kind, status, code, detail, and service, which is
+ *     SharePoint or Microsoft Graph.
  */
 function problem(kind, status, message, more) {
     var error = new Error(message);
@@ -180,6 +189,7 @@ function problem(kind, status, message, more) {
     error.status = status;
     error.code = more && more.code ? String(more.code) : '';
     error.detail = more && more.detail ? String(more.detail) : '';
+    error.service = more && more.service ? more.service : SHAREPOINT.name;
     return error;
 }
 
@@ -189,19 +199,25 @@ function notSent(reason) {
         ' Contact your administrator.');
 }
 
-// Builds the error for an answer that failed. SharePoint's own text is kept as the detail,
-// with accounts removed, and is not part of the message.
-function errorFrom(status, text) {
+// Returns the code and the text of a service's own in an answer that failed, with accounts
+// removed, in the form that problem takes.
+function saidIn(text) {
     var data = parse(text);
     var said = data && (data['odata.error'] || data.error);
     var saidText = said && said.message;
     if (saidText && typeof saidText === 'object') { saidText = saidText.value; }
-    var more = {
-        // SharePoint's code is not known to name an account. It is cleaned the same way as the
-        // text all the same, because a screen may show both.
+    return {
+        // The code is not known to name an account. It is cleaned the same way as the text all
+        // the same, because a screen may show both.
         code: said && said.code ? hideAccounts(said.code).slice(0, DETAIL_MAX_LENGTH) : '',
         detail: typeof saidText === 'string' ? hideAccounts(saidText).slice(0, DETAIL_MAX_LENGTH) : ''
     };
+}
+
+// Builds the error for an answer of SharePoint that failed. SharePoint's own text is kept as the
+// detail, with accounts removed, and is not part of the message.
+function errorFrom(status, text) {
+    var more = saidIn(text);
     var http = ' (HTTP ' + status + ').';
     if (status === 401) {
         return problem('signed-out', status, 'SharePoint did not accept your sign-in' + http +
@@ -367,10 +383,10 @@ function listPath(options) {
 
 // ### Send and Wait ###
 
-// Sends one request and reads the whole answer as text, inside the time limit.
-// Nothing is sent again here: after a time limit or a network error, SharePoint may have
-// saved the first request.
-async function fetchText(url, init, timeoutSeconds) {
+// Sends one request to a service and reads the whole answer inside the time limit, as text, or
+// as bytes when the caller asks for them and the answer is not an error. Nothing is sent again
+// here: after a time limit or a network error, SharePoint may have saved the first request.
+async function fetchAnswer(service, url, init, timeoutSeconds, asBytes) {
     var controller = typeof AbortController === 'function' ? new AbortController() : null;
     var timedOut = false;
     var timer = null;
@@ -385,44 +401,43 @@ async function fetchText(url, init, timeoutSeconds) {
     }
     try {
         var answer = await fetch(url, settings);
-        var text = await answer.text();
-        return { status: answer.status, ok: answer.ok, headers: answer.headers, text: text };
+        var bytes = asBytes && answer.ok ? new Uint8Array(await answer.arrayBuffer()) : null;
+        var text = bytes ? '' : await answer.text();
+        return { status: answer.status, ok: answer.ok, headers: answer.headers, text: text, bytes: bytes };
     } catch (noAnswer) {
         if (timedOut) {
-            throw problem('time-limit', 0, 'SharePoint did not answer within ' + timeoutSeconds +
-                (timeoutSeconds === 1 ? ' second.' : ' seconds.') +
-                ' If you were saving, check whether the change was saved before you try again.');
+            throw problem('time-limit', 0, service.name + ' did not answer within ' + timeoutSeconds +
+                (timeoutSeconds === 1 ? ' second. ' : ' seconds. ') + service.afterTimeLimit, { service: service.name });
         }
-        throw problem('no-answer', 0, 'The request did not reach SharePoint. Check your connection. ' +
-            'If you have been away for a while, sign in to SharePoint again, then reload this page.');
+        throw problem('no-answer', 0, 'The request did not reach ' + service.name + '. ' + service.afterNoAnswer, { service: service.name });
     } finally {
         if (timer !== null) { clearTimeout(timer); }
     }
 }
 
-// Sends one request, and sends it again after a wait while SharePoint is busy. While it waits,
-// every other request of the page waits too.
-async function fetchWhenNotBusy(url, init, timeoutSeconds) {
+// Sends one request to a service, and sends it again after a wait while the service is busy.
+// While it waits, every other request of the page to the same service waits too.
+async function fetchWhenNotBusy(service, url, init, timeoutSeconds, asBytes) {
     for (var tries = 0; ; tries += 1) {
-        while (busyGate) { await busyGate; }
-        var answer = await fetchText(url, init, timeoutSeconds);
+        while (service.gate) { await service.gate; }
+        var answer = await fetchAnswer(service, url, init, timeoutSeconds, asBytes);
         var busy = answer.status === 429 || answer.status === 503;
         if (!busy || tries >= BUSY_TRIES) { return answer; }
         var asked = Number(answer.headers.get('Retry-After'));
         var seconds = Math.max(BUSY_WAIT_MIN_SECONDS, asked > 0 ? asked : BUSY_WAIT_DEFAULT_SECONDS);
         if (seconds > BUSY_WAIT_MAX_SECONDS) { return answer; }
-        holdRequests(seconds);
+        holdRequests(service, seconds);
     }
 }
 
-// Makes every request wait for a number of seconds, because SharePoint asked for that. A wait
-// that is already running is waited for too, so that a short wait which starts later does not
-// end a longer one early.
-function holdRequests(seconds) {
-    var gate = Promise.all([busyGate, wait(seconds)]).then(function () {
-        if (busyGate === gate) { busyGate = null; }
+// Makes every request to a service wait for a number of seconds, because the service asked for
+// that. A wait that is already running is waited for too, so that a short wait which starts
+// later does not end a longer one early.
+function holdRequests(service, seconds) {
+    var gate = Promise.all([service.gate, wait(seconds)]).then(function () {
+        if (service.gate === gate) { service.gate = null; }
     });
-    busyGate = gate;
+    service.gate = gate;
 }
 
 // The time limit a call asked for, or the usual one.
@@ -456,7 +471,7 @@ function keepDigest(siteAddress, info) {
 async function readContextInfo(siteAddress, timeoutSeconds) {
     var url = siteAddress + '/_api/contextinfo';
     checkAddress(siteAddress, url);
-    var answer = await fetchWhenNotBusy(url, {
+    var answer = await fetchWhenNotBusy(SHAREPOINT, url, {
         method: 'POST', credentials: 'same-origin', headers: { 'Accept': JSON_PLAIN }
     }, timeoutSeconds);
     if (!answer.ok) { throw errorFrom(answer.status, answer.text); }
@@ -537,7 +552,7 @@ async function sendTo(siteAddress, url, options) {
     var newDigestTried = false;
     for (;;) {
         if (init.method === 'POST') { headers['X-RequestDigest'] = await getDigest(siteAddress, timeoutSeconds); }
-        var answer = await fetchWhenNotBusy(url, init, timeoutSeconds);
+        var answer = await fetchWhenNotBusy(SHAREPOINT, url, init, timeoutSeconds);
         // The digest ran out early. Get a new one and send the request once more. SharePoint
         // refused the first one, so it saved nothing.
         if (answer.status === 403 && init.method === 'POST' && !newDigestTried && /security validation/i.test(answer.text)) {
@@ -882,10 +897,10 @@ This file is part of TrackMaster
 src/spdev/parts/people.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-17
 Summary: The people part of spdev.js, the shared SharePoint library. It asks SharePoint who is
-         signed in, gives the sign-in name in a login name, and gives the address of a
-         person's picture.
+         signed in, gives the sign-in name in a login name, gives the address of a person's
+         picture, and reads one person's profile from the directory.
 Notes: See README file for documentation and full license information.
        The build puts this file inside src/spdev/spdev.js, after parts/site.js, so it can use
        the functions of the parts before it.
@@ -909,6 +924,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
 // The sizes of picture that SharePoint's own picture page gives: small, medium, and large.
 var PICTURE_SIZES = ['S', 'M', 'L'];
+
+// What SharePoint puts before a person's sign-in name to make their login name.
+var LOGIN_NAME_START = 'i:0#.f|membership|';
+// A sign-in name: one address, with nothing around it.
+var SIGN_IN_NAME = /^[^\s@|,;<>"]+@[^\s@|,;<>"]+\.[^\s@|,;<>"]+$/;
 
 // One promise for each site whose signed-in person is being read or has been read.
 var meLoads = {};
@@ -1000,10 +1020,82 @@ function pictureAddress(options) {
     return siteOf(opts) + '/_layouts/15/userphoto.aspx?size=' + size + '&accountname=' + encodeURIComponent(opts.account);
 }
 
+// ### One Person's Profile ###
+
+/**
+ * Says whether a text has the form of one person's sign-in name, such as pat@example.org. It does
+ * not say whether the person exists.
+ * @param {*} value The text, such as one that a person typed.
+ * @returns {boolean} True for one address in the form of an email address, with nothing around it.
+ */
+function isSignInName(value) {
+    return typeof value === 'string' && SIGN_IN_NAME.test(value);
+}
+
+// Returns one value of a profile as text. SharePoint gives most of them in a list of keys and
+// values. A value that nobody filled in, and one that the person keeps private, gives ''.
+function profileValue(answer, key) {
+    var all = Array.isArray(answer.UserProfileProperties) ? answer.UserProfileProperties : [];
+    var found = all.filter(function (one) { return !!one && one.Key === key; })[0];
+    return found && typeof found.Value === 'string' ? found.Value : '';
+}
+
+/**
+ * Reads one person's profile from the organization's directory, through SharePoint's own profile
+ * service. It only reads, and it does not add the person to the site. SharePoint answers with the
+ * whole profile, and this function gives only the seven values below.
+ * @param {Object} options
+ * @param {string} options.account The person's sign-in name, such as pat@example.org. It is often
+ *     the same as their email address.
+ * @param {string} [options.site] Another site on the same host. The default is the site the page is on.
+ * @param {number} [options.timeoutSeconds] The time limit. The default is 90 seconds.
+ * @returns {Promise<({signInName: string, name: string, email: string, jobTitle: string, department: string, phone: string, hasPicture: boolean}|null)>}
+ *     The profile, with '' for each value that it does not have, or null when the directory has no
+ *     profile for the account. A person can be without a profile until they first open SharePoint.
+ *     pictureAddress gives the address of the picture.
+ * @throws {Error} Of the kind not-sent, when the account is not in that form. Of the kind
+ *     not-data, when the answer is in a form the library does not know. Otherwise as send does.
+ */
+async function profile(options) {
+    var opts = options || {};
+    var siteAddress = siteOf(opts);
+    if (!isSignInName(opts.account)) {
+        throw notSent('a profile needs the sign-in name of one person, in the form of an email address.');
+    }
+    var answer;
+    try {
+        answer = await request({
+            site: siteAddress,
+            path: '/_api/SP.UserProfiles.PeopleManager/GetPropertiesFor(accountName=@v)?@v=' + quoted(LOGIN_NAME_START + opts.account),
+            timeoutSeconds: opts.timeoutSeconds
+        });
+    } catch (error) {
+        if (error && error.kind === 'not-found') { return null; }
+        throw error;
+    }
+    if (Array.isArray(answer) || (answer !== null && typeof answer !== 'object')) {
+        throw problem('not-data', 200, 'SharePoint gave a profile in a form that this page does not know. Reload this page, then try again.');
+    }
+    // SharePoint has more than one way to say that an account has no profile. Each one names no account.
+    if (answer === null || typeof answer.AccountName !== 'string' || answer.AccountName === '') { return null; }
+    return {
+        signInName: signInName(answer.AccountName),
+        name: typeof answer.DisplayName === 'string' ? answer.DisplayName : '',
+        email: typeof answer.Email === 'string' ? answer.Email : '',
+        jobTitle: typeof answer.Title === 'string' ? answer.Title : '',
+        department: profileValue(answer, 'Department'),
+        phone: profileValue(answer, 'WorkPhone'),
+        // One of the two can be empty while the other has the address.
+        hasPicture: !!answer.PictureUrl || profileValue(answer, 'PictureURL') !== ''
+    };
+}
+
 SPDev.people = {
     me: me,
     signInName: signInName,
-    pictureAddress: pictureAddress
+    isSignInName: isSignInName,
+    pictureAddress: pictureAddress,
+    profile: profile
 };
 
 /*
@@ -1965,6 +2057,282 @@ SPDev.lists = {
     changeColumn: changeColumn,
     access: readAccess,
     setMemberLevel: setMemberLevel
+};
+
+/*
+This file is part of TrackMaster
+src/spdev/parts/graph.js
+Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
+Created: 2026-12-17
+Last Modified: 2026-12-17
+Summary: The Microsoft Graph part of spdev.js, the shared SharePoint library. Microsoft Graph is
+         Microsoft's service for data outside SharePoint, such as Outlook calendars. This part gets
+         a token for it from the SharePoint page, reads with that token as the signed-in person, and
+         says which permissions the token has.
+Notes: See README file for documentation and full license information.
+       The build puts this file inside src/spdev/spdev.js, after parts/requests.js and
+       parts/site.js, so it can use the functions of the parts before it.
+       A script in a web part has no supported way to ask for this token. Both ways below can stop
+       working after an update of SharePoint, so an app must keep working without them.
+       This part only reads. It has no function that changes something in Microsoft Graph.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+// ### Load Configuration ###
+
+// The one address that a token is sent to, and the version of the service.
+var GRAPH_ORIGIN = 'https://graph.microsoft.com';
+var GRAPH_VERSION = '/v1.0';
+// The service in the form that the requests part takes.
+var GRAPH = {
+    name: 'Microsoft Graph',
+    afterTimeLimit: 'Try again.',
+    afterNoAnswer: 'Check your connection, then try again.',
+    gate: null
+};
+// The longest that the page's own way to get a token may take, in seconds. It can wait forever. It can
+// also open a sign-in page, or reload this page, while an administrator has not answered a request
+// for a permission. The library cannot prevent that, so an app asks for a token only when it
+// needs one.
+var PAGE_TOKEN_SECONDS = 20;
+// How long the library keeps a token, in seconds. The page keeps its own copy for longer. This
+// one is for reads that start together.
+var TOKEN_KEEP_SECONDS = 60;
+// A token has no space in it. One that has something else in it is never put into a header.
+var TOKEN = /^[\x21-\x7e]+$/;
+// The picture in one of the sizes that Microsoft documents, in pixels. It is a small one, because
+// Microsoft Graph has no size that is larger than the picture a person added.
+var GRAPH_PICTURE_PATH = '/me/photos/64x64/$value';
+// The kinds of picture that an image may show. An SVG picture can hold a script, so it is not one.
+var PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/gif'];
+
+// The token that is kept, as { load, until }, where load is its promise, or null.
+var keptToken = null;
+
+// ### The Token ###
+
+// Ends with the result of a promise, or with an error when it takes longer than a number of seconds.
+function withinSeconds(seconds, promise) {
+    var timer = null;
+    var limit = new Promise(function (resolve, reject) {
+        timer = setTimeout(function () { reject(new Error('The time limit ended.')); }, seconds * 1000);
+    });
+    function stop() { clearTimeout(timer); }
+    promise.then(stop, stop);
+    return Promise.race([promise, limit]);
+}
+
+// Asks the page for a token the way that SharePoint's own web parts do. Microsoft does not
+// document moduleLoaderPromise, so a page without it, or with another object, gives ''.
+async function tokenFromPage() {
+    if (!window.moduleLoaderPromise) { return ''; }
+    var loader = await window.moduleLoaderPromise;
+    var provider = await loader.context.aadTokenProviderFactory.getTokenProvider();
+    return provider.getToken(GRAPH_ORIGIN);
+}
+
+// Asks SharePoint for a token. Microsoft says that this address is for internal use.
+async function tokenFromSharePoint(timeoutSeconds) {
+    var answer = await request({
+        path: '/_api/SP.OAuth.Token/Acquire', method: 'POST', body: { resource: GRAPH_ORIGIN }, timeoutSeconds: timeoutSeconds
+    });
+    return answer ? answer.access_token : '';
+}
+
+function isToken(value) { return typeof value === 'string' && TOKEN.test(value); }
+
+// Gets a token from the page, or from SharePoint when the page gives none.
+async function newToken(timeoutSeconds) {
+    var token = '';
+    var failure = null;
+    try {
+        token = await withinSeconds(Math.min(PAGE_TOKEN_SECONDS, timeoutSeconds), tokenFromPage());
+    } catch (noToken) {
+        // The second way is tried next. The text of this error can name the person, so it is not kept.
+        token = '';
+    }
+    if (isToken(token)) { return token; }
+    try {
+        token = await tokenFromSharePoint(timeoutSeconds);
+    } catch (error) {
+        failure = error;
+    }
+    if (isToken(token)) { return token; }
+    // The code and the text are SharePoint's own when SharePoint refused, so the error names SharePoint.
+    throw problem('not-available', failure ? failure.status : 0, 'This page could not get a token for Microsoft Graph, ' +
+        'Microsoft\'s service for calendars and pictures. Reload this page, then try again. If this message shows again, contact your administrator.',
+        { code: failure ? failure.code : '', detail: failure ? failure.detail : '', service: failure ? failure.service : GRAPH.name });
+}
+
+// Gives the token that is kept, or a new one. Reads that start together get the same one.
+function getToken(timeoutSeconds) {
+    if (keptToken && Date.now() < keptToken.until) { return keptToken.load; }
+    var kept = { load: newToken(timeoutSeconds), until: Date.now() + TOKEN_KEEP_SECONDS * 1000 };
+    keptToken = kept;
+    // A failure is not kept, so the next read tries again.
+    kept.load.then(null, function () { if (keptToken === kept) { keptToken = null; } });
+    return kept.load;
+}
+
+// ### Reading ###
+
+// Builds the error for an answer of Microsoft Graph that failed.
+function graphError(status, text) {
+    var more = saidIn(text);
+    more.service = GRAPH.name;
+    var http = ' (HTTP ' + status + ').';
+    if (status === 401) {
+        return problem('signed-out', status, 'Microsoft Graph did not accept the token of this page' + http + ' Reload this page, then try again.', more);
+    }
+    if (status === 403) {
+        return problem('refused', status, 'Microsoft Graph did not allow this' + http + ' SharePoint pages may not have the permission for it, ' +
+            'or you may not have access to what was asked for. Contact your administrator.', more);
+    }
+    if (status === 404) {
+        return problem('not-found', status, 'Microsoft Graph did not find what was asked for' + http +
+            ' It may have been deleted. If this message shows again, contact your administrator.', more);
+    }
+    if (status === 429 || status === 503) {
+        return problem('busy', status, 'Microsoft Graph is too busy to answer' + http + ' Wait a few minutes, then try again.', more);
+    }
+    return problem('failed', status, 'Microsoft Graph could not do what was asked' + http +
+        ' Try again. If this message shows again, contact your administrator.', more);
+}
+
+// The error for an answer of Microsoft Graph that is in another form than the one asked for.
+function graphNotData(status) {
+    return problem('not-data', status, 'Microsoft Graph answered in a form that this page does not know (HTTP ' + status +
+        '). Reload this page, then try again.', { service: GRAPH.name });
+}
+
+// Returns the full address for a path of Microsoft Graph, or stops with an error when the
+// address is anywhere else. new URL works out any .. between two slashes first.
+function graphAddress(path) {
+    var address = GRAPH_ORIGIN + GRAPH_VERSION + path;
+    var asked = null;
+    if (typeof path === 'string' && /^\/[^\/]/.test(path) && !/[\s#\\]/.test(path)) {
+        try { asked = new URL(address); } catch (notAnAddress) { asked = null; }
+    }
+    if (!asked || asked.origin !== GRAPH_ORIGIN || asked.pathname.indexOf(GRAPH_VERSION + '/') !== 0 || ENCODED_SLASH.test(asked.pathname)) {
+        throw notSent('a read of Microsoft Graph needs a path such as /me/calendarView, with no space, #, or encoded slash in it.');
+    }
+    return address;
+}
+
+// Sends one read to Microsoft Graph, and gives back the whole answer when it is not an error.
+async function readGraph(path, accept, options, asBytes) {
+    var address = graphAddress(path);
+    var timeoutSeconds = timeLimitOf(options);
+    var token = await getToken(timeoutSeconds);
+    var answer = await fetchWhenNotBusy(GRAPH, address, {
+        method: 'GET',
+        // The token says who is asking, so Microsoft Graph gets no cookie.
+        credentials: 'same-origin',
+        // An answer that sends the browser to another address is an error, so the token goes nowhere else.
+        redirect: 'error',
+        headers: { 'Accept': accept, 'Authorization': 'Bearer ' + token }
+    }, timeoutSeconds, asBytes);
+    if (answer.ok) { return answer; }
+    // The next read gets a new token. The same read is not sent again, because the page often
+    // gives the same token a second time.
+    if (answer.status === 401) { keptToken = null; }
+    throw graphError(answer.status, answer.text);
+}
+
+/**
+ * Reads from Microsoft Graph as the signed-in person, with the token that the page gets. What it
+ * may read depends on the permissions that the organization's administrators approved for
+ * SharePoint pages, and on what the person has access to. A busy answer is waited for and the
+ * request is sent again, up to five times. The token is sent to Microsoft Graph only. It is
+ * never logged and never put into the browser's storage.
+ * Asking for a token can make SharePoint reload the page, so an app that asks while it starts
+ * must notice that and stop asking.
+ * @param {Object} options
+ * @param {string} options.path The path after the version of the service, such as
+ *     /me/calendarView?startDateTime=...&endDateTime=...&$select=id&$top=50. It starts with one
+ *     slash, and every value in it is already encoded with encodeURIComponent.
+ * @param {number} [options.timeoutSeconds] The time limit for each time a request is sent, and for
+ *     each of the two ways to get a token. The default is 90 seconds, and the first way to get a
+ *     token never takes more than 20.
+ * @returns {Promise<Object>} The data of the answer. A long list comes in pages: the answer has
+ *     '@odata.nextLink' when there are more.
+ * @throws {Error} Of the kind not-available, when the page cannot get a token. An app treats that
+ *     as normal and works without Microsoft Graph. Otherwise of one of the kinds that send has.
+ *     service is Microsoft Graph, or SharePoint when SharePoint refused to give a token. The
+ *     message names no account.
+ */
+async function graphRead(options) {
+    var answer = await readGraph(options ? options.path : undefined, 'application/json', options, false);
+    var data = parse(answer.text);
+    if (!data || typeof data !== 'object') { throw graphNotData(answer.status); }
+    return data;
+}
+
+/**
+ * Gives the names of the permissions on the page's token for Microsoft Graph, to show to an
+ * administrator. Microsoft says that a page may read a token only to find out why something does
+ * not work, and that its form can change. So never decide from this list what an app does: send
+ * the read, and see whether it works.
+ * @param {Object} [options]
+ * @param {number} [options.timeoutSeconds] The time limit for each of the two ways to get a
+ *     token, as read has it.
+ * @returns {Promise<(Array<string>|null)>} The names in order, such as Calendars.Read, or null
+ *     when the token cannot be read.
+ * @throws {Error} Of the kind not-available, when the page cannot get a token.
+ */
+async function graphPermissions(options) {
+    var token = await getToken(timeLimitOf(options));
+    var claims = null;
+    try {
+        // The middle part of the token is JSON in the base64 form that addresses use.
+        claims = parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    } catch (cannotBeRead) {
+        claims = null;
+    }
+    if (!claims || typeof claims.scp !== 'string') { return null; }
+    return claims.scp.split(' ').filter(function (name) { return name !== ''; }).sort();
+}
+
+/**
+ * Reads the signed-in person's picture from Microsoft Graph.
+ * @param {Object} [options]
+ * @param {number} [options.timeoutSeconds] The time limit, as read has it.
+ * @returns {Promise<string>} The picture as an address for an image, which starts with data: and
+ *     holds the picture itself. A person with no picture gives ''.
+ * @throws {Error} Of the kind not-data, when the answer is not a picture. Otherwise as read does.
+ */
+async function graphPicture(options) {
+    var answer;
+    try {
+        answer = await readGraph(GRAPH_PICTURE_PATH, PICTURE_TYPES.join(', '), options, true);
+    } catch (error) {
+        if (error && error.kind === 'not-found') { return ''; }
+        throw error;
+    }
+    var type = String(answer.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+    if (PICTURE_TYPES.indexOf(type) === -1 || answer.bytes.length === 0) { throw graphNotData(answer.status); }
+    var characters = [];
+    for (var i = 0; i < answer.bytes.length; i += 1) { characters.push(String.fromCharCode(answer.bytes[i])); }
+    return 'data:' + type + ';base64,' + btoa(characters.join(''));
+}
+
+SPDev.graph = {
+    read: graphRead,
+    permissions: graphPermissions,
+    picture: graphPicture
 };
 
 window.SPDev = SPDev;

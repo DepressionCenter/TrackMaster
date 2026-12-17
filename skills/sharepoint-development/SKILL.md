@@ -10,7 +10,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/SKILL.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: Rules and tested patterns for browser scripts that call SharePoint Online as the signed-in person.
 Notes: See README file for documentation and full license information.
 
@@ -533,7 +533,8 @@ counts, and yes or no answers only.
 ### Microsoft Graph from a page
 
 - **Constraint.** A script in a web part has no supported way to ask for a Microsoft
-  Graph token. Everything below can stop working after a SharePoint update.
+  Graph token. Everything below can stop working after a SharePoint update. Microsoft
+  Learn says that the second address below is for internal use.
 - **Observation (2026-12, one site, a script in the browser console).** These two
   calls, in this order, give a token that can read a group
   calendar:
@@ -545,15 +546,35 @@ counts, and yes or no answers only.
      `{ resource: 'https://graph.microsoft.com' }` and a request digest. The token
      is `access_token` in the answer.
 
+- **Constraint (Microsoft Learn).** Asking for a token can open a sign-in page in
+  place of the page. Microsoft also confirms, in the issue list of the SharePoint
+  Framework, that asking reloads the page while a request for a permission waits for
+  an administrator. Ask only when a person needs the answer. A script that asks while
+  the page opens must notice that the last visit ended that way, and stop asking.
+  Otherwise the page can reload again and again. Write a mark to `sessionStorage` before
+  you ask for the token, and remove it when the token or a failure comes back. When the
+  browser refuses to save the mark, do not ask.
+- **Default.** Give the page's own way a time limit, such as 20 seconds. People report
+  that it can wait forever.
 - **Default.** Treat Microsoft Graph as optional. Put it behind one function that
   answers "not available" when no token comes back, and keep the app working
   without it.
 - **Default.** The token's permissions are whatever the tenant's administrators
-  approved for SharePoint pages. They can be much wider than the app needs. Read
-  them from the token before you depend on one, use only what the app needs, and
-  read only.
+  approved for SharePoint pages. They can be much wider than the app needs. Use only
+  what the app needs, and read only.
+- **Constraint (Microsoft Learn).** A page may look inside a token only to find out why
+  something does not work, and the form of a token can change. Show the permissions to
+  an administrator. Never decide from them what the app does. Send the read, and look
+  at the status of the answer.
+- **Constraint (Microsoft Learn).** A person must be a member of a Microsoft 365 group
+  to read its calendar, also when the token has `Group.Read.All`.
+- **Default.** Look at the HTTP status of a failure and not at its code. Microsoft
+  does not document every code, and people report that some have changed.
 - **Default.** Send the token to `https://graph.microsoft.com` and nowhere else.
-  Never log it, and never keep it in the browser's storage.
+  Never log it, and never keep it in the browser's storage. Send the request with
+  `redirect: 'error'`, so that no answer can take the token to another address.
+- **Default.** The ID of the site's group is `GroupId` in `/_api/site?$select=GroupId`.
+  Treat a missing value, an empty one, and an ID of only zeros as a site with no group.
 
 ### Answers that look right and are wrong
 

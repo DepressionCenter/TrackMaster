@@ -3,7 +3,7 @@ This file is part of TrackMaster
 skills/sharepoint-development/references/people-and-permissions.md
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-17
 Summary: Rules for people, identity, access, and permission checks in browser scripts that call SharePoint Online.
 Notes: See README file for documentation and full license information.
 
@@ -69,6 +69,36 @@ functions in [Requests in code](requests.md).
   of the console and out of the page's own address.
 - **Default.** Give the image empty alternative text when the person's name is
   next to it, and take the image off the page when it does not load.
+
+### One person's profile
+
+SharePoint's own profile service gives the details that the organization's directory
+has about a person, such as their job title and department. The shared library reads it
+in `people.profile`.
+
+```js
+// Returns the profile of one person, or null when the directory has none.
+async function readProfile(site, signInName) {
+    var answer = await request(site, '/_api/SP.UserProfiles.PeopleManager/GetPropertiesFor(accountName=@v)?@v=' +
+        quoted('i:0#.f|membership|' + signInName));
+    return answer && answer.AccountName ? answer : null;
+}
+```
+
+- **Constraint (Microsoft Learn).** `DisplayName`, `Email`, `Title` (the job title), and
+  `PictureUrl` are at the top of the answer. Everything else is in
+  `UserProfileProperties`, a list of `Key` and `Value`, such as `Department` and
+  `WorkPhone`.
+- **Constraint (Microsoft Learn).** In an education subscription, a new person has no
+  profile until they first open SharePoint.
+- **Observation (2026-12, one test site).** For an account that it does not know,
+  SharePoint gave no error, and the function above found no profile. Microsoft Learn
+  does not document this answer. Treat HTTP 404, `odata.null`, and an answer with no
+  `AccountName` as "no profile". Show the status of any other failure.
+- **Default.** The answer is the whole profile. Take the values you need and drop the
+  rest. Do not use `ensureuser` to look a person up, because it adds them to the site.
+- **Default.** A person can keep a detail private, and it is then missing or empty. Say
+  "Not in the directory", and not that the person has none.
 
 ### Reading people on rows
 
@@ -284,5 +314,7 @@ SharePoint describes what a person may do as a mask: two numbers named `High` an
 - [SharePoint development skill](../SKILL.md)
 - [Requests in code](requests.md)
 - [PermissionKind, the number of each permission](https://learn.microsoft.com/dotnet/api/microsoft.sharepoint.client.permissionkind?view=sharepoint-csom)
+- [Work with user profiles in SharePoint](https://learn.microsoft.com/sharepoint/dev/general-development/work-with-user-profiles-in-sharepoint)
+- [How profiles get into SharePoint](https://learn.microsoft.com/sharepoint/user-profile-sync)
 - [Manage site admins](https://learn.microsoft.com/sharepoint/manage-site-collection-administrators)
 - [Working with lists and list items with REST](https://learn.microsoft.com/sharepoint/dev/sp-add-ins/working-with-lists-and-list-items-with-rest)

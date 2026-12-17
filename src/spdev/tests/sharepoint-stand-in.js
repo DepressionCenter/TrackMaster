@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/sharepoint-stand-in.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: The one stand-in for SharePoint Online that the automated checks use. It answers the
          requests of spdev.js, the shared SharePoint library, the way the SharePoint development
          skill says SharePoint does, from made-up sites, lists, rows, and people kept in memory.
@@ -14,7 +14,8 @@ Notes: See README file for documentation and full license information.
        real answer has not been seen yet, a comment says so, and an option gives the other answer.
        It knows only the addresses that the library uses today. Add an address when a new part
        of the library needs it, and answer it the way the skill says SharePoint does.
-       stand-in-lists.js has the answers about creating and changing lists and columns.
+       stand-in-lists.js has the answers about creating and changing lists and columns, and
+       stand-in-graph.js has the ones of Microsoft Graph.
 
 Copyright © 2026 The Regents of the University of Michigan
 
@@ -34,6 +35,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 'use strict';
 
 const { createListAnswers } = require('./stand-in-lists');
+const { createGraphAnswers, graphSettings, GRAPH_ORIGIN, GROUP_ID, NO_GROUP } = require('./stand-in-graph');
 
 // ### Load Configuration ###
 
@@ -227,6 +229,28 @@ function versionText(id, number) {
  * @param {string} [options.renamesColumns] The internal name of a column that SharePoint creates
  *     under another name, with a 0 at its end.
  * @param {boolean} [options.hasMembersGroup] False for a site that has no members group.
+ * @param {Array<Object>} [options.profiles] The people in the directory, each with AccountName and
+ *     what SharePoint's profile service gives: DisplayName, Email, Title, PictureUrl, and
+ *     UserProfileProperties as a list of Key and Value.
+ * @param {string} [options.noProfile] What the profile service answers for an account that has no
+ *     profile: null (the default) for HTTP 200 and odata.null, empty for HTTP 200 and an object
+ *     with no account, or not-found for HTTP 404. Which one a real site gives has not been seen.
+ * @param {Object} [options.graph] What Microsoft Graph and the page's token give. The default is a
+ *     page that cannot get a token, on a site with no group.
+ * @param {string} [options.graph.pageToken] How the page's own way to get a token ends: none for a
+ *     page without it (the default), works, refused, silent for one that never answers, or reloads
+ *     for a page that reloads itself, which only the app's local test page does.
+ * @param {boolean} [options.graph.sharePointToken] True when SharePoint's own address for a token works.
+ * @param {Array<string>} [options.graph.permissions] The permissions on the token.
+ * @param {boolean} [options.graph.tokenCannotBeRead] True for a token whose permissions cannot be read.
+ * @param {string} [options.graph.groupId] The ID of the site's Microsoft 365 group.
+ * @param {boolean} [options.graph.isInGroup] False for a person who is not in that group.
+ * @param {Array<Object>} [options.graph.groupEvents] The events of the group calendar, each with id and start.
+ * @param {Array<Object>} [options.graph.ownEvents] The events of the person's own calendar, each
+ *     with id, start, attendees, and isOnlineMeeting.
+ * @param {boolean} [options.graph.hasPicture] False for a person with no picture.
+ * @param {string} [options.graph.pictureType] The Content-Type of the picture.
+ * @param {number} [options.graph.busy] How many requests Microsoft Graph first answers with HTTP 429.
  * @returns {Object} The stand-in. See the end of this function for what it has.
  */
 function createStandIn(options) {
@@ -275,8 +299,13 @@ function createStandIn(options) {
         comments: opts.comments || 'works',
         calculatedFromXmlOnly: opts.calculatedFromXmlOnly === true,
         renamesColumns: opts.renamesColumns || '',
-        hasMembersGroup: opts.hasMembersGroup !== false
+        hasMembersGroup: opts.hasMembersGroup !== false,
+        profiles: opts.profiles || [],
+        noProfile: opts.noProfile || 'null',
+        graph: graphSettings(opts.graph)
     };
+    // The answers of Microsoft Graph, and the page's own way to get a token for it.
+    const graphAnswers = createGraphAnswers({ settings: settings, person: person, headerOf: headerOf, queryOf: queryOf, picture: ONE_PIXEL_PNG });
     // The answers about creating and changing lists and columns.
     const listAnswers = createListAnswers({
         jsonAnswer: jsonAnswer, collectionAnswer: collectionAnswer, errorAnswer: errorAnswer, headerOf: headerOf,
@@ -738,6 +767,16 @@ function createStandIn(options) {
         return jsonAnswer(204, null, settings.saveGivesVersion ? { ETag: versionTag(row) } : {});
     }
 
+    // ### People in the Directory ###
+
+    // Answers a read of one person's profile by their login name.
+    function answerProfile(account) {
+        const found = settings.profiles.find(function (profile) { return profile.AccountName.toLowerCase() === String(account).toLowerCase(); });
+        if (found) { return jsonAnswer(200, found); }
+        if (settings.noProfile === 'not-found') { return errorAnswer(404, '-1, Microsoft.Office.Server.UserProfiles.UserNotFoundException', 'The user was not found.'); }
+        return jsonAnswer(200, settings.noProfile === 'empty' ? { AccountName: null, DisplayName: null, UserProfileProperties: [] } : { 'odata.null': true });
+    }
+
     // ### One Request ###
 
     // Answers a request to an address under /_api/ of a site.
@@ -768,6 +807,15 @@ function createStandIn(options) {
         if (isPost && state.goodDigests[headerOf(request.headers, 'X-RequestDigest')] !== site.path) {
             return errorAnswer(403, '-2130575251, Microsoft.SharePoint.SPException', DIGEST_ERROR_TEXT);
         }
+        if (lowerPath === 'sp.oauth.token/acquire') {
+            // The address that SharePoint's own pages got a token from. Microsoft says it is for internal use.
+            if (method !== 'POST' || !settings.graph.sharePointToken) {
+                return errorAnswer(403, '-2147024891, System.UnauthorizedAccessException', 'Access denied for ' + person.Email + '.');
+            }
+            return jsonAnswer(200, { access_token: graphAnswers.token(), expires_on: '1765990800', resource: GRAPH_ORIGIN, token_type: 'Bearer' });
+        }
+        if (lowerPath === 'site') { return jsonAnswer(200, { GroupId: settings.graph.groupId }); }
+        if (lowerPath === 'sp.userprofiles.peoplemanager/getpropertiesfor(accountname=@v)') { return answerProfile(unquoted(query['@v'] || '')); }
         if (lowerPath === 'web') {
             return jsonAnswer(200, { Title: site.title, Url: ORIGIN + site.path, ServerRelativeUrl: site.path });
         }
@@ -822,6 +870,7 @@ function createStandIn(options) {
 
     // Finds the answer to one request, before it is written in the shape that the request asked for.
     function answerInside(request, address, method, path) {
+        if (address.origin === GRAPH_ORIGIN) { return graphAnswers.answer(request, address); }
         if (address.origin !== ORIGIN) { return errorAnswer(404, '-1, System.Exception', 'This host is not known.'); }
         const pictureAt = path.toLowerCase().indexOf('/_layouts/15/userphoto.aspx');
         if (pictureAt !== -1 && siteFor(path.slice(0, pictureAt))) {
@@ -911,7 +960,8 @@ function createStandIn(options) {
             status: result.status,
             ok: result.status >= 200 && result.status < 300,
             headers: { get: function (name) { return headerOf(result.headers, name) || null; } },
-            text: function () { return Promise.resolve(Buffer.isBuffer(result.body) ? result.body.toString('latin1') : result.body); }
+            text: function () { return Promise.resolve(Buffer.isBuffer(result.body) ? result.body.toString('latin1') : result.body); },
+            arrayBuffer: function () { return Promise.resolve(Uint8Array.from(Buffer.from(result.body)).buffer); }
         });
     }
 
@@ -980,6 +1030,10 @@ function createStandIn(options) {
         versionText: versionText,
         // The signed-in person, as SharePoint describes them. A check can change a value.
         person: person,
+        /** Gives what the page has as window.moduleLoaderPromise, or undefined for a page without it. */
+        pageLoader: graphAnswers.pageLoader,
+        /** Gives the token that the page gets for Microsoft Graph. */
+        graphToken: graphAnswers.token,
         // What the stand-in answers with. A check can change a value, such as siteMask.
         settings: settings,
         // Every request the stand-in answered, as { method, path }, in order.
@@ -1043,6 +1097,9 @@ module.exports = {
     maskOf: maskOf,
     MASKS: MASKS,
     PERMISSION_KINDS: PERMISSION_KINDS,
+    GRAPH_ORIGIN: GRAPH_ORIGIN,
+    GROUP_ID: GROUP_ID,
+    NO_GROUP: NO_GROUP,
     ORIGIN: ORIGIN,
     SITE_PATH: SITE_PATH,
     SUBSITE_PATH: SUBSITE_PATH,

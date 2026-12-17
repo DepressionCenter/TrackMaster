@@ -1594,12 +1594,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     /**
      * Counts the TrackMaster lists that the site is missing. It asks SharePoint once for each
      * time the page is loaded, and again after a run or a removal.
+     * @param {Object} [options]
+     * @param {boolean} [options.again] True to ask SharePoint now, whatever an earlier call found.
      * @returns {Promise<{lists: number, libraries: number, hasNone: boolean}>} How many lists and
      *     libraries are missing, and whether the site has none of them.
      * @throws {Error} As TrackMaster.core.request does. A call after a failure asks again.
      */
-    function missing() {
-        if (!missingLoad) {
+    function missing(options) {
+        if (!missingLoad || (options && options.again === true)) {
             var load = core.lists.read().then(function (lists) {
                 var gone = table.all.filter(function (definition) { return !listAt(lists, table.address(definition.name)); });
                 var libraries = gone.filter(function (definition) { return definition.library === true; }).length;

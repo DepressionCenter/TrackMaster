@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/parts/requests.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-14
+Last Modified: 2026-12-17
 Summary: The requests part of spdev.js, the shared SharePoint library. It sends one request to
          SharePoint as the signed-in person, checks the address first, gets the request digest,
          waits while SharePoint is busy, stops after a time limit, and turns a failure into an error.
@@ -32,14 +32,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 var JSON_PLAIN = 'application/json;odata=nometadata';
 // The shape of a body that names a type with __metadata.
 var JSON_VERBOSE = 'application/json;odata=verbose';
-// How many times a request is sent again after SharePoint says it is busy (HTTP 429 or 503).
+// How many times a request is sent again after the service says it is busy (HTTP 429 or 503).
 var BUSY_TRIES = 5;
-// SharePoint says how long to wait in the Retry-After header. The library waits at least this long.
+// The service says how long to wait in the Retry-After header. The library waits at least this long.
 var BUSY_WAIT_MIN_SECONDS = 2;
-// The wait when SharePoint sends no Retry-After header.
+// The wait when an answer has no Retry-After header.
 var BUSY_WAIT_DEFAULT_SECONDS = 10;
 // The longest wait the library accepts. A longer one ends the request with an error that says
-// SharePoint is busy, because nobody should watch a page that waits longer than this.
+// the service is busy, because nobody should watch a page that waits longer than this.
 var BUSY_WAIT_MAX_SECONDS = 600;
 // How long a request digest is good for when SharePoint does not say.
 var DIGEST_DEFAULT_SECONDS = 1800;
@@ -47,7 +47,7 @@ var DIGEST_DEFAULT_SECONDS = 1800;
 var DIGEST_EARLY_SECONDS = 60;
 // The time limit for one request, in seconds. A caller can give another with timeoutSeconds.
 var TIME_LIMIT_SECONDS = 90;
-// The longest text of SharePoint's own that an error keeps as its detail.
+// The longest text of a service's own that an error keeps as its detail.
 var DETAIL_MAX_LENGTH = 500;
 // The longest time a browser timer holds, in milliseconds. A browser ends a longer timer at once.
 var TIMER_MAX_MILLISECONDS = 2147483647;
@@ -71,9 +71,16 @@ var digests = {};
 // One promise for each site whose digest is being asked for, so that requests that start
 // together ask once.
 var digestLoads = {};
-// A promise while SharePoint has asked the page to wait, and null otherwise. Every request waits
-// for it, so that the page sends nothing else while SharePoint is busy.
-var busyGate = null;
+// A service that the library sends requests to. name is its name in a message, and the next two
+// say what the person can do after no answer came. gate is a promise while the service has asked
+// the page to wait, and null otherwise. Every request to that service waits for it, so that the
+// page sends nothing else to a busy service. Microsoft Graph, in graph.js, is the other one.
+var SHAREPOINT = {
+    name: 'SharePoint',
+    afterTimeLimit: 'If you were saving, check whether the change was saved before you try again.',
+    afterNoAnswer: 'Check your connection. If you have been away for a while, sign in to SharePoint again, then reload this page.',
+    gate: null
+};
 
 // ### Small Functions ###
 
@@ -106,16 +113,18 @@ function hideAccounts(text) {
  * @param {string} kind What happened, as one of these words: not-sent (the library refused to
  *     send the request), no-answer (the request did not reach SharePoint), time-limit, busy,
  *     signed-out (HTTP 401), refused (HTTP 403), not-found (HTTP 404), changed (HTTP 412, someone
- *     else saved first), not-data (the answer was not in the form the library reads), and failed
- *     (any other status).
+ *     else saved first), not-data (the answer was not in the form the library reads),
+ *     not-available (the page could not get a token for Microsoft Graph), and failed (any other status).
  * @param {number} status The HTTP status, or 0 when no answer arrived.
  * @param {string} message What happened and what to do next. It has the status and no text of
  *     SharePoint's own, so it names no person and no account.
  * @param {Object} [more] code, SharePoint's own code for the error, and detail, SharePoint's own
  *     text with accounts removed. detail can still hold a person's display name or a value
  *     from a row, so a screen shows it only to the signed-in person, and never stores it or
- *     writes it to the browser console.
- * @returns {Error} The error, with name, kind, status, code, and detail.
+ *     writes it to the browser console. service is the name of the service that the request was
+ *     for, when that is not SharePoint.
+ * @returns {Error} The error, with name, kind, status, code, detail, and service, which is
+ *     SharePoint or Microsoft Graph.
  */
 function problem(kind, status, message, more) {
     var error = new Error(message);
@@ -124,6 +133,7 @@ function problem(kind, status, message, more) {
     error.status = status;
     error.code = more && more.code ? String(more.code) : '';
     error.detail = more && more.detail ? String(more.detail) : '';
+    error.service = more && more.service ? more.service : SHAREPOINT.name;
     return error;
 }
 
@@ -133,19 +143,25 @@ function notSent(reason) {
         ' Contact your administrator.');
 }
 
-// Builds the error for an answer that failed. SharePoint's own text is kept as the detail,
-// with accounts removed, and is not part of the message.
-function errorFrom(status, text) {
+// Returns the code and the text of a service's own in an answer that failed, with accounts
+// removed, in the form that problem takes.
+function saidIn(text) {
     var data = parse(text);
     var said = data && (data['odata.error'] || data.error);
     var saidText = said && said.message;
     if (saidText && typeof saidText === 'object') { saidText = saidText.value; }
-    var more = {
-        // SharePoint's code is not known to name an account. It is cleaned the same way as the
-        // text all the same, because a screen may show both.
+    return {
+        // The code is not known to name an account. It is cleaned the same way as the text all
+        // the same, because a screen may show both.
         code: said && said.code ? hideAccounts(said.code).slice(0, DETAIL_MAX_LENGTH) : '',
         detail: typeof saidText === 'string' ? hideAccounts(saidText).slice(0, DETAIL_MAX_LENGTH) : ''
     };
+}
+
+// Builds the error for an answer of SharePoint that failed. SharePoint's own text is kept as the
+// detail, with accounts removed, and is not part of the message.
+function errorFrom(status, text) {
+    var more = saidIn(text);
     var http = ' (HTTP ' + status + ').';
     if (status === 401) {
         return problem('signed-out', status, 'SharePoint did not accept your sign-in' + http +
@@ -311,10 +327,10 @@ function listPath(options) {
 
 // ### Send and Wait ###
 
-// Sends one request and reads the whole answer as text, inside the time limit.
-// Nothing is sent again here: after a time limit or a network error, SharePoint may have
-// saved the first request.
-async function fetchText(url, init, timeoutSeconds) {
+// Sends one request to a service and reads the whole answer inside the time limit, as text, or
+// as bytes when the caller asks for them and the answer is not an error. Nothing is sent again
+// here: after a time limit or a network error, SharePoint may have saved the first request.
+async function fetchAnswer(service, url, init, timeoutSeconds, asBytes) {
     var controller = typeof AbortController === 'function' ? new AbortController() : null;
     var timedOut = false;
     var timer = null;
@@ -329,44 +345,43 @@ async function fetchText(url, init, timeoutSeconds) {
     }
     try {
         var answer = await fetch(url, settings);
-        var text = await answer.text();
-        return { status: answer.status, ok: answer.ok, headers: answer.headers, text: text };
+        var bytes = asBytes && answer.ok ? new Uint8Array(await answer.arrayBuffer()) : null;
+        var text = bytes ? '' : await answer.text();
+        return { status: answer.status, ok: answer.ok, headers: answer.headers, text: text, bytes: bytes };
     } catch (noAnswer) {
         if (timedOut) {
-            throw problem('time-limit', 0, 'SharePoint did not answer within ' + timeoutSeconds +
-                (timeoutSeconds === 1 ? ' second.' : ' seconds.') +
-                ' If you were saving, check whether the change was saved before you try again.');
+            throw problem('time-limit', 0, service.name + ' did not answer within ' + timeoutSeconds +
+                (timeoutSeconds === 1 ? ' second. ' : ' seconds. ') + service.afterTimeLimit, { service: service.name });
         }
-        throw problem('no-answer', 0, 'The request did not reach SharePoint. Check your connection. ' +
-            'If you have been away for a while, sign in to SharePoint again, then reload this page.');
+        throw problem('no-answer', 0, 'The request did not reach ' + service.name + '. ' + service.afterNoAnswer, { service: service.name });
     } finally {
         if (timer !== null) { clearTimeout(timer); }
     }
 }
 
-// Sends one request, and sends it again after a wait while SharePoint is busy. While it waits,
-// every other request of the page waits too.
-async function fetchWhenNotBusy(url, init, timeoutSeconds) {
+// Sends one request to a service, and sends it again after a wait while the service is busy.
+// While it waits, every other request of the page to the same service waits too.
+async function fetchWhenNotBusy(service, url, init, timeoutSeconds, asBytes) {
     for (var tries = 0; ; tries += 1) {
-        while (busyGate) { await busyGate; }
-        var answer = await fetchText(url, init, timeoutSeconds);
+        while (service.gate) { await service.gate; }
+        var answer = await fetchAnswer(service, url, init, timeoutSeconds, asBytes);
         var busy = answer.status === 429 || answer.status === 503;
         if (!busy || tries >= BUSY_TRIES) { return answer; }
         var asked = Number(answer.headers.get('Retry-After'));
         var seconds = Math.max(BUSY_WAIT_MIN_SECONDS, asked > 0 ? asked : BUSY_WAIT_DEFAULT_SECONDS);
         if (seconds > BUSY_WAIT_MAX_SECONDS) { return answer; }
-        holdRequests(seconds);
+        holdRequests(service, seconds);
     }
 }
 
-// Makes every request wait for a number of seconds, because SharePoint asked for that. A wait
-// that is already running is waited for too, so that a short wait which starts later does not
-// end a longer one early.
-function holdRequests(seconds) {
-    var gate = Promise.all([busyGate, wait(seconds)]).then(function () {
-        if (busyGate === gate) { busyGate = null; }
+// Makes every request to a service wait for a number of seconds, because the service asked for
+// that. A wait that is already running is waited for too, so that a short wait which starts
+// later does not end a longer one early.
+function holdRequests(service, seconds) {
+    var gate = Promise.all([service.gate, wait(seconds)]).then(function () {
+        if (service.gate === gate) { service.gate = null; }
     });
-    busyGate = gate;
+    service.gate = gate;
 }
 
 // The time limit a call asked for, or the usual one.
@@ -400,7 +415,7 @@ function keepDigest(siteAddress, info) {
 async function readContextInfo(siteAddress, timeoutSeconds) {
     var url = siteAddress + '/_api/contextinfo';
     checkAddress(siteAddress, url);
-    var answer = await fetchWhenNotBusy(url, {
+    var answer = await fetchWhenNotBusy(SHAREPOINT, url, {
         method: 'POST', credentials: 'same-origin', headers: { 'Accept': JSON_PLAIN }
     }, timeoutSeconds);
     if (!answer.ok) { throw errorFrom(answer.status, answer.text); }
@@ -481,7 +496,7 @@ async function sendTo(siteAddress, url, options) {
     var newDigestTried = false;
     for (;;) {
         if (init.method === 'POST') { headers['X-RequestDigest'] = await getDigest(siteAddress, timeoutSeconds); }
-        var answer = await fetchWhenNotBusy(url, init, timeoutSeconds);
+        var answer = await fetchWhenNotBusy(SHAREPOINT, url, init, timeoutSeconds);
         // The digest ran out early. Get a new one and send the request once more. SharePoint
         // refused the first one, so it saved nothing.
         if (answer.status === 403 && init.method === 'POST' && !newDigestTried && /security validation/i.test(answer.text)) {

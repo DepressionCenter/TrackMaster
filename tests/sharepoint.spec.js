@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/sharepoint.spec.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-15
+Last Modified: 2026-12-17
 Summary: Checks, in a browser, of what the TrackMaster app does with SharePoint: finding the site and
          the signed-in person, what it shows when the sign-in has ended or SharePoint refuses, reading
          and saving rows with TrackMaster.data, and keeping a person's choices in the browser. The
@@ -186,7 +186,8 @@ test.describe('The site and the signed-in person', function () {
         await expect(page.locator('#trackmaster-app .tm-person-name')).toBeVisible();
         // The browser writes its own line for the picture that did not load. The text of that line
         // names no person. The browser attaches the picture's address to it, which the app cannot stop.
-        expect(appLines(lines)).toEqual([]);
+        // The app then needs a token for Microsoft Graph, and SharePoint refuses to give this page one.
+        await expect.poll(function () { return appLines(lines); }).toEqual(['TrackMaster: a request to SharePoint failed (not-available, HTTP 403).']);
         expectNothingPersonal(lines);
     });
 

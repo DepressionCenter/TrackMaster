@@ -650,7 +650,7 @@ test.describe('Text size', function () {
             await callApp(page, 'look.choose', [{ textSize: size.id }]);
             for (const width of [1280, 320]) {
                 await page.setViewportSize({ width: width, height: 800 });
-                for (const address of ['home', 'more', 'settings', 'profile-settings', 'settings/list-setup', 'people']) {
+                for (const address of ['home', 'more', 'settings', 'profile-settings', 'settings/list-setup', 'settings/site-check', 'people']) {
                     await callApp(page, 'screens.open', [address]);
                     await expect.poll(function () { return bodySize(page); }).toBe(size.body);
                     await expect(screenTitle(page)).toBeVisible();

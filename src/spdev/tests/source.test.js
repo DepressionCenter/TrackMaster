@@ -3,7 +3,7 @@ This file is part of TrackMaster
 src/spdev/tests/source.test.js
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-12-11
-Last Modified: 2026-12-12
+Last Modified: 2026-12-17
 Summary: Checks of the source of spdev.js, the shared SharePoint library, and of the text that
          the build joins from it. The source names no app, no tenant, and no site, writes
          nothing to the browser console, keeps nothing in the browser's storage, and sends
@@ -42,6 +42,9 @@ const { joinLibrary, libraryVersion, partFiles, partsIn, LIBRARY_DIR } = require
 const FRAME_FILE = 'spdev.js';
 const PARTS_FOLDER = 'parts';
 const REQUESTS_PART = 'parts/requests.js';
+// The one part that names Microsoft Graph, and the address it has.
+const GRAPH_PART = 'parts/graph.js';
+const GRAPH_ADDRESS = 'https://graph.microsoft.com';
 // The first line of the file header that every source file starts with.
 const HEADER_FIRST_LINE = 'This file is part of TrackMaster';
 // The three lines of the frame that the build replaces.
@@ -241,8 +244,10 @@ describe('The source of the library', function () {
             // contoso is the made-up name in Microsoft's own examples, and example-site is the made-up site of these checks.
             assert.doesNotMatch(file.text.replace(/contoso\.sharepoint\.com/gi, ''), /[a-z0-9-]+\.sharepoint\.com/i, file.name);
             assert.doesNotMatch(file.text, /\/(sites|teams)\/(?!example-site\b)[A-Za-z0-9_-]+/, file.name);
-            // Outside the header, the only whole address is one on the made-up host, in an example.
+            // Outside the header, the only whole address is one on the made-up host, in an example. The
+            // part for Microsoft Graph also has the one address of that service.
             (withoutHeader(file.text).match(/https?:\/\/[^\s'"<>)]+/g) || []).forEach(function (address) {
+                if (file.name === GRAPH_PART && address === GRAPH_ADDRESS) { return; }
                 assert.strictEqual(address.indexOf('https://contoso.sharepoint.com/sites/example-site'), 0, file.name + ' has the address ' + address);
             });
         });

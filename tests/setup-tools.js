@@ -3,9 +3,9 @@ This file is part of TrackMaster
 tests/setup-tools.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-16
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: Runs the parts of the app that draw nothing in Node.js, with the stand-in for SharePoint, so
-         that the checks of List setup need no browser and no build. It also makes the made-up
+         that the checks of List setup and Site check need no browser and no build. It also makes the made-up
          sites that those checks start from: one with every list, and one with the 37 earlier lists.
 Notes: See README file for documentation and full license information.
        Every name and address here is made up.
@@ -35,8 +35,8 @@ const { createStandIn, MASKS } = require('../src/spdev/tests/sharepoint-stand-in
 // ### Load Configuration ###
 
 const PARTS_FOLDER = path.resolve(__dirname, '..', 'src', 'app', 'parts');
-// The parts of the app that List setup needs, in the order the build joins them.
-const PARTS = ['core.js', 'data.js', 'lists.js', 'setup.js'];
+// The parts of the app that List setup and Site check need, in the order the build joins them.
+const PARTS = ['core.js', 'data.js', 'lists.js', 'setup.js', 'site-check.js'];
 // The five lists and the library that the site with the earlier lists does not have.
 const LATER_LISTS = ['/Lists/tmInteractions', '/Lists/tmInteractionPeople', '/Lists/tmSavedViews', '/Lists/tmEmailDomains',
     '/Lists/tmCleanupRules', '/tmRecordFiles'];

@@ -49,7 +49,7 @@ var TM_VERSION = '2.0-beta1';
 // The build code: a short checksum of every file the build read. The build replaces the next line,
 // so keep it exactly as written. The app adds the code to the address of each file it loads, as ?v=,
 // so a browser never pairs this file with an older copy of a style sheet or a library that it kept.
-var TM_BUILD = '53069b4a4f7b';
+var TM_BUILD = '6ad2b16e2ca7';
 
 // Id of the <div> in dist/SitePages/trackmaster.html.txt that holds the app.
 var TM_MOUNT_ID = 'trackmaster-app';
@@ -360,12 +360,12 @@ This file is part of TrackMaster
 src/app/parts/core.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: The parts of the app that every screen uses and that draw nothing. This file has
          TrackMaster.core.text, which turns any value into text before a screen shows it. It finds
          the site the app is open on, its title, and the signed-in person, sends the app's
-         requests to SharePoint, reads and changes the lists of a site, and keeps a person's own
-         choices in the browser.
+         requests to SharePoint and to Microsoft Graph, reads and changes the lists of a site, and
+         keeps a person's own choices in the browser.
 Notes: See README file for documentation and full license information.
        The build puts this file inside dist/SiteAssets/scripts/trackmaster.js.
        This is the one part of the app that calls SPDev, the shared SharePoint library in
@@ -397,7 +397,24 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // The kinds of failure that the shared SharePoint library names. The console line of a failed
     // request has one of these words, and never a word that came from anywhere else.
     var FAILURE_KINDS = ['not-sent', 'no-answer', 'time-limit', 'busy', 'signed-out', 'refused',
-        'not-found', 'changed', 'not-data', 'wrong-name', 'failed'];
+        'not-found', 'changed', 'not-data', 'not-available', 'wrong-name', 'failed'];
+    // The services that the library names in an error. The console line names one of these.
+    var SERVICES = ['SharePoint', 'Microsoft Graph'];
+    // The group ID that SharePoint gives for a site with no Microsoft 365 group, and the form of one.
+    var NO_GROUP = /^0{8}-0{4}-0{4}-0{4}-0{12}$/;
+    var GROUP_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+    // The start of a name in the browser's storage for the tab. Under it the app counts the visits to
+    // the page that ended while the page was waiting for a token for Microsoft Graph.
+    var UNFINISHED_NAME = 'trackmaster:graph-unfinished:';
+    // After this many of those visits in a row, the app no longer asks for a token in this tab,
+    // because SharePoint reloads the page each time.
+    var UNFINISHED_LIMIT = 2;
+    // The same for the picture, which the app asks for by itself while it starts.
+    var PICTURE_LIMIT = 1;
+    // What a person reads then.
+    var RELOADS_MESSAGE = 'This page was reloaded each time TrackMaster waited for Microsoft Graph, Microsoft\'s service for calendars and pictures, so TrackMaster stopped asking. ' +
+        'SharePoint can do that while a request for a permission waits for an administrator. Ask a Microsoft 365 administrator to ' +
+        'approve or reject the waiting requests on the API access page of the SharePoint admin center. Then open TrackMaster in a new tab.';
     // What a person reads when a failure has no message of its own.
     var GENERAL_MESSAGE = 'TrackMaster could not finish a request to SharePoint. Reload this page. ' +
         'If this message shows again, contact your administrator.';
@@ -432,6 +449,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var usesMemory = false;
     // True once the console has been told that choices are kept until the page closes.
     var saidMemory = false;
+    // How many visits to this page in a row ended while the page waited for a token, before this
+    // visit. It is 0 again after such a wait ends in this visit, and null before the app has looked.
+    var unfinishedVisits = null;
     // The choices that are kept until the page closes, by the text of their key. A choice whose
     // value is REMOVED was removed in this page while the database still holds it.
     var keptUntilPageCloses = {};
@@ -554,7 +574,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         }
         var isKnown = error.name === 'SPDevError' && FAILURE_KINDS.indexOf(error.kind) !== -1;
         var hasStatus = isKnown && Number.isInteger(error.status) && error.status > 0;
-        console.error('TrackMaster: a request to SharePoint failed (' + (isKnown ? error.kind : 'unknown') +
+        var service = isKnown && SERVICES.indexOf(error.service) !== -1 ? error.service : SERVICES[0];
+        console.error('TrackMaster: a request to ' + service + ' failed (' + (isKnown ? error.kind : 'unknown') +
             (hasStatus ? ', HTTP ' + error.status : ', no HTTP status') + ').');
     }
 
@@ -809,6 +830,136 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         lists[name] = function (options) { return callPart('lists', name, options); };
     });
 
+    // ### The Directory ###
+
+    /**
+     * Says whether a text has the form of one person's account, such as pat@example.org. It is
+     * the shared SharePoint library's function.
+     * @param {*} value The text that a person typed, with no space around it.
+     * @returns {boolean} True for one address in the form of an email address.
+     */
+    function isAccount(value) {
+        return SPDev.people.isSignInName(value);
+    }
+
+    /**
+     * Reads one person's details from the organization's directory, through SharePoint. It
+     * changes nothing, and the app keeps nothing of it.
+     * @param {Object} options account, the person's account, such as pat@example.org.
+     * @returns {Promise<({account: string, name: string, email: string, jobTitle: string, department: string, phone: string, picture: string}|null)>}
+     *     The details, with '' for each one that the directory does not have, or null when it has
+     *     no such person. picture is the address of their picture on SharePoint's own picture
+     *     page, or '' for a person with none. Use it only as the address of an image.
+     * @throws {Error} As request does. Of the kind not-sent, when the account is not in that form.
+     */
+    function directoryPerson(options) {
+        return callPart('people', 'profile', options).then(function (found) {
+            if (!found) { return null; }
+            return {
+                account: found.signInName, name: found.name, email: found.email, jobTitle: found.jobTitle,
+                department: found.department, phone: found.phone,
+                picture: found.hasPicture ? SPDev.people.pictureAddress({ site: appSite, account: found.email || found.signInName }) : ''
+            };
+        });
+    }
+
+    // ### Microsoft Graph ###
+
+    /**
+     * Gives the ID of the Microsoft 365 group that the site is connected to. Its calendar is the
+     * group calendar.
+     * @returns {Promise<string>} The ID, or '' for a site with no group.
+     * @throws {Error} As request does.
+     */
+    function groupId() {
+        return start().then(function () {
+            return request({ path: '/_api/site?$select=GroupId' });
+        }).then(function (data) {
+            var id = text(data && data.GroupId);
+            return GROUP_ID.test(id) && !NO_GROUP.test(id) ? id.toLowerCase() : '';
+        });
+    }
+
+    // Reads or writes the count of unfinished visits in the browser's storage for the tab. Gives
+    // null when the browser refuses the storage.
+    function unfinished(count) {
+        var name = UNFINISHED_NAME + appSite;
+        try {
+            if (count === undefined) { return Number(window.sessionStorage.getItem(name)) || 0; }
+            if (count > 0) { window.sessionStorage.setItem(name, String(count)); } else { window.sessionStorage.removeItem(name); }
+            return count;
+        } catch (refused) {
+            return null;
+        }
+    }
+
+    // Gives the count of unfinished visits before this one.
+    function earlierUnfinished() {
+        if (unfinishedVisits === null) { unfinishedVisits = unfinished() || 0; }
+        return unfinishedVisits;
+    }
+
+    // Calls one function of the library's Microsoft Graph part. It first waits for the token, because
+    // only that wait can make SharePoint reload the page. During the wait, the tab's storage has a
+    // count, which stays there when the page is reloaded, so the next visit knows about it. limit is
+    // the count at which this call is no longer made.
+    function callGraph(name, options, limit) {
+        var given = options || {};
+        return start().then(function () {
+            if (earlierUnfinished() >= limit) {
+                var stopped = problem('not-available', RELOADS_MESSAGE);
+                stopped.service = SERVICES[1];
+                throw stopped;
+            }
+            // Without the count, no visit would know that the one before it was reloaded. The page could
+            // then reload again and again, so the app asks for no picture by itself.
+            if (unfinished(earlierUnfinished() + 1) === null && limit === PICTURE_LIMIT) { return ''; }
+            function end() { unfinishedVisits = 0; unfinished(0); }
+            // The library keeps the token for a minute, so the call after this wait uses the same one.
+            return withExplanation(SPDev.graph.permissions({ timeoutSeconds: given.timeoutSeconds }).then(function (names) {
+                end();
+                return name === 'permissions' ? names : SPDev.graph[name](given);
+            }, function (error) { end(); throw error; }));
+        });
+    }
+
+    /**
+     * Microsoft Graph, Microsoft's service for what is outside SharePoint, such as Outlook
+     * calendars: read, permissions, and picture. Each one is the function of the same name in the
+     * shared SharePoint library, with its options and its results, and each one only reads. A
+     * failure has userMessage, as request gives it. The kind not-available means that the page cannot
+     * get a token, and a screen then works without Microsoft Graph. A call can make SharePoint
+     * reload the page, so a screen calls it only when the person needs what it gives. After two
+     * visits in a row that ended that way, every call gives an error of the kind not-available until
+     * the tab closes.
+     */
+    var graph = {};
+    ['read', 'permissions', 'picture'].forEach(function (name) {
+        graph[name] = function (options) { return callGraph(name, options, UNFINISHED_LIMIT); };
+    });
+
+    /**
+     * Gives the signed-in person's picture from Microsoft Graph, for when the one from SharePoint
+     * does not load. The app calls it while it starts, so it asks for nothing when the visit
+     * before this one in the tab ended while the page waited for a token, or when the browser does
+     * not let the app keep the count that would show that.
+     * @returns {Promise<string>} The picture as the address of an image, or '' when there is none.
+     * @throws {Error} As graph.picture does.
+     */
+    function otherPicture() {
+        return callGraph('picture', {}, PICTURE_LIMIT);
+    }
+
+    /**
+     * Says whether the visit before this one in the tab ended while the page waited for a token
+     * for Microsoft Graph. A screen that the person used then is empty again, and can say why. Use
+     * it after the app has started.
+     * @returns {boolean} True when that visit ended that way, and no wait has ended well since.
+     */
+    function leftWhileWaiting() {
+        return earlierUnfinished() > 0;
+    }
+
     // ### A Person's Own Choices ###
 
     // Tells the console once that choices are kept only until this page closes. The line names
@@ -1003,6 +1154,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     TrackMaster.core.listPath = listPath;
     TrackMaster.core.hasPermission = hasPermission;
     TrackMaster.core.lists = lists;
+    TrackMaster.core.isAccount = isAccount;
+    TrackMaster.core.directoryPerson = directoryPerson;
+    TrackMaster.core.groupId = groupId;
+    TrackMaster.core.graph = graph;
+    TrackMaster.core.otherPicture = otherPicture;
+    TrackMaster.core.leftWhileWaiting = leftWhileWaiting;
     TrackMaster.core.notSent = notSent;
     TrackMaster.core.problem = problem;
     TrackMaster.core.profile = profile;
@@ -3585,20 +3742,26 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      */
     function SignedInPerson(props) {
         var person = props.person;
-        // False once the picture did not load. The picture is then left out, so the page shows
-        // no broken image. A person with no picture in SharePoint still has a name.
-        var pictureState = useState(true);
-        var showsPicture = pictureState[0];
-        var setShowsPicture = pictureState[1];
+        // The address of the picture, or '' for none. A picture that does not load is left out, so the
+        // page shows no broken image, and the one from Microsoft Graph takes its place when there is one.
+        var pictureState = useState(text(person.picture));
+        var picture = pictureState[0];
+        var setPicture = pictureState[1];
+        var hasAskedRef = useRef(false);
         // A person whose display name is empty, or only spaces, is shown by their sign-in name.
         var name = text(person.name).trim() || text(person.account).trim();
-        var picture = text(person.picture);
+
+        function pictureFailed() {
+            setPicture('');
+            if (hasAskedRef.current) { return; }
+            hasAskedRef.current = true;
+            core.otherPicture().then(setPicture, function () { /* The name shows without a picture. The failure has its line in the console. */ });
+        }
 
         return h('span', { class: 'tm-person' },
             // The alt text is empty, because the person's name is in the text next to the picture.
-            showsPicture && picture ? h('img', {
-                class: 'tm-person-picture', src: picture, alt: '', width: 32, height: 32,
-                onError: function () { setShowsPicture(false); }
+            picture ? h('img', {
+                class: 'tm-person-picture', src: picture, alt: '', width: 32, height: 32, onError: pictureFailed
             }) : null,
             h('span', { class: 'tm-person-text' },
                 h('span', { class: 'tm-vh' }, 'Signed in as '),
@@ -7589,12 +7752,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     /**
      * Counts the TrackMaster lists that the site is missing. It asks SharePoint once for each
      * time the page is loaded, and again after a run or a removal.
+     * @param {Object} [options]
+     * @param {boolean} [options.again] True to ask SharePoint now, whatever an earlier call found.
      * @returns {Promise<{lists: number, libraries: number, hasNone: boolean}>} How many lists and
      *     libraries are missing, and whether the site has none of them.
      * @throws {Error} As TrackMaster.core.request does. A call after a failure asks again.
      */
-    function missing() {
-        if (!missingLoad) {
+    function missing(options) {
+        if (!missingLoad || (options && options.again === true)) {
             var load = core.lists.read().then(function (lists) {
                 var gone = table.all.filter(function (definition) { return !listAt(lists, table.address(definition.name)); });
                 var libraries = gone.filter(function (definition) { return definition.library === true; }).length;
@@ -7620,6 +7785,319 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         listsAndLibraries: listsAndLibraries,
         sheet: sheet
     };
+})();
+
+/*
+This file is part of TrackMaster
+src/app/parts/site-check.js
+Author(s): Gabriel Mongefranco.
+Created: 2026-12-17
+Last Modified: 2026-12-17
+Summary: The work of Site check, with no screen. It tries each thing that TrackMaster needs from the
+         site and from Microsoft 365, and says whether it works, what to do when it does not, and
+         what TrackMaster does without it.
+Notes: See README file for documentation and full license information.
+       The build puts this file inside dist/SiteAssets/scripts/trackmaster.js, after setup.js.
+       It only reads. It gives counts of events, and never a subject or a name in one. The details
+       of the one person that a site owner asks for are the only personal details in a report. They
+       are for the screen alone.
+
+Copyright © 2026 The Regents of the University of Michigan
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+(function () {
+    'use strict';
+
+    var core = TrackMaster.core;
+    var setup = TrackMaster.setup;
+    var table = TrackMaster.lists;
+    var text = core.text;
+
+    // ### Load Configuration ###
+
+    var MILLISECONDS_IN_DAY = 86400000;
+    // The days that the two calendar reads cover, and the most events that each one counts.
+    var GROUP_DAYS_AHEAD = 30;
+    var OWN_DAYS_BACK = 14;
+    var EVENTS_COUNTED = 500;
+    // The permissions that TrackMaster uses, and what for. Any name in others does the same.
+    // Microsoft documents them on the page of each read.
+    var PERMISSIONS = [
+        { name: 'Group.Read.All', use: 'the group calendar', others: ['Group.ReadWrite.All'] },
+        { name: 'Calendars.Read', use: 'your own calendar', others: ['Calendars.ReadBasic', 'Calendars.ReadWrite'] },
+        { name: 'User.Read', use: 'your picture', others: ['ProfilePhoto.Read.All', 'ProfilePhoto.ReadWrite.All', 'User.ReadBasic.All',
+            'User.Read.All', 'User.ReadWrite', 'User.ReadWrite.All'] }
+    ];
+    var GROUP_CALENDAR = PERMISSIONS[0];
+    var OWN_CALENDAR = PERMISSIONS[1];
+    var OWN_PICTURE = PERMISSIONS[2];
+    // The rows of a report, in their order, with what TrackMaster does when one does not work. The
+    // row of the lists says that only when one is missing, so it is not here.
+    var ROWS = [
+        { id: 'lists', name: 'TrackMaster\'s lists and document library' },
+        { id: 'directory', name: 'A person\'s details from the directory', without: 'Without it, you type the details of a new person yourself.' },
+        { id: 'token', name: 'A token for Microsoft Graph', without: 'Without it, TrackMaster shows no Outlook calendar and no group calendar. TrackMaster\'s own lists do not need it.' },
+        { id: 'permissions', name: 'The permissions on the token', without: 'The rest of this list shows what works now.' },
+        { id: 'group', name: 'The Microsoft 365 group of this site', without: 'Without it, the calendar shows only the events of this site\'s own list.' },
+        { id: 'group-calendar', name: 'The group calendar', without: 'Without it, the calendar shows only the events of this site\'s own list.' },
+        { id: 'own-calendar', name: 'Your own Outlook calendar', without: 'Without it, you type the details of a meeting yourself.' },
+        { id: 'picture', name: 'Your picture from Microsoft Graph', without: 'Without it, TrackMaster shows only your name when your picture in SharePoint does not load.' }
+    ];
+    // What a person reads for each status of a row.
+    var STATUS_WORDS = { works: 'Works', problem: 'Does not work', none: 'None', skipped: 'Not checked' };
+    var NO_TOKEN = 'TrackMaster did not check this, because this page has no token for Microsoft Graph.';
+    // The row of the token starts with this, whatever the result is.
+    var ABOUT_TOKEN = 'A token is a short-lived key that lets this page read from Microsoft Graph as you. ';
+
+    // ### Words ###
+
+    function number(count) { return count.toLocaleString('en-US'); }
+
+    // Says how many events an answer has. An answer with a link to more has only the first ones.
+    function eventWords(answer, one, many) {
+        var count = answer.value.length;
+        if (count === 0) { return 'no ' + many; }
+        if (answer['@odata.nextLink']) { return 'more than ' + number(count) + ' ' + many; }
+        return number(count) + ' ' + (count === 1 ? one : many);
+    }
+
+    // ### The Result of One Row ###
+
+    function works(says, more) { return Object.assign({ status: 'works', says: says }, more || {}); }
+    function none(says, word) { return Object.assign({ status: 'none', says: says }, word ? { word: word } : {}); }
+    function skipped(says) { return { status: 'skipped', says: says }; }
+    function doesNotWork(says, more) { return Object.assign({ status: 'problem', says: says }, more || {}); }
+
+    // The result for a request that failed. says replaces the message of the failure when a row
+    // knows more about it. A mistake in the app has no message for the person, and gets its line in
+    // the console.
+    function failed(error, says) {
+        if (!error || typeof error.userMessage !== 'string' || error.userMessage === '') {
+            console.error('TrackMaster: one row of Site check stopped because of a mistake in the app.');
+            return doesNotWork('TrackMaster could not check this, because of a mistake in the app. Contact your administrator.');
+        }
+        return doesNotWork(says || error.userMessage, { ownText: text(error.detail), service: text(error.service) || 'SharePoint' });
+    }
+
+    // Tries one thing, and gives what a row makes of the answer or of the failure. whenItFails
+    // gives the words for a failure that the row knows more about, or '' for the usual ones.
+    function tried(load, whenItWorks, whenItFails) {
+        return load.then(whenItWorks).then(null, function (error) { return failed(error, whenItFails && error ? whenItFails(error) : ''); });
+    }
+
+    // ### The Site ###
+
+    function checkLists() {
+        return tried(setup.missing({ again: true }), function (missing) {
+            if (missing.lists + missing.libraries > 0) {
+                return doesNotWork('This site is missing ' + setup.listsAndLibraries(missing.lists, missing.libraries) + '. Open List setup to create what is missing.',
+                    { opensListSetup: true, without: 'A screen that uses a missing list or library cannot show or save anything in it.' });
+            }
+            var libraries = table.all.filter(function (definition) { return definition.library === true; }).length;
+            return works('This site has all of them: ' + setup.listsAndLibraries(table.all.length - libraries, libraries) + '.');
+        });
+    }
+
+    function checkDirectory(account) {
+        if (!account) { return Promise.resolve(skipped('To check this, type a colleague\'s email address above, then select Check.')); }
+        return tried(core.directoryPerson({ account: account }), function (person) {
+            return person ? works('SharePoint gave these details. TrackMaster does not keep them.', { person: person }) :
+                none('The directory has no profile for this address. Check the spelling. A person can also be without a profile until they first open SharePoint, so try another colleague.', 'Not found');
+        }, function (error) {
+            // Microsoft does not document how SharePoint answers for an address that it does not know.
+            return error.status >= 500 ? error.userMessage + ' SharePoint can also answer this way for an address that it does not know, so try another address first.' : '';
+        });
+    }
+
+    function checkGroup(group) {
+        return tried(group, function (id) {
+            return id ? works('This site is connected to a Microsoft 365 group, so it has a group calendar.') :
+                none('This site is not connected to a Microsoft 365 group, so it has no group calendar. TrackMaster works without one.');
+        });
+    }
+
+    // ### Microsoft Graph ###
+
+    // The name on the token that gives one of the permissions, or '' when none does.
+    function permissionOn(names, permission) {
+        return [permission.name].concat(permission.others).filter(function (name) { return names.indexOf(name) !== -1; })[0] || '';
+    }
+
+    // The words for a read that Microsoft Graph refused because the token does not have the
+    // permission for it, or '' for any other failure.
+    function lackingWords(error, names, permission) {
+        return error.kind === 'refused' && names !== null && !permissionOn(names, permission) ? 'Microsoft Graph did not allow this (HTTP ' + error.status +
+            '), because the token does not have the permission ' + permission.name + '. The permissions on the token, above, say what to do.' : '';
+    }
+
+    // names is null for a token that cannot be read. hasNoGroup is true for a site with no group,
+    // which does not need the permission for the group calendar.
+    function checkPermissions(names, hasNoGroup) {
+        if (names === null) { return skipped('TrackMaster could not read the permissions on this token. The rest of this list still shows what works.'); }
+        var lacking = 0;
+        var answers = PERMISSIONS.map(function (permission) {
+            var found = permissionOn(names, permission);
+            var isNeeded = !(hasNoGroup && permission === GROUP_CALENDAR);
+            if (!found && isNeeded) { lacking += 1; }
+            return {
+                label: permission.name + ', for ' + permission.use,
+                value: found ? (found === permission.name ? 'Yes' : 'Yes, with ' + found) : (isNeeded ? 'No' : 'No, and this site does not need it')
+            };
+        });
+        if (lacking === 0) { return works('The token has every permission that TrackMaster needs on this site.', { answers: answers }); }
+        return doesNotWork('The token does not have ' + (lacking === 1 ? '1 permission' : lacking + ' permissions') + ' that TrackMaster uses. ' +
+            'Ask a Microsoft 365 administrator whether SharePoint pages can have ' + (lacking === 1 ? 'it.' : 'them.'), { answers: answers });
+    }
+
+    // Reads the events of one calendar that start in a number of days, with the named values only.
+    function readEvents(calendar, from, days, values) {
+        var to = new Date(from.getTime() + days * MILLISECONDS_IN_DAY);
+        return core.graph.read({
+            path: calendar + '/calendarView?startDateTime=' + encodeURIComponent(from.toISOString()) + '&endDateTime=' + encodeURIComponent(to.toISOString()) +
+                '&$select=' + values + '&$top=' + EVENTS_COUNTED
+        }).then(function (answer) {
+            if (!Array.isArray(answer.value)) { throw core.problem('not-data', 'Microsoft Graph answered without a list of events. Reload this page, then check again.'); }
+            return answer;
+        });
+    }
+
+    function checkGroupCalendar(id, names) {
+        return tried(readEvents('/groups/' + encodeURIComponent(id), new Date(), GROUP_DAYS_AHEAD, 'id'), function (answer) {
+            return works('TrackMaster can read it. It has ' + eventWords(answer, 'event', 'events') + ' in the next ' + GROUP_DAYS_AHEAD + ' days.');
+        }, function (error) {
+            if (error.kind !== 'refused' || names === null) { return ''; }
+            // With the permission on the token, the other reason for a refusal is left.
+            return lackingWords(error, names, GROUP_CALENDAR) || 'Microsoft Graph did not allow this (HTTP ' + error.status + '). The token has the permission, ' +
+                'so you are probably not a member of the group. Ask an owner of the group to add you, then check again.';
+        });
+    }
+
+    // Says how many meetings have attendees whom TrackMaster could match to people, and how many
+    // are in Teams. Of a longer list, it counts the meetings of the first page.
+    function meetingWords(answer) {
+        var all = answer.value;
+        if (all.length === 0) { return ''; }
+        var withAddress = all.filter(function (meeting) {
+            return Array.isArray(meeting.attendees) && meeting.attendees.some(function (one) { return !!one && !!one.emailAddress && !!one.emailAddress.address; });
+        }).length;
+        var online = all.filter(function (meeting) { return meeting.isOnlineMeeting === true; }).length;
+        return (answer['@odata.nextLink'] ? ' Of the first ' + number(all.length) + ', ' : ' ') + number(withAddress) +
+            (withAddress === 1 ? ' has' : ' have') + ' attendee addresses, and ' + number(online) + (online === 1 ? ' is a Teams meeting.' : ' are Teams meetings.');
+    }
+
+    function checkOwnCalendar(names) {
+        var from = new Date(Date.now() - OWN_DAYS_BACK * MILLISECONDS_IN_DAY);
+        return tried(readEvents('/me', from, OWN_DAYS_BACK, 'id,attendees,isOnlineMeeting'), function (answer) {
+            return works('TrackMaster can read it. It has ' + eventWords(answer, 'meeting', 'meetings') + ' in the last ' + OWN_DAYS_BACK + ' days.' + meetingWords(answer));
+        }, function (error) { return lackingWords(error, names, OWN_CALENDAR); });
+    }
+
+    function checkPicture(names) {
+        return tried(core.graph.picture(), function (picture) {
+            return picture ? works('Microsoft Graph gives your picture. TrackMaster uses it only when your picture in SharePoint does not load.') :
+                none('Microsoft Graph has no picture of you. TrackMaster does not need one.');
+        }, function (error) { return lackingWords(error, names, OWN_PICTURE); });
+    }
+
+    // Checks everything that needs a token. group is the promise of the group's ID.
+    async function checkGraph(group) {
+        var names;
+        var noToken = null;
+        try {
+            names = await core.graph.permissions();
+        } catch (error) {
+            noToken = failed(error);
+            noToken.says = ABOUT_TOKEN + noToken.says;
+        }
+        // null when the group could not be read. The row of the group says why.
+        var id = await group.then(null, function () { return null; });
+        var groupCalendar;
+        if (id === '') {
+            groupCalendar = none('This site has no Microsoft 365 group, so it has no group calendar.');
+        } else if (noToken) {
+            groupCalendar = skipped(NO_TOKEN);
+        } else {
+            groupCalendar = id ? checkGroupCalendar(id, names) : skipped('TrackMaster did not check this, because it could not read the group of this site.');
+        }
+        if (noToken) {
+            return { token: noToken, permissions: skipped(NO_TOKEN), groupCalendar: groupCalendar, ownCalendar: skipped(NO_TOKEN), picture: skipped(NO_TOKEN) };
+        }
+        var results = await Promise.all([groupCalendar, checkOwnCalendar(names), checkPicture(names)]);
+        return {
+            token: works(ABOUT_TOKEN + 'This page can get one. Microsoft Graph is the Microsoft service that has Outlook calendars and pictures.'),
+            permissions: checkPermissions(names, id === ''), groupCalendar: results[0], ownCalendar: results[1], picture: results[2]
+        };
+    }
+
+    // ### The Report ###
+
+    /**
+     * Tries each thing that TrackMaster needs from the site and from Microsoft 365. It changes
+     * nothing. A failure of one thing is a row of the report, and does not stop the others.
+     * @param {Object} [options]
+     * @param {string} [options.account] The account of a colleague, such as pat@example.org, whose
+     *     details the directory is asked for. With none, that row says that it was not checked.
+     * @returns {Promise<{site: string, rows: Array<Object>}>} The address of the site, and one row
+     *     for each thing. A row has id, name, status (works, problem, none, or skipped), and says,
+     *     which is what was found and what to do. A row with a problem, and the row of the directory
+     *     when it has no such person, has without: what TrackMaster does without it. The row of the
+     *     lists has it only when one is missing. A row can also have answers, a list of label and
+     *     value; person, the details of the colleague; opensListSetup, when List setup corrects it;
+     *     word, another word for its status; and ownText and service, for a failure: the text of the
+     *     service's own, and the service's name.
+     * @throws {Error} Of the kind not-sent, when the account is not in the form of an email
+     *     address. Otherwise as TrackMaster.core.start does.
+     */
+    async function run(options) {
+        var account = options && options.account ? options.account : '';
+        if (account && !core.isAccount(account)) { throw core.notSent('an account must be in the form of an email address.'); }
+        await core.start();
+        var group = core.groupId();
+        var results = await Promise.all([checkLists(), checkDirectory(account), checkGroup(group), checkGraph(group)]);
+        var graph = results[3];
+        var byId = {
+            lists: results[0], directory: results[1], token: graph.token, permissions: graph.permissions, group: results[2],
+            'group-calendar': graph.groupCalendar, 'own-calendar': graph.ownCalendar, picture: graph.picture
+        };
+        return {
+            site: core.site(),
+            rows: ROWS.map(function (row) {
+                var result = Object.assign({ id: row.id, name: row.name }, byId[row.id]);
+                if (row.without && (result.status === 'problem' || (row.id === 'directory' && result.status === 'none'))) { result.without = row.without; }
+                return result;
+            })
+        };
+    }
+
+    /**
+     * Counts the things in a report that do not work.
+     * @param {Object} report The report that run gave.
+     * @returns {number} How many rows have a problem.
+     */
+    function countProblems(report) {
+        return report.rows.filter(function (row) { return row.status === 'problem'; }).length;
+    }
+
+    /**
+     * Gives the status of a row as a person reads it.
+     * @param {Object} row A row of a report.
+     * @returns {string} Works, Does not work, None, Not checked, or the row's own word.
+     */
+    function statusWords(row) { return row.word || STATUS_WORDS[row.status]; }
+
+    TrackMaster.siteCheck = { run: run, countProblems: countProblems, statusWords: statusWords };
 })();
 
 /*
@@ -7770,14 +8248,17 @@ This file is part of TrackMaster
 src/app/parts/setup-screens.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-16
-Last Modified: 2026-12-16
-Summary: The List setup screen, as Preact components, and TrackMaster.ui.SiteNotice, the line that
-         Home shows when the site is missing some of TrackMaster's lists.
+Last Modified: 2026-12-17
+Summary: The List setup screen and the Site check screen, as Preact components, and
+         TrackMaster.ui.SiteNotice, the line that Home shows when the site is missing some of
+         TrackMaster's lists.
 Notes: See README file for documentation and full license information.
        The build puts this file inside dist/SiteAssets/scripts/trackmaster.js, after ui.js, setup.js,
-       and excel.js. setup.js does the work. This file shows it and asks the questions.
+       site-check.js, and excel.js. setup.js does the work of List setup, and site-check.js the work of
+       Site check. This file shows it and asks the questions.
        What List setup is doing is kept outside the components, so a run goes on when the person opens
-       another screen, and its result is there when they come back.
+       another screen, and its result is there when they come back. Site check is inside its
+       component, so the details of a colleague are gone when the person opens another screen.
 
 Copyright © 2026 The Regents of the University of Michigan
 
@@ -7806,6 +8287,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     var core = TrackMaster.core;
     var screens = TrackMaster.screens;
     var setup = TrackMaster.setup;
+    var siteCheck = TrackMaster.siteCheck;
     var ui = TrackMaster.ui;
     var icon = ui.icon;
     var text = core.text;
@@ -7813,6 +8295,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // ### Load Configuration ###
 
     var ADDRESS = 'settings/list-setup';
+    var SITE_CHECK_ADDRESS = 'settings/site-check';
+    // The id of the box for a colleague's address, so that the focus can move to it.
+    var ACCOUNT_BOX_ID = 'tm-site-check-account';
+    var WRONG_ACCOUNT = 'This is not an email address. Type one address, such as pat@example.org, or leave the box empty.';
     var CREATE_LABEL = 'Create or update lists';
     // The heading while each kind of work runs, and the one when it could not start or finish.
     var WORKING_TITLES = {
@@ -7857,7 +8343,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
     function problemOf(error) {
         var isKnown = !!error && typeof error.userMessage === 'string' && error.userMessage !== '';
-        if (!isKnown) { console.error('TrackMaster: List setup stopped because of a mistake in the app.'); }
+        if (!isKnown) { console.error('TrackMaster: a tool for site owners stopped because of a mistake in the app.'); }
         return { text: isKnown ? error.userMessage : GENERAL_MESSAGE, detail: isKnown ? text(error.detail) : '' };
     }
 
@@ -7963,10 +8449,25 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         return now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate());
     }
 
+    // ### The Keyboard Focus ###
+
+    // Moves the focus to the heading of what just started or ended, unless the person has moved it
+    // out of this screen in the meantime. Says whether the focus was still in this screen.
+    function focusIfHere(areaRef, focusRef) {
+        var focused = document.activeElement;
+        // The shell puts the focus on the box around this screen when the person comes back to it.
+        var isHere = !focused || areaRef.current.contains(focused) || focused.contains(areaRef.current);
+        if (isHere && focusRef.current) { focusRef.current.focus(); }
+        return isHere;
+    }
+
     // ### The Report ###
 
     // The space keeps it apart from the sentence before it for a screen reader, and when a person copies it.
-    function ownText(detail) { return detail ? h(Fragment, null, ' ', h('span', { class: 'tm-line-detail' }, 'SharePoint\'s own text: ' + text(detail))) : null; }
+    // service is the service that sent it, when that is not SharePoint.
+    function ownText(detail, service) {
+        return detail ? h(Fragment, null, ' ', h('span', { class: 'tm-line-detail' }, (service || 'SharePoint') + '\'s own text: ' + text(detail))) : null;
+    }
 
     function Line(props) {
         var line = props.line;
@@ -8142,15 +8643,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             start();
         }, [question]);
 
-        // The focus goes to the heading of what just started or ended, unless the person has moved it
-        // out of this screen in the meantime.
         useLayoutEffect(function () {
             if (turnRef.current === shown.turn) { return; }
             turnRef.current = shown.turn;
-            var focused = document.activeElement;
-            // The shell puts the focus on the box around this screen when the person comes back to it.
-            var isHere = !focused || areaRef.current.contains(focused) || focused.contains(areaRef.current);
-            if (isHere && focusRef.current) { focusRef.current.focus(); }
+            var isHere = focusIfHere(areaRef, focusRef);
             setEnding(isHere || shown.working ? '' : 'List setup finished. The result is on this screen.');
         }, [shown.turn]);
 
@@ -8212,6 +8708,152 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                 h('p', null, 'Do this on a test site only. On a site that people use, a list can be empty on purpose.'))));
     }
 
+    // ### Site Check ###
+
+    // A list of names and values, such as the details of a person.
+    function Pairs(props) {
+        return h('dl', { class: 'tm-pairs' }, props.items.map(function (item) {
+            return h('div', { key: item.label }, h('dt', null, text(item.label)), h('dd', null, item.value));
+        }));
+    }
+
+    // The picture of the colleague, or words when there is none or it does not load.
+    function ColleaguePicture(props) {
+        var loadsState = useState(true);
+        if (!props.person.picture) { return 'None'; }
+        if (!loadsState[0]) { return 'The directory has one, and SharePoint did not show it.'; }
+        return h('img', {
+            class: 'tm-check-picture', src: text(props.person.picture), width: 48, height: 48, alt: 'Picture of ' + (text(props.person.name) || 'this person'),
+            onError: function () { loadsState[1](false); }
+        });
+    }
+
+    function detailsOf(person) {
+        return [['Name', 'name'], ['Job title', 'jobTitle'], ['Department', 'department'], ['Phone', 'phone'], ['Email', 'email']].map(function (one) {
+            return { label: one[0], value: text(person[one[1]]) || h('span', { class: 'tm-none' }, 'Not in the directory') };
+        }).concat([{ label: 'Picture', value: h(ColleaguePicture, { person: person }) }]);
+    }
+
+    // One thing that was checked: its name and the result, and next to them, or under them in a
+    // narrow window, what was found. The details are sentences, which a table would make too narrow.
+    function CheckedThing(props) {
+        var row = props.row;
+        var words = siteCheck.statusWords(row);
+        return h('li', { class: 'tm-check-item' },
+            h('div', { class: 'tm-check-name' }, h('h3', null, row.name),
+                h('p', null, h('span', { class: 'tm-vh' }, 'Result: '), row.status === 'problem' ? h(ui.Badge, { label: words, strong: true }) : words)),
+            h('div', { class: 'tm-check-details' },
+                h('p', null, text(row.says), ownText(row.ownText, row.service)),
+                row.answers ? h(Pairs, { items: row.answers }) : null,
+                row.person ? h(Pairs, { items: detailsOf(row.person) }) : null,
+                row.without ? h('p', null, row.without) : null,
+                row.opensListSetup ? h('p', null, h('a', { href: screens.href(ADDRESS) }, 'Open List setup')) : null));
+    }
+
+    // What the check found, as one sentence over the list.
+    function CheckSummary(props) {
+        var count = siteCheck.countProblems(props.report);
+        if (count === 0) { return h('p', null, 'TrackMaster found no problem.'); }
+        return h(ui.Message, { kind: 'warning' }, count === 1 ? '1 thing does not work. The list says what to do.' : count + ' things do not work. The list says what to do.');
+    }
+
+    /**
+     * The Site check screen. It tries what TrackMaster needs from the site and from Microsoft 365,
+     * and shows what works, what to do about the rest, and what TrackMaster does without it. It
+     * changes nothing. The shell shows it to site owners only.
+     * @param {Object} props
+     * @param {Object} props.entry The entry of this screen, which has its title and its icon.
+     * @returns {Object} The description that Preact draws.
+     */
+    function SiteCheck(props) {
+        var accountState = useState('');
+        var account = accountState[0];
+        var errorState = useState('');
+        var accountError = errorState[0];
+        // What the check is doing: working, its report, the failure that stopped it, and turn, which
+        // counts each start and each end.
+        var checkState = useState({ working: false, report: null, problem: null, turn: 0 });
+        var shown = checkState[0];
+        var setShown = checkState[1];
+        // True when the visit before this one ended while the app waited for a token, such as during a check.
+        var wasReloaded = useState(function () { return core.leftWhileWaiting(); })[0];
+        // A sentence for a screen reader, for when the keyboard focus cannot move to what it says.
+        // count makes the same sentence a new one, so that it is read again.
+        var spokenState = useState({ text: '', count: 0 });
+        var spoken = spokenState[0];
+        var isOpenRef = useRef(true);
+        var areaRef = useRef(null);
+        var focusRef = useRef(null);
+
+        useEffect(function () { return function () { isOpenRef.current = false; }; }, []);
+        useLayoutEffect(function () {
+            if (shown.turn === 0) { return; }
+            var isHere = focusIfHere(areaRef, focusRef);
+            say(isHere || shown.working ? '' : 'Site check finished. The result is on this screen.');
+        }, [shown.turn]);
+
+        function say(sentence) { spokenState[1](function (before) { return { text: sentence, count: before.count + 1 }; }); }
+
+        function end(changes) {
+            if (!isOpenRef.current) { return; }
+            setShown(function (before) { return Object.assign({ working: false, report: null, problem: null, turn: before.turn + 1 }, changes); });
+        }
+
+        function start(event) {
+            // The browser would otherwise send the form and leave the page.
+            event.preventDefault();
+            if (shown.working) { return; }
+            var typed = account.trim();
+            if (typed && !core.isAccount(typed)) {
+                var box = document.getElementById(ACCOUNT_BOX_ID);
+                errorState[1](WRONG_ACCOUNT);
+                // A screen reader reads the error with the box when the focus moves there. After Enter in
+                // the box the focus is there already, so the sentence is read on its own.
+                say(document.activeElement === box ? WRONG_ACCOUNT : '');
+                box.focus();
+                return;
+            }
+            errorState[1]('');
+            setShown({ working: true, report: null, problem: null, turn: shown.turn + 1 });
+            siteCheck.run({ account: typed }).then(function (report) { end({ report: report }); }, function (error) { end({ problem: problemOf(error) }); });
+        }
+
+        // Each state has its own key, so its heading is a new element. The focus can then move to it,
+        // and a screen reader reads it.
+        function result() {
+            if (shown.working) {
+                return h(Fragment, { key: 'working' }, h('h2', { tabindex: -1, ref: focusRef }, WORKING_TITLES.check),
+                    h('p', { role: 'status' }, 'This can take half a minute.'));
+            }
+            if (shown.problem) {
+                return h(Fragment, { key: 'failed' }, h('h2', { tabindex: -1, ref: focusRef }, FAILED_TITLES.check),
+                    h(ui.Message, { kind: 'error' }, shown.problem.text, ownText(shown.problem.detail)));
+            }
+            if (!shown.report) {
+                return wasReloaded ? h(ui.Message, { kind: 'info' }, 'This page was reloaded, or you left it, while TrackMaster waited for Microsoft Graph, ' +
+                    'Microsoft\'s service for calendars and pictures. Select Check to try again. If the page is reloaded each time, TrackMaster stops asking and says what to do.') : null;
+            }
+            return h(Fragment, { key: 'report' }, h('h2', { tabindex: -1, ref: focusRef }, 'Result of the check'),
+                h(CheckSummary, { report: shown.report }),
+                h('ul', { class: 'tm-check-list' }, shown.report.rows.map(function (row) { return h(CheckedThing, { key: row.id, row: row }); })));
+        }
+
+        return h(Fragment, null,
+            h(ui.Header, { title: props.entry.title, icon: props.entry.icon, about: 'See what works on this site, and what TrackMaster does without the rest.' }),
+            h('p', { class: 'tm-vh', role: 'status' }, spoken.text ? h('span', { key: spoken.count }, spoken.text) : null),
+            h('div', { class: 'tm-setup', ref: areaRef },
+                h('p', null, 'This site: ', h('strong', null, core.site())),
+                h('form', { class: 'tm-check-form', noValidate: true, onSubmit: start },
+                    h(ui.Field, {
+                        id: ACCOUNT_BOX_ID, label: 'Email address of a colleague', type: 'email', value: account, error: accountError, autocomplete: 'off', disabled: shown.working,
+                        hint: 'TrackMaster looks this person up in the directory and shows you their details. It does not keep them.',
+                        onInput: function (event) { accountState[1](event.target.value); }
+                    }),
+                    h('div', { class: 'tm-actions' }, h('button', { type: 'submit', class: 'tm-btn tm-btn-primary', disabled: shown.working }, icon('check2-square'), 'Check')),
+                    h('p', { class: 'tm-hint' }, 'Site check only reads. It changes nothing.')),
+                result()));
+    }
+
     // ### Home on a Site That Is Missing Lists ###
 
     /**
@@ -8262,6 +8904,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
     // ### Add the Screens ###
 
     screens.add(Object.assign({}, screens.find(ADDRESS), { view: ListSetup, phase: undefined }));
+    screens.add(Object.assign({}, screens.find(SITE_CHECK_ADDRESS), { view: SiteCheck, phase: undefined }));
     screens.add(Object.assign({}, screens.find(screens.home), { view: Home }));
 
     TrackMaster.ui.SiteNotice = SiteNotice;

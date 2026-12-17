@@ -3,7 +3,7 @@ This file is part of TrackMaster
 tests/local-site.js
 Author(s): Gabriel Mongefranco.
 Created: 2026-12-11
-Last Modified: 2026-12-16
+Last Modified: 2026-12-17
 Summary: The local server for the local test page of the TrackMaster app. It answers the way a SharePoint
          site does: a page that holds the markup from dist/SitePages/trackmaster.html.txt, the files
          of dist/SiteAssets, and the app's requests to SharePoint, which the one stand-in for
@@ -40,7 +40,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { createStandIn, MASKS } = require('../src/spdev/tests/sharepoint-stand-in.js');
+const { createStandIn, MASKS, GRAPH_ORIGIN } = require('../src/spdev/tests/sharepoint-stand-in.js');
 
 // ### Load Configuration ###
 // The automated checks open the site at this made-up address. Playwright answers every request
@@ -94,6 +94,10 @@ const BARS_STYLE = [
 // img-src 'self' allows a person's picture, which is on SharePoint's own picture page on the same host.
 const CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; " +
     "img-src 'self' data:; object-src 'none'; base-uri 'self'";
+// A page whose check gives it a token for Microsoft Graph may also send requests there. Playwright
+// answers them. The local server for a person never allows them, because nothing would answer.
+const GRAPH_POLICY = "; connect-src 'self' " + GRAPH_ORIGIN;
+const PAGE_LOADER_PATH = SITE_PATH + '/_pretend/page-loader.js';
 // The number that the web part adds to the address of a script, as ?pnp=.
 const WEB_PART_STAMP = '1765459200000';
 const CONTENT_TYPES = {
@@ -110,6 +114,25 @@ const EXAMPLE_LIST = 'tmExample';
 const BODY_MAX_BYTES = 1048576;
 
 // ### Build the Page ###
+
+// Gives what Microsoft Graph and the page's token do for the stand-in of a check, or null for a
+// page with no stand-in in its options.
+function graphSettingsOf(options) {
+    return options && options.standIn ? options.standIn.settings.graph : null;
+}
+
+// The script that gives the page window.moduleLoaderPromise, through which a script can ask for a
+// token, as a page of a real site did. A page can also reload itself when it is asked.
+function pageLoaderScript(standIn) {
+    const endings = {
+        works: 'return Promise.resolve(' + JSON.stringify(standIn.graphToken()) + ');',
+        refused: 'return Promise.reject(new Error(\'login_required\'));',
+        silent: 'return new Promise(function () {});',
+        reloads: 'window.location.reload(); return new Promise(function () {});'
+    };
+    return 'window.moduleLoaderPromise = Promise.resolve({ context: { aadTokenProviderFactory: { getTokenProvider: function () {\n' +
+        '    return Promise.resolve({ getToken: function () { ' + endings[standIn.settings.graph.pageToken] + ' } });\n} } } });\n';
+}
 
 // Returns the markup from dist/SitePages/trackmaster.html.txt without its leading comment, the way
 // the web part puts it on the page: with ?pnp= and a number added to the address of the script.
@@ -140,6 +163,7 @@ function pageMarkup(options) {
     const opts = options || {};
     const markup = webPartMarkup();
     const scriptTag = (/<script src="[^"]+"><\/script>/.exec(markup) || [''])[0];
+    const graph = graphSettingsOf(opts);
     return [
         '<!DOCTYPE html>',
         '<html lang="en">',
@@ -151,6 +175,7 @@ function pageMarkup(options) {
         opts.partsPage ? '<link rel="stylesheet" href="' + PARTS_STYLE_PATH + '">' : '',
         opts.bars ? '<link rel="stylesheet" href="' + BARS_STYLE_PATH + '">' : '',
         opts.moduleLoader ? '<script src="' + SITE_PATH + '/_pretend/module-loader.js"></script>' : '',
+        graph && graph.pageToken !== 'none' ? '<script src="' + PAGE_LOADER_PATH + '"></script>' : '',
         // The page's policy blocks a script written into the page, so the object comes from a file.
         opts.pageObject ? '<script src="' + SITE_PATH + '/_pretend/page-object.js"></script>' : '',
         '</head>',
@@ -212,11 +237,16 @@ function answer(requestPath, options) {
     if (pathname === PAGE_PATH || pathname === PARTS_PAGE_PATH) {
         const pageOptions = Object.assign({}, options, { partsPage: pathname === PARTS_PAGE_PATH });
         const page = textAnswer(200, 'text/html; charset=utf-8', pageMarkup(pageOptions));
-        page.headers['Content-Security-Policy'] = CONTENT_SECURITY_POLICY;
+        const graph = graphSettingsOf(options);
+        const asksGraph = !!graph && (graph.pageToken !== 'none' || graph.sharePointToken);
+        page.headers['Content-Security-Policy'] = CONTENT_SECURITY_POLICY + (asksGraph ? GRAPH_POLICY : '');
         return page;
     }
     if (pathname === SITE_PATH + '/_pretend/page.css') {
         return textAnswer(200, 'text/css', 'body { margin: 0; font-family: sans-serif; }\nheader p { margin: 0; padding: 8px 16px; }\n');
+    }
+    if (pathname === PAGE_LOADER_PATH && graphSettingsOf(options)) {
+        return textAnswer(200, 'application/javascript', pageLoaderScript(options.standIn));
     }
     if (pathname === PARTS_STYLE_PATH) {
         return textAnswer(200, 'text/css', PARTS_STYLE);
@@ -320,7 +350,12 @@ async function openLocalSite(page, options) {
             answerSharePoint(standIn, {
                 method: request.method(), url: request.url(), headers: request.headers(), body: request.postData() || ''
             }) :
-            answer(address.pathname + address.search, opts);
+            answer(address.pathname + address.search, Object.assign({}, opts, { standIn: standIn }));
+        return route.fulfill({ status: result.status, headers: result.headers, body: result.body });
+    });
+    await page.route(GRAPH_ORIGIN + '/**', function (route) {
+        const request = route.request();
+        const result = standIn.answer({ method: request.method(), url: request.url(), headers: request.headers(), body: '' });
         return route.fulfill({ status: result.status, headers: result.headers, body: result.body });
     });
     if (opts.open !== false) {
@@ -429,7 +464,7 @@ if (require.main === module) {
         console.log('The local test page is ready. Open this address in your browser:');
         console.log('  ' + site.pageAddress);
         console.log('The page shows the TrackMaster sidebar, the top bar with the picture and the name of ' + site.person +
-            ', and the screen that the address names. The person is a site owner, so Settings and List setup work too. ' +
+            ', and the screen that the address names. The person is a site owner, so Settings, List setup, and Site check work too. ' +
             'Each screen of a later phase says it is not built yet.');
         console.log('The parts page shows each shared part of the app with made-up data. Open this address for it:');
         console.log('  ' + site.partsAddress);

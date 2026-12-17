@@ -677,20 +677,26 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
      */
     function SignedInPerson(props) {
         var person = props.person;
-        // False once the picture did not load. The picture is then left out, so the page shows
-        // no broken image. A person with no picture in SharePoint still has a name.
-        var pictureState = useState(true);
-        var showsPicture = pictureState[0];
-        var setShowsPicture = pictureState[1];
+        // The address of the picture, or '' for none. A picture that does not load is left out, so the
+        // page shows no broken image, and the one from Microsoft Graph takes its place when there is one.
+        var pictureState = useState(text(person.picture));
+        var picture = pictureState[0];
+        var setPicture = pictureState[1];
+        var hasAskedRef = useRef(false);
         // A person whose display name is empty, or only spaces, is shown by their sign-in name.
         var name = text(person.name).trim() || text(person.account).trim();
-        var picture = text(person.picture);
+
+        function pictureFailed() {
+            setPicture('');
+            if (hasAskedRef.current) { return; }
+            hasAskedRef.current = true;
+            core.otherPicture().then(setPicture, function () { /* The name shows without a picture. The failure has its line in the console. */ });
+        }
 
         return h('span', { class: 'tm-person' },
             // The alt text is empty, because the person's name is in the text next to the picture.
-            showsPicture && picture ? h('img', {
-                class: 'tm-person-picture', src: picture, alt: '', width: 32, height: 32,
-                onError: function () { setShowsPicture(false); }
+            picture ? h('img', {
+                class: 'tm-person-picture', src: picture, alt: '', width: 32, height: 32, onError: pictureFailed
             }) : null,
             h('span', { class: 'tm-person-text' },
                 h('span', { class: 'tm-vh' }, 'Signed in as '),
