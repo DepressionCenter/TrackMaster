@@ -124,7 +124,7 @@ in the app plan.
 | 198 | The sixteen [choices of checkpoint 2.1](#choices-of-checkpoint-21) are confirmed before the checkpoint is built. List setup turns comments off at checkpoint 2.1, its checks are written new, and a new list keeps its internal name as its display name while an old list has the name. | Turning comments off at checkpoint 2.7, checks carried over from `create-lists.js`, and an old list and a new list with the same display name |
 | 199 | Choices 17 to 25 of [checkpoint 2.1](#choices-of-checkpoint-21) stay as they were built. | Nothing. It confirms what the developer chose while building the checkpoint. |
 | 200 | "Remove empty lists" is taken out of List setup when phase 3 or phase 4 is built. | The open point of checkpoint 2.1, with the proposed answer to take it out before List setup runs on the current site |
-| 201 | More has a link to the site's recycle bin, which opens SharePoint's own page in a new tab. A screen of TrackMaster's own takes its place in a later phase, planned as checkpoint 8.5. | Nothing. The app sent deleted rows to the recycle bin and had no way to open it. |
+| 201 | More has a link to the site's recycle bin, which opens SharePoint's own page in a new tab. A screen of TrackMaster's own takes its place in phase 3, as checkpoint 3.7. | Nothing. The app sent deleted rows to the recycle bin and had no way to open it. |
 
 The migration is still tried on a separate site first and then run on
 the current site, as decision 60 says. The same screen does both.
@@ -382,12 +382,12 @@ no shared file.
 |---|---|---|---|
 | 1 | App shell and build | The build scripts, the Preact file and the tool that builds it, the entry point, the style sheet, the first parts of the shared SharePoint library, the sidebar and top bar, the address of each screen, the first shared parts, the local test page, the automated checks, and the GitHub Actions workflows that run them | The app opens on the test site, every sidebar button opens its screen, and both builds write the same files |
 | 2 | Home and Settings | Settings with List setup, Site check, and the migration from TrackMaster 1.0. Home with the search box, the saved data in the browser, and the current team. | The test site has the migrated data, the counts match, and Home finds a migrated person by typing |
-| 3 | People and organizations | The People list, the person screen and form, adding a person, the person menu with "Update now", organizations, and saved views | A person can be found, read, added, and edited, and "Update now" adds its request row |
+| 3 | People and organizations | The People list, the person screen and form, adding a person, the person menu with "Update now", organizations, saved views, and the Recycle bin screen | A person can be found, read, added, and edited, and "Update now" adds its request row |
 | 4 | Consultations, interactions, and events | Their lists and forms, "Add interaction", the Calendar button, My meetings, the files of a record, and event participants | A consultation, a meeting with three people, and an event with participants can be entered from start to finish |
 | 5 | Programs and Peer-to-Peer | Program setup, program tracking, steps, money, and the Peer-to-Peer screens | The Peer-to-Peer team can run a school year in the app |
 | 6 | Bulk entry, imports, and dropped files | Adding people in bulk, the import screen, Zoom reports, grid entry, and dropped emails and documents | A pasted list, an Excel file, and a Zoom report are added with no duplicates |
 | 7 | Lists, groups, mailing lists, and merging | The remaining list screens, groups, research terms and tags, mailing lists, searching notes, and merging people | A mailing list is built from a group, a tag, and a filter, and two made-up duplicates are merged |
-| 8 | To-dos, reminders, and cleanup | The to-dos screen, reminder rules, mentions, "Message in Teams", form review, the Cleanup screen, and the Recycle bin screen | A follow-up date produces a to-do for the right person, and the cleanup puts old rows in the recycle bin |
+| 8 | To-dos, reminders, and cleanup | The to-dos screen, reminder rules, mentions, "Message in Teams", form review, and the Cleanup screen | A follow-up date produces a to-do for the right person, and the cleanup puts old rows in the recycle bin |
 | 9 | Reports | The reports and the Reports menu | Each report matches a hand count on the test site |
 | 10 | Calendar and files | The calendar and the Files screen | The calendar matches the Events list and the group calendar, and a file is uploaded, shared, deleted, and restored |
 | 11 | Remaining screens and review | The email tracker, teams, Field settings, "Refresh publications", the Automation requests screen, the usage pages, the rest of the architecture page, and a full accessibility review | Every screen in the redesign overview exists and the review has no open problem |
@@ -1013,7 +1013,7 @@ also says that the settings it compares are on the site.
 | A column added by hand with the name "Favorite Color", which Check reports | To try |
 | "Remove empty lists" | On 2026-12-16 it moved 38 lists and the library. SharePoint refused Taxonomy Links and Tag Links, because each has a lookup with a delete rule, so Taxonomy and Tags stayed too. The app now takes the rule away right before the move. On 2026-12-17 this worked for the four lists that had stayed. |
 | The link to the recycle bin in More: it opens SharePoint's page in a new tab, and TrackMaster stays open in its own tab | To try |
-| The deletes from both recycle bins, and Create again: the lists have the same addresses as before | To try |
+| The deletes from both recycle bins, and Create again. List setup reports any list that SharePoint creates at another address. | Worked on 2026-12-17 |
 | The report as an Excel file | Worked on 2026-12-16 |
 
 #### Site check
@@ -1278,6 +1278,7 @@ or in phase 4 (decision 200).
 | 3.4 The person menu and "Update now" | The actions of the person menu. "Update now" adds a row to Automation Requests. | Choose "Update now" twice. The list has one request row for that person. |
 | 3.5 Organizations | The Organizations list and the organization screen, with the hierarchy and the contacts by role | Open a school district and its schools. Change a school's principal. |
 | 3.6 Saved views | Saving a set of filters and columns, for yourself, a team, or everyone | Save a view, share it with a team, and open it as another person. |
+| 3.7 Recycle bin | The Recycle bin screen, which takes the place of the link in More (decision 201). See [cleanup and deleted rows](app-plan.md#cleanup-and-deleted-rows). The shared SharePoint library gets the two requests it needs: reading the recycle bin and restoring from it. | In SharePoint, delete a made-up person from the People list. Restore the person from the screen, and find them in the app. |
 
 The app plan has the details under [people list](app-plan.md#people-list),
 [the person menu](app-plan.md#the-person-menu),
@@ -1290,7 +1291,7 @@ row.
 
 | Checkpoint | What it adds | Try it |
 |---|---|---|
-| 4.1 Consultations | The Consultations list, screen, and form. The files of a record, in the record's folder in Record Files. | Enter a consultation from a person and add a file to it. |
+| 4.1 Consultations | The Consultations list, screen, and form. The files of a record, in the record's folder in Record Files. | Enter a consultation from a person and add a file to it. Delete the consultation. Restore both from the Recycle bin screen, and open the file on the consultation. |
 | 4.2 Interactions | "Add interaction" with its eight types, the people on an interaction, pinned notes, the history of a record with its [system notes](app-plan.md#system-notes), referrals that close themselves and add a to-do, and last contact on the person screen | Record a meeting with three people. It shows in the history of each of them. In the list, add a system note about a person and one about a consultation. Each one shows in the history on that record's screen, with no Pin button. |
 | 4.3 Your calendar | The Calendar button on a meeting and a consultation, the My meetings screen, and meeting briefs | Fill in a meeting from your Outlook calendar. Try to log the same meeting again. The app says it is already logged. |
 | 4.4 Events | The Event Summary list, screen, and form, the preview of a recording, event participants, the history of an event, "Add a person" in every person picker, and starting a project from a consultation | Enter an event, paste ten uniqnames as participants, and mark who attended. In the list, add a system note about the event. It shows on the event's screen. |
@@ -1340,8 +1341,7 @@ and checks off their to-dos on Home.
 | 8.1 To-dos and reminder rules | The to-dos screen, the count in the top bar, a one-time to-do, to-dos built from the reminder rules, and the Reminder rules screen | Set a follow-up date on a consultation. The to-do shows for the assignee, once. |
 | 8.2 Mentions and Teams | Typing `@` to mention a person or a team, and "Message in Teams" | Mention a colleague in a note. They get a to-do with a link to it. |
 | 8.3 Form review | Reviewing form submissions and unknown senders | Add a person from a made-up submission. |
-| 8.4 Cleanup | The Cleanup screen and its rules. The descriptions of the monthly cleanup flow and of the daily summary's rule on the flow impact page. | Run a rule on made-up interactions. Restore the removed rows from the recycle bin. |
-| 8.5 Recycle bin | The Recycle bin screen, which takes the place of the link in More (decision 201). See [cleanup and deleted rows](app-plan.md#cleanup-and-deleted-rows). The shared SharePoint library gets the two requests it needs: reading the recycle bin and restoring from it. | Delete a made-up consultation that has a file. Restore both from the screen, and open the file on the consultation. |
+| 8.4 Cleanup | The Cleanup screen and its rules. The descriptions of the monthly cleanup flow and of the daily summary's rule on the flow impact page. | Run a rule on made-up interactions. Restore the removed rows from the Recycle bin screen. |
 
 ### Phase 9: reports
 
